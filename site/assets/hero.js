@@ -1,6 +1,6 @@
 // Le hero : un hôpital isométrique qui s'ouvre étage par étage au défilement.
 // Un lit cyan est un lit occupé ; les points cyan qui circulent sont les patients.
-import { createIso, fit } from "/assets/iso.js?v=8";
+import { createIso, fit } from "/assets/iso.js?v=9";
 
 const stage = document.querySelector(".scene");
 if (stage) build(stage);
@@ -121,7 +121,6 @@ function build(scene) {
   const ease = (t) => t * t * (3 - 2 * t);
   const band = (p, a, b, f = 0.05) => Math.min(ramp(p, a - f, a), 1 - ramp(p, b, b + f));
   const steps = [...scene.querySelectorAll(".step")];
-  const chips = [...scene.querySelectorAll("[data-depth]")];
   let target = 0, p = 0, mx = 0, my = 0, tmx = 0, tmy = 0, last = performance.now();
 
   const read = () => {
@@ -190,10 +189,6 @@ function build(scene) {
       tag.style.setProperty("--lead", `${right + 28 - sx}px`);
     });
 
-    chips.forEach((c) => {
-      const d = +c.dataset.depth;
-      c.style.transform = `translate3d(${mx * d * -40}px, ${(0.5 - p) * d * 900 + my * d * -30}px, 0)`;
-    });
 
     requestAnimationFrame(frameLoop);
   };
