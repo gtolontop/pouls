@@ -12,7 +12,7 @@ const bps = new IntersectionObserver((entries) => {
   for (const e of entries) {
     if (!e.isIntersecting) continue;
     bps.unobserve(e.target);
-    import(`/assets/blueprints/${e.target.dataset.bp}.js?v=14`).then((m) => m.mount(e.target)).catch(() => {});
+    import(`/assets/blueprints/${e.target.dataset.bp}.js?v=15`).then((m) => m.mount(e.target)).catch(() => {});
   }
 }, { rootMargin: "200px" });
 for (const el of document.querySelectorAll("[data-bp]")) bps.observe(el);

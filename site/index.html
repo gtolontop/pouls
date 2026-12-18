@@ -6,60 +6,45 @@
   <title>Pouls, le jumeau numérique de l'hôpital</title>
   <meta name="description" content="Pouls simule votre hôpital et chiffre le temps d'attente que chaque décision fait gagner, avant de la prendre.">
   <meta name="theme-color" content="#FFFFFF">
-  <link rel="icon" href="/assets/favicon.svg?v=14" type="image/svg+xml">
+  <link rel="icon" href="/assets/favicon.svg?v=15" type="image/svg+xml">
   <link rel="preload" href="/assets/fonts/space-grotesk-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/style.css?v=14">
-  <script src="/assets/app.js?v=14" defer></script>
-  <script type="module" src="/assets/hero.js?v=14"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=15">
+  <script src="/assets/app.js?v=15" defer></script>
+  <script type="module" src="/assets/hero.js?v=15"></script>
 </head>
 <body class="white">
-  <header class="top in" style="--d:.1s">
+  <header class="top">
     <a class="logo" href="/" aria-label="Pouls">
       <svg viewBox="0 0 96 48" fill="none" aria-hidden="true"><path d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke="#22D3EE" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <span>POULS</span>
     </a>
-    <nav>
-      <a href="#comment">Produit</a>
-      <a href="#produit">Résultats</a>
-      <a href="#contact">Contact</a>
-    </nav>
-    <a class="btn" href="#contact">Demander une démo
-      <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    </a>
+    <a class="link" href="#contact">Demander une démo</a>
   </header>
 
   <main>
-    <div class="scene">
-      <div class="sticky">
-        <div class="intro">
-          <h1 class="in" style="--d:.2s">Le pouls de l'hôpital, <mark>en temps réel</mark>.</h1>
-          <p class="sub in" style="--d:.35s">Pouls simule votre hôpital et chiffre le temps d'attente que chaque décision fait gagner, avant de la prendre.</p>
-          <div class="go in" style="--d:.5s">
-            <a class="btn" href="#contact">Demander une démo
-              <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </a>
-          </div>
-        </div>
-        <div class="building"></div>
-        <div class="tags" aria-hidden="true"></div>
-        <div class="steps-text">
-          <p class="step">Chaque service.</p>
-          <p class="step">Chaque lit, chaque patient.</p>
-          <p class="step">Chaque minute d'attente, chiffrée avant d'agir.</p>
-        </div>
+    <section class="hero">
+      <div class="pitch">
+        <h1 class="in" style="--d:.1s">Simulez votre hôpital <mark>avant</mark> de le changer.</h1>
+        <p class="sub in" style="--d:.25s">Pouls reproduit vos services, vos lits et vos patients, puis chiffre l'attente que chaque décision fait gagner.</p>
+        <a class="btn in" style="--d:.4s" href="#contact">Demander une démo <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a>
       </div>
-    </div>
+      <div class="art" aria-hidden="true">
+        <div class="building"></div>
+        <div class="tags"></div>
+      </div>
+    </section>
 
     <section class="tiles" id="comment" aria-label="Comment fonctionne Pouls">
-      <figure class="tile"><div class="bp" data-bp="modeliser"></div><figcaption>Modéliser</figcaption></figure>
-      <figure class="tile"><div class="bp" data-bp="simuler"></div><figcaption>Simuler</figcaption></figure>
-      <figure class="tile"><div class="bp" data-bp="comparer"></div><figcaption>Comparer</figcaption></figure>
-      <figure class="tile"><div class="bp" data-bp="decider"></div><figcaption>Décider</figcaption></figure>
+      <figure class="tile"><div class="bp" data-bp="modeliser"></div><figcaption><b>Modéliser</b><span>Vos services, vos lits, vos équipes.</span></figcaption></figure>
+      <figure class="tile"><div class="bp" data-bp="simuler"></div><figcaption><b>Simuler</b><span>Une journée de patients en quelques secondes.</span></figcaption></figure>
+      <figure class="tile"><div class="bp" data-bp="comparer"></div><figcaption><b>Comparer</b><span>Deux organisations, côte à côte.</span></figcaption></figure>
+      <figure class="tile"><div class="bp" data-bp="decider"></div><figcaption><b>Décider</b><span>Le changement qui fait vraiment gagner du temps.</span></figcaption></figure>
     </section>
 
     <section class="proof" id="produit" aria-label="Attente aux urgences, actuel contre scénario">
-      <div class="proof-num"><b>−63</b><span>minutes d'attente</span></div>
+      <div class="proof-num"><b>−63</b><span>minutes d'attente aux urgences<small>Exemple de simulation sur 24 h</small></span></div>
+      <div class="legend"><span class="k now">Aujourd'hui</span><span class="k sc">Avec le scénario</span></div>
       <svg class="proof-chart" viewBox="0 0 1200 360" preserveAspectRatio="none" aria-hidden="true">
         <path class="grid" d="M0 90H1200M0 180H1200M0 270H1200M300 0V360M600 0V360M900 0V360"/>
         <path class="now" pathLength="1" d="M0 320 C120 316 200 300 280 280 S420 200 520 140 S660 60 760 64 S940 150 1040 220 L1200 250"/>

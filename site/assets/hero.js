@@ -1,8 +1,8 @@
-// Le hero : un hôpital isométrique qui s'ouvre étage par étage au défilement.
+// Le hero : un hôpital isométrique qui s'ouvre tout seul, étage par étage, puis vit.
 // Un lit cyan est un lit occupé ; les points cyan qui circulent sont les patients.
-import { createIso, depthSort, fit } from "/assets/iso.js?v=13";
+import { createIso, depthSort, fit } from "/assets/iso.js?v=15";
 
-const stage = document.querySelector(".scene");
+const stage = document.querySelector(".hero");
 if (stage) build(stage);
 
 function build(scene) {
@@ -160,14 +160,14 @@ function build(scene) {
   const holder = scene.querySelector(".building");
   holder.insertAdjacentHTML("afterbegin", svg);
   const svgEl = holder.querySelector("svg");
-  holder.style.setProperty("--ar", (frame.width / frame.height).toFixed(4));
+  scene.style.setProperty("--ar", (frame.width / frame.height).toFixed(4));
   const floorEls = [...svgEl.querySelectorAll(".floor")];
   const bedEls = floorEls.map((f) => [...f.querySelectorAll(".bed")]);
   const ptEls = floorEls.map((f) => [...f.querySelectorAll(".pt")].map((g) => ({ g, s: +g.dataset.s, v: +g.dataset.v })));
 
   // Les étiquettes, à droite de la pile, chacune au niveau de son étage.
   const tags = scene.querySelector(".tags");
-  tags.innerHTML = FLOORS.map((f) => `<div class="tag"><i></i><b>${f.name}</b><span>${f.note}</span><em>0 / ${beds.length} lits</em></div>`).reverse().join("");
+  tags.innerHTML = FLOORS.map((f) => `<div class="tag"><b>${f.name}</b><em>0 / ${beds.length} lits</em></div>`).reverse().join("");
   const tagEls = [...tags.children].reverse();
 
   // Occupation : chaque lit change d'état de temps en temps, en partant d'une moitié occupée.
@@ -184,83 +184,47 @@ function build(scene) {
     paintBeds();
   }, 260);
 
-  // Le défilement : p va de 0 à 1 sur toute la hauteur du hero, lissé pour rester fluide.
+  // Pas de défilement : au chargement, les étages se séparent, puis l'hôpital vit seul.
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-  const ramp = (p, a, b) => clamp((p - a) / (b - a));
+  const ramp = (t, a, b) => clamp((t - a) / (b - a));
   const ease = (t) => t * t * (3 - 2 * t);
-  const band = (p, a, b, f = 0.05) => Math.min(ramp(p, a - f, a), 1 - ramp(p, b, b + f));
-  const steps = [...scene.querySelectorAll(".step")];
-  let target = 0, p = 0, mx = 0, my = 0, tmx = 0, tmy = 0, last = performance.now();
-
-  const read = () => {
-    const r = scene.getBoundingClientRect();
-    target = clamp(-r.top / (r.height - innerHeight));
-  };
-  addEventListener("scroll", read, { passive: true });
-  addEventListener("resize", read);
-  addEventListener("pointermove", (e) => { tmx = e.clientX / innerWidth - 0.5; tmy = e.clientY / innerHeight - 0.5; }, { passive: true });
-  read();
+  const art = scene.querySelector(".art");
+  const t0 = performance.now();
+  let last = t0, visible = true;
+  new IntersectionObserver(([en]) => { visible = en.isIntersecting; }).observe(art);
 
   const frameLoop = (now) => {
+    requestAnimationFrame(frameLoop);
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    p += (target - p) * (reduce ? 1 : 1 - Math.pow(0.0001, dt));
-    mx += (tmx - mx) * 0.06; my += (tmy - my) * 0.06;
-
-    const e = reduce ? 1 : ease(ramp(p, 0.14, 0.4)) * (1 - ease(ramp(p, 0.76, 0.9)));
+    if (!visible) return;
+    const t = (now - t0) / 1000;
+    const e = reduce ? 1 : ease(ramp(t, 0.5, 2.1));
     floorEls.forEach((el, i) => {
       const s = k.shift(0, 0, i * GAP * e);
       el.setAttribute("transform", `translate(${s.x} ${s.y})`);
     });
-    scene.classList.toggle("live", e > 0.55);
+    scene.classList.toggle("live", e > 0.9);
 
     // Les patients avancent le long du couloir.
-    ptEls.forEach((list, i) => list.forEach((pt) => {
-      pt.s = (pt.s + pt.v * dt * (e > 0.3 ? 1 : 0.2)) % 1;
+    ptEls.forEach((list) => list.forEach((pt) => {
+      pt.s = (pt.s + pt.v * dt) % 1;
       const [x, y] = along(pt.s), [x0, y0] = along(0);
       const s = k.shift(x - x0, y - y0, 0);
       pt.g.setAttribute("transform", `translate(${s.x} ${s.y})`);
     }));
 
-    // La caméra : le bâtiment monte depuis le bas, se pose à droite pendant qu'il est ouvert,
-    // puis revient au centre, refermé et entier, pour finir posé.
-    const wide = innerWidth > 960;
-    const rise = ease(ramp(p, 0.06, 0.2));
-    const side = wide ? ease(ramp(p, 0.14, 0.3)) * (1 - ease(ramp(p, 0.76, 0.9))) : 0;
-    const room = Math.max(0, Math.min(innerWidth * 0.11, innerWidth - 300 - (innerWidth + holder.offsetWidth) / 2));
-    // Refermé, le bâtiment n'occupe que le bas de son cadre : on le remonte d'autant pour le centrer.
-    const lift = (1 - e) * holder.offsetHeight * 0.2 * rise;
-    const settle = ease(ramp(p, 0.84, 1));
-    holder.style.transform =
-      `translate3d(${side * room}px, calc(${(1 - rise) * 30}vh - ${lift}px), 0) rotateX(${my * -6}deg) rotateY(${mx * 8}deg) scale(${0.82 + 0.18 * rise + 0.22 * settle})`;
-
-    scene.style.setProperty("--p", p.toFixed(4));
-    scene.style.setProperty("--mx", mx.toFixed(4));
-    scene.style.setProperty("--my", my.toFixed(4));
-    scene.style.setProperty("--intro", (1 - ease(ramp(p, 0.01, 0.08))).toFixed(3));
-
-    steps.forEach((el, n) => {
-      const [a, b] = [[0.22, 0.38], [0.42, 0.56], [0.6, 0.76]][n];
-      const v = band(p, a, b);
-      el.style.opacity = v;
-      el.style.transform = `translate3d(0, ${(1 - v) * (p < a ? 24 : -24)}px, 0)`;
-    });
-
-    const show = ramp(e, 0.7, 1) * (wide ? 1 : 0);
-    tags.style.opacity = show;
-    const box = svgEl.getBoundingClientRect(), host = scene.querySelector(".sticky").getBoundingClientRect();
+    // Chaque étiquette suit le bord droit de son étage.
+    tags.style.opacity = ramp(e, 0.8, 1);
+    const box = svgEl.getBoundingClientRect(), host = art.getBoundingClientRect();
     const right = box.right - host.left;
     tagEls.forEach((tag, i) => {
-      const z = at(i, e) + H * 0.55;
-      const [ax, ay] = k.iso(W, D * 0.5, z);
+      const [ax, ay] = k.iso(W, D * 0.5, at(i, e) + H * 0.55);
       const sx = box.left - host.left + (ax / frame.width) * box.width;
       const sy = box.top - host.top + (ay / frame.height) * box.height;
-      tag.style.transform = `translate3d(${right + 28}px, ${sy - 18}px, 0)`;
-      tag.style.setProperty("--lead", `${right + 28 - sx}px`);
+      tag.style.transform = `translate3d(${right + 20}px, ${sy - 12}px, 0)`;
+      tag.style.setProperty("--lead", `${right + 20 - sx}px`);
     });
-
-
-    requestAnimationFrame(frameLoop);
   };
   requestAnimationFrame(frameLoop);
 }
