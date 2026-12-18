@@ -1,6 +1,6 @@
 // Le hero : un hôpital isométrique qui s'ouvre étage par étage au défilement.
 // Un lit cyan est un lit occupé ; les points cyan qui circulent sont les patients.
-import { createIso, fit } from "/assets/iso.js?v=9";
+import { createIso, fit } from "/assets/iso.js?v=10";
 
 const stage = document.querySelector(".scene");
 if (stage) build(stage);
@@ -137,7 +137,7 @@ function build(scene) {
     p += (target - p) * (reduce ? 1 : 1 - Math.pow(0.0001, dt));
     mx += (tmx - mx) * 0.06; my += (tmy - my) * 0.06;
 
-    const e = reduce ? 1 : ease(ramp(p, 0.14, 0.42)) * (1 - ease(ramp(p, 0.8, 0.95)));
+    const e = reduce ? 1 : ease(ramp(p, 0.14, 0.4)) * (1 - ease(ramp(p, 0.76, 0.9)));
     floorEls.forEach((el, i) => {
       const s = k.shift(0, 0, i * GAP * e);
       el.setAttribute("transform", `translate(${s.x} ${s.y})`);
@@ -152,25 +152,25 @@ function build(scene) {
       pt.g.setAttribute("transform", `translate(${s.x} ${s.y})`);
     }));
 
-    // La caméra : le bâtiment monte depuis le bas, se pose à droite, puis plonge en avant.
+    // La caméra : le bâtiment monte depuis le bas, se pose à droite pendant qu'il est ouvert,
+    // puis revient au centre, refermé et entier, pour finir posé.
     const wide = innerWidth > 960;
-    const rise = ease(ramp(p, 0, 0.16));
-    const dive = ease(ramp(p, 0.86, 1));
-    const side = wide ? ease(ramp(p, 0.14, 0.3)) * (1 - ease(ramp(p, 0.82, 0.92))) : 0;
-    const scale = 0.82 + 0.18 * rise + 1.1 * dive;
-    // Décalé à droite, sans jamais pousser les étiquettes hors de l'écran.
+    const rise = ease(ramp(p, 0.06, 0.2));
+    const side = wide ? ease(ramp(p, 0.14, 0.3)) * (1 - ease(ramp(p, 0.76, 0.9))) : 0;
     const room = Math.max(0, Math.min(innerWidth * 0.11, innerWidth - 300 - (innerWidth + holder.offsetWidth) / 2));
+    // Refermé, le bâtiment n'occupe que le bas de son cadre : on le remonte d'autant pour le centrer.
+    const lift = (1 - e) * holder.offsetHeight * 0.2 * rise;
+    const settle = ease(ramp(p, 0.84, 1));
     holder.style.transform =
-      `translate3d(${side * room}px, ${(1 - rise) * 30 - dive * 8}vh, 0) rotateX(${my * -6}deg) rotateY(${mx * 8}deg) scale(${scale})`;
-    holder.style.opacity = 1 - ramp(p, 0.93, 1);
+      `translate3d(${side * room}px, calc(${(1 - rise) * 30}vh - ${lift}px), 0) rotateX(${my * -6}deg) rotateY(${mx * 8}deg) scale(${0.82 + 0.18 * rise + 0.22 * settle})`;
 
     scene.style.setProperty("--p", p.toFixed(4));
     scene.style.setProperty("--mx", mx.toFixed(4));
     scene.style.setProperty("--my", my.toFixed(4));
-    scene.style.setProperty("--intro", (1 - ease(ramp(p, 0.04, 0.16))).toFixed(3));
+    scene.style.setProperty("--intro", (1 - ease(ramp(p, 0.01, 0.08))).toFixed(3));
 
     steps.forEach((el, n) => {
-      const [a, b] = [[0.24, 0.42], [0.46, 0.62], [0.66, 0.84]][n];
+      const [a, b] = [[0.22, 0.38], [0.42, 0.56], [0.6, 0.76]][n];
       const v = band(p, a, b);
       el.style.opacity = v;
       el.style.transform = `translate3d(0, ${(1 - v) * (p < a ? 24 : -24)}px, 0)`;

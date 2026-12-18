@@ -136,7 +136,6 @@ body.night mark{background:linear-gradient(transparent 60%,rgba(34,211,238,.38) 
 /* Les trois phrases qui se relaient à gauche. */
 .steps-text{position:absolute;left:var(--edge);top:50%;translate:0 -50%;z-index:3;width:min(30vw,440px);pointer-events:none}
 .step{position:absolute;left:0;top:0;translate:0 -50%;opacity:0;font:700 clamp(30px,3.4vw,54px)/1.04 var(--title);letter-spacing:-.04em;color:#F3F7FA;text-wrap:balance}
-.step span{display:block;font:600 12px/1 var(--font);letter-spacing:.16em;color:#22D3EE;margin-bottom:18px}
 
 @media (max-width:960px){
   .scene{height:380vh}
