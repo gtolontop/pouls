@@ -1,6 +1,6 @@
 // Le hero : un hôpital isométrique qui s'ouvre étage par étage au défilement.
 // Un lit cyan est un lit occupé ; les points cyan qui circulent sont les patients.
-import { createIso, fit } from "/assets/iso.js?v=10";
+import { createIso, fit } from "/assets/iso.js?v=11";
 
 const stage = document.querySelector(".scene");
 if (stage) build(stage);
