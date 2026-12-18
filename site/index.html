@@ -5,15 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pouls, le jumeau numérique de l'hôpital</title>
   <meta name="description" content="Pouls simule votre hôpital et chiffre le temps d'attente que chaque décision fait gagner, avant de la prendre.">
-  <meta name="theme-color" content="#F3F7FA">
-  <link rel="icon" href="/assets/favicon.svg?v=6" type="image/svg+xml">
+  <meta name="theme-color" content="#0A1628">
+  <link rel="icon" href="/assets/favicon.svg?v=8" type="image/svg+xml">
   <link rel="preload" href="/assets/fonts/space-grotesk-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/style.css?v=6">
-  <script src="/assets/app.js?v=6" defer></script>
+  <link rel="stylesheet" href="/assets/style.css?v=8">
+  <script src="/assets/app.js?v=8" defer></script>
+  <script type="module" src="/assets/hero.js?v=8"></script>
 </head>
-<body>
-  <header class="top in" style="--d:.1s">
+<body class="night">
+  <header class="top dark in" style="--d:.1s">
     <a class="logo" href="/" aria-label="Pouls">
       <svg viewBox="0 0 96 48" fill="none" aria-hidden="true"><path d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke="#22D3EE" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <span>POULS</span>
@@ -29,9 +30,38 @@
   </header>
 
   <main>
-    <div class="hero">
-      <h1 class="in" style="--d:.2s">Le pouls de l'hôpital, <mark>en temps réel</mark>.</h1>
-      <p class="sub in" style="--d:.35s">Pouls simule votre hôpital et chiffre le temps d'attente que chaque décision fait gagner, avant de la prendre.</p>
+    <div class="scene">
+      <div class="sticky">
+        <div class="sky" aria-hidden="true"><div class="glow"></div><div class="floor-grid"></div></div>
+        <div class="bokeh" aria-hidden="true">
+          <i data-depth="0.15" style="left:8%;top:22%;--s:120px"></i>
+          <i data-depth="0.35" style="left:84%;top:16%;--s:70px"></i>
+          <i data-depth="0.6" style="left:72%;top:78%;--s:180px"></i>
+          <i data-depth="0.25" style="left:18%;top:82%;--s:90px"></i>
+        </div>
+        <div class="intro">
+          <h1 class="in" style="--d:.2s">Le pouls de l'hôpital, <mark>en temps réel</mark>.</h1>
+          <p class="sub in" style="--d:.35s">Pouls simule votre hôpital et chiffre le temps d'attente que chaque décision fait gagner, avant de la prendre.</p>
+          <div class="go in" style="--d:.5s">
+            <a class="btn cyan" href="#">Demander une démo
+              <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </a>
+          </div>
+        </div>
+        <div class="building"></div>
+        <div class="tags" aria-hidden="true"></div>
+        <div class="steps-text">
+          <p class="step"><span>01</span>Chaque service.</p>
+          <p class="step"><span>02</span>Chaque lit, chaque patient.</p>
+          <p class="step"><span>03</span>Chaque minute d'attente, chiffrée avant d'agir.</p>
+        </div>
+        <div class="chips" aria-hidden="true">
+          <div class="chip" data-depth="0.9" style="left:6%;top:64%"><i></i>Urgences · 14 en attente</div>
+          <div class="chip blur" data-depth="1.4" style="left:24%;top:86%"><i></i>Lit 212 libéré</div>
+          <div class="chip blur2" data-depth="2" style="left:58%;top:90%"><i></i>Bloc 3 · en cours</div>
+        </div>
+        <div class="hint" aria-hidden="true"><span></span></div>
+      </div>
     </div>
   </main>
 
