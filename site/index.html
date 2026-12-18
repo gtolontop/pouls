@@ -6,12 +6,12 @@
   <title>Pouls, le jumeau numérique de l'hôpital</title>
   <meta name="description" content="Pouls simule votre hôpital et chiffre le temps d'attente que chaque décision fait gagner, avant de la prendre.">
   <meta name="theme-color" content="#FFFFFF">
-  <link rel="icon" href="/assets/favicon.svg?v=13" type="image/svg+xml">
+  <link rel="icon" href="/assets/favicon.svg?v=14" type="image/svg+xml">
   <link rel="preload" href="/assets/fonts/space-grotesk-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/style.css?v=13">
-  <script src="/assets/app.js?v=13" defer></script>
-  <script type="module" src="/assets/hero.js?v=13"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=14">
+  <script src="/assets/app.js?v=14" defer></script>
+  <script type="module" src="/assets/hero.js?v=14"></script>
 </head>
 <body class="white">
   <header class="top in" style="--d:.1s">
@@ -20,8 +20,8 @@
       <span>POULS</span>
     </a>
     <nav>
-      <a href="#produit">Produit</a>
-      <a href="#comment">Fonctionnement</a>
+      <a href="#comment">Produit</a>
+      <a href="#produit">Résultats</a>
       <a href="#contact">Contact</a>
     </nav>
     <a class="btn" href="#contact">Demander une démo
@@ -51,142 +51,36 @@
       </div>
     </div>
 
-    <section class="pb" id="probleme">
-      <div class="rail split-head">
-        <h2 class="rv">Aux urgences, l'attente se décide loin du patient.</h2>
-        <p class="lede rv" style="--d:.1s">Une garde décalée, un lit de plus, un circuit modifié&nbsp;: chaque choix change le temps d'attente de centaines de patients. Aujourd'hui, on ne le découvre qu'après.</p>
-      </div>
-      <div class="rail cols3">
-        <div class="col rv"><b>Des files qui débordent</b><p>Un pic d'arrivées en fin de journée, et toute la soirée déraille.</p></div>
-        <div class="col rv" style="--d:.08s"><b>Des lits sans visibilité</b><p>Personne ne sait quel service saturera demain, ni à quelle heure.</p></div>
-        <div class="col rv" style="--d:.16s"><b>Des décisions à l'aveugle</b><p>On change une organisation sans savoir ce qu'elle coûtera en minutes d'attente.</p></div>
-      </div>
+    <section class="tiles" id="comment" aria-label="Comment fonctionne Pouls">
+      <figure class="tile"><div class="bp" data-bp="modeliser"></div><figcaption>Modéliser</figcaption></figure>
+      <figure class="tile"><div class="bp" data-bp="simuler"></div><figcaption>Simuler</figcaption></figure>
+      <figure class="tile"><div class="bp" data-bp="comparer"></div><figcaption>Comparer</figcaption></figure>
+      <figure class="tile"><div class="bp" data-bp="decider"></div><figcaption>Décider</figcaption></figure>
     </section>
 
-    <section class="soft" id="comment">
-      <div class="rail center-head">
-        <h2 class="rv">Un hôpital entier, rejoué avant d'agir.</h2>
-        <p class="lede rv" style="--d:.1s">Pouls reproduit votre établissement, le fait tourner sur des journées entières et compare chaque scénario à la réalité.</p>
-      </div>
-      <div class="rail steps4">
-        <article class="stepcard rv"><div class="bp" data-bp="modeliser"></div><b>Modéliser</b><p>Services, lits, soignants et parcours patients reproduisent votre hôpital à partir de vos données.</p></article>
-        <article class="stepcard rv" style="--d:.08s"><div class="bp" data-bp="simuler"></div><b>Simuler</b><p>Pouls fait tourner des journées entières&nbsp;: arrivées, tri, examens, hospitalisations, sorties.</p></article>
-        <article class="stepcard rv"><div class="bp" data-bp="comparer"></div><b>Comparer</b><p>Chaque scénario tourne contre la situation actuelle, dans exactement les mêmes conditions.</p></article>
-        <article class="stepcard rv" style="--d:.08s"><div class="bp" data-bp="decider"></div><b>Décider</b><p>Le temps d'attente gagné est chiffré. Vous choisissez en connaissant le résultat.</p></article>
-      </div>
+    <section class="proof" id="produit" aria-label="Attente aux urgences, actuel contre scénario">
+      <div class="proof-num"><b>−63</b><span>minutes d'attente</span></div>
+      <svg class="proof-chart" viewBox="0 0 1200 360" preserveAspectRatio="none" aria-hidden="true">
+        <path class="grid" d="M0 90H1200M0 180H1200M0 270H1200M300 0V360M600 0V360M900 0V360"/>
+        <path class="now" pathLength="1" d="M0 320 C120 316 200 300 280 280 S420 200 520 140 S660 60 760 64 S940 150 1040 220 L1200 250"/>
+        <path class="sc" pathLength="1" d="M0 322 C120 320 200 312 280 302 S420 262 520 232 S660 196 760 200 S940 250 1040 284 L1200 296"/>
+      </svg>
+      <div class="proof-axis"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>24 h</span></div>
     </section>
 
-    <section id="produit">
-      <div class="rail center-head">
-        <h2 class="rv">Tout l'hôpital, sur un seul écran.</h2>
-        <p class="lede rv" style="--d:.1s">La situation actuelle à gauche, votre scénario à droite, et l'écart en minutes, service par service.</p>
-      </div>
-      <div class="rail">
-        <div class="app rv" style="--d:.15s" aria-label="Aperçu du tableau de bord Pouls">
-          <div class="app-bar">
-            <span class="app-logo"><svg viewBox="0 0 96 48" fill="none" aria-hidden="true"><path d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke="#0891B2" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>Pouls</span>
-            <span class="app-tabs"><i>Situation actuelle</i><i class="on">Scénario&nbsp;: une IAO de plus à 17 h</i></span>
-            <span class="app-run">Simulé sur 90 jours</span>
-          </div>
-          <div class="app-body">
-            <div class="kpis">
-              <div class="kpi"><small>Attente moyenne aux urgences</small><b>1 h 38</b><span class="down">−63 min</span></div>
-              <div class="kpi"><small>Patients partis sans être vus</small><b>2,1 %</b><span class="down">−1,8 pt</span></div>
-              <div class="kpi"><small>Taux d'occupation des lits</small><b>88 %</b><span>+1 pt</span></div>
-              <div class="kpi"><small>Pic de saturation</small><b>19 h 40</b><span class="down">décalé de 1 h 50</span></div>
-            </div>
-            <div class="charts">
-              <figure class="chart">
-                <figcaption>Attente aux urgences sur la journée</figcaption>
-                <svg viewBox="0 0 560 200" preserveAspectRatio="none" aria-hidden="true">
-                  <path class="ax" d="M0 199.5H560M0 133H560M0 66H560"/>
-                  <path class="now" d="M0 170 C40 168 70 160 100 150 S160 120 200 100 S260 60 300 40 S360 30 400 46 S470 90 520 120 L560 132"/>
-                  <path class="sc" d="M0 172 C40 171 70 166 100 160 S160 146 200 136 S260 112 300 100 S360 96 400 104 S470 130 520 146 L560 152"/>
-                </svg>
-                <div class="hours"><i>0 h</i><i>6 h</i><i>12 h</i><i>18 h</i><i>24 h</i></div>
-                <div class="legend"><span class="l-now">Actuel</span><span class="l-sc">Scénario</span></div>
-              </figure>
-              <figure class="chart bars">
-                <figcaption>Occupation par service</figcaption>
-                <div class="bar"><span>Urgences</span><i style="--v:92%"></i><em>92 %</em></div>
-                <div class="bar"><span>Imagerie</span><i style="--v:74%"></i><em>74 %</em></div>
-                <div class="bar"><span>Bloc</span><i style="--v:81%"></i><em>81 %</em></div>
-                <div class="bar"><span>Médecine</span><i style="--v:96%" class="hot"></i><em>96 %</em></div>
-                <div class="bar"><span>Chirurgie</span><i style="--v:85%"></i><em>85 %</em></div>
-              </figure>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="soft" id="mesures">
-      <div class="rail split-head">
-        <h2 class="rv">Ce que Pouls mesure.</h2>
-        <p class="lede rv" style="--d:.1s">Trois chiffres qui disent si l'hôpital respire, calculés pour chaque scénario.</p>
-      </div>
-      <div class="rail cols3 icons">
-        <div class="col rv"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><b>Temps d'attente</b><p>De l'arrivée à la prise en charge, pour chaque patient et chaque service, heure par heure.</p></div>
-        <div class="col rv" style="--d:.08s"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V8M3 14h18v4M7 11h4a2 2 0 0 1 2 2v1"/></svg><b>Occupation des lits</b><p>Où l'hôpital sature, quand il se libère, et combien de lits manquent vraiment.</p></div>
-        <div class="col rv" style="--d:.16s"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2-5 3 10 2-5h7"/></svg><b>Goulots d'étranglement</b><p>L'étape qui fait attendre tout le monde, repérée avant qu'elle ne coûte.</p></div>
-      </div>
-    </section>
-
-    <section id="hopital">
-      <div class="rail split-head">
-        <h2 class="rv">Pensé pour l'hôpital.</h2>
-        <p class="lede rv" style="--d:.1s">Pouls s'appuie sur ce que vous avez déjà, et chaque chiffre se justifie.</p>
-      </div>
-      <div class="rail cols4">
-        <div class="col rv"><b>Sans dossier patient</b><p>Pouls travaille sur des flux agrégés et horodatés, jamais sur des dossiers nominatifs.</p></div>
-        <div class="col rv" style="--d:.06s"><b>Branché sur l'existant</b><p>Les exports de vos logiciels d'urgences et de gestion des lits suffisent pour démarrer.</p></div>
-        <div class="col rv" style="--d:.12s"><b>Construit avec vos équipes</b><p>Cadres, médecins et direction valident ensemble le modèle avant le premier scénario.</p></div>
-        <div class="col rv" style="--d:.18s"><b>Des résultats auditables</b><p>Chaque chiffre renvoie au scénario et aux hypothèses qui l'ont produit.</p></div>
-      </div>
-    </section>
-
-    <section class="soft" id="questions">
-      <div class="rail faq-wrap">
-        <h2 class="rv">Questions fréquentes.</h2>
-        <div class="faq rv" style="--d:.1s">
-          <details><summary>De quelles données Pouls a-t-il besoin&nbsp;?</summary><p>Des horodatages de passage (arrivée, tri, prise en charge, sortie), la capacité des services et les plannings. Ce sont des exports que votre établissement produit déjà.</p></details>
-          <details><summary>Combien de temps pour un premier résultat&nbsp;?</summary><p>Le premier service modélisé et validé sert de base. Les scénarios suivants se lancent en quelques minutes.</p></details>
-          <details><summary>Les chiffres sont-ils fiables&nbsp;?</summary><p>Le modèle est d'abord rejoué sur une période passée et comparé à ce qui s'est réellement produit. On ne simule l'avenir qu'une fois le passé retrouvé.</p></details>
-          <details><summary>Faut-il installer quelque chose&nbsp;?</summary><p>Non. Pouls s'utilise dans le navigateur, sans poste à équiper.</p></details>
-          <details><summary>Quels services peut-on simuler&nbsp;?</summary><p>Les urgences d'abord, puis l'imagerie, le bloc opératoire et les services d'hospitalisation, jusqu'à l'établissement entier.</p></details>
-        </div>
-      </div>
-    </section>
-
-    <section class="cta" id="contact">
-      <div class="rail cta-grid">
-        <div>
-          <h2 class="rv">Voyons ce que Pouls ferait chez vous.</h2>
-          <p class="lede rv" style="--d:.1s">Une démo de trente minutes sur le service de votre choix, avec vos questions.</p>
-        </div>
-        <form class="demo rv" style="--d:.15s" data-to="">
-          <label>Nom<input name="nom" autocomplete="name" required></label>
-          <label>Établissement<input name="etablissement" autocomplete="organization" required></label>
-          <label>E-mail professionnel<input name="email" type="email" autocomplete="email" required></label>
-          <label>Service à simuler<input name="service" placeholder="Urgences, bloc, imagerie…"></label>
-          <button class="btn" type="submit">Demander une démo <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-          <p class="note" role="status"></p>
-        </form>
-      </div>
+    <section class="ask" id="contact">
+      <h2>Voyons votre hôpital.</h2>
+      <form class="demo" data-to="">
+        <input name="email" type="email" autocomplete="email" placeholder="E-mail professionnel" aria-label="E-mail professionnel" required>
+        <button class="btn" type="submit">Demander une démo <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></button>
+        <p class="note" role="status"></p>
+      </form>
     </section>
   </main>
 
   <footer class="site">
-    <div class="rail foot">
-      <div class="foot-brand">
-        <a class="logo" href="/" aria-label="Pouls"><svg viewBox="0 0 96 48" fill="none" aria-hidden="true"><path d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke="#22D3EE" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>POULS</span></a>
-        <p>Le jumeau numérique de l'hôpital.</p>
-      </div>
-      <nav><b>Produit</b><a href="#comment">Fonctionnement</a><a href="#produit">Le tableau de bord</a><a href="#mesures">Ce qu'on mesure</a></nav>
-      <nav><b>Contact</b><a href="#contact">Demander une démo</a><a href="#questions">Questions fréquentes</a></nav>
-      <nav><b>Légal</b><a href="/mentions-legales/">Mentions légales</a><a href="/confidentialite/">Confidentialité</a></nav>
-    </div>
-    <div class="rail foot-bottom"><span>© <span class="year">2026</span> Pouls</span></div>
+    <a class="logo" href="/" aria-label="Pouls"><svg viewBox="0 0 96 48" fill="none" aria-hidden="true"><path d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke="#22D3EE" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>POULS</span></a>
+    <nav><a href="/mentions-legales/">Mentions légales</a><a href="/confidentialite/">Confidentialité</a><span>© <span class="year">2026</span></span></nav>
   </footer>
 </body>
 </html>
