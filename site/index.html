@@ -3,15 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pouls</title>
-  <meta name="description" content="Pouls, le jumeau numérique qui fait tourner un hôpital et mesure le temps d'attente gagné.">
+  <title>Pouls, le jumeau numérique de l'hôpital</title>
+  <meta name="description" content="Pouls simule votre hôpital et chiffre le temps d'attente que chaque décision fait gagner, avant de la prendre.">
   <meta name="theme-color" content="#F3F7FA">
-  <link rel="icon" href="assets/favicon.svg?v=2" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@700&display=swap">
-  <link rel="stylesheet" href="assets/style.css?v=2">
-  <script src="assets/app.js?v=2" defer></script>
+  <link rel="icon" href="/assets/favicon.svg?v=5" type="image/svg+xml">
+  <link rel="preload" href="/assets/fonts/space-grotesk-bold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/style.css?v=5">
+  <script src="/assets/app.js?v=5" defer></script>
 </head>
 <body>
   <header class="top in" style="--d:.1s">
@@ -20,27 +19,21 @@
       <span>POULS</span>
     </a>
     <nav>
-      <a href="#projet">Le projet</a>
-      <a href="#simulation">Simulation</a>
-      <a href="#resultats">Résultats</a>
+      <a href="#">Produit</a>
+      <a href="#">Fonctionnement</a>
+      <a href="#">Contact</a>
     </nav>
-    <a class="btn" href="#contact">Nous contacter
+    <a class="btn" href="#">Demander une démo
       <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </a>
   </header>
 
-  <main>
-    <div>
-      <h1 class="in" style="--d:.2s">Le pouls de l'hôpital, <mark>en temps réel</mark>.</h1>
-      <p class="sub in" style="--d:.35s">Un jumeau numérique qui fait tourner un hôpital et prouve combien de temps d'attente il fait gagner.</p>
-    </div>
-  </main>
+  <main></main>
 
   <footer>
-    <span>© <span id="year"></span> Pouls</span>
-    <a href="https://github.com/gtolontop/pouls">GitHub</a>
-    <a href="#mentions">Mentions légales</a>
-    <a href="#confidentialite">Confidentialité</a>
+    <span>© <span class="year">2026</span> Pouls</span>
+    <a href="/mentions-legales/">Mentions légales</a>
+    <a href="/confidentialite/">Confidentialité</a>
   </footer>
 </body>
 </html>

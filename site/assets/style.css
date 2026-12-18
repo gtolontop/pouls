@@ -1,18 +1,25 @@
-/* Repris de la vitrine Facade (base.css + landing.css), aux couleurs de la charte Pouls. */
+/* Pouls. La structure et les règles viennent de la vitrine Facade (base.css, landing.css, legal.css), aux couleurs de la charte Pouls. */
+@font-face{font-family:'Inter';font-style:normal;font-weight:400 600;font-display:swap;src:url(/assets/fonts/inter-latin.woff2) format('woff2')}
+@font-face{font-family:'Space Grotesk';font-style:normal;font-weight:700;font-display:swap;src:url(/assets/fonts/space-grotesk-bold.woff2) format('woff2')}
+
 *{box-sizing:border-box;margin:0;padding:0}
-:root{--ink:#0A1628;--mute:#64748B;--soft:#E8EEF3;--line:#DDE5EC;--bg:#F3F7FA;--accent:#22D3EE;--alert:#EF4444;
+:root{--ink:#0A1628;--text:#334155;--mute:#64748B;--soft:#E9EFF4;--line:#DCE4EB;--bg:#F3F7FA;--card:#fff;--cyan:#22D3EE;--cyan-deep:#0891B2;--alert:#EF4444;
   --ease:cubic-bezier(.2,.7,.2,1);--wide:clamp(1080px,64vw,1280px);--gutter:clamp(20px,4vw,48px);
   --edge:max(var(--gutter),calc((100vw - var(--wide)) / 2));
   --font:'Inter',system-ui,-apple-system,sans-serif;--title:'Space Grotesk','Inter',system-ui,sans-serif}
 html{scroll-behavior:smooth}
-body{min-height:100svh;display:flex;flex-direction:column;font:400 15px/1.55 var(--font);color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+body{font:400 15px/1.55 var(--font);color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}
+::selection{background:rgba(34,211,238,.3)}
 
-/* Apparition */
+/* Apparitions : au chargement (.in), au défilement (.rv, app.js). */
 .in{opacity:.01;transform:translateY(8px);animation:in .8s var(--ease) forwards;animation-delay:var(--d,0s)}
 @keyframes in{to{opacity:1;transform:none}}
+.rv{opacity:0;transform:translateY(14px);transition:opacity .8s var(--ease),transform .8s var(--ease);transition-delay:var(--d,0s)}
+.rv.on{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.in,.rv{opacity:1;transform:none;animation:none;transition:none}}
 
-/* La barre du haut : le logo, trois liens, le bouton. */
+/* Barre du haut */
 .top{position:absolute;z-index:5;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:24px;padding:26px var(--edge)}
 .logo{display:flex;align-items:center;gap:10px;font:700 21px/1 var(--title);letter-spacing:.01em}
 .logo svg{width:40px;height:20px}
@@ -20,30 +27,52 @@ a{color:inherit;text-decoration:none}
 .top nav a{transition:color .2s}
 .top nav a:hover{color:var(--ink)}
 .top .btn{height:40px;padding:0 18px}
-.top a:focus-visible{outline:2px solid var(--ink);outline-offset:4px;border-radius:8px}
+a:focus-visible{outline:2px solid var(--ink);outline-offset:4px;border-radius:8px}
 
+/* Boutons */
 .btn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px 0 18px;border:0;border-radius:999px;background:var(--ink);color:#fff;font:inherit;font-weight:500;cursor:pointer;white-space:nowrap;transition:background .2s,color .2s,transform .15s}
-.btn:hover{background:var(--accent);color:var(--ink)}
+.btn:hover{background:var(--cyan);color:var(--ink)}
 .btn:active{transform:scale(.97)}
-.btn svg{width:14px;height:14px;transition:transform .3s var(--ease)}
+.btn svg{width:14px;height:14px;flex:none;transition:transform .3s var(--ease)}
 .btn:hover svg{transform:translateX(3px)}
+.btn.alt{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.btn.alt:hover{background:#fff;box-shadow:inset 0 0 0 1px #b9c6d2}
 
-/* Le contenu : vide pour l'instant, le rail est prêt. */
-main{flex:1;display:grid;align-items:center;padding:120px var(--edge) 64px}
-h1{font:700 clamp(34px,3.9vw,62px)/1.02 var(--title);letter-spacing:-.035em;max-width:17ch;text-wrap:balance}
-h1 mark{color:inherit;background:linear-gradient(transparent 58%,rgba(34,211,238,.35) 58%,rgba(34,211,238,.35) 90%,transparent 90%);padding:0 .06em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
-.sub{font-size:clamp(18px,1.5vw,22px);line-height:1.45;color:#334155;max-width:36ch;margin-top:20px;text-wrap:balance}
+/* Le contenu de l'accueil : vide, à designer. */
+main{min-height:100svh}
 
 /* Pied de page */
-footer{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;padding:24px 0 40px;font-size:12px;color:var(--mute)}
+footer{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;padding:24px var(--gutter) 40px;font-size:12px;color:var(--mute)}
 footer a{transition:color .2s}
 footer a:hover{color:var(--ink)}
 
+/* Pages simples : légales, 404. Une colonne centrée, le logo en tête, le pied de page. */
+.sheet{display:flex;flex-direction:column;width:100%;max-width:calc(640px + 2 * var(--gutter));min-height:100svh;margin:0 auto;padding:clamp(32px,8vh,72px) var(--gutter) 0}
+.sheet-logo{align-self:center;margin-bottom:clamp(40px,8vh,72px);transition:opacity .2s}
+.sheet-logo:hover{opacity:.75}
+.sheet-logo img{display:block;width:min(180px,50vw);height:auto}
+.doc{flex:1;animation:in .8s var(--ease) both}
+h1,h2{font-family:var(--title);font-weight:700;letter-spacing:-.03em;line-height:1.08}
+.doc h1{font-size:clamp(28px,6.4vw,38px);text-align:center;margin:0 auto clamp(32px,6vh,48px)}
+.doc h2{font:600 16px/1.4 var(--font);letter-spacing:-.015em;max-width:none;margin:36px 0 8px;padding-top:20px;border-top:1px solid var(--line)}
+.doc h1 + h2{margin-top:0}
+.doc p,.doc li{color:var(--text);line-height:1.7}
+.doc ul{padding-left:20px;display:grid;gap:4px}
+.doc p + p,.doc p + ul,.doc ul + p{margin-top:12px}
+.doc a{text-decoration:underline;text-underline-offset:2px}
+.doc .ref{margin-top:48px;font-size:13px;color:var(--mute);text-align:center}
+.doc.short{text-align:center}
+.doc.short h1{margin-bottom:12px}
+.doc.short p{color:var(--mute)}
+.doc.short .btn{margin-top:28px;text-decoration:none}
+.sheet .pulse{display:block;width:64px;margin:56px auto 0}
+.sheet .pulse path{fill:none;stroke:var(--cyan);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;animation:sweep 3.2s linear infinite}
+@keyframes sweep{0%{stroke-dashoffset:1}70%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+.sheet footer{padding:20px 0 36px}
+
+/* Écrans étroits */
 @media (max-width:960px){
-  main{padding:96px var(--gutter) 48px;text-align:center}
-  h1,.sub{margin-inline:auto}
   .top{padding:16px var(--gutter)}
   .top nav{display:none}
   .top .btn{height:36px;padding:0 14px;font-size:14px}
 }
-@media (max-width:640px){p{text-align:justify;hyphens:manual;text-wrap:pretty}}
