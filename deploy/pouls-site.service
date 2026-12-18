@@ -1,0 +1,13 @@
+# Copie de /etc/systemd/system/pouls-site.service. Publié par le tunnel Facade sur hopital.votrefacade.com.
+[Unit]
+Description=Pouls site (hopital.votrefacade.com)
+After=network.target
+
+[Service]
+User=gtol
+ExecStart=/usr/bin/python3 /home/gtol/pouls/deploy/serve.py 8120
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
