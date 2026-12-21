@@ -101,7 +101,7 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--ink);outline-offset
 
 /* Les urgences, comme un jeu de gestion : la scène plein cadre, et quatre panneaux blancs posés dans les coins,
    même marge, même filet, angles droits. En haut l'horloge et l'attente ; en bas l'équipe et Pouls. */
-.app{--in:16px;--hh:40px;position:relative;flex:1;min-height:0;display:flex;margin-top:clamp(24px,5vh,56px);background:#F1F4F7;overflow:hidden}
+.app{--in:16px;--hh:40px;position:relative;flex:1;min-height:0;display:flex;margin-top:clamp(24px,5vh,56px);background:var(--ink);border:8px solid var(--ink);overflow:hidden}
 .hud{position:absolute;z-index:2;display:flex;touch-action:manipulation;background:rgba(255,255,255,.9);-webkit-backdrop-filter:blur(10px) saturate(1.2);backdrop-filter:blur(10px) saturate(1.2);box-shadow:0 0 0 1px rgba(10,22,40,.07),0 8px 24px -14px rgba(10,22,40,.3);font-variant-numeric:tabular-nums;user-select:none}
 /* Le jeu ne se sélectionne pas par accident : ni au double-clic, ni à l'appui long. */
 .app,.app *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -219,7 +219,7 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--ink);outline-offset
   .aside{gap:20px}
   .pitch .btn{height:50px}
   /* Le jeu : l'horloge et l'attente en haut ; Pouls puis l'équipe en bas, sur toute la largeur. */
-  .app{--in:10px;--hh:36px}
+  .app{--in:7px;--hh:36px;border-width:3px}
   .clock{padding:0 10px;font-size:14px}
   .spd button{min-width:32px;padding:0 7px;font-size:12px}
   .hud.tr .st.n,.st .lg,.spd button[data-s="4"],.hud.zm{display:none}
@@ -246,6 +246,8 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--ink);outline-offset
   .pfoot{margin:0 -12px -9px;height:34px}
   .pnum{padding:0 12px;font-size:12px}
   }
+/* Très petit téléphone : l'horloge et l'attente tiennent côte à côte, sans se couvrir. */
+@media (max-width:390px){.spd button[data-s="8"]{display:none}.spd button{min-width:28px;padding:0 5px}.st{padding:0 7px}}
 @media (prefers-reduced-motion:reduce){.blip{animation:none}}
 
 /* ===== Sous le hero : giga sobre, tout carré, les dessins parlent ===== */
