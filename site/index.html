@@ -6,32 +6,58 @@
   <title>Pouls, le jumeau numérique de l'hôpital</title>
   <meta name="description" content="Pouls simule votre hôpital et chiffre le temps d'attente que chaque décision fait gagner, avant de la prendre.">
   <meta name="theme-color" content="#FFFFFF">
-  <link rel="icon" href="/assets/favicon.svg?v=15" type="image/svg+xml">
+  <link rel="icon" href="/assets/favicon.svg?v=16" type="image/svg+xml">
   <link rel="preload" href="/assets/fonts/space-grotesk-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/style.css?v=15">
-  <script src="/assets/app.js?v=15" defer></script>
-  <script type="module" src="/assets/hero.js?v=15"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=24">
+  <script src="/assets/app.js?v=16" defer></script>
+  <script type="module" src="/assets/sim.js?v=24"></script>
 </head>
 <body class="white">
-  <header class="top">
+  <header class="bar">
     <a class="logo" href="/" aria-label="Pouls">
-      <svg viewBox="0 0 96 48" fill="none" aria-hidden="true"><path d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke="#22D3EE" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <svg viewBox="0 0 96 48" fill="none" aria-hidden="true"><path d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke="#22D3EE" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path class="blip" pathLength="1" d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <span>POULS</span>
     </a>
-    <a class="link" href="#contact">Demander une démo</a>
+    <nav class="links"><a href="#comment">Comment ça marche</a><a href="#produit">Le produit</a></nav>
+    <a class="btn" href="#contact">Demander une démo <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a>
+    <button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false"><span></span></button>
+    <nav class="drop">
+      <a href="#comment">Comment ça marche</a>
+      <a href="#produit">Le produit</a>
+      <a class="btn" href="#contact">Demander une démo</a>
+    </nav>
   </header>
 
   <main>
     <section class="hero">
       <div class="pitch">
-        <h1 class="in" style="--d:.1s">Simulez votre hôpital <mark>avant</mark> de le changer.</h1>
-        <p class="sub in" style="--d:.25s">Pouls reproduit vos services, vos lits et vos patients, puis chiffre l'attente que chaque décision fait gagner.</p>
-        <a class="btn in" style="--d:.4s" href="#contact">Demander une démo <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a>
+        <h1 class="in fit" style="--d:.1s"><span>Simulez votre hôpital</span> <span><em>avant</em> de le changer.</span></h1>
+        <div class="aside">
+          <p class="sub in fit" style="--d:.25s"><span>Pouls rejoue vos patients, service par service, et</span> <span>chiffre l'attente que chaque décision fait gagner.</span></p>
+          <a class="btn in" style="--d:.4s" href="#contact">Demander une démo <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a>
+        </div>
       </div>
-      <div class="art" aria-hidden="true">
-        <div class="building"></div>
-        <div class="tags"></div>
+
+      <div class="app in" style="--d:.3s" aria-label="Simulation des urgences : à vous de jouer">
+        <div class="plan"><svg preserveAspectRatio="xMidYMid slice"></svg></div>
+        <div class="hud tl">
+          <div class="seg"><i></i><span class="on">Aujourd'hui</span><span>+ 4 lits</span></div>
+          <div class="prog"><i></i></div>
+        </div>
+        <div class="hud tr">
+          <b class="clock">08:00</b>
+          <div class="spd"><button data-s="0" aria-label="Pause"><svg viewBox="0 0 10 10"><path d="M2.5 1.5v7M7.5 1.5v7"/></svg></button><button data-s="1" class="on" aria-label="Vitesse normale">1×</button><button data-s="2" aria-label="Vitesse ×2">2×</button><button data-s="4" aria-label="Vitesse ×4">4×</button></div>
+        </div>
+        <div class="hud bl">
+          <div class="st"><small><i class="w"></i>En file</small><b class="q">0</b></div>
+          <div class="st"><small><i class="c"></i>Lits</small><b class="occ">8/8</b></div>
+          <div class="st wide"><small>Attente</small><b><span class="kpi">1 h 20</span><em class="delta"></em></b></div>
+        </div>
+        <div class="hud br">
+          <div class="flux"><small>Afflux</small><span>Calme</span><span class="on">Normal</span><span>Fort</span></div>
+          <button class="amb-btn"><svg viewBox="0 0 20 14" aria-hidden="true"><path d="M1 3h11v8H1zM12 6h4l3 3v2h-7z"/><circle cx="5" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><path d="M6.5 5v4M4.5 7h4"/></svg><span>Ambulance</span></button>
+        </div>
       </div>
     </section>
 
