@@ -50,7 +50,7 @@ site/                  le site, en HTML, CSS et JS, sans build
 art/                   les sources Blender et les essais
 building/              le journal du chantier, en captures (index.html)
 brand/                 logo, badge et charte graphique
-deploy/                serveur du site et son service systemd
+deploy/                serveur du site, service systemd, mise en ligne
 ```
 
 ## Lancer le site
@@ -59,8 +59,16 @@ deploy/                serveur du site et son service systemd
 python3 deploy/serve.py        # http://127.0.0.1:8120
 ```
 
-En production, `deploy/pouls-site.service` sert `site/` sans cache derrière le tunnel Cloudflare :
-une modification des fichiers est en ligne au rechargement suivant.
+## Mettre en ligne
+
+```sh
+python deploy/deploy.py live   # chaque fichier enregistré dans site/ est en ligne dans la seconde
+python deploy/deploy.py ship   # pousse les commits et aligne le serveur dessus
+```
+
+Les pages ouvertes se rechargent seules. `live` n'envoie pas un script qui contient une erreur de syntaxe ; `ship` s'arrête si le
+serveur a une modification qui n'est pas dans le commit. En production, `deploy/pouls-site.service` sert `site/` sans cache,
+derrière le tunnel Cloudflare.
 
 ## Refaire les images et les modèles
 
