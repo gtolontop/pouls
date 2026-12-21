@@ -418,5 +418,12 @@
   "title": "Mobile : barre du haut corrigée",
   "caption": "Les indicateurs ne recouvrent plus la vitesse.",
   "phase": "4 · Corrections : poses, ambulance, interface épurée"
+ },
+ {
+  "file": "2026-12-21_202458_prod31.png",
+  "date": "2026-12-21T20:24:58",
+  "title": "En production",
+  "caption": "hopital.votrefacade.com",
+  "phase": "4 · Corrections : poses, ambulance, interface épurée"
  }
 ]
