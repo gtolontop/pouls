@@ -247,7 +247,7 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--ink);outline-offset
   .pnum{padding:0 12px;font-size:12px}
   }
 /* Très petit téléphone : l'horloge et l'attente tiennent côte à côte, sans se couvrir. */
-@media (max-width:390px){.spd button[data-s="8"]{display:none}.spd button{min-width:28px;padding:0 5px}.st{padding:0 7px}}
+@media (max-width:390px){.spd button[data-s="8"]{display:none}.spd button{min-width:26px;padding:0 3px}.clock{padding:0 7px}.st{padding:0 6px}}
 @media (prefers-reduced-motion:reduce){.blip{animation:none}}
 
 /* ===== Sous le hero : giga sobre, tout carré, les dessins parlent ===== */
