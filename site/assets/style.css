@@ -102,7 +102,7 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--ink);outline-offset
 /* Les urgences, comme un jeu de gestion : la scène plein cadre, et quatre panneaux blancs posés dans les coins,
    même marge, même filet, angles droits. En haut l'horloge et l'attente ; en bas l'équipe et Pouls. */
 .app{--in:16px;--hh:40px;position:relative;flex:1;min-height:0;display:flex;margin-top:clamp(24px,5vh,56px);background:#F1F4F7;overflow:hidden}
-.hud{position:absolute;z-index:2;display:flex;background:#fff;box-shadow:0 0 0 1px var(--line),0 6px 18px -10px rgba(10,22,40,.25);font-variant-numeric:tabular-nums;user-select:none}
+.hud{position:absolute;z-index:2;display:flex;touch-action:manipulation;background:#fff;box-shadow:0 0 0 1px var(--line),0 6px 18px -10px rgba(10,22,40,.25);font-variant-numeric:tabular-nums;user-select:none}
 .hud.tl{top:var(--in);left:var(--in);align-items:center;height:var(--hh)}
 .clock{padding:0 14px;font:600 15px/1 var(--title);letter-spacing:.02em;color:var(--ink)}
 .paused .clock{color:var(--mute)}

@@ -58,6 +58,8 @@ import { P, SCHED, ROLES, hourOf, advise, draw as trace } from "/assets/pouls.js
     plan.classList.add("still"); // rien ne s'anime pendant qu'on reconstruit : la scène apparaît dans son état
     // La caméra : l'échelle qui fait tenir la zone d'action (U de part et d'autre, V en haut et en bas), bornée.
     const tall = W / Hh < 1.25;
+    // Même plan qu'avant (le cadre a seulement changé de taille) : on redessine, mais la partie continue, chacun à sa place.
+    const keep = !!L && L.tall === tall, old = keep ? { L, seats, stands, boxes } : null;
     const cam = tall ? { U: 104, V: 190, u: 4, v: -8 } : { U: 210, V: 146, u: -10, v: 6 };
     sc = Math.max(1.6, Math.min(3.8, W / (2 * COS * cam.U), Hh / cam.V));
     let oy = Hh / 2 - cam.v * sc / 2;
@@ -467,6 +469,7 @@ import { P, SCHED, ROLES, hourOf, advise, draw as trace } from "/assets/pouls.js
     };
 
     L = (tall ? tallL : wideL)();
+    L.tall = tall;
     L.nodes = nodes;
     L.lanes = new Set(Object.keys(nodes).filter((id) => !id.startsWith("w")));
     // Le plus court chemin entre deux accroches, calculé une fois (Floyd–Warshall sur une vingtaine de points).
@@ -550,9 +553,21 @@ import { P, SCHED, ROLES, hourOf, advise, draw as trace } from "/assets/pouls.js
     for (const role of ["br", "amb"]) for (const d of ["+x", "-x", "+y", "-y"]) for (const f of [0, 1]) tpl[role + d + f] = gurney(d, f, role);
 
     /* ---------- La partie reprend, déjà vivante ---------- */
-    populate();
-    const n = (first ? warm : 2) * 30;
-    for (let i = 0; i < n; i++) tick(1 / 30, true);
+    if (keep) {
+      // Les lieux et les places restent ceux d'avant ; seuls les dessins sont neufs, à la nouvelle échelle.
+      old.boxes.forEach((b, i) => { const g = boxes[i].g; g.classList.toggle("on", b.g.classList.contains("on")); b.g = g; });
+      ({ L, seats, stands, boxes } = old);
+      for (const a of ags) {
+        a.os = a.pf = a.busy_ = undefined;
+        if (a.kind === "gur") { a.key = ""; continue; }
+        const g = figure.cloneNode(true); g.setAttribute("class", a.g.getAttribute("class")); a.g = g; a.ring = g.querySelector(".pr");
+      }
+      if (amb) { ambG.classList.toggle("siren", amb.g.classList.contains("siren")); amb.g = ambG; } else ambG.remove();
+    } else {
+      populate();
+      const n = (first ? warm : 2) * 30;
+      for (let i = 0; i < n; i++) tick(1 / 30, true);
+    }
     first = false;
     draw(); hud(true);
     requestAnimationFrame(() => requestAnimationFrame(() => plan.classList.remove("still")));
