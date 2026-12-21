@@ -321,8 +321,8 @@ def lift(x, y, w, d):
         cx, cy, cw, cd = x + 5, y + 4 + i * (d / 2 - 1), w - 12, d / 2 - 7
         box(cx, cy, 0, cx + cw, cy + cd, .012, M["steel"])
         a, b = cy + cd / 2 - 6, cy + cd / 2 + 6
-        box(x + w - .2, a, 0, x + w + .7, b, WALL_H - .02, M["steel"], .005)
-        box(x + w + .7, (a + b) / 2 - .05, 0, x + w + .75, (a + b) / 2 + .05, WALL_H - .02, M["dark"])
+        # Les portes palières sont dessinées par le jeu (elles s'ouvrent, se ferment) ; ici, seulement le seuil.
+        box(x + w - .2, a, 0, x + w + .7, b, .02, M["dark"], .002)
         box(x + w + .7, b + .8, .95, x + w + .8, b + 1.6, 1.1, M["ink"])                         # boutons
 
 def tv(x, y, w, d, zg):
@@ -381,14 +381,15 @@ def site(X0, Y0, X1, Y1, clear):
         if free(X1 + 22, y): tree(X1 + 22, y)
         y += 38
     # L'aire des ambulances, et le totem URGENCES.
-    # L'aire des ambulances, sur le parvis : un emplacement de 2,1 × 7,4 m et, derrière, la zone de déchargement hachurée.
-    ax0, ay0, ax1, ay1 = X0 - 33.6, -6, X0 - 12.6, 68
+    # Les deux aires des ambulances, sur le parvis : chacune 2,1 × 7,4 m et, derrière, la zone de déchargement hachurée.
     Y_ = lambda a, b, c, d: box(a, b, .12, c, d, .126, M["yellow"], name="aire")
-    for (a, b, c, d) in ((ax0, ay0, ax0 + .8, ay1), (ax1 - .8, ay0, ax1, ay1), (ax0, ay0, ax1, ay0 + .8), (ax0, ay1 - .8, ax1, ay1), (ax0, 10, ax1, 10.8)):
-        Y_(a, b, c, d)
-    for i in range(7):
-        y_ = ay0 + 2 + i * 2.2
-        Y_(ax0 + 1.6, y_, ax1 - 1.6, y_ + .8)
+    for cy in (38, -62):
+        ax0, ay0, ax1, ay1 = X0 - 33.6, cy - 44, X0 - 12.6, cy + 30
+        for (a, b, c, d) in ((ax0, ay0, ax0 + .8, ay1), (ax1 - .8, ay0, ax1, ay1), (ax0, ay0, ax1, ay0 + .8), (ax0, ay1 - .8, ax1, ay1), (ax0, ay0 + 16, ax1, ay0 + 16.8)):
+            Y_(a, b, c, d)
+        for i in range(7):
+            y_ = ay0 + 2 + i * 2.2
+            Y_(ax0 + 1.6, y_, ax1 - 1.6, y_ + .8)
     box(X0 - 24, -26, 0, X0 - 22, -22, 2.4, M["white"], .03, name="totem"); box(X0 - 22.05, -25.6, 1.7, X0 - 21.95, -22.4, 2.3, M["red"], name="croix")
 
 def zebra(x, y, w, d):
@@ -483,10 +484,18 @@ for d in prefs.devices: d.use = d.type == "OPTIX"
 scene.cycles.device = "GPU"; scene.cycles.samples = SAMPLES; scene.cycles.use_denoising = True
 scene.cycles.max_bounces = 6
 scene.render.film_transparent = True
-scene.view_settings.view_transform = "AgX"; scene.view_settings.look = "AgX - Medium High Contrast"; scene.view_settings.exposure = .35
+scene.view_settings.view_transform = "AgX"; scene.view_settings.look = "AgX - Punchy"; scene.view_settings.exposure = .45
+# Le trait d'encre, comme sur les personnages : un style dessin animé, des volumes lisibles.
+scene.render.use_freestyle = True; scene.render.line_thickness_mode = "ABSOLUTE"; scene.render.line_thickness = 1.2
+fs = scene.view_layers[0].freestyle_settings; fs.crease_angle = math.radians(120)
+ls = fs.linesets[0] if fs.linesets else fs.linesets.new("trait")
+if ls.linestyle is None: ls.linestyle = bpy.data.linestyles.new("encre")
+ls.select_silhouette = ls.select_border = ls.select_crease = ls.select_external_contour = True
+ls.linestyle.color = (.07, .1, .16); ls.linestyle.alpha = .55; ls.linestyle.thickness = 1.2
 scene.render.image_settings.file_format = "PNG"; scene.render.image_settings.color_mode = "RGBA"
 scene.render.filepath = os.path.join(OUT, "scene.png")
 bpy.ops.render.render(write_still=True)
+scene.render.use_freestyle = False
 
 # La profondeur : chaque surface peint sa clé x + y + z (en unités de jeu), sans lissage ni verre.
 # Plus la clé est grande, plus la surface est proche de l'œil. Un personnage debout en (x, y) a, à hauteur h,

@@ -425,5 +425,96 @@
   "title": "En production",
   "caption": "hopital.votrefacade.com",
   "phase": "4 · Corrections : poses, ambulance, interface épurée"
+ },
+ {
+  "file": "2026-12-21_203817_pt3_prev.png",
+  "date": "2026-12-21T20:38:17",
+  "title": "Premier essai du style dessin animé",
+  "caption": "Pieds coupés, visage noyé sous les cheveux, trait trop pâle.",
+  "phase": "5 · Style dessin animé et ambulances réalistes"
+ },
+ {
+  "file": "2026-12-21_210629_t_prev.png",
+  "date": "2026-12-21T21:06:29",
+  "title": "Personnages dessin animé",
+  "caption": "Grosses têtes, trait d'encre, marche en 12 images, 16 directions.",
+  "phase": "5 · Style dessin animé et ambulances réalistes"
+ },
+ {
+  "file": "2026-12-21_212034_cy_1turn.png",
+  "date": "2026-12-21T21:20:34",
+  "title": "L'ambulance braque",
+  "caption": "Elle tourne en douceur vers son aire.",
+  "phase": "5 · Style dessin animé et ambulances réalistes"
+ },
+ {
+  "file": "2026-12-21_212034_cy_2unload.png",
+  "date": "2026-12-21T21:20:34",
+  "title": "Le brancard sort par l'arrière",
+  "caption": "",
+  "phase": "5 · Style dessin animé et ambulances réalistes"
+ },
+ {
+  "file": "2026-12-21_212035_cy_3door.png",
+  "date": "2026-12-21T21:20:35",
+  "title": "L'équipage entre aux urgences",
+  "caption": "Deux ambulanciers, un derrière, un devant.",
+  "phase": "5 · Style dessin animé et ambulances réalistes"
+ },
+ {
+  "file": "2026-12-21_212035_cy_4park.png",
+  "date": "2026-12-21T21:20:35",
+  "title": "Attente dans le couloir",
+  "caption": "Le long du mur, avec le patient.",
+  "phase": "5 · Style dessin animé et ambulances réalistes"
+ },
+ {
+  "file": "2026-12-21_212035_cy_5box.png",
+  "date": "2026-12-21T21:20:35",
+  "title": "Installation en box",
+  "caption": "",
+  "phase": "5 · Style dessin animé et ambulances réalistes"
+ },
+ {
+  "file": "2026-12-21_212036_cy_6back.png",
+  "date": "2026-12-21T21:20:36",
+  "title": "Retour du brancard vide",
+  "caption": "L'équipage le recharge dans son ambulance.",
+  "phase": "5 · Style dessin animé et ambulances réalistes"
+ },
+ {
+  "file": "2026-12-21_212036_cy_7leave.png",
+  "date": "2026-12-21T21:20:36",
+  "title": "L'ambulance repart",
+  "caption": "Avec son équipage.",
+  "phase": "5 · Style dessin animé et ambulances réalistes"
+ },
+ {
+  "file": "2026-12-21_212038_cy_9liftin.png",
+  "date": "2026-12-21T21:20:38",
+  "title": "L'ascenseur",
+  "caption": "Les portes se referment avant de monter.",
+  "phase": "5 · Style dessin animé et ambulances réalistes"
+ },
+ {
+  "file": "2026-12-21_212147_c_pc.png",
+  "date": "2026-12-21T21:21:47",
+  "title": "Vue d'ensemble PC",
+  "caption": "",
+  "phase": "5 · Style dessin animé et ambulances réalistes"
+ },
+ {
+  "file": "2026-12-21_212157_c_mob.png",
+  "date": "2026-12-21T21:21:57",
+  "title": "Mobile",
+  "caption": "",
+  "phase": "5 · Style dessin animé et ambulances réalistes"
+ },
+ {
+  "file": "2026-12-21_212207_c_zoom.png",
+  "date": "2026-12-21T21:22:07",
+  "title": "Vue rapprochée",
+  "caption": "Salle d'attente, accueil, poste de soins.",
+  "phase": "5 · Style dessin animé et ambulances réalistes"
  }
 ]

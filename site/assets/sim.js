@@ -1,7 +1,7 @@
 // L'accueil : le menu du mobile, le titre ajusté, puis le jeu des urgences du hero.
 import { createIso } from "/assets/iso.js?v=29";
 import { P, MOTIFS, SCHED, ROLES, hourOf, prepare, draw as trace, victims, areaOf, tests } from "/assets/pouls.js?v=29";
-import { createGL } from "/assets/gl.js?v=30";
+import { createGL } from "/assets/gl.js?v=33";
 
 {
   // Le menu déroulant du mobile.
@@ -48,7 +48,7 @@ import { createGL } from "/assets/gl.js?v=30";
 
   // Le monde dessiné, une fois pour toutes.
   let k, sc = S0, W = 0, Hh = 0, L, st = [], solids, figure, tpl = {}, ambG, camG, nightR;
-  let ags = [], seats = [], stands = [], places = [], deskQ = [], amb = null, scanBusy = null, radioBusy = null, ambQ = [], avalQ = [];
+  let ags = [], seats = [], stands = [], places = [], deskQ = [], ambs = [], scanBusy = null, radioBusy = null, ambQ = [], avalQ = [];
   let nextArrival = 0, nextAmb = 0, nextCall = 0;
   // Le jeu.
   let t = 0, clock = 16 * 60, sched = SCHED(), speed = 1, seq = 0, waits = [], log = [], waitAvg = 30, aval = 1, sel = null, hov = null;
@@ -289,7 +289,7 @@ import { createGL } from "/assets/gl.js?v=30";
     /* ---------- Le plan : l'accueil à l'ouest, les box au nord, l'imagerie et les consultations au sud ---------- */
     const layout = () => {
       const X0 = -104, Y0 = -150, X1 = 236, Y1 = 174;
-      site(X0, Y0, X1, Y1, [[X0 - 22, 58, 34], [X0 - 22, 0, 20], [0, Y0 - 22, 18], [0, Y1 + 22, 18]]);
+      site(X0, Y0, X1, Y1, [[X0 - 22, 58, 34], [X0 - 22, 0, 20], [X0 - 22, -64, 42], [0, Y0 - 22, 18], [0, Y1 + 22, 18]]);
       zebra(X0 - 80, 50, 46, 16);
       mark("bay", k.quad(X0 - 30, 12, 15, 32, 0));
       for (const y of [44, 72, -12, 12]) C("eq", X0 - 8, y, .9, 3.2);
@@ -418,9 +418,21 @@ import { createGL } from "/assets/gl.js?v=30";
         radio: { loc: at("c123", [123, 24], [124, 37]), table: [124, 47] },
         spawn: at("s150", [0, 176], [0, 206]),
         exit: at("cW", [-94, 2], [X0, 2], [X0 - 26, 2], [X0 - 96, 2]),
-        // L'ambulance descend la rue, se range sur l'aire ; son brancard entre et attend dans le couloir.
-        amb: { inn: [[X0 - 48, Y0 - 260], [X0 - 48, -34], [X0 - 28, 6], [X0 - 28, 14]], out: [[X0 - 28, 22], [X0 - 48, 64], [X0 - 48, Y1 + 260]],
-          rear: [X0 - 22.5, 8], parks: [-90, -76, -62].map((x) => ({ by: null, x, path: [[X0 - 22.5, -3], [X0 + 3, -3], [X0 + 4, 7.5], [x, 7.5]], loc: at("cW", [x, 7.5]) })) },
+        // Les ambulances descendent la rue et se rangent sur l'une des deux aires du parvis (sinon elles attendent
+        // le long du trottoir, moteur tournant). L'équipage sort le brancard par l'arrière, le pousse dans le couloir,
+        // attend une place avec son patient, l'installe, puis revient charger le brancard vide et repart.
+        amb: {
+          start: [X0 - 48, Y0 - 260],
+          hold: [[X0 - 48, -220], [X0 - 48, -290]].map(([x, y]) => ({ by: null, x, y })),
+          bays: [
+            { by: null, cy: 38, stop: [X0 - 28, 14], app: [[X0 - 48, -34], [X0 - 28, 6], [X0 - 28, 14]], out: [[X0 - 28, 22], [X0 - 48, 64], [X0 - 48, Y1 + 260]],
+              inside: [X0 - 22.5, 20], rear: [X0 - 22.5, 8], walk: [[X0 - 22.5, -3], [X0 + 3, -3], [X0 + 4, 7.5]] },
+            { by: null, cy: -62, stop: [X0 - 28, -86], app: [[X0 - 48, -134], [X0 - 28, -94], [X0 - 28, -86]], out: [[X0 - 28, -78], [X0 - 48, -36], [X0 - 48, Y1 + 260]],
+              inside: [X0 - 22.5, -80], rear: [X0 - 22.5, -92], walk: [[X0 - 22.5, -98], [X0 - 11.5, -98], [X0 - 11.5, -30], [X0 - 18, -20], [X0 - 18, -3], [X0 + 3, -3], [X0 + 4, 7.5]] },
+          ].map((b) => ({ ...b, loc: at("cW", ...b.walk.slice().reverse(), b.rear) })),
+          // Garés dans le sens du couloir, le long du mur : l'un derrière l'autre.
+          parks: [-58, -86].map((x) => ({ by: null, x, loc: at("cW", [x, 7.5]) })),
+        },
         speed: 52,
       };
     };
@@ -616,14 +628,31 @@ import { createGL } from "/assets/gl.js?v=30";
   const cart = (role, x, y, dir) => {
     const g = figure.cloneNode(true), [ux, uy] = axis(dir);
     g.setAttribute("class", "pt staff " + role);
-    return mk("gur", x, y, { role, dir, v: V[role], rider: null, key: "", st: "in", pu: { g, ang: Math.atan2(-uy, -ux), x: x - ux * PUSH, y: y - uy * PUSH } });
+    return mk("gur", x, y, { role, dir, h: Math.atan2(uy, ux), v: V[role], rider: null, key: "", st: "in", pu: { g, x: x - ux * PUSH, y: y - uy * PUSH } });
   };
   // Le pousseur se tient derrière le brancard ; quand celui-ci change de sens, il en fait le tour à pied.
+  // Le point du chemin à une distance donnée devant : on vise un peu plus loin, et les virages s'arrondissent.
+  const lookAt = (o, dd) => {
+    let x = o.x, y = o.y, rem = dd;
+    for (const [px, py] of o.path) { const sg = Math.hypot(px - x, py - y); if (sg >= rem) return [x + (px - x) / sg * rem, y + (py - y) / sg * rem]; rem -= sg; x = px; y = py; }
+    return [x, y];
+  };
+  // Le brancard a un cap : il pivote peu à peu vers la suite du chemin ; le pousseur reste derrière ses poignées,
+  // l'équipier (ambulance) marche à l'avant, sur le côté.
   const push = (G, dt) => {
-    const P_ = G.pu, [ux, uy] = axis(G.dir), want = Math.atan2(-uy, -ux);
-    let d = want - P_.ang; d = Math.atan2(Math.sin(d), Math.cos(d));
-    P_.ang += Math.sign(d) * Math.min(Math.abs(d), 7 * dt);
-    P_.x = G.x + Math.cos(P_.ang) * PUSH; P_.y = G.y + Math.sin(P_.ang) * PUSH;
+    let want = G.h;
+    if (G.path.length) { const [lx, ly] = lookAt(G, 8); if (Math.hypot(lx - G.x, ly - G.y) > .6) want = Math.atan2(ly - G.y, lx - G.x); }
+    else { const [ux, uy] = axis(G.dir); want = Math.atan2(uy, ux); }
+    let d = want - G.h; d = Math.atan2(Math.sin(d), Math.cos(d));
+    G.turn = Math.abs(d);
+    G.h += Math.sign(d) * Math.min(Math.abs(d), 3.4 * dt);
+    const c = Math.cos(G.h), s_ = Math.sin(G.h);
+    G.pu.x = G.x - c * PUSH; G.pu.y = G.y - s_ * PUSH;
+    if (G.mate) {
+      const side = G.path.length ? 1 : 0;
+      const tx = G.x + c * (6 + 2 * side) + s_ * 5.4, ty = G.y + s_ * (6 + 2 * side) - c * 5.4;
+      G.mate.x += (tx - G.mate.x) * Math.min(1, 9 * dt); G.mate.y += (ty - G.mate.y) * Math.min(1, 9 * dt);
+    }
   };
   // La priorité : la gravité, et l'attente déjà faite (trois quarts d'heure d'attente valent un cran de gravité).
   const AGE = 45;
@@ -642,7 +671,7 @@ import { createGL } from "/assets/gl.js?v=30";
     const a = role === "br" ? cart("br", sx, sy, sp.dir) : person("pt staff " + role, sx, sy, { v: V[role] });
     a.role = role; a.spot = sp; sp.by = a;
     const settle = () => { a.at = sp.loc; a.st = role === "iao" ? "desk" : "idle"; };
-    if (home) { a.x = hx; a.y = hy; a.age = 9; if (a.pu) { const [ux, uy] = axis(a.dir); a.pu.x = hx - ux * PUSH; a.pu.y = hy - uy * PUSH; } settle(); }
+    if (home) { a.x = hx; a.y = hy; a.age = 9; if (a.pu) { const [ux, uy] = axis(a.dir); a.h = Math.atan2(uy, ux); a.pu.x = hx - ux * PUSH; a.pu.y = hy - uy * PUSH; } settle(); }
     else { a.at = L.spawn; a.st = "come"; a.fade = true; go(a, route(L.spawn, sp.loc, role === "br" ? 0 : 1), settle); }
   };
   const leave = (a) => {
@@ -889,8 +918,14 @@ import { createGL } from "/assets/gl.js?v=30";
   const toLift = (G, p, pl) => {
     pl.who = null; p.place = null; p.need = null;
     go(G, route(pl.loc, L.lift), () => {
-      G.hidden = true; G.rider = null; kill(p); ds.hosp++;
-      wait(G, sec(P.AWAY), () => { G.hidden = false; G.at = L.lift; G.age = 0; goHome(G); });
+      // L'ascenseur : le brancard y entre, les portes se referment, il monte ; le brancardier redescend plus tard.
+      wait(G, .5, () => {
+        G.vanishT = t + .5;
+        wait(G, 1.1, () => {
+          G.hidden = true; G.rider = null; kill(p); ds.hosp++;
+          wait(G, sec(P.AWAY), () => { G.hidden = false; G.vanishT = null; G.at = L.lift; G.age = 0; G.fade = true; goHome(G); });
+        });
+      });
     });
   };
   const toUhcd = (G, p, pl) => {
@@ -923,14 +958,44 @@ import { createGL } from "/assets/gl.js?v=30";
   // Les ambulances, l'une après l'autre sur l'aire : l'équipage pousse son brancard dans le couloir et y attend
   // une place avec le patient ; l'ambulance repart aussitôt.
   const callAmb = () => {
-    if (amb || !L) return false;
-    const [x, y] = L.amb.inn[0];
-    amb = { x, y, path: L.amb.inn.slice(1).map((q) => [...q]), v: 0, top: 150, state: "in", g: ambG };
-    amb.g.classList.add("siren");
-    syncAmb();
-    return true;
+    if (!L || !ambQ.length || ambQ[0].t > clock) return;
+    const bay = L.amb.bays.find((b) => !b.by && !L.amb.hold.some((h) => h.by && h.by.next === b));
+    const hold = bay ? null : L.amb.hold.find((h) => !h.by);
+    if (!bay && !hold) return;
+    const q = ambQ.shift(), [x, y] = L.amb.start;
+    const A = { x, y, v: 0, top: 150, state: "in", g: ambG.cloneNode(true), q, h: Math.PI / 2 };
+    svg.querySelector(".solids")?.appendChild(A.g);
+    A.g.classList.add("siren");
+    if (bay) { bay.by = A; A.bay = bay; A.path = bay.app.map((p_) => [...p_]); }
+    else { hold.by = A; A.hold = hold; A.state = "hold"; A.path = [[hold.x, hold.y]]; }
+    ambs.push(A);
   };
-  const crewOut = (G, pl) => go(G, route(pl.loc, L.exit), () => kill(G));
+  // Une aire se libère : la première ambulance qui attendait dans la rue s'y range.
+  const unhold = () => {
+    for (const h of L.amb.hold) {
+      const A = h.by; if (!A || A.path.length) continue;
+      const bay = L.amb.bays.find((b) => !b.by); if (!bay) return;
+      h.by = null; A.hold = null; bay.by = A; A.bay = bay; A.state = "in"; A.path = bay.app.map((p_) => [...p_]);
+    }
+  };
+  // L'équipage : le brancard sort de l'ambulance, entre aux urgences, attend une place dans le couloir.
+  const unloadAmb = (A) => {
+    const bay = A.bay, sp = L.amb.parks.find((s_) => !s_.by) || L.amb.parks[0], [x, y] = bay.inside;
+    const G = cart("amb", x, y, "-y"); G.fade = true; G.amb = A; G.bay = bay;
+    G.mate = { x, y, look: "amb2", seq: G.seq + 1 };
+    const p = patient(A.q.info, x, y);
+    showGrav(p); p.hidden = true; p.c0 = A.q.t; p.st = "amb"; G.rider = p; sp.by = G; G.park = sp; ds.arr++;
+    A.crew = G; A.state = "wait";
+    go(G, [bay.rear, ...bay.walk, end(sp.loc)].map((q2) => [...q2]), () => { G.st = "park"; G.at = sp.loc; G.dir = "+x"; });
+  };
+  // Le patient installé, l'équipage ramène son brancard vide à l'ambulance, le charge, monte, et elle repart.
+  const crewOut = (G, pl) => {
+    const bay = G.bay; G.st = "back";
+    go(G, [...route(pl.loc, bay.loc), [...bay.inside]], () => {
+      G.vanishT = t;
+      wait(G, .7, () => { kill(G); const A = bay.by; if (A) { A.state = "close"; A.leaveT = t + .8; } });
+    });
+  };
   const step = (o, d) => { // avance o le long de son chemin, retient le sens de la marche
     let s = d;
     while (s > 0 && o.path.length) {
@@ -984,7 +1049,8 @@ import { createGL } from "/assets/gl.js?v=30";
 
   // La scène de départ : l'équipe à son poste, des box occupés à des étapes différentes, quelques patients assis.
   const populate = () => {
-    ags = []; deskQ = []; amb = null; scanBusy = null; radioBusy = null; ambG.remove(); ambQ = []; avalQ = [];
+    ags = []; deskQ = []; for (const a of ambs) a.g.remove(); ambs = []; scanBusy = null; radioBusy = null; ambQ = []; avalQ = [];
+    for (const b of L.amb.bays) b.by = null; for (const h of L.amb.hold) h.by = null; for (const p_ of L.amb.parks) p_.by = null;
     nextArrival = 0; nextAmb = 4 + Math.random() * 6; nextCall = 0;
     for (const role of PEOPLE) for (let i = 0; i < sched[role][hourOf(clock)]; i++) hire(role, true);
     places.forEach((pl, i) => {
@@ -1013,7 +1079,7 @@ import { createGL } from "/assets/gl.js?v=30";
     events(); release();
     if (t > nextArrival) { walkIn(); nextArrival = t + expo(rate(1 - P.AMB)); }
     if (t > nextAmb) { ambQ.push({ t: clock, info: trace(Math.random, true) }); nextAmb = t + expo(rate(P.AMB)); }
-    if (!amb && ambQ.length && ambQ[0].t <= clock && L.amb.parks.some((s) => !s.by)) callAmb();
+    callAmb();
     staffing(); desk(); callPlaces(); callDocs(); callIdes(); callBr();
     for (const d of ags) if ((d.role === "doc" || d.role === "ide") && d.st === "free" && t - d.freeT > .15) goHome(d);
     for (const p of ags) {
@@ -1041,6 +1107,7 @@ import { createGL } from "/assets/gl.js?v=30";
             if (f > 0 && f < 5.4 && Math.abs(ax * uy - ay * ux) < 4) { s = 0; break; }
           }
         }
+        if (a.pu && a.turn > .5) s *= Math.max(.45, 1 - (a.turn - .5) * .5);
         step(a, s);
         if (a.pu) push(a, dt);
         if (a.path.length) continue;
@@ -1048,24 +1115,22 @@ import { createGL } from "/assets/gl.js?v=30";
       if (a.then && (!a.until || t >= a.until)) { const f = a.then; a.then = null; a.until = 0; f(); }
     }
 
-    // L'ambulance : elle freine à l'approche, dépose son brancard, repart en accélérant.
-    if (amb) {
-      const d = left(amb);
-      amb.v = amb.state === "in" ? Math.min(amb.top, 6 + 1.6 * d) : amb.state === "out" ? Math.min(amb.top, amb.v + 70 * dt) : 0;
-      step(amb, amb.v * dt);
-      if (amb.state === "in" && !amb.path.length) {
-        amb.state = "stop"; amb.g.classList.remove("siren");
-        const q = ambQ.shift(), sp = L.amb.parks.find((s) => !s.by), [x, y] = L.amb.rear, G = cart("amb", x, y, "-y"); G.fade = true;
-        const p = patient(q.info, x, y);
-        showGrav(p); p.hidden = true; p.c0 = clock; p.st = "amb"; G.rider = p; sp.by = G; G.park = sp; ds.arr++;
-        go(G, sp.path.map((q2) => [...q2]), () => { G.st = "park"; G.at = sp.loc; G.dir = "-y"; });
-        amb.leaveT = t + 1.4;
-      } else if (amb.state === "stop" && t > amb.leaveT) {
-        amb.state = "out"; amb.path = L.amb.out.map((q2) => [...q2]);
-      } else if (amb.state === "out" && !amb.path.length) {
-        amb.g.remove(); amb = null;
+    // Les ambulances : elles freinent à l'approche, se rangent, attendent leur équipage, repartent en accélérant.
+    for (const A of ambs.slice()) {
+      const d = left(A);
+      A.v = A.state === "in" || A.state === "hold" ? Math.min(A.top, 6 + 1.6 * d) : A.state === "out" ? Math.min(A.top, A.v + 55 * dt) : 0;
+      // Le cap suit la route en douceur, comme un vrai véhicule qui braque.
+      if (A.path.length) {
+        const [lx, ly] = lookAt(A, 26), want = Math.hypot(lx - A.x, ly - A.y) > 1 ? Math.atan2(ly - A.y, lx - A.x) : A.h;
+        let dh = want - A.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); A.h += Math.sign(dh) * Math.min(Math.abs(dh), Math.max(.6, A.v / 30) * dt);
       }
+      step(A, A.v * dt);
+      if (A.state === "in" && !A.path.length) { A.state = "stop"; A.g.classList.remove("siren"); A.leaveT = t + 1.2; }
+      else if (A.state === "stop" && t > A.leaveT) unloadAmb(A);
+      else if (A.state === "close" && t > A.leaveT) { A.state = "out"; A.path = A.bay.out.map((q2) => [...q2]); A.bay.by = null; A.bay = null; unhold(); }
+      else if (A.state === "out" && !A.path.length) { A.g.remove(); ambs.splice(ambs.indexOf(A), 1); }
     }
+    unhold();
 
     // L'attente : la vraie, moyenne des patients vus récemment par un médecin ; ceux qui attendent encore la tirent vers le haut.
     // Les patients vus ces deux dernières heures (au moins les trois derniers).
@@ -1112,7 +1177,7 @@ import { createGL } from "/assets/gl.js?v=30";
     if (slot < 0) slot = slotOf(pb, bb, 14 * sc);
     act.push({ g, slot: slot < 0 ? st.length : slot, pb });
   };
-  const syncAmb = () => { if (amb) { const s = k.shift(amb.x, amb.y, 0); amb.g.setAttribute("transform", `translate(${s.x} ${s.y})`); } };
+  const syncAmb = (A) => { const s = k.shift(A.x, A.y, 0); A.g.setAttribute("transform", `translate(${s.x} ${s.y})`); };
   const fadeOut = (a) => (a.path.length === 1 && (dist(a.path[0], end(L.exit)) < 1 || dist(a.path[0], end(L.spawn)) < 1) ? Math.min(1, Math.hypot(a.path[0][0] - a.x, a.path[0][1] - a.y) / 40) : 1);
   const draw = () => {
     if (!solids) return;
@@ -1126,7 +1191,7 @@ import { createGL } from "/assets/gl.js?v=30";
         if (a.gc !== gc) { a.g.setAttribute("class", gc); a.gc = gc; }
         const s = k.shift(a.x, a.y, 0);
         a.g.setAttribute("transform", `translate(${s.x} ${s.y})`);
-        const o = Math.min(a.fade ? a.age / .5 : 1, fadeOut(a)).toFixed(2);
+        const o = Math.min(a.fade ? a.age / .5 : 1, fadeOut(a), van(a)).toFixed(2);
         if (a.os !== o) { a.os = o; a.g.setAttribute("opacity", o); a.pu.g.setAttribute("opacity", o); }
         const ps = k.shift(a.pu.x, a.pu.y, 0);
         a.pu.g.setAttribute("transform", `translate(${ps.x} ${ps.y})`);
@@ -1138,7 +1203,7 @@ import { createGL } from "/assets/gl.js?v=30";
       const s = k.shift(a.x, a.y, a.z);
       a.g.setAttribute("transform", `translate(${s.x} ${s.y})`);
       // Un fondu en arrivant de la rue et en la rejoignant ; aucun ailleurs : on monte sur le lit, on en descend.
-      const o = Math.min(a.fade ? a.age / .8 : 1, fadeOut(a)).toFixed(2);
+      const o = Math.min(a.fade ? a.age / .8 : 1, fadeOut(a), van(a)).toFixed(2);
       if (a.os !== o) { a.os = o; a.g.setAttribute("opacity", o); }
       if (a.prog) {
         const f = Math.min(1, (t - a.prog.t0) / a.prog.dur).toFixed(2);
@@ -1159,9 +1224,10 @@ import { createGL } from "/assets/gl.js?v=30";
       const on = !!(b.who && b.who.inBed); if (b.on !== on) b.g.classList.toggle("on", (b.on = on));
       if (b.kind === "uhcd") { const off = !open && !b.who; if (b.off !== off) b.g.classList.toggle("off", (b.off = off)); }
     }
-    if (amb) {
-      syncAmb();
-      place_(amb.g, { x: amb.x, y: amb.y, z: 0, w: 11, d: 27, h: 10 }, act);
+    for (const A of ambs) {
+      if (!A.g.parentNode) solids.appendChild(A.g);
+      syncAmb(A);
+      place_(A.g, { x: A.x, y: A.y, z: 0, w: 11, d: 27, h: 10 }, act);
     }
     act.sort((a, b) => a.slot - b.slot || order(a.pb, b.pb));
     let next = null, ai = act.length - 1;
@@ -1186,70 +1252,99 @@ import { createGL } from "/assets/gl.js?v=30";
   {
     const glc = document.createElement("canvas"); glc.className = "gl"; plan.insertBefore(glc, svg);
     if (!new URLSearchParams(location.search).has("svg"))
-      createGL(glc, "/assets/art/").then((r) => { if (r) { glr = r; svg.classList.add("gl"); } }).catch((e) => console.warn("rendu Blender indisponible :", e));
+      createGL(glc, "/assets/art/", "?v=33").then((r) => { if (r) { glr = r; svg.classList.add("gl"); } }).catch((e) => console.warn("rendu Blender indisponible :", e));
   }
   const FL = 1.21;                                   // le sol du bâtiment, 12 cm au-dessus de la rue
-  const d8 = (dx, dy) => ((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) % 8) + 8) % 8;
-  const D4 = { "+x": 0, "+y": 1, "-x": 2, "-y": 3 };
+  // Les directions des planches : ND caps réguliers dans le plan du jeu (0 = +x, puis dans le sens des aiguilles à l'écran).
+  const TAU = Math.PI * 2;
+  const dirOf = (h, nd) => ((Math.round(h / (TAU / nd)) % nd) + nd) % nd;
+  const turnTo = (h, want, rate) => { let d = want - h; d = Math.atan2(Math.sin(d), Math.cos(d)); return h + Math.sign(d) * Math.min(Math.abs(d), rate); };
   const lookOf = (a) => a.look || (a.look = a.pt
     ? (a.info.age >= 75 ? ["old1", "old2"][a.seq % 2] : ["pt1", "pt2", "pt3", "pt4", "pt5"][a.seq % 5])
     : a.role === "doc" ? ["doc", "doc2"][a.seq % 2] : a.role === "ide" ? ["ide", "ide2"][a.seq % 2] : a.role);
-  // Le sens de la marche et le pas : retenus d'une image à l'autre.
+  // Le sens de la marche (lissé : on tourne, on ne pivote pas d'un coup) et la distance parcourue, qui règle le pas.
+  let glT = 0, glDt = 0;
   const moved = (a, x, y) => {
     const dx = x - (a.lx ?? x), dy = y - (a.ly ?? y), d = Math.hypot(dx, dy);
     a.lx = x; a.ly = y;
-    if (d > .02) { a.d8 = d8(dx, dy); a.wd = (a.wd || 0) + d; a.mt = t; }
-    return t - (a.mt ?? -9) < .15;
+    if (d > .02) { a.mh = Math.atan2(dy, dx); a.wd = (a.wd || 0) + d; a.mt = t; }
+    const go_ = t - (a.mt ?? -9) < .15;
+    if (a.mh != null) a.vh = a.vh == null ? a.mh : go_ ? turnTo(a.vh, a.mh, 11 * glDt) : a.vh;
+    return go_;
   };
+  const lifts = [{ cy: -92, o: 0 }, { cy: -70, o: 0 }];
+  const van = (a) => (a.vanishT != null ? Math.max(0, Math.min(1, 1 - (t - a.vanishT) / .6)) : 1);
   const glDraw = () => {
-    const list = [], shadows = [];
-    const spr = (name, kind, dir, f, x, y, z, a = 1, s = 1) => {
-      const S = glr.sheets[name + (kind === "lie" ? ".lie" : ".std")], fr = S && S.frames[kind] && S.frames[kind][dir];
+    const now = performance.now() / 1000; glDt = Math.min(.1, glT ? now - glT : 0); glT = now;
+    const list = [], shadows = [], ND = glr.nd;
+    const spr = (name, kind, h, f, x, y, z, a = 1, s = 1) => {
+      const S = glr.sheets[name + (kind === "lie" ? ".lie" : ".std")], fr = S && S.frames[kind] && S.frames[kind][dirOf(h, ND)];
       if (!fr) return;
       const [u, v] = glr.U(x, y, z);
       list.push({ sheet: S, f: fr[f % fr.length], u, v, key: x + y + z, a, s });
     };
-    const step6 = (a) => Math.floor((a.wd || 0) / 13 * 6) % 6;
+    const STRIDE = 18;                                  // un cycle de marche (deux grandes foulées), en unités
+    const cyc = (a, n = 12) => Math.floor((a.wd || 0) / STRIDE * n) % n;
+    const person_ = (a, name, x, y, op, kid, h, still) => {
+      const go_ = moved(a, x, y);
+      return go_ ? ["walk", a.vh ?? h, cyc(a)] : ["idle", still ?? a.vh ?? h, 0];
+    };
     for (const a of ags) {
       if (a.hidden) continue;
-      const op = Math.max(0, Math.min(1, +(a.os ?? 1)));
+      const op = Math.max(0, Math.min(1, +(a.os ?? 1))) * van(a);
       if (a.kind === "gur") {
-        const di = D4[a.dir] ?? 0, ax = di % 2 === 0, go_ = moved(a, a.x, a.y);
-        spr("gur", "gur", di, 0, a.x, a.y, FL, op);
-        shadows.push({ x: a.x, y: a.y, z: FL, rx: ax ? 9.5 : 3.6, ry: ax ? 3.6 : 9.5, a: .2 * op });
-        if (a.rider) spr(lookOf(a.rider), "lie", di, 0, a.x, a.y, FL, op, a.rider.info.age < 14 ? .75 : 1);
+        const h = a.h ?? 0, go_ = moved(a, a.x, a.y);
+        spr("gur", "gur", h, 0, a.x, a.y, FL, op);
+        shadows.push({ x: a.x, y: a.y, z: FL, rx: 9.6, ry: 3.6, h, a: .2 * op });
+        if (a.rider) spr(lookOf(a.rider), "lie", h, 0, a.x, a.y, FL, op, a.rider.info.age < 14 ? .75 : 1);
         const P_ = a.pu, pm = moved(P_, P_.x, P_.y) || go_;
-        const face = d8(a.x - P_.x, a.y - P_.y);
-        spr(lookOf(a), pm ? "push" : "idle", face, step6(P_), P_.x, P_.y, FL, op);
-        shadows.push({ x: P_.x, y: P_.y, z: FL, rx: 2.6, ry: 2.6, a: .22 * op });
+        spr(lookOf(a), pm ? "push" : "idle", h, cyc(P_), P_.x, P_.y, FL, op);
+        shadows.push({ x: P_.x, y: P_.y, z: FL, rx: 2.7, ry: 2.7, a: .22 * op });
+        if (a.mate) {
+          const M = a.mate, mg = moved(M, M.x, M.y);
+          // Immobile, l'équipier se tourne vers son patient.
+          const hm_ = mg ? M.vh ?? h : Math.atan2(a.y - M.y, a.x - M.x);
+          spr("amb2", mg ? "walk" : "idle", hm_, cyc(M), M.x, M.y, FL, op);
+          shadows.push({ x: M.x, y: M.y, z: FL, rx: 2.7, ry: 2.7, a: .22 * op });
+        }
         continue;
       }
-      const go_ = moved(a, a.x, a.y), name = lookOf(a), kid = a.pt && a.info.age < 14 ? .72 : 1;
+      const name = lookOf(a), kid = a.pt && a.info.age < 14 ? .72 : 1;
       if (a.z >= 2.8) {
         // Couché : sur un lit (tête au nord), la table de radio, un brancard.
+        moved(a, a.x, a.y);
         const tbl = a.z > 3.45, gz = a.z > 3.25 && !tbl;
-        spr(name, "lie", tbl ? 0 : 1, 0, a.x, a.y, FL + (tbl ? .7 : gz ? 0 : -1.2), op, kid);
+        spr(name, "lie", tbl ? 0 : Math.PI / 2, 0, a.x, a.y, FL + (tbl ? .7 : gz ? 0 : -1.2), op, kid);
         continue;
       }
-      let kind = "idle", dir = a.d8 ?? 2, f = 0;
       const home = !a.pt && a.spot && a.at === a.spot.loc && (a.st === "idle" || a.st === "desk");
-      if (a.z > .6) { kind = "sit"; dir = 2; }
-      else if (go_) { kind = "walk"; f = step6(a); }
-      else if (home) { dir = a.spot.face ?? dir; kind = a.role === "ide" || (a.role === "iao" && a.busy) ? "work" : "idle"; }
-      else if (!a.pt && (a.prog || a.busy || a.st === "exam" || a.st === "care")) kind = "work";
-      spr(name, kind, dir, f, a.x, a.y, FL, op, kid);
-      shadows.push({ x: a.x, y: a.y, z: FL, rx: 2.6 * kid, ry: 2.6 * kid, a: .22 * op });
+      let [kind, h, f] = person_(a, name, a.x, a.y, op, kid, Math.PI / 2);
+      if (a.z > .6) { kind = "sit"; h = Math.PI / 2; }
+      else if (kind === "idle" && home) {
+        // À son poste, chacun se tourne vers son plan de travail, doucement.
+        a.vh = turnTo(a.vh ?? h, (a.spot.face ?? 2) * Math.PI / 4, 6 * glDt); h = a.vh;
+        kind = a.role === "ide" || (a.role === "iao" && a.busy) ? "work" : "idle";
+      }
+      else if (kind === "idle" && !a.pt && (a.prog || a.busy || a.st === "exam" || a.st === "care")) kind = "work";
+      spr(name, kind, h, f, a.x, a.y, FL, op, kid);
+      shadows.push({ x: a.x, y: a.y, z: FL, rx: 2.7 * kid, ry: 2.7 * kid, a: .22 * op });
     }
-    if (amb) {
-      // À l'échelle réelle (2 × 6 m) : elle s'arrête le long du trottoir, portes arrière sur l'aire.
-      const cx = amb.x + 4, cy = amb.y + 24, dx = cx - (amb.lx ?? cx), dy = cy - (amb.ly ?? cy);
-      if (Math.hypot(dx, dy) > .05) amb.d4 = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 0 : 2) : (dy > 0 ? 1 : 3);
-      amb.lx = cx; amb.ly = cy;
-      const d = amb.d4 ?? 1, ax = d % 2 === 0;
-      spr("ambu", "drive", d, 0, cx, cy, Math.max(0, Math.min(FL, (cx + 148) / 10 * FL)), 1, 1);
-      shadows.push({ x: cx, y: cy, z: 0, rx: ax ? 31 : 11.5, ry: ax ? 11.5 : 31, a: .28 });
+    for (const A of ambs) {
+      // À l'échelle réelle (2 × 6 m), le cap lissé par la route ; elle monte sur le parvis en se rangeant.
+      const cx = A.x + 4, cy = A.y + 24, h = A.h ?? Math.PI / 2;
+      spr("ambu", "drive", h, 0, cx, cy, Math.max(0, Math.min(FL, (cx + 148) / 10 * FL)), 1, 1);
+      shadows.push({ x: cx, y: cy, z: 0, rx: 31, ry: 11.5, h, a: .28 });
     }
-    glr.render([W, Hh], { k: S0 * cam.z, ox: cam.ox - cam.x * cam.z, oy: cam.oy - cam.y * cam.z }, list, shadows);
+    // Les portes des deux ascenseurs : elles s'ouvrent quand quelqu'un approche, se referment avant de monter.
+    const boxes = [];
+    for (const D of lifts) {
+      const near = ags.some((a) => !a.hidden && a.vanishT == null && a.x > -34 && a.x < 4 && Math.abs(a.y - D.cy) < 9);
+      const busy = ags.some((a) => a.vanishT != null && Math.abs(a.y - D.cy) < 9 && a.x > -40 && a.x < -12);
+      D.o += ((near && !busy ? 1 : 0) - D.o) * Math.min(1, 5 * glDt);
+      const w = 6 * (1 - D.o) + .2, col = [.78, .81, .85];
+      boxes.push({ x: -12.2, y: D.cy - 6, z: FL, w: .9, d: w, h: 6.8, c: col }, { x: -12.2, y: D.cy + 6 - w, z: FL, w: .9, d: w, h: 6.8, c: col });
+    }
+    glr.render([W, Hh], { k: S0 * cam.z, ox: cam.ox - cam.x * cam.z, oy: cam.oy - cam.y * cam.z }, list, shadows, boxes);
   };
 
   /* ---------- Pouls ----------
@@ -1287,6 +1382,8 @@ import { createGL } from "/assets/gl.js?v=30";
       }
       init.placed.push(s);
     }
+    // Les ambulances qui attendent dans la rue qu'une aire se libère : leurs patients attendent déjà.
+    for (const A of ambs) if (!A.crew && A.q) init.wait.push({ t: A.q.t, ...A.q.info });
     if (scanBusy) init.scan = 15;
     if (radioBusy) init.radio = 10;
     return init;
@@ -1569,7 +1666,7 @@ import { createGL } from "/assets/gl.js?v=30";
   requestAnimationFrame(frame);
   window.__sim = {
     get t() { return t; }, get clock() { return clock; }, get ags() { return ags; }, get places() { return places; }, get adv() { return adv; },
-    get sched() { return sched; }, get waitAvg() { return waitAvg; }, get log() { return log; }, get amb() { return amb; }, get aval() { return aval; }, get avalQ() { return avalQ; },
+    get sched() { return sched; }, get waitAvg() { return waitAvg; }, get log() { return log; }, get ambs() { return ambs; }, get aval() { return aval; }, get avalQ() { return avalQ; },
     pos: (a) => toScreen(a.x, a.y, (a.z || 0) + 4), get L() { return L; }, get evs() { return evs; }, get scanBusy() { return scanBusy; }, get radioBusy() { return radioBusy; }, get ds() { return ds; }, cam, meter, tick, draw, hud, snapshot, report, toast,
     look: (x, y, z) => { const [px, py] = k.iso(x, y); cam.x = px; cam.y = py; cam.z = z; cam.user = true; applyCam(); },
   };

@@ -2,8 +2,8 @@
 #
 #   blender -b --factory-startup -P art/people.py -- [--scale 6] [--only doc,pt1] [--samples 24]
 #
-# Pour chaque personnage : marche (6 images), debout, et selon le métier pousser un brancard, soigner, s'asseoir,
-# être allongé ; dans 8 directions (4 pour allongé). Chaque image a sa couleur et sa profondeur, rangées dans
+# Pour chaque personnage : marche (12 images), debout, et selon le métier pousser un brancard, soigner, s'asseoir,
+# être allongé ; dans 16 directions. Chaque image a sa couleur et sa profondeur, rangées dans
 # deux planches (sprites/<nom>.png et sprites/<nom>.z.png) et décrites dans sprites/<nom>.json.
 #
 # Repères : ceux de build.py. Le point d'ancrage d'une image est le sol sous le personnage (x, y, 0 du jeu) ;
@@ -17,6 +17,7 @@ def arg(name, default):
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCALE = arg("--scale", 6.0)
 SAMPLES = arg("--samples", 24)
+TEST = "--test" in argv                       # quelques images seulement, pour juger
 ONLY = [s for s in arg("--only", "").split(",") if s]
 OUT = os.path.abspath(arg("--out", os.path.join(HERE, "out", "sprites")))
 os.makedirs(OUT, exist_ok=True)
@@ -80,61 +81,81 @@ def limb(r0, r1, length, m, parent, name="l"):
 SKIN = ["#F1C9A8", "#E0AC85", "#C68B62", "#8D5A3B", "#5E3B27"]
 HAIR = ["#2A2018", "#5A3B22", "#9C6B3A", "#D8B26A", "#C9CDD2", "#1B1B1B"]
 
+# Le style : un peu « dessin animé ». Têtes plus grosses, membres plus courts et ronds, de grands yeux simples,
+# des couleurs franches et un trait d'encre autour de tout (rendu par Freestyle).
+HEAD = .165
+
 def person(look):
     """look : top, bottom, shoes, skin, hair, coat (blouse), hairstyle, stetho, stripes, bracelet, old."""
     root = empty("racine", (0, 0, 0))
     body = empty("corps", (0, 0, 0), root)             # tout ce qui monte et descend avec le pas
-    sk, top, bot = mat(look["skin"], .5), mat(look["top"], .75), mat(look["bottom"], .8)
-    hip_z = .9 if not look.get("old") else .86
-    pelvis = rbox(.32, .2, .16, bot, body, (0, 0, hip_z), .06, "bassin")
+    sk, top, bot = mat(look["skin"], .55), mat(look["top"], .7), mat(look["bottom"], .75)
+    old = look.get("old")
+    hip_z = .74 if not old else .71
+    rbox(.34, .22, .17, bot, body, (0, 0, hip_z), .07, "bassin")
     torso = empty("buste", (0, 0, hip_z + .04), body)
-    if look.get("old"): torso.rotation_euler = (math.radians(9), 0, 0)
-    rbox(.36, .22, .5, top, torso, (0, 0, .26), .09, "torse")
+    if old: torso.rotation_euler = (math.radians(10), 0, 0)
+    rbox(.38, .24, .44, top, torso, (0, 0, .23), .11, "torse")
     if look.get("coat"):
-        coat = mat("#FBFCFD", .7)
-        rbox(.38, .25, .74, coat, torso, (0, 0, .15), .08, "blouse")
-        rbox(.07, .01, .5, mat(look["top"], .75), torso, (0, -.126, .3), .005, "col")
-        rbox(.08, .01, .05, mat("#0891B2", .4), torso, (.11, -.126, .34), .005, "badge")
+        coat = mat("#FBFCFD", .65)
+        rbox(.41, .27, .66, coat, torso, (0, 0, .12), .1, "blouse")
+        rbox(.08, .012, .42, mat(look["top"], .7), torso, (0, -.137, .27), .005, "col")
+        rbox(.09, .012, .06, mat("#0891B2", .4), torso, (.12, -.137, .3), .005, "badge")
     if look.get("stripes"):
         st = mat("#E8F0F2", .2, .6)
-        for z in (.12, .2): rbox(.37, .23, .025, st, torso, (0, 0, z), .005, "bande")
+        for z in (.1, .17): rbox(.39, .25, .03, st, torso, (0, 0, z), .005, "bande")
     if look.get("stetho"):
-        bpy.ops.mesh.primitive_torus_add(major_radius=.1, minor_radius=.008, location=(0, -.02, .49))
+        bpy.ops.mesh.primitive_torus_add(major_radius=.11, minor_radius=.011, location=(0, -.02, .43))
         t = bpy.context.active_object; t.data.materials.append(mat("#0E7490", .4)); [c.objects.unlink(t) for c in t.users_collection]; col.objects.link(t); t.parent = torso
         t.rotation_euler = (math.radians(70), 0, 0)
-    neck = empty("cou", (0, 0, .52), torso)
-    limb(.05, .055, .08, sk, neck, "nuque").location = (0, 0, .08)
-    head = empty("tete", (0, 0, .17), neck)
-    ball(.105, sk, head, (0, 0, 0), (1, 1.05, 1.12), "visage")
-    ball(.018, sk, head, (0, -.1, -.01), (1, 1, 1), "nez")
-    hs, hm = look.get("hairstyle", "short"), mat(look["hair"], .85)
-    if hs == "short": ball(.11, hm, head, (0, .015, .03), (1.02, 1.05, .95), "cheveux")
-    elif hs == "long": ball(.112, hm, head, (0, .02, .025), (1.03, 1.07, 1.0), "cheveux"); rbox(.2, .07, .24, hm, head, (0, .07, -.1), .04, "nuque")
-    elif hs == "bun": ball(.11, hm, head, (0, .015, .03), (1.02, 1.05, .95), "cheveux"); ball(.05, hm, head, (0, .09, .08), (1, 1, 1), "chignon")
-    elif hs == "bald": ball(.106, hm, head, (0, .03, .0), (1.0, .95, .9), "couronne")
-    elif hs == "cap": ball(.112, mat(look["top"], .7), head, (0, .01, .045), (1.02, 1.05, .8), "calot")
+    neck = empty("cou", (0, 0, .46), torso)
+    limb(.055, .06, .07, sk, neck, "nuque").location = (0, 0, .07)
+    head = empty("tete", (0, 0, .2), neck)
+    ball(HEAD, sk, head, (0, 0, 0), (1, 1.0, 1.06), "visage")
+    def on_face(az, el, out=1.0):                      # un point à la surface du visage, qui regarde -y
+        az, el = math.radians(az), math.radians(el)
+        return (HEAD * out * math.sin(az) * math.cos(el), -HEAD * out * math.cos(az) * math.cos(el), HEAD * 1.06 * out * math.sin(el))
+    ball(.026, sk, head, on_face(0, 4, 1.02), (1, 1, 1), "nez")
+    ink = mat("#1B2533", .3)
+    for sg in (-1, 1):
+        ball(.03, ink, head, on_face(sg * 25, 17, .95), (.85, .7, 1.25), "oeil")
+        ball(.01, mat("#FFFFFF", .2), head, on_face(sg * 25 + 4, 24, 1.08), (1, 1, 1), "reflet")
+        ball(.03, mat("#EE9C94", .6), head, on_face(sg * 46, -2, .9), (1, 1, .7), "joue")
+    hs, hm = look.get("hairstyle", "short"), mat(look["hair"], .8)
+    H = HEAD
+    if hs == "short": ball(H * 1.05, hm, head, (0, .05, .05), (1.02, 1.0, .95), "cheveux")
+    elif hs == "long": ball(H * 1.07, hm, head, (0, .052, .045), (1.03, 1.0, 1.0), "cheveux"); rbox(.27, .09, .3, hm, head, (0, .09, -.13), .06, "nuque")
+    elif hs == "bun": ball(H * 1.05, hm, head, (0, .05, .05), (1.02, 1.0, .95), "cheveux"); ball(.07, hm, head, (0, .1, .12), (1, 1, 1), "chignon")
+    elif hs == "bald": ball(H * 1.01, hm, head, (0, .055, -.02), (1.03, .9, .72), "couronne")
+    elif hs == "cap": ball(H * 1.07, mat(look["top"], .7), head, (0, .035, .07), (1.02, 1.02, .85), "calot")
+    elif hs == "curly":
+        for k in range(9):
+            a = k / 9 * 2 * math.pi
+            ball(.07, hm, head, (math.cos(a) * .1, .03 + math.sin(a) * .08, .07 + .03 * math.sin(3 * a)), (1, 1, 1), "boucle")
+        ball(H * 1.03, hm, head, (0, .05, .05), (1, 1, .95), "cheveux")
     arms, legs = {}, {}
     for side, sx in (("g", -1), ("d", 1)):
-        sh = empty("epaule" + side, (sx * (.245 if look.get("coat") else .22), 0, .44), torso)
-        sleeve = mat("#FBFCFD", .7) if look.get("coat") else top
-        limb(.055, .048, .29, sleeve, sh, "bras")
-        el = empty("coude" + side, (0, 0, -.29), sh)
-        limb(.045, .038, .26, sk if look.get("short_sleeves") else sleeve, el, "avant-bras")
-        ball(.045, sk, el, (0, 0, -.3), (1, .8, 1.15), "main")
-        if look.get("bracelet") and side == "g": limb(.042, .042, .03, mat(look["bracelet"], .4), el, "bracelet").location = (0, 0, -.22)
+        sh = empty("epaule" + side, (sx * (.25 if look.get("coat") else .235), 0, .38), torso)
+        sleeve = mat("#FBFCFD", .65) if look.get("coat") else top
+        limb(.062, .055, .25, sleeve, sh, "bras")
+        el = empty("coude" + side, (0, 0, -.25), sh)
+        limb(.052, .045, .22, sk if look.get("short_sleeves") else sleeve, el, "avant-bras")
+        ball(.058, sk, el, (0, 0, -.26), (1, .85, 1.1), "main")
+        if look.get("bracelet") and side == "g": limb(.05, .05, .03, mat(look["bracelet"], .4), el, "bracelet").location = (0, 0, -.19)
         arms[side] = (sh, el)
-        hp = empty("hanche" + side, (sx * .09, 0, hip_z - .02), body)
-        limb(.075, .06, .43, bot, hp, "cuisse")
-        kn = empty("genou" + side, (0, 0, -.43), hp)
-        limb(.058, .045, .41, bot, kn, "jambe")
-        ft = empty("cheville" + side, (0, 0, -.41), kn)
-        rbox(.1, .25, .08, mat(look["shoes"], .5), ft, (0, -.05, -.02), .03, "chaussure")
+        hp = empty("hanche" + side, (sx * .095, 0, hip_z - .02), body)
+        limb(.082, .068, .36, bot, hp, "cuisse")
+        kn = empty("genou" + side, (0, 0, -.36), hp)
+        limb(.066, .052, .33, bot, kn, "jambe")
+        ft = empty("cheville" + side, (0, 0, -.33), kn)
+        rbox(.12, .26, .1, mat(look["shoes"], .45), ft, (0, -.05, -.02), .045, "chaussure")
         legs[side] = (hp, kn, ft)
-    return {"root": root, "body": body, "torso": torso, "head": head, "neck": neck, "arms": arms, "legs": legs, "hip": hip_z}
+    return {"root": root, "body": body, "torso": torso, "head": head, "neck": neck, "arms": arms, "legs": legs, "hip": hip_z, "old": old}
 
 def reset(P):
     for o in [P["body"], P["torso"], P["neck"], P["head"]]: o.rotation_euler = (0, 0, 0)
     P["body"].location = (0, 0, 0)
+    if P.get("old"): P["torso"].rotation_euler = (math.radians(10), 0, 0)
     for side in "gd":
         for o in P["arms"][side] + P["legs"][side]: o.rotation_euler = (0, 0, 0)
 
@@ -143,31 +164,37 @@ def pose(P, kind, f=0.0):
     reset(P)
     r = math.radians
     if kind in ("walk", "push"):
-        s = math.sin(2 * math.pi * f); c = math.cos(2 * math.pi * f)
-        amp = 24
+        # Un pas complet (deux foulées) : la jambe qui avance plie le genou, le pied reste à plat au contact,
+        # le corps est au plus haut quand les jambes se croisent, les bras balancent à l'opposé, le buste tourne un peu.
+        ph = 2 * math.pi * f; s, c = math.sin(ph), math.cos(ph)
+        amp = 32 if kind == "walk" else 26
         for side, sg in (("g", 1), ("d", -1)):
             hp, kn, ft = P["legs"][side]
             a = sg * s * amp
-            hp.rotation_euler = (r(a), 0, 0)
-            kn.rotation_euler = (r(max(0, -sg * c) * 38 + 4), 0, 0)
-            ft.rotation_euler = (r(-a * .4), 0, 0)
-        P["body"].location = (0, 0, -.025 + .025 * abs(c))
+            swing = max(0.0, -sg * c)
+            k = 6 + 52 * swing ** 1.4
+            hp.rotation_euler = (r(a - 8 * swing), 0, 0)
+            kn.rotation_euler = (r(k), 0, 0)
+            ft.rotation_euler = (r(-(a + k) * .75 + 10 * swing), 0, 0)
+        P["body"].location = (0, 0, -.035 + .035 * abs(c))
         if kind == "walk":
             for side, sg in (("g", -1), ("d", 1)):
                 sh, el = P["arms"][side]
-                sh.rotation_euler = (r(sg * s * 20), r(-4 if side == "g" else 4), 0); el.rotation_euler = (r(-14), 0, 0)
+                sh.rotation_euler = (r(sg * s * 24), 0, r(-sg * 3)); el.rotation_euler = (r(-18 - 10 * max(0.0, -sg * s)), 0, 0)
+            P["torso"].rotation_euler = (r(3 + (10 if P.get("old") else 0)), 0, r(4 * s))
+            P["neck"].rotation_euler = (0, 0, r(-4 * s))
         else:
             for side in "gd":
                 sh, el = P["arms"][side]
-                sh.rotation_euler = (r(-58), 0, 0); el.rotation_euler = (r(-26), 0, 0)
-            P["torso"].rotation_euler = (r(9), 0, 0)
+                sh.rotation_euler = (r(-38), 0, 0); el.rotation_euler = (r(-34), 0, 0)
+            P["torso"].rotation_euler = (r(12), 0, r(2 * s))
     elif kind == "idle":
         for side, sg in (("g", -1), ("d", 1)):
-            sh, el = P["arms"][side]; sh.rotation_euler = (r(2), 0, 0); el.rotation_euler = (r(-8), 0, 0)
+            sh, el = P["arms"][side]; sh.rotation_euler = (r(3), 0, r(-sg * 4)); el.rotation_euler = (r(-10), 0, 0)
     elif kind == "work":
         for side in "gd":
-            sh, el = P["arms"][side]; sh.rotation_euler = (r(-34), 0, 0); el.rotation_euler = (r(-48), 0, 0)
-        P["torso"].rotation_euler = (r(16), 0, 0); P["neck"].rotation_euler = (r(18), 0, 0)
+            sh, el = P["arms"][side]; sh.rotation_euler = (r(-30), 0, 0); el.rotation_euler = (r(-52), 0, 0)
+        P["torso"].rotation_euler = (r(18), 0, 0); P["neck"].rotation_euler = (r(18), 0, 0)
     elif kind == "sit":
         P["body"].location = (0, 0, -(P["hip"] - .47))
         for side in "gd":
@@ -177,10 +204,10 @@ def pose(P, kind, f=0.0):
     elif kind == "lie":
         # Allongé sur le dos sur un matelas à 72 cm, dossier relevé : le bassin au point d'ancrage.
         P["body"].rotation_euler = (r(-88), 0, 0)
-        P["body"].location = (0, -P["hip"], .72)
-        P["torso"].rotation_euler = (r(24), 0, 0); P["neck"].rotation_euler = (r(10), 0, 0)
+        P["body"].location = (0, -P["hip"], .74)
+        P["torso"].rotation_euler = (r(26), 0, 0); P["neck"].rotation_euler = (r(10), 0, 0)
         for side, sg in (("g", -1), ("d", 1)):
-            sh, el = P["arms"][side]; sh.rotation_euler = (r(-6), 0, 0); el.rotation_euler = (r(-28), 0, 0)
+            sh, el = P["arms"][side]; sh.rotation_euler = (r(-6), 0, r(-sg * 6)); el.rotation_euler = (r(-28), 0, 0)
             hp, kn, ft = P["legs"][side]; kn.rotation_euler = (r(4), 0, 0); ft.rotation_euler = (r(-70), 0, 0)
 
 # ---------------------------------------------------------------- les objets qui roulent
@@ -283,6 +310,7 @@ LOOKS = {
     "ide2": dict(top="#2BB3A3", bottom="#2BB3A3", shoes="#F2F4F6", skin=SKIN[2], hair=HAIR[0], hairstyle="cap", short_sleeves=True),
     "iao": dict(top="#3BA7D6", bottom="#3BA7D6", shoes="#F2F4F6", skin=SKIN[1], hair=HAIR[2], hairstyle="long", short_sleeves=True),
     "br": dict(top="#25354B", bottom="#1C2838", shoes="#11161D", skin=SKIN[2], hair=HAIR[0], hairstyle="short", short_sleeves=True),
+    "amb2": dict(top="#F06A2C", bottom="#1E2A39", shoes="#11161D", skin=SKIN[3], hair=HAIR[0], hairstyle="curly", stripes=True),
     "amb": dict(top="#F06A2C", bottom="#1E2A39", shoes="#11161D", skin=SKIN[0], hair=HAIR[1], hairstyle="short", stripes=True),
     "pt1": dict(top="#8EA4B8", bottom="#3F5873", shoes="#E9EDF0", skin=SKIN[0], hair=HAIR[2], hairstyle="short", bracelet="#FFFFFF"),
     "pt2": dict(top="#D9B99B", bottom="#4B4F57", shoes="#3A2A20", skin=SKIN[2], hair=HAIR[0], hairstyle="long", bracelet="#FFFFFF"),
@@ -294,14 +322,14 @@ LOOKS = {
 }
 POSES = {
     "doc": ["walk", "idle", "work"], "doc2": ["walk", "idle", "work"], "ide": ["walk", "idle", "work"], "ide2": ["walk", "idle", "work"], "iao": ["walk", "idle", "work", "sit"],
-    "br": ["walk", "idle", "push"], "amb": ["walk", "idle", "push"],
+    "br": ["walk", "idle", "push"], "amb": ["walk", "idle", "push"], "amb2": ["walk", "idle", "push"],
 }
 for k in LOOKS:
     if k.startswith(("pt", "old")): POSES[k] = ["walk", "idle", "sit", "lie"]
-FRAMES = {"walk": 6, "push": 6, "idle": 1, "work": 1, "sit": 1, "lie": 1}
+FRAMES = {"walk": 12, "push": 12, "idle": 1, "work": 1, "sit": 1, "lie": 1}
 # Les directions : celle du jeu (dx, dy) ; 0 = +x (vers le bas à droite de l'écran), puis dans le sens horaire à l'écran.
-DIRS8 = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]
-DIRS4 = [(1, 0), (0, 1), (-1, 0), (0, -1)]
+ND = 16
+DIRS = [(math.cos(i * 2 * math.pi / ND), math.sin(i * 2 * math.pi / ND)) for i in range(ND)]   # l'angle i·22,5° dans le plan du jeu
 
 # ---------------------------------------------------------------- la caméra, la lumière, le rendu
 cam_d = bpy.data.cameras.new("iso"); cam_d.type = "ORTHO"; cam_d.clip_start = .05; cam_d.clip_end = 100
@@ -334,12 +362,29 @@ a3 = N.new("ShaderNodeMath"); a3.operation = "ADD"; a3.inputs[1].default_value =
 em = N.new("ShaderNodeEmission"); Lk.new(a3.outputs[0], em.inputs[1]); out = N.new("ShaderNodeOutputMaterial"); Lk.new(em.outputs[0], out.inputs[0])
 
 import numpy as np
+INK = np.array([.09, .13, .2], dtype=np.float32)
+def ink_lines(C, key, solid):
+    """Le trait d'encre. Dehors : un liseré d'un pixel autour de la silhouette, qui a la profondeur de ce qu'il borde
+    (sinon le jeu le jetterait). Dedans : un trait plus léger là où un volume passe devant un autre."""
+    k = np.where(solid, key, -1e6)
+    n = [np.roll(k, s_, ax_) for s_, ax_ in ((1, 0), (-1, 0), (1, 1), (-1, 1))]
+    near = np.max(n, axis=0); far = np.min([np.where(q < -1e5, k, q) for q in n], axis=0)
+    inner = solid & (k - far > 2.6)
+    C = C.copy()
+    C[inner, :3] = C[inner, :3] * .42 + INK * .58
+    edge = solid & (C[..., 3] < .98)                    # le bord lissé : opaque, tiré vers l'encre
+    a = C[edge, 3:4]; C[edge, :3] = C[edge, :3] * a + INK * (1 - a); C[edge, 3] = 1
+    rim = ~solid & (near > -1e5)
+    C[rim, :3] = INK; C[rim, 3] = .92
+    C[~solid & ~rim] = 0
+    return C, np.where(rim, near, key), solid | rim
+
 def render_pair(path, zq=6, z0=-16):
     """Rend la couleur puis la profondeur ; rend deux tableaux (h, w, 4) et (h, w)."""
     vl = scene.view_layers[0]
     vl.material_override = None; scene.world = world; sun.hide_render = False
     scene.cycles.samples = SAMPLES; scene.cycles.use_denoising = True; scene.cycles.filter_width = 1.5
-    scene.view_settings.view_transform = "AgX"; scene.view_settings.look = "AgX - Medium High Contrast"; scene.view_settings.exposure = .35
+    scene.view_settings.view_transform = "AgX"; scene.view_settings.look = "AgX - Punchy"; scene.view_settings.exposure = .45
     scene.render.image_settings.file_format = "PNG"; scene.render.image_settings.color_depth = "8"; scene.render.filepath = path + "_c.png"
     bpy.ops.render.render(write_still=True)
     vl.material_override = dm; scene.world = None; sun.hide_render = True
@@ -352,7 +397,8 @@ def render_pair(path, zq=6, z0=-16):
     C = np.array(c.pixels[:], dtype=np.float32).reshape(h, w, 4)[::-1].copy()
     Z = np.array(z.pixels[:], dtype=np.float32).reshape(h, w, 4)[::-1]
     key = (Z[..., 0] - 100.0) / U
-    zc = np.where(Z[..., 3] > .5, np.clip((key - z0) * zq, 1, 255), 0)
+    C, key, solid = ink_lines(C, key, Z[..., 3] > .5)
+    zc = np.where(solid, np.clip((key - z0) * zq, 1, 255), 0)
     bpy.data.images.remove(c); bpy.data.images.remove(z)
     os.remove(path + "_c.png"); os.remove(path + "_z.exr")
     return C, zc
@@ -388,10 +434,10 @@ def sheet(name, items, fw, fh, ax, ay, zq=6, z0=-16):
 def save_index():
     p = os.path.join(OUT, "index.json")
     old = json.load(open(p)) if os.path.exists(p) else {}
-    old.update(index); old["_"] = {"scale": SCALE, "zq": 6, "z0": -16}
+    old.update(index); old["_"] = {"scale": SCALE, "zq": 6, "z0": -16, "nd": ND}
     json.dump(old, open(p, "w"))
 TMP = os.path.join(OUT, "_tmp"); os.makedirs(TMP, exist_ok=True)
-FW, FH, AX, AY = 72, 128, 36, 116            # debout
+FW, FH, AX, AY = 88, 136, 44, 112            # debout
 LW, LH, LX, LY = 156, 144, 78, 106             # allongé
 index = {}
 for name, look in LOOKS.items():
@@ -400,10 +446,12 @@ for name, look in LOOKS.items():
     P = person(look)
     items_std, items_lie = [], []
     for kind in POSES[name]:
-        dirs = DIRS4 if kind == "lie" else DIRS8
+        dirs = DIRS
         for di, d in enumerate(dirs):
+            if TEST and di not in (0, 2, 4, 8, 12): continue
             face(P["root"], d)
             for f in range(FRAMES[kind]):
+                if TEST and kind in ("walk", "push") and f % 3: continue
                 pose(P, kind, f / FRAMES[kind])
                 bpy.context.view_layer.update()
                 if kind == "lie": frame_cam(LW, LH, LX, LY)
@@ -419,17 +467,17 @@ for name, look in LOOKS.items():
 if not ONLY or "gur" in ONLY:
     for o in list(col.objects): bpy.data.objects.remove(o)
     g = gurney_obj(); items = []
-    for di, d in enumerate(DIRS4):
+    for di, d in enumerate(DIRS):
         g.rotation_euler = (0, 0, math.atan2(-d[1], d[0])); bpy.context.view_layer.update()
         frame_cam(170, 132, 85, 84); C, Z = render_pair(os.path.join(TMP, "f")); items.append((("gur", di), C, Z))
     index["gur"] = {"std": sheet("gur", items, 170, 132, 85, 84)}
 if not ONLY or "ambu" in ONLY:
     for o in list(col.objects): bpy.data.objects.remove(o)
     a = ambulance_obj(); items = []
-    for di, d in enumerate(DIRS4):
+    for di, d in enumerate(DIRS):
         a.rotation_euler = (0, 0, math.atan2(-d[1], d[0]) - math.atan2(-1, 0)); bpy.context.view_layer.update()
-        frame_cam(470, 430, 235, 255); C, Z = render_pair(os.path.join(TMP, "f"), 2, -60); items.append((("drive", di), C, Z))
-    index["ambu"] = {"std": sheet("ambu", items, 470, 430, 235, 255, 2, -60)}
+        frame_cam(500, 490, 250, 320); C, Z = render_pair(os.path.join(TMP, "f"), 2, -60); items.append((("drive", di), C, Z))
+    index["ambu"] = {"std": sheet("ambu", items, 500, 490, 250, 320, 2, -60)}
 
 save_index()
 print("PLANCHES", list(index), flush=True)

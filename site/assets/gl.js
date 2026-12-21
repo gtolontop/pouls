@@ -54,13 +54,28 @@ void main(){
   o = vec4(mix(c.rgb, uTint * c.a, .0), c.a) * uA;
 }`;
 
-const load = async (url, raw) => {
+// Les pièces mobiles du décor (portes d'ascenseur) : des boîtes unies, leur profondeur interpolée sur chaque face.
+const FS_BOX = `#version 300 es
+precision highp float;
+uniform vec3 uCol;
+in vec2 vT; out vec4 o;
+${depthOf}
+void main(){ gl_FragDepth = depthOf(vT.x + .2); o = vec4(uCol * vT.y, 1.); }`;
+
+const load = async (url, raw, shrink = 1) => {
   const r = await fetch(url);
   if (!r.ok) throw new Error(url);
-  return createImageBitmap(await r.blob(), raw ? { colorSpaceConversion: "none", premultiplyAlpha: "none" } : { premultiplyAlpha: "premultiply" });
+  const blob = await r.blob(), o = raw ? { colorSpaceConversion: "none", premultiplyAlpha: "none" } : { premultiplyAlpha: "premultiply" };
+  const img = await createImageBitmap(blob, o);
+  img.W0 = img.width; img.H0 = img.height;
+  if (shrink === 1) return img;
+  // Sur un petit écran, des planches réduites : deux à trois fois moins de mémoire graphique.
+  const small = await createImageBitmap(img, { ...o, resizeWidth: Math.round(img.width * shrink), resizeHeight: Math.round(img.height * shrink), resizeQuality: raw ? "pixelated" : "high" });
+  small.W0 = img.width; small.H0 = img.height; img.close();
+  return small;
 };
 
-export async function createGL(canvas, base) {
+export async function createGL(canvas, base, ver = "") {
   const gl = canvas.getContext("webgl2", { antialias: false, premultipliedAlpha: true, alpha: true, depth: true, powerPreference: "high-performance" });
   if (!gl) return null;
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
@@ -72,11 +87,14 @@ export async function createGL(canvas, base) {
     for (let i = 0; i < n; i++) { const nm = gl.getActiveUniform(p, i).name; u[nm] = gl.getUniformLocation(p, nm); }
     return { p, u };
   };
-  const pBG = prog(FS_BG), pSH = prog(FS_SH), pSP = prog(FS_SP);
-  const tex = (img, { mip = false, nearest = false } = {}) => {
+  const pBG = prog(FS_BG), pSH = prog(FS_SH), pSP = prog(FS_SP), pBX = prog(FS_BOX);
+  const tex = (img, { mip = false, nearest = false, chan = 4 } = {}) => {
     const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    const [inF, fmt] = chan === 1 ? [gl.R8, gl.RED] : chan === 2 ? [gl.RG8, gl.RG] : [gl.RGBA8, gl.RGBA];
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, inF, fmt, gl.UNSIGNED_BYTE, img);
+    if (img.close) img.close();
     const f = nearest ? gl.NEAREST : gl.LINEAR;
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : f);
@@ -85,24 +103,24 @@ export async function createGL(canvas, base) {
     return t;
   };
   // Le décor, coupé en tuiles que n'importe quelle carte graphique accepte.
-  const [meta, idx] = await Promise.all([fetch(base + "scene.json").then((r) => r.json()), fetch(base + "sprites/index.json").then((r) => r.json())]);
-  const [cImg, zImg] = await Promise.all([load(base + "scene.webp"), load(base + "depth.png", true)]);
+  const [meta, idx] = await Promise.all([fetch(base + "scene.json" + ver).then((r) => r.json()), fetch(base + "sprites/index.json" + ver).then((r) => r.json())]);
+  const [cImg, zImg] = await Promise.all([load(base + "scene.webp" + ver), load(base + "depth.png" + ver, true)]);
   const MAX = Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE));
   const nx = Math.ceil(meta.w / MAX), ny = Math.ceil(meta.h / MAX), tw = Math.ceil(meta.w / nx), th = Math.ceil(meta.h / ny);
   const tiles = [];
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const x = i * tw, y = j * th, w = Math.min(tw, meta.w - x), h = Math.min(th, meta.h - y);
     const [c, z] = await Promise.all([createImageBitmap(cImg, x, y, w, h, { premultiplyAlpha: "premultiply" }), createImageBitmap(zImg, x, y, w, h, { colorSpaceConversion: "none", premultiplyAlpha: "none" })]);
-    tiles.push({ u0: meta.ux0 + x / meta.scale, v0: meta.uy0 + y / meta.scale, u1: meta.ux0 + (x + w) / meta.scale, v1: meta.uy0 + (y + h) / meta.scale, c: tex(c, { mip: true }), z: tex(z, { nearest: true }) });
+    tiles.push({ u0: meta.ux0 + x / meta.scale, v0: meta.uy0 + y / meta.scale, u1: meta.ux0 + (x + w) / meta.scale, v1: meta.uy0 + (y + h) / meta.scale, c: tex(c, { mip: true }), z: tex(z, { nearest: true, chan: 2 }) });
   }
   // Les planches des personnages.
   const sheets = {};
-  const SC = idx._.scale;
+  const SC = idx._.scale, SHR = Math.min(screen.width, screen.height) < 760 ? .6 : 1;
   await Promise.all(Object.entries(idx).filter(([k]) => k !== "_").flatMap(([name, parts]) => Object.entries(parts).map(async ([part, d]) => {
     const file = part === "std" ? name : name + "." + part;
-    const [c, z] = await Promise.all([load(base + "sprites/" + file + ".webp"), load(base + "sprites/" + file + ".z.png", true)]).catch(() => []);
+    const [c, z] = await Promise.all([load(base + "sprites/" + file + ".webp" + ver, false, SHR), load(base + "sprites/" + file + ".z.png" + ver, true, SHR)]).catch(() => []);
     if (!c) return;
-    sheets[name + "." + part] = { ...d, W: c.width, H: c.height, c: tex(c, { mip: true }), z: tex(z, { nearest: true }), zq: d.zq || idx._.zq, z0: d.z0 ?? idx._.z0 };
+    sheets[name + "." + part] = { ...d, W: c.W0, H: c.H0, c: tex(c, { mip: true }), z: tex(z, { nearest: true, chan: 1 }), zq: d.zq || idx._.zq, z0: d.z0 ?? idx._.z0 };
   })));
 
   const vbo = gl.createBuffer(), vao = gl.createVertexArray();
@@ -123,9 +141,9 @@ export async function createGL(canvas, base) {
 
   let W = 0, H = 0, dpr = 1;
   const api = {
-    sheets,
+    sheets, nd: idx._.nd || 8,
     /** view : la taille du cadre (pixels CSS) ; cam : px = u * k + [ox, oy]. */
-    render(view, cam, list, shadows) {
+    render(view, cam, list, shadows, boxes = []) {
       const d = Math.min(2, window.devicePixelRatio || 1);
       if (view[0] !== W || view[1] !== H || d !== dpr) { W = view[0]; H = view[1]; dpr = d; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
       gl.viewport(0, 0, canvas.width, canvas.height);
@@ -146,9 +164,20 @@ export async function createGL(canvas, base) {
       // Les ombres, posées sur le sol, cachées par ce qui est devant.
       setCam(pSH); gl.depthMask(false);
       for (const s of shadows) {
-        const pts = [U(s.x - s.rx, s.y - s.ry, s.z), U(s.x + s.rx, s.y - s.ry, s.z), U(s.x - s.rx, s.y + s.ry, s.z), U(s.x + s.rx, s.y + s.ry, s.z)];
+        const c = Math.cos(s.h || 0), n = Math.sin(s.h || 0), P = (i, j) => U(s.x + c * i * s.rx - n * j * s.ry, s.y + n * i * s.rx + c * j * s.ry, s.z);
+        const pts = [P(-1, -1), P(1, -1), P(-1, 1), P(1, 1)];
         gl.uniform1f(pSH.u.uZf, s.z); gl.uniform1f(pSH.u.uA, s.a);
         quad4(pts, [[-1, -1], [1, -1], [-1, 1], [1, 1]]);
+      }
+      // Les boîtes : le dessus, la face +x, la face +y, chacune un peu plus sombre (la lumière vient d'en haut à gauche).
+      setCam(pBX); gl.depthMask(true);
+      for (const b of boxes) {
+        const x0 = b.x, y0 = b.y, z0 = b.z, x1 = b.x + b.w, y1 = b.y + b.d, z1 = b.z + b.h;
+        gl.uniform3f(pBX.u.uCol, ...b.c);
+        const f = (pts, sh) => quad4(pts.map(([x, y, z]) => U(x, y, z)), pts.map(([x, y, z]) => [x + y + z, sh]));
+        f([[x0, y0, z1], [x1, y0, z1], [x0, y1, z1], [x1, y1, z1]], 1);
+        f([[x1, y0, z1], [x1, y1, z1], [x1, y0, z0], [x1, y1, z0]], .86);
+        f([[x0, y1, z1], [x1, y1, z1], [x0, y1, z0], [x1, y1, z0]], .76);
       }
       // Les personnages, du fond vers l'avant (pour les bords adoucis).
       setCam(pSP); gl.depthMask(true);
