@@ -134,8 +134,9 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--ink);outline-offset
 .hud .ctl button.p{order:2}
 .role:hover .ctl button{opacity:1}
 .hud .ctl button:hover{background:rgba(10,22,40,.06);color:var(--ink)}
-.day{display:grid;grid-template-columns:repeat(24,2px);gap:1.5px;align-items:end;height:9px}
-.day i{display:block;height:calc(var(--n,1) * 1.8px);background:#DCE4EB;border-radius:1px}
+/* L'équipe heure par heure, d'un seul tenant : une marche par renfort, l'heure qu'il est en encre. */
+.day{display:grid;grid-template-columns:repeat(24,3.5px);align-items:end;height:15px;border-bottom:1px solid #C9D4DE}
+.day i{display:block;height:calc(var(--n,1) * 2.4px);background:#C9D4DE}
 .day i.now{background:var(--ink)}
 .day i.pv{background:var(--cyan)}
 .day i.ap{background:var(--cyan-deep)}
@@ -173,7 +174,7 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--ink);outline-offset
 .plan.pick{cursor:pointer}
 .st b.bad{color:var(--alert)}
 .role .sm{display:none}
-@media (max-width:1240px){.day{grid-template-columns:repeat(24,2px)}.cost small{white-space:normal;max-width:64px}}
+@media (max-width:1240px){.day{grid-template-columns:repeat(24,3px)}.cost small{white-space:normal;max-width:64px}}
 @media (max-width:1100px){.team{right:var(--in);display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) auto}.role .ctl{width:auto}.pouls{bottom:calc(var(--in) + 96px)}}
 .role.u.off b{color:var(--mute)}
 /* Le zoom, à droite ; les annonces, en haut au centre ; la fiche du patient, sous l'horloge ; le bilan, au milieu. */

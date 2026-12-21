@@ -31,7 +31,7 @@ function still() { app.classList.add("still"); const i = new Image(); i.src = "/
 
 async function start() {
   const plan = app.querySelector(".plan"), cv = plan.querySelector("canvas.gl"), ov = plan.querySelector("canvas.ov"), g2 = ov.getContext("2d"), $ = (s) => app.querySelector(s);
-  const params = new URLSearchParams(location.search), gl = await createGL(cv, "/assets/art/", "?v=34"); if (!gl) return still();
+  const params = new URLSearchParams(location.search), gl = await createGL(cv, "/assets/art/", "?v=37"); if (!gl) return still();
   setPivots(gl.lib);
   const toasts = [], S = createSim({ toast: (msg, kind) => { toasts.push({ msg, kind }); if (toasts.length > 3) toasts.splice(1, 1); }, sched: SCHED() });
   for (let i = 0, n = Math.min(600, +(params.get("t") || 24)) * 30; i < n; i++) S.tick(1 / 30);
@@ -43,10 +43,12 @@ async function start() {
   let W = 0, H = 0, kMin = 1.5, speed = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1, sel = null, hov = null, seen = true;
   const clamp = () => { cam.k = Math.max(kMin, Math.min(13, cam.k)); cam.x = Math.max(LIM[0], Math.min(LIM[2], cam.x)); cam.y = Math.max(LIM[1], Math.min(LIM[3], cam.y)); };
   const toScreen = (x, y, z) => { const [u, v] = iso(x, y, z); return [cam.cx + (u - cam.x) * cam.k, cam.cy + (v - cam.y) * cam.k]; };
+  // La finesse du rendu : deux points par pixel, même sur un écran simple ; on baisse d'un cran si la machine ne suit pas.
+  const FIN = [2, 1.5, 1]; let fin = 0, slow = 0, cnt = 0; const pace = (ms) => { if (ms > 250) return; slow += ms; if (++cnt < 90) return; if (slow / cnt > 25 && fin < 2) gl.pr = FIN[++fin]; slow = cnt = 0; };
   const resize = () => {
     const r = plan.getBoundingClientRect(); if (r.width < 60 || r.height < 60) return; W = Math.round(r.width); H = Math.round(r.height);
     const mob = W < 760, rel = (s) => $(s).getBoundingClientRect(), top = rel(".hud.tl").bottom - r.top + 4, bot = (W < 1100 ? rel(".pouls") : rel(".team")).top - r.top - 4, h = Math.max(140, bot - top);
-    cam.cx = W / 2; cam.cy = !mob ? H / 2 + 6 : bot - top > 120 ? (top + bot) / 2 : H / 2; const b = box(mob ? L.FRAME_SM : L.FRAME), all = box(L.FRAME); kMin = Math.min(W / (all[2] - all[0]), H / (all[3] - all[1])) * .92; gl.pr = mob ? 1.6 : 2;
+    cam.cx = W / 2; cam.cy = !mob ? H / 2 + 6 : bot - top > 120 ? (top + bot) / 2 : H / 2; const b = box(mob ? L.FRAME_SM : L.FRAME), all = box(L.FRAME); kMin = Math.min(W / (all[2] - all[0]), H / (all[3] - all[1])) * .92; gl.pr = FIN[fin];
     if (!cam.user) { cam.k = mob ? Math.max((W - 10) / (b[2] - b[0]), h / (b[3] - b[1])) : Math.min((W - 20) / (b[2] - b[0]), (H - 6) / (b[3] - b[1])); cam.x = (b[0] + b[2]) / 2; cam.y = (b[1] + b[3]) / 2; } clamp();
     const d = Math.min(2, devicePixelRatio || 1); ov.width = W * d; ov.height = H * d;
   };
@@ -55,7 +57,7 @@ async function start() {
   /* ---------- Le dessin de ce qui vit ---------- */
   const R = gl.rows, WHITE = [1, 1, 1], pal = (o, cols) => { for (let j = 0; j < 8; j++) { const c = cols[j] || WHITE, q = o + (48 + j) * 4; R[q] = c[0]; R[q + 1] = c[1]; R[q + 2] = c[2]; R[q + 3] = 1; } };
   const solid = (o, hex) => pal(o, Array(8).fill(rgb(hex))), sin = Math.sin, PI = Math.PI;
-  const floorZ = (x, y) => (x > -5 && y > -1 && y < L.Y1 + 1 ? L.FL * Math.min(1, (x + 5) / 4.4) : 0);
+  const { floorZ } = L;
   const alphaOf = (a) => Math.min(a.fading != null ? 1 - (S.t - a.fading) / .6 : 1, a.fadeIn != null ? (S.t - a.fadeIn) / .6 : 1);
   const vis = (x, y, m = 30) => { const [sx, sy] = toScreen(x, y, 6), p = m * cam.k; return sx > -p && sx < W + p && sy > -p && sy < H + p * 1.4; };
   const thing = (name, x, y, z, h, { hex = null, a = 1, sx = 1, sy = sx, sz = sx, nb = 1, sh = true, ink = 1 } = {}) => { const o = gl.row(a, ink, floorZ(x, y)); if (o < 0) return -1; writeRigid(R, o, x, y, z, h, sx, sy, sz, nb); if (hex) solid(o, hex); gl.draw(name, o, sh); return o; };
@@ -89,12 +91,15 @@ async function start() {
     const two = d.w > 13, w = d.w / (two ? 2 : 1), h = d.ax === "x" ? PI / 2 : 0, e = d.o * d.o * (3 - 2 * d.o), hex = d.lift ? "#B8C7D6" : d.glass ? "#BFEAF5" : "#FFD9A0";
     for (const s of two ? [-1, 1] : [1]) { const c = two ? s * (w / 2 + e * w * .93) : e * w * .93; thing(d.lift ? "slab" : d.glass ? "glasspane" : "slab", d.x + (d.ax === "x" ? c : 0), d.y + (d.ax === "x" ? 0 : c), L.FL, h, { hex, sx: w / 10 * .985, sy: .07, sz: .6, sh: false }); }
   };
-  // Les scopes : un tracé qui bat, plat quand le cœur s'arrête.
+  // Les écrans : les scopes des patients branchés, les postes tournés vers nous, la console du scanner.
   const mons = L.props.filter((q) => q.t === "monitor").map((q) => ({ x: q.a[0], y: q.a[1], pl: null })); for (const m of mons) m.pl = L.places.filter((q) => q.bed).sort((a, b) => Math.hypot(a.bed[0] - m.x, a.bed[1] - m.y) - Math.hypot(b.bed[0] - m.x, b.bed[1] - m.y))[0];
-  const beat = (u) => { u -= Math.floor(u); return u < .1 ? .15 * sin(u * 31) : u < .16 ? -.25 : u < .22 ? 1 : u < .28 ? -.4 : u > .45 && u < .62 ? .25 * sin((u - .45) * 18.5) : 0; };
-  const monitor = (m) => {
-    const p = m.pl.who; if (!p || !(p.monitor || p.pt && p.inBed && m.pl.kind === "uhcd") || p.away || !vis(m.x, m.y) || cam.k < 2.2) return; const flat = p.sg.out_ && !p.stable, hex = flat ? "#FF5C5C" : "#6DF5B0", rate = p.info.grav > 2 ? 1.9 : 1.3;
-    for (let i = 0; i < 9; i++) { const y = flat ? .06 * sin(S.t * 14 + i) : beat(S.t * rate - (9 - i) * .085); thing("glow", m.x - 1.9 + i * .47, m.y + .82, L.FL + 13.5 + 1.0 * y, PI / 2, { hex, sx: .045, sy: .012, sz: .028 + .02 * Math.abs(y), sh: false, ink: 0 }); }
+  const desks = L.props.filter((q) => q.t === "screen" && q.a[3] === "S").map((q) => ({ x: q.a[0], y: q.a[1] + .42, z: L.FL + q.a[2] * 10 + 1.65, ct: q.a[0] > 160 && q.a[0] < 172 && q.a[1] > 132 }));
+  const screens = () => {
+    for (const m of mons) {
+      const p = m.pl.who; if (!vis(m.x, m.y) || !p || p.away || !(p.monitor || p.inBed && m.pl.kind === "uhcd")) continue; const flat = p.sg.out_ && !p.stable, hr = flat ? 0 : [0, 74, 82, 96, 118][p.grav || 1] + Math.round(4 * sin(S.t * .3 + p.id));
+      gl.screen(m.x, m.y + .8, L.FL + 12.0, 4.8, 3.6, 1, S.t, flat ? 0 : hr / 60, hr, flat ? 71 : 97 - (p.grav > 2 ? 4 : 0) + Math.round(sin(S.t * .17 + p.id)));
+    }
+    for (const [i, d] of desks.entries()) if (vis(d.x, d.y)) gl.screen(d.x, d.y, d.z, 4.4, 2.6, d.ct ? 3 : 2, S.t, L.imaging.scan.on ? 1 : 0, 0, i * 3.7);
   };
   // L'imagerie : la table qui glisse dans l'anneau, l'anneau qui tourne, le tube qui se place et l'éclair du cliché.
   let tableX = 151, gant = 0, tube = 0;
@@ -125,7 +130,7 @@ async function start() {
   const light = () => { const h = (S.clock % 1440) / 60; for (let i = 1; i < NIGHT.length; i++) if (h <= NIGHT[i][0]) { const a = NIGHT[i - 1], b = NIGHT[i], u = (h - a[0]) / (b[0] - a[0]); return [1, 2, 3].map((j) => a[j] + (b[j] - a[j]) * u); } return WHITE; };
   const draw = (dt) => {
     gl.begin(); for (const a of S.folk) person(a, dt); for (const c of S.carts) cartOf(c, dt); for (const v of S.vehs) vehicle(v); for (const a of S.folk) if (a.bucket) a.bucket.h = a.h;
-    for (const q of S.props) if (q.on && vis(q.x, q.y)) thing(q.model, q.x, q.y, L.FL, q.h); for (const d of L.doors) if (vis(d.x, d.y)) door(d); machines(dt); for (const m of mons) monitor(m); nature(dt);
+    for (const q of S.props) if (q.on && vis(q.x, q.y)) thing(q.model, q.x, q.y, L.FL, q.h); for (const d of L.doors) if (vis(d.x, d.y)) door(d); machines(dt); screens(); nature(dt);
     gl.render([W, H], { k: cam.k, ox: cam.cx - cam.x * cam.k, oy: cam.cy - cam.y * cam.k }, light()); overlay();
   };
 
@@ -259,7 +264,7 @@ async function start() {
   resize(); setSpeed(speed); draw(0); hud(true); card(); plan.classList.add("ready"); new ResizeObserver(resize).observe(plan);
   new IntersectionObserver(([e]) => (seen = e.isIntersecting)).observe(plan);
   let last = performance.now(), hudT = 0; const manual = params.has("manual");
-  const frame = (now) => { requestAnimationFrame(frame); const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now; if (!seen || manual) return; const s = advance(dt); thinkStep(); follow(dt); draw(s); toastTick(dt); if ((repT -= dt) < 0) repEl.classList.remove("on"); if ((hudT += dt) > .12) { hudT = 0; hud(); } };
+  const frame = (now) => { requestAnimationFrame(frame); const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); const ms = now - last; last = now; if (!seen || manual) return; pace(ms); const s = advance(dt); thinkStep(); follow(dt); draw(s); toastTick(dt); if ((repT -= dt) < 0) repEl.classList.remove("on"); if ((hudT += dt) > .12) { hudT = 0; hud(); } };
   requestAnimationFrame(frame);
   // De quoi essayer depuis la console, ou depuis un test sans écran.
   window.__sim = { S, L, cam, draw, hud, thinkStep, get adv() { return adv; }, set speed(v) { setSpeed(v); }, run: (s, dt = 1 / 30) => { for (let i = 0; i < s / dt; i++) { tick(dt); if (i > s / dt - 40) draw(dt); } draw(0); hud(true); }, step: (dt) => { tick(dt); draw(dt); }, look: (x, y, k) => { [cam.x, cam.y] = iso(x, y, 4); cam.k = k; cam.user = true; clamp(); draw(0); }, select: (a) => { sel = a; pcard(); } };

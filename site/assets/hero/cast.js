@@ -52,5 +52,7 @@ const UNDER = new Set(["sleevesL", "sleevesS", "coat", "tunic", "hood", "stripes
 export const dress = (L, { gown = false, add = [] } = {}) => {
   const w = gown ? [...L.wear.filter((n) => !UNDER.has(n)), "gown", "legsBare"] : [...L.wear];
   for (const n of add) if (n && !w.includes(n)) w.push(n);
-  return w.includes("castLeg") && w.includes("splint") ? w.filter((n) => n !== "splint") : w;
+  // Sous un bandage, pas de houppe qui dépasse.
+  if (w.includes("bandHead")) for (let i = 0; i < w.length; i++) if (/^hair(Quiff|Afro|Bun|Side|Short)$/.test(w[i])) w[i] = "hairBuzz"; else if (w[i] === "calot" || w[i] === "cap") w[i] = "";
+  return w.filter(Boolean).includes("castLeg") && w.includes("splint") ? w.filter((n) => n && n !== "splint") : w.filter(Boolean);
 };

@@ -236,17 +236,22 @@ for i in range(26):
     if y < -.35 and z < .5: continue
     ball((x * .225, y * .215 + .03, HC + .035 + z * .22), .082, B["head"], "hair", u=9, v=6)
 scalp(1.04, .02)
-model("hairBald")
-for i in range(9):
-    a = math.radians(-10 + i * 25); ball((math.cos(a) * .205, math.sin(a) * .2 + .02, HC + .005), (.05, .05, .062), B["head"], "hair", u=9, v=6)
+model("hairBald")                                                    # une couronne lisse, d'une tempe à l'autre
+tube([(math.sin(math.radians(q)) * .212, -math.cos(math.radians(q)) * .205, HC + .012 + .012 * math.cos(math.radians(q))) for q in range(80, 281, 20)], [(.026, .03)] + [(.036, .066)] * 9 + [(.026, .03)], B["head"], "hair", u=12)
 model("hairBuzz"); scalp(1.025, .012, .022, .06)
-model("veil")
-loft([(HC - .3, .2, .17, .03), (HC - .22, .2, .19, .02), (HC - .1, .235, .235, .03), (HC + .06, .252, .245, .028), (HC + .17, .2, .19, .03), (HC + .235, .1, .1, .03), (HC + .25, .03, .03, .03)], lambda p: (B["head"], B["chest"], ss(HC - .12, HC - .28, p.z)), "accent", u=22, a0=math.radians(40), a1=math.radians(320), thick=-.016)
-tube([face(-42, 8, 1.06), face(-30, 40, 1.08), face(0, 52, 1.09), face(30, 40, 1.08), face(42, 8, 1.06), face(34, -36, 1.05), face(0, -52, 1.06), face(-34, -36, 1.05), face(-42, 8, 1.06)], .018, B["head"], "accent", u=8, caps=False)
-model("calot"); scalp(1.075, .045, .012, .09, "accent"); ring((0, .0, HC + .085), .222, .02, B["head"], "accent", u=24, v=6, rot=(math.radians(14), 0, 0))
-model("cap"); scalp(1.07, .04, .0, .1, "accent"); ball((0, -.24, HC + .1), (.13, .1, .016), B["head"], "accent", u=14, v=7, rot=(math.radians(8), 0, 0))
+model("veil")                                                        # le voile : il couvre les cheveux et les oreilles, l'ovale du visage reste dégagé
+bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=40, v_segments=28, radius=1); xf(bm, (0, .018, HC + .012), (0, 0, 0), (.262, .252, .25))
+for v in bm.verts:
+    az, el = math.degrees(math.atan2(v.co.x, -v.co.y)), math.degrees(math.asin(max(-1, min(1, (v.co.z - HC) / v.co.length if v.co.length else 0))))
+    el = math.degrees(math.atan2(v.co.z - HC, math.hypot(v.co.x, v.co.y)))
+    if (az / 47) ** 2 + ((el + 5) / 41) ** 2 < 1: v.co = Vector((v.co.x * .78, v.co.y * .78, HC + (v.co.z - HC) * .78))
+put(bm, B["head"], "accent")
+tube([face(47 * math.sin(2 * pi * k / 24), -5 + 41 * math.cos(2 * pi * k / 24), 1.09) for k in range(25)], .02, B["head"], "accent", u=8, caps=False)
+loft([(HC - .33, .17, .14, .0), (HC - .3, .178, .15, .0), (HC - .24, .16, .145, .0), (HC - .17, .15, .15, .004), (HC - .1, .17, .16, .01)], lambda p: (B["head"], B["chest"], ss(HC - .14, HC - .28, p.z)), "accent", u=22)
+model("calot"); scalp(1.075, .045, .012, .09, "accent"); ring((0, .008, HC + .105), .222, .02, B["head"], "accent", u=28, v=6, rot=(math.radians(-12), 0, 0))
+model("cap"); scalp(1.07, .04, .0, .12, "accent"); ball((0, -.235, HC + .15), (.125, .085, .014), B["head"], "accent", u=16, v=7, rot=(math.radians(-4), 0, 0)); ring((0, .006, HC + .125), .219, .012, B["head"], "#FFFFFF", NOINK, u=28, v=6, rot=(math.radians(-10), 0, 0))
 model("helmet")                                                      # le casque chromé des pompiers
-scalp(1.17, .05, .01, .09, "#D7DEE5"); ball((0, .02, HC + .27), (.028, .2, .04), B["head"], "#AEB9C4", GLOSS, u=10, v=8); ball((0, -.2, HC + .13), (.17, .07, .07), B["head"], "#F0B429", GLOSS, u=14, v=8)
+scalp(1.17, .05, .01, .09, "#D7DEE5"); ball((0, .02, HC + .27), (.028, .2, .04), B["head"], "#AEB9C4", GLOSS, u=10, v=8); ball((0, -.2, HC + .185), (.15, .06, .05), B["head"], "#F0B429", GLOSS, u=16, v=8)
 model("beard"); tube([face(-62, -6, 1.0), face(-40, -34, 1.02), face(0, -46, 1.05), face(40, -34, 1.02), face(62, -6, 1.0)], [.03, .045, .055, .045, .03], B["head"], "hair", u=9)
 model("moustache")
 for _, s in SIDES: tube([face(0, -10, 1.03), face(s * 9, -10.5, 1.04), face(s * 17, -15, 1.0)], [.018, .017, .006], B["head"], "hair", NOINK, u=7)
@@ -304,7 +309,10 @@ ball((-HX, -.035, .06), (.072, .105, .062), B["footR"], PLASTER, u=14, v=9)
 for z in (.14, .2, .26): ring((-HX, 0, z), .078, .009, B["shinR"], "#E3DED0", NOINK, u=14, v=5)
 model("splint"); box((-HX - .072, 0, .18), (.016, .06, .26), B["shinR"], "#F08C3A", bevel=.006); box((-HX + .072, 0, .18), (.016, .06, .26), B["shinR"], "#F08C3A", bevel=.006)
 for z in (.12, .24): ring((-HX, 0, z), .076, .012, B["shinR"], "#24415F", NOINK, u=14, v=5)
-model("bandHead"); ring((0, .005, HC + .1), .213, .032, B["head"], "#FBFAF6", u=26, v=8, s=(1, .97, 1.25), rot=(math.radians(8), 0, 0)); ball(face(28, 28, 1.05), (.036, .02, .028), B["head"], "#E86A6A", NOINK, u=10, v=6, rot=(0, 0, math.radians(28)))
+model("bandHead")                                                    # le bandage : une calotte de gaze, ses tours de bande, une compresse
+scalp(1.095, .035, .016, .1, "#FBFAF6")
+for k, (z, r, t) in enumerate(((.112, .226, -9), (.152, .214, -15), (.185, .194, -4))): ring((0, .012, HC + z), r, .017, B["head"], "#FBFAF6" if k % 2 else "#EDE9DF", NOINK, u=30, v=6, rot=(math.radians(t), 0, 0))
+ball(face(30, 36, 1.12), (.036, .016, .028), B["head"], "#E86A6A", NOINK, u=10, v=6, rot=(math.radians(-20), 0, math.radians(30)))
 model("bandHand"); tube([(-SX, 0, SHO - .265), (-SX, 0, SHO - .345)], [.047, .06], fore("R"), "#FBFAF6", u=12)
 model("bandKnee"); tube([(HX, 0, KNEE + .06), (HX, 0, KNEE - .06)], [.083, .08], bend(B["thighL"], B["shinL"], KNEE, .05), "#FBFAF6", u=12)
 model("collar"); loft([(.895, .115, .11), (.94, .125, .12), (.985, .12, .13)], B["head"], "#F3EBD9", u=18); ring((0, 0, .94), .122, .014, B["head"], "#5B9BD5", NOINK, u=20, v=6)

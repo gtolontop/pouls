@@ -1,12 +1,12 @@
-# Range les rendus Blender dans le site : le décor en WebP, sa profondeur en PNG sans perte.
-#   python art/export_assets.py [dossier du rendu, art/out par défaut]
-import os, shutil, sys
+# Range la lumière des sols dans le site : la partie en plein soleil ramenée à 235, le reste en proportion.
+#   python art/export_assets.py
+import os
 from PIL import Image
-HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "out")
-DST = os.path.join(HERE, "..", "site", "assets", "art")
-os.makedirs(DST, exist_ok=True)
-Image.open(os.path.join(SRC, "scene.png")).convert("RGB").save(os.path.join(DST, "scene.webp"), "WEBP", quality=86, method=6)
-Image.open(os.path.join(SRC, "depth.png")).convert("RGB").save(os.path.join(DST, "depth.png"), optimize=True)
-shutil.copy(os.path.join(SRC, "scene.json"), os.path.join(DST, "scene.json"))
-print("assets", round(sum(os.path.getsize(os.path.join(DST, f)) for f in os.listdir(DST)) / 1e6, 2), "Mo")
+HERE = os.path.dirname(os.path.abspath(__file__)); DST = os.path.join(HERE, "..", "site", "assets", "art")
+im = Image.open(os.path.join(HERE, "out", "light.png")).convert("RGB"); luts = []
+for ch in im.split():
+    h, n, k = ch.histogram(), 0, 255
+    while n < im.width * im.height * .3: n += h[k]; k -= 1          # la valeur du plein soleil : le tiers le plus clair
+    print("soleil", k + 1); luts += [min(255, round(v * 235 / (k + 1))) for v in range(256)]
+im.point(luts).save(os.path.join(DST, "light.webp"), "WEBP", quality=88, method=6)
+print("lumière", os.path.getsize(os.path.join(DST, "light.webp")) // 1024, "Ko")

@@ -10,6 +10,11 @@
 
 export const X0 = 0, Y0 = 0, X1 = 304, Y1 = 182;
 export const FL = 1.21;                                    // le sol du bâtiment, 12 cm au-dessus de la rue
+/** La hauteur du sol : la rue, le trottoir (abaissé devant les ambulances), le bâtiment. */
+export const floorZ = (x, y) => {
+  const up = (v, a) => Math.max(0, Math.min(1, (v - a) / 1.2)), west = y > -30 && y < 66 ? up(x, -7) : up(x, -17.2);
+  if (x < -60) return 1.2 * Math.min(up(x, -117.2), up(-x, 98.8)); return FL * (x < 1 ? west : Math.min(up(y, -6.2), up(-y, -Y1 - 6.2), up(-x, -X1 - 6.2)));
+};
 export const BOUNDS = [-122, -62, 372, 262];
 export const FRAME = [-12, -8, 312, 186];                  // ce que l'on cadre d'abord : le bâtiment entier
 export const FRAME_SM = [-6, 34, 128, 160];                // sur un téléphone : l'accueil, le tri, le poste
@@ -83,7 +88,7 @@ export const trees = [];
   for (let i = 0, x = 12; x < X1 + 60; x += 34, i++) T(["treeRound", "treeTall", "treeCherry"][i % 3], x, -26 - (i % 2) * 7, .95 + .1 * (i % 3));
   for (let i = 0, x = 20; x < X1 + 60; x += 38, i++) T(["treeCherry", "treeRound", "treeTall"][i % 3], x, Y1 + 30 + (i % 2) * 9, 1 + .08 * (i % 3));
   for (let i = 0, y = 12; y < Y1 + 10; y += 36, i++) T(["treeTall", "treeCherry", "treeRound"][i % 3], X1 + 28 + (i % 2) * 8, y, 1.02);
-  T("treeCherry", -22, 170, .95); T("treeRound", -42, 196, 1); T("treeTall", -20, 222, .95); T("treeRound", -36, -44, 1);
+  T("treeCherry", -13.4, 178, .9); T("treeTall", -13.4, 214, .9); T("treeRound", -13.2, -52, .85);
   for (let i = 0, x = 6; x < X1; x += 21, i++) if (i % 4 !== 3) T("bush", x, Y1 + 9, 1 + .15 * (i % 2));
   for (let i = 0, y = 8; y < Y1; y += 23, i++) if (i % 3 !== 2) T("bush", X1 + 9, y, 1.05);
   for (let i = 0, x = 8; x < X1; x += 25, i++) if (i % 3 !== 1) T("bush", x, -8, .95);
@@ -120,8 +125,8 @@ const chain = (...ids) => { for (let i = 1; i < ids.length; i++) edges.push([ids
   node("p90", 152, 92); chain("a152", "p90", "b152");
   chain("a236", "b236");
   node("h70", 70, 122); node("h55", 55, 128); node("h29", 29.5, 130); node("h8", 8, 129); chain("b84", "h70", "h55", "h29", "h8");
-  node("out", -10, 128); chain("h8", "out"); node("outS", -10, 200); node("outF", -10, 262); chain("out", "outS", "outF"); node("outN", -8, 61); chain("out", "outN", "aW");
-  node("ruN", -8, -62); chain("outN", "ruN");
+  node("out", -10, 128); chain("h8", "out"); node("outS", -5.5, 200); node("outF", -5.5, 262); chain("out", "outS", "outF"); node("outN", -8, 61); chain("out", "outN", "aW");
+  node("ruN", -5, -62); chain("outN", "ruN");
 }
 export const wide = new Set(Object.keys(nodes).filter((id) => /^[ab]\d|^aW|^out|^ru/.test(id)));   // là où chacun tient son côté
 // Le plus court chemin d'un nœud à l'autre (Floyd–Warshall).

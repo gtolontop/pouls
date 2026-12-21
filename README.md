@@ -45,7 +45,7 @@ site/                  le site, en HTML, CSS et JS, sans build
 │   ├── plan.js                le plan : murs, meubles, lieux, chemins
 │   ├── anim.js  cast.js       les poses et la marche ; les tenues et les soins visibles
 │   └── gl.js                  le rendu WebGL 2
-├── assets/art/            ce que Blender produit : décor, profondeur, modèles
+├── assets/art/            ce que Blender produit : décor et modèles en maillages, lumière du sol
 └── assets/                style.css, app.js, polices, logo
 art/                   les sources Blender et les essais
 building/              le journal du chantier, en captures (index.html)
@@ -77,9 +77,13 @@ Il faut Blender 5 et Python avec Pillow.
 ```sh
 node art/export_plan.mjs                                       # plan.js → art/scene.json
 blender -b --factory-startup -P art/models.py                  # personnages, objets, véhicules
-blender -b --factory-startup -P art/build.py -- --scale 6      # le décor, dans art/out/
+blender -b --factory-startup -P art/build.py                   # le décor (set.bin.gz) et sa lumière, dans art/out/
 python art/export_assets.py                                    # art/out/ → site/assets/art/
 ```
+
+Le décor et les personnages sont dessinés en direct, à deux points par pixel ; seule la lumière du sol est précalculée
+(`light.webp`). `scene.webp` est une capture, montrée aux navigateurs sans WebGL 2. Après un nouvel export, monter le `?v=`
+dans `index.html` et `main.js`.
 
 ## Essayer
 

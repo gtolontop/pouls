@@ -1,32 +1,28 @@
-# Pouls : l'hôpital du hero, reconstruit dans Blender en style dessin animé, puis rendu en isométrie exacte.
+# Pouls : l'hôpital du hero, construit dans Blender en style dessin animé, puis exporté en maillages légers.
 # Le plan vient du jeu lui-même (site/assets/hero/plan.js, écrit dans scene.json par export_plan.mjs) : mêmes murs, mêmes meubles, mêmes places.
 #
-#   blender -b --factory-startup -P art/build.py -- [--scale 4] [--samples 128] [--out art/out] [--save]
+#   blender -b --factory-startup -P art/build.py -- [--out site/assets/art] [--samples 256] [--no-light] [--save]
 #
-# Sorties : scene.png (couleur, fond transparent), depth.png (profondeur codée sur 16 bits, R = poids fort,
-# G = poids faible), scene.json (où l'image se place dans le repère du jeu).
+# Sorties : set.bin.gz et set.json (le décor, dessiné en direct comme les personnages : net à tous les zooms), et light.png
+# (la lumière sur les sols vue de dessus, calculée par Cycles : ombres douces des murs, des meubles et des arbres).
 #
 # Repères. Le jeu : x vers le bas à droite de l'écran, y vers le bas à gauche, z vers le haut ; une unité de jeu
-# vaut 10 cm. Blender : X = x / 10, Y = -y / 10, Z en mètres. La caméra regarde selon (-1, -1, -1) du jeu :
-# une isométrie vraie. Ce qui bouge (gens, brancards, véhicules, arbres, portes) est vivant : voir art/models.py.
-import bpy, bmesh, json, math, os, sys
+# vaut 10 cm. Blender : X = x / 10, Y = -y / 10, Z en mètres. Ce qui bouge est dans art/models.py.
+import bpy, bmesh, gzip, json, math, os, struct, sys
 from mathutils import Vector, Matrix
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 def arg(name, default):
     return type(default)(argv[argv.index(name) + 1]) if name in argv else default
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCALE = arg("--scale", 4.0)          # pixels par unité de jeu dans l'image
-SAMPLES = arg("--samples", 128)
-OUT = os.path.abspath(arg("--out", os.path.join(HERE, "out")))
-REGION = arg("--region", "")         # x0,y0,x1,y1 en unités de jeu : ne rendre qu'une partie (essais)
+SAMPLES = arg("--samples", 256)
+OUT = os.path.abspath(arg("--out", os.path.join(HERE, "..", "site", "assets", "art")))
 os.makedirs(OUT, exist_ok=True)
 SC = json.load(open(os.path.join(HERE, "scene.json"), encoding="utf-8"))
 
 U = 0.1                 # mètres par unité de jeu
 WALL_H = .62            # les murs sont coupés à mi-hauteur, comme une maquette qu'on regarde d'en haut : on voit les gens dans les couloirs
 CAP = 0.05              # le dessus du mur, arrondi
-COS30 = math.cos(math.pi / 6)
 
 # ---------------------------------------------------------------- la scène vide
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -51,28 +47,13 @@ def m(color, rough=.6, metal=0.0, emit=0.0, alpha=1.0):
     b.inputs["Base Color"].default_value = hexc(color); b.inputs["Roughness"].default_value = rough; b.inputs["Metallic"].default_value = metal
     if emit: b.inputs["Emission Color"].default_value = hexc(color); b.inputs["Emission Strength"].default_value = emit
     if alpha < 1: b.inputs["Alpha"].default_value = alpha
-    MATS[key] = mt
+    mt["c"] = color; mt["f"] = 1 if emit else 2 if rough < .4 or metal else 0; mt["a"] = alpha; MATS[key] = mt
     return mt
 
 def floor_mat(a, b_, size=.6, kind="check"):
     """Un sol en damier doux (check), en lames (plank) ou uni à joints (tile)."""
-    key = ("sol", a, b_, size, kind)
-    if key in MATS: return MATS[key]
-    mt = bpy.data.materials.new("sol"); mt.use_nodes = True; nt = mt.node_tree; N = nt.nodes; Lk = nt.links
-    b = N["Principled BSDF"]; b.inputs["Roughness"].default_value = .5
-    tc = N.new("ShaderNodeTexCoord"); mix = N.new("ShaderNodeMix"); mix.data_type = "RGBA"
-    # Les prises d'une couleur (RGBA) de ce nœud partagent leur nom avec celles des nombres : on les prend par leur rang.
-    fac = mix.inputs[0]; ca, cb = [i for i in mix.inputs if i.type == "RGBA"]; res = [o for o in mix.outputs if o.type == "RGBA"][0]
-    ca.default_value = hexc(a); cb.default_value = hexc(b_)
-    mp = N.new("ShaderNodeMapping"); mp.inputs["Location"].default_value = (.0013, .0017, .37); Lk.new(tc.outputs["Object"], mp.inputs[0])
-    if kind == "check":
-        ck = N.new("ShaderNodeTexChecker"); ck.inputs["Scale"].default_value = 1 / size; Lk.new(mp.outputs[0], ck.inputs["Vector"]); Lk.new(ck.outputs["Fac"], fac)
-    else:
-        br = N.new("ShaderNodeTexBrick"); br.inputs["Scale"].default_value = 1.0; br.inputs["Mortar Size"].default_value = .012; br.inputs["Brick Width"].default_value = size * (4 if kind == "plank" else 1); br.inputs["Row Height"].default_value = size
-        br.offset = .5 if kind == "plank" else 0.0
-        Lk.new(mp.outputs[0], br.inputs["Vector"]); Lk.new(br.outputs["Fac"], fac)
-    Lk.new(res, b.inputs["Base Color"]); MATS[key] = mt
-    return mt
+    mt = bpy.data.materials.new("sol"); mt["c"], mt["c2"], mt["f"], mt["a"], mt["s"] = a, b_, {"check": 4, "plank": 5, "tile": 6}[kind], 1.0, size
+    return mt                                             # le motif est dessiné par le jeu, donc toujours net
 
 WHITE, CREAM, NAVY, STEEL = m("#FFFFFF", .5), m("#FFF7EA", .7), m("#34507A", .6), m("#C6D2DC", .35, .5)
 DARK, RUBBER, WOOD, WOODD = m("#2B3D54", .5), m("#26323F", .8), m("#EFC48A", .6), m("#D79F5F", .6)
@@ -95,14 +76,14 @@ def finish(bm, mt, name, bevel=0.0, seg=3, glass=False, smooth=True):
     if smooth:
         for p in me.polygons: p.use_smooth = True
     if bevel:
-        md = o.modifiers.new("b", "BEVEL"); md.width = bevel; md.segments = seg; md.limit_method = "ANGLE"; o.modifiers.new("n", "WEIGHTED_NORMAL")
+        md = o.modifiers.new("b", "BEVEL"); md.width = bevel; md.segments = 1 if bevel < .02 else 2 if bevel < .05 else seg; md.limit_method = "ANGLE"; o.modifiers.new("n", "WEIGHTED_NORMAL")
     return link(o, glass)
 def box(x0, y0, z0, x1, y1, z1, mt, bevel=.02, name="b", glass=False, seg=3):
     """Une boîte aux coins ronds, en coordonnées de jeu (x, y en unités, z en mètres)."""
     a, b = W(min(x0, x1), max(y0, y1), min(z0, z1)), W(max(x0, x1), min(y0, y1), max(z0, z1))
     bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1.0); s = b - a; c = (a + b) / 2
     for v in bm.verts: v.co = Vector((v.co.x * s.x + c.x, v.co.y * s.y + c.y, v.co.z * s.z + c.z))
-    return finish(bm, mt, name, min(bevel, .47 * min(s)) if bevel else 0, seg, glass, bool(bevel))
+    return finish(bm, mt, name, min(bevel, .3 * min(s)) if bevel else 0, seg, glass, bool(bevel))
 def cyl(x, y, z0, z1, r, mt, axis="Z", name="c", verts=28, bevel=.012):
     """Axe Z : de z0 à z1. Axe X (ou Y) : x (ou y) est la hauteur, z0 et z1 les bornes le long de l'axe."""
     bm = bmesh.new(); L_ = (z1 - z0) if axis == "Z" else (z1 - z0) * U
@@ -113,7 +94,7 @@ def cyl(x, y, z0, z1, r, mt, axis="Z", name="c", verts=28, bevel=.012):
     bmesh.ops.transform(bm, matrix=M_, verts=bm.verts)
     return finish(bm, mt, name, bevel, 2)
 def ball(x, y, z, r, mt, sx=1, sy=1, sz=1, name="s"):
-    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=3, radius=r); bmesh.ops.transform(bm, matrix=Matrix.Translation(W(x, y, z)) @ Matrix.Diagonal((sx, sy, sz, 1)), verts=bm.verts)
+    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=2 if name == "ligne" else 3 if r > .1 else 2, radius=r); bmesh.ops.transform(bm, matrix=Matrix.Translation(W(x, y, z)) @ Matrix.Diagonal((sx, sy, sz, 1)), verts=bm.verts)
     return finish(bm, mt, name)
 def torus(x, y, z, R_, r, mt):
     bpy.ops.mesh.primitive_torus_add(major_radius=R_, minor_radius=r, major_segments=48, minor_segments=14, location=W(x, y, z), rotation=(0, math.pi / 2, 0))
@@ -203,13 +184,13 @@ def headwall(x, y, crit):
     for s in (-6, 6): box(x + s - .3, y - .3, 0, x + s + .3, y + .3, .95, WHITE, .02)
 def monitor(x, y):
     """Le scope sur pied ; sa courbe est vivante."""
-    cyl(x, y, 0, .05, .24, DARK, verts=24); cyl(x, y, .05, 1.2, .026, STEEL, verts=12); box(x - 2.7, y - .7, 1.16, x + 2.7, y + .7, 1.6, PEARL, .05); box(x - 2.25, y + .62, 1.22, x + 2.25, y + .76, 1.54, INKBLUE, .01)
+    cyl(x, y, 0, .05, .24, DARK, verts=24); cyl(x, y, .05, 1.2, .026, STEEL, verts=12); box(x - 2.9, y - .7, 1.13, x + 2.9, y + .7, 1.63, PEARL, .05); box(x - 2.5, y + .62, 1.19, x + 2.5, y + .76, 1.57, INKBLUE, .01)
     box(x - 1.4, y - .9, .7, x + 1.4, y + .9, .78, WHITE, .03)
 def lamp(x, y):
     cyl(x, y, 0, .04, .2, DARK); cyl(x, y, .04, 1.72, .022, STEEL, verts=10); box(x - .3, y, 1.7, x + .3, y + 5, 1.75, STEEL, .02); cyl(x, y + 5.5, 1.6, 1.74, .2, WHITE, bevel=.04)
 def rail(x, y0, y1):
     """Le rideau du box, tiré contre le mur."""
-    box(x - .2, y0, 1.55, x + .2, y1, 1.59, STEEL, .01); cyl(x, y1, 0, 1.57, .02, STEEL, verts=8)
+    y1 = y0 + 6.4; cyl(x, 1.57, y0 - 1.6, y1 + .3, .018, STEEL, "Y", verts=10); ball(x, y1 + .4, 1.57, .03, STEEL)
     for i in range(7): cyl(x + (.35 if i % 2 else -.35), y0 + .7 + i * .8, .2, 1.52, .055, SKY if i % 2 else m("#8FD0F0"), verts=12)
 def bed(x, y):
     """Un lit de l'UHCD, tête au nord ; plan de couchage à 53 cm."""
@@ -302,8 +283,8 @@ def wall(x0, y0, x1, y1, gaps=(), th=1.6):
     for g0, g1 in sorted([(c - w / 2, c + w / 2) for c, w in gaps]) + [(a1 + th / 2, 0)]:
         if g0 - u > .2:
             a, b, c, d = (u, f - th / 2, g0, f + th / 2) if ax else (f - th / 2, u, f + th / 2, g0)
-            box(a, b, 0, c, d, WALL_H, m("#FFF3E0" if fac else "#FFFDF8", .8), 0, name="mur"); box(a - e, b - e, WALL_H, c + e, d + e, WALL_H + CAP, NAVY, .022, name="tranche")
-            box(a - .1, b - .1, 0, c + .1, d + .1, .11, m("#E9A15B" if fac else "#9CCFD8", .7), 0, name="plinthe")
+            box(a, b, 0, c, d, WALL_H, m("#FFF3E0" if fac else "#FFFDF8", .8), .012, name="mur"); box(a - e, b - e, WALL_H, c + e, d + e, WALL_H + CAP, NAVY, .022, name="tranche")
+            box(a - .1, b - .1, 0, c + .1, d + .1, .11, m("#E9A15B" if fac else "#9CCFD8", .7), .012, name="plinthe")
         u = g1
 
 # ---------------------------------------------------------------- les abords : pelouse, trottoirs, rue
@@ -316,9 +297,11 @@ def site(X0, Y0, X1, Y1):
         if hsh(i, 7) < .6: ball(x, y, .0, .16, GR2, 1.5, 1.2, .35, name="ligne")
         else: ball(x, y, .06, .05, pick([WHITE, SUN, CORAL, LILAC], i), 1, 1, .7, name="ligne")
     def pave(a, b, c, d): box(a, b, -.01, c, d, .12, FLOORS["walk"], 0, name="trottoir")
-    pave(X0 - 16, Y0 - big, X0 + 1, Y1 + big); pave(X0, Y0 - 5, X1 + 5, Y0 + 1); pave(X0, Y1 - 1, X1 + 5, Y1 + 5); pave(X1 - 1, Y0 - 5, X1 + 5, Y1 + 5); pave(X0 - 116, Y0 - big, X0 - 100, Y1 + big)
+    pave(X0 - 16, Y0 - big, X0 + 1, -30); pave(X0 - 16, 66, X0 + 1, Y1 + big); pave(X0 - 6, -30, X0 + 1, 66)      # abaissé devant les ambulances
+    pave(X0, Y0 - 5, X1 + 5, Y0 + 1); pave(X0, Y1 - 1, X1 + 5, Y1 + 5); pave(X1 - 1, Y0 - 5, X1 + 5, Y1 + 5); pave(X0 - 116, Y0 - big, X0 - 100, Y1 + big)
     box(X0 - 98, Y0 - big, -.02, X0 - 16.6, Y1 + big, .004, m("#94A0B0", .95), 0, name="chaussee")
-    for a in (X0 - 17.4, X0 - 100): box(a, Y0 - big, -.01, a + 1.6, Y1 + big, .13, CREAM, .02, name="bordure")
+    box(X0 - 17, -30, -.02, X0 - 6, 66, .004, m("#94A0B0", .95), 0, name="chaussee")
+    for a, b, c, d in ((-17.4, Y0 - big, -15.8, -28.6), (-17.4, 64.6, -15.8, Y1 + big), (-101.6, Y0 - big, -100, Y1 + big), (-17.4, -30.2, -5.8, -28.6), (-17.4, 64.6, -5.8, 66.2), (-7.2, -30, -5.6, 53), (-7.2, 69 - 3, -5.6, 66.2)): box(a, b, -.01, c, d, .13, CREAM, .02, name="bordure")
     y = Y0 - 130
     while y < Y1 + 160: box(X0 - 86.6, y, 0, X0 - 85.8, y + 9, .008, WHITE, 0, name="ligne"); y += 18
 def bay(x, y):
@@ -330,7 +313,7 @@ def zebra(x, y, w, d):
     u = -96
     while u < -18: box(u, y - 1, 0, u + 4, y + d, .009, WHITE, 0, name="passage"); u += 7.4
 def totem(x, y):
-    box(x - 1.3, y - 6, 0, x + 1.3, y + 6, 2.3, CORAL, .08); box(x + 1.28, y - 2.8, 1.55, x + 1.5, y + 2.8, 1.8, WHITE, .02); box(x + 1.28, y - 1.25, 1.4, x + 1.5, y + 1.25, 1.95, WHITE, .02); text("URGENCES", x + 1.5, y, 1.08, .21, WHITE, "E")
+    box(x - 1.3, y - 6, 0, x + 1.3, y + 6, 2.3, CORAL, .08); box(x + 1.28, y - 2.8, 1.55, x + 1.5, y + 2.8, 1.8, WHITE, .02); box(x + 1.28, y - 1.25, 1.4, x + 1.5, y + 1.25, 1.95, WHITE, .02); text("URGENCES", x + 1.5, y, 1.08, .17, WHITE, "E")
 def benchOut(x, y):
     for i in range(3): box(x - 2 + 1.5 * i, y - 8, .4, x - .8 + 1.5 * i, y + 8, .46, WOODD, .015)
     for yy in (y - 6, y + 6): box(x - 2, yy - .4, 0, x + 2.2, yy + .4, .42, DARK, .02)
@@ -357,87 +340,61 @@ for o in col_main.objects:
     if not o.name.startswith(("chaussee", "trottoir", "bordure", "ligne", "passage", "sol ", "aire", "ombre")): o.location.z += FL
 for o in col_glass.objects: o.location.z += FL
 
-# ---------------------------------------------------------------- la caméra : l'isométrie du jeu
-R = Vector((1, 1, 0)).normalized(); UP = Vector((-1, 1, 2)).normalized(); BACK = Vector((1, -1, 1)).normalized()
-PX_PER_M = SCALE * 10 * 2 / math.sqrt(2) * COS30
-x0, y0, x1, y1 = [float(v) for v in (REGION.split(",") if REGION else SC["bounds"])]
-corners = [(x0, y0), (x1, y0), (x0, y1), (x1, y1)]
-ux = [(x - y) * COS30 for x, y in corners]; uy = [(x + y) / 2 for x, y in corners]
-ux0, ux1, uy0, uy1 = min(ux), max(ux), min(uy) - 4, max(uy) + 2      # un peu de marge en haut pour ce qui dépasse
-Wpx, Hpx = math.ceil((ux1 - ux0) * SCALE), math.ceil((uy1 - uy0) * SCALE)
-uxc, uyc = (ux0 + ux1) / 2, (uy0 + uy1) / 2
-gx = (uxc / COS30 + 2 * uyc) / 2; gy = (2 * uyc - uxc / COS30) / 2      # le point au sol qui tombe au centre
-target = W(gx, gy, 0)
-cam_d = bpy.data.cameras.new("iso"); cam_d.type = "ORTHO"; cam_d.ortho_scale = max(Wpx, Hpx) / PX_PER_M
-cam_d.clip_start = .1; cam_d.clip_end = 400
-cam = bpy.data.objects.new("iso", cam_d); scene.collection.objects.link(cam)
-cam.matrix_world = Matrix((R, UP, BACK)).transposed().to_4x4(); cam.location = target + BACK * 150
-scene.camera = cam
-scene.render.resolution_x, scene.render.resolution_y, scene.render.resolution_percentage = Wpx, Hpx, 100
+# ---------------------------------------------------------------- l'export du décor
+# Un sommet, 20 octets : x, y (int16, 1/50 d'unité), z (int16, 1/400), motif (0 mat, 1 lumineux, 2 brillant, 4 damier, 5 lames,
+# 6 dalles) et trait d'encre (0 non, 1 fin, 2 plein), normale int8 × 3 + taille du motif, couleur RVB + opacité, seconde couleur.
+def rgb(h): h = h.lstrip("#"); return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
+bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get()
+FLAT = ("chaussee", "trottoir", "ligne", "passage", "sol ", "aire")
+cells = {}
+for o in list(col_main.objects) + list(col_glass.objects):
+    ev = o.evaluated_get(dg); me = ev.to_mesh()
+    if not me.polygons: continue
+    me.calc_loop_triangles(); mt = o.material_slots[0].material; flat = o.name.startswith(FLAT); dims = sorted(o.dimensions)
+    ink = 0 if flat or mt["f"] == 1 or o.name.startswith("texte") else 2 if dims[1] > .1 else 1 if dims[1] > .035 else 0
+    c0, c1 = rgb(mt["c"]), rgb(mt.get("c2", mt["c"])); size = round(mt.get("s", 0) * 100); M = o.matrix_world; N3 = M.to_3x3().inverted().transposed()
+    c = M @ (sum((Vector(q) for q in o.bound_box), Vector()) / 8)
+    key = "glass" if mt["a"] < 1 else "sol" if flat and max(o.dimensions) > 12 else (int(c.x / U // 80), int(-c.y / U // 80))
+    vb, ib, seen = cells.setdefault(key, (bytearray(), [], {})); nor = me.corner_normals; seen.clear()
+    big = o.name.startswith("chaussee") or o.name.startswith("trottoir") or o.name.startswith("bordure")
+    for t in me.loop_triangles:
+        if flat and (N3 @ t.normal).z < .5 and not big: continue
+        tri = []
+        for li in t.loops:
+            p = M @ me.vertices[me.loops[li].vertex_index].co; n = (N3 @ nor[li].vector).normalized()
+            k = (round(p.x / U * 50), round(-p.y / U * 50), round(p.z / U * 400), round(n.x * 127), round(-n.y * 127), round(n.z * 127))
+            if k not in seen: seen[k] = len(vb) // 20; vb += struct.pack("<hhhBB bbbB BBBB BBBB", *k[:3], mt["f"], ink, *k[3:], min(255, size), *c0, round(mt["a"] * 255), *c1, 0)
+            tri.append(seen[k])
+        if len(set(tri)) == 3: ib += [tri[0], tri[2], tri[1]]
+    ev.to_mesh_clear()
+raw, parts, v0, idx = bytearray(), [], 0, []
+for key, (vb, ib, _) in cells.items():
+    xs = [struct.unpack_from("<hhh", vb, i) for i in range(0, len(vb), 20)]
+    bb = [min(q[0] for q in xs) / 50, min(q[1] for q in xs) / 50, max(q[0] for q in xs) / 50, max(q[1] for q in xs) / 50, max(q[2] for q in xs) / 400]
+    parts.append({"n": key if isinstance(key, str) else "", "i": len(idx), "c": len(ib), "b": bb}); idx += [v0 + i for i in ib]; v0 += len(vb) // 20; raw += vb
+BX0, BY0, BX1, BY1 = [float(v) for v in SC["bounds"]]
+open(os.path.join(OUT, "set.bin.gz"), "wb").write(gzip.compress(bytes(raw) + struct.pack(f"<{len(idx)}I", *idx), 9, mtime=0))
+json.dump({"verts": v0, "indices": len(idx), "parts": parts, "light": [BX0, BY0, BX1, BY1]}, open(os.path.join(OUT, "set.json"), "w"), separators=(",", ":"))
+print("DECOR", v0, "sommets", len(idx) // 3, "triangles", len(parts), "morceaux")
 
-# ---------------------------------------------------------------- la lumière
-world = bpy.data.worlds.new("ciel"); scene.world = world; world.use_nodes = True
-bg = world.node_tree.nodes["Background"]; bg.inputs[0].default_value = hexc("#F3F1FF"); bg.inputs[1].default_value = .5
-sun_d = bpy.data.lights.new("soleil", "SUN"); sun_d.energy = 2.35; sun_d.angle = math.radians(2.5); sun_d.color = (1, .98, .95)
-sun = bpy.data.objects.new("soleil", sun_d); scene.collection.objects.link(sun)
-sun.rotation_euler = (math.radians(42), 0, math.radians(-28))
-
-# ---------------------------------------------------------------- le rendu
-scene.render.engine = "CYCLES"
-prefs = bpy.context.preferences.addons["cycles"].preferences
-prefs.compute_device_type = "OPTIX"; prefs.get_devices()
-for d in prefs.devices: d.use = d.type == "OPTIX"
-scene.cycles.device = "GPU"; scene.cycles.samples = SAMPLES; scene.cycles.use_denoising = True
-scene.cycles.max_bounces = 6
-scene.render.film_transparent = True
-scene.view_settings.view_transform = "Standard"      # des couleurs franches, les mêmes que celles des maillages du jeu
-# Le trait d'encre, comme sur les personnages : un style dessin animé, des volumes lisibles.
-scene.render.use_freestyle = True; scene.render.line_thickness_mode = "ABSOLUTE"; scene.render.line_thickness = 1.2
-fs = scene.view_layers[0].freestyle_settings; fs.crease_angle = math.radians(120)
-ls = fs.linesets[0] if fs.linesets else fs.linesets.new("trait")
-if ls.linestyle is None: ls.linestyle = bpy.data.linestyles.new("encre")
-ls.select_by_collection = True; ls.collection = col_shade; ls.collection_negation = "EXCLUSIVE"      # pas de trait autour des ombres d'arbres
-ls.select_silhouette = ls.select_border = ls.select_crease = ls.select_external_contour = True
-ls.linestyle.color = (.09, .14, .25); ls.linestyle.alpha = .5; ls.linestyle.thickness = 1.3
-scene.render.image_settings.file_format = "PNG"; scene.render.image_settings.color_mode = "RGBA"
-scene.render.filepath = os.path.join(OUT, "scene.png")
-bpy.ops.render.render(write_still=True)
-scene.render.use_freestyle = False
-
-# La profondeur : chaque surface peint sa clé x + y + z (en unités de jeu), sans lissage ni verre.
-# Plus la clé est grande, plus la surface est proche de l'œil. Un personnage debout en (x, y) a, à hauteur h,
-# la clé x + y + h : le jeu compare les deux, pixel par pixel.
-dm = bpy.data.materials.new("profondeur"); dm.use_nodes = True
-nt = dm.node_tree; N = nt.nodes; Lk = nt.links; N.clear()
-geo = N.new("ShaderNodeNewGeometry"); sep = N.new("ShaderNodeSeparateXYZ"); Lk.new(geo.outputs["Position"], sep.inputs[0])
-a1 = N.new("ShaderNodeMath"); a1.operation = "SUBTRACT"; Lk.new(sep.outputs[0], a1.inputs[0]); Lk.new(sep.outputs[1], a1.inputs[1])
-a2 = N.new("ShaderNodeMath"); a2.operation = "ADD"; Lk.new(a1.outputs[0], a2.inputs[0]); Lk.new(sep.outputs[2], a2.inputs[1])
-a3 = N.new("ShaderNodeMath"); a3.operation = "ADD"; a3.inputs[1].default_value = 100.0; Lk.new(a2.outputs[0], a3.inputs[0])
-em = N.new("ShaderNodeEmission"); Lk.new(a3.outputs[0], em.inputs[1]); em.inputs[0].default_value = (1, 1, 1, 1)
-out = N.new("ShaderNodeOutputMaterial"); Lk.new(em.outputs[0], out.inputs[0])
-scene.view_layers[0].material_override = dm
-for o in col_glass.objects: o.hide_render = True
-scene.world = None
-sun.hide_render = True
-scene.cycles.samples = 1; scene.cycles.use_denoising = False; scene.cycles.filter_width = .01
-scene.view_settings.view_transform = "Standard"; scene.view_settings.look = "None"; scene.view_settings.exposure = 0
-scene.render.image_settings.file_format = "OPEN_EXR"; scene.render.image_settings.color_depth = "32"; scene.render.image_settings.color_mode = "RGBA"
-scene.render.filepath = os.path.join(OUT, "depth.exr")
-bpy.ops.render.render(write_still=True)
-
-import numpy as np
-img = bpy.data.images.load(os.path.join(OUT, "depth.exr"))
-px = np.array(img.pixels[:], dtype=np.float32).reshape(Hpx, Wpx, 4)[::-1]
-key = (px[..., 0] - 100.0) / U                                   # mètres -> unités de jeu
-cov = px[..., 3] > .5
-K0 = -600.0                                            # clé = (valeur codée) / 32 + K0 ; 0 = rien
-enc = np.where(cov, np.clip((key - K0) * 32, 1, 65535), 0).astype(np.uint16)
-rgba = np.zeros((Hpx, Wpx, 4), dtype=np.float32)
-rgba[..., 0] = (enc >> 8) / 255.0; rgba[..., 1] = (enc & 255) / 255.0; rgba[..., 3] = 1.0
-dimg = bpy.data.images.new("depth", Wpx, Hpx, alpha=True, float_buffer=False)
-dimg.colorspace_settings.name = "Non-Color"
-dimg.pixels = rgba[::-1].ravel()
-dimg.filepath_raw = os.path.join(OUT, "depth.png"); dimg.file_format = "PNG"; dimg.save()
-json.dump({"scale": SCALE, "ux0": ux0, "uy0": uy0, "w": Wpx, "h": Hpx, "k0": K0, "kq": 32}, open(os.path.join(OUT, "scene.json"), "w"))
-print("RENDU", Wpx, Hpx, "objets", len(col_main.objects))
-if "--save" in argv: bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "hopital.blend"))
+# ---------------------------------------------------------------- la lumière des sols
+if "--no-light" not in argv:
+    PX = 8                                                           # pixels par unité de jeu, vue de dessus
+    white = bpy.data.materials.new("blanc"); white.use_nodes = True; b = white.node_tree.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value = (.8, .8, .8, 1); b.inputs["Roughness"].default_value = 1; b.inputs["Specular IOR Level"].default_value = 0
+    for o in list(col_main.objects) + list(col_glass.objects):
+        if o.name.startswith("ligne") or o.name.startswith("aire") or o.name.startswith("passage"): o.hide_render = True
+        elif not o.name.startswith(FLAT):
+            o.visible_camera = False
+            if max((o.matrix_world @ Vector(q)).z for q in o.bound_box) < .2: o.hide_render = True      # un tapis, une bordure : ils n'ombrent rien, ils reçoivent
+    for o in col_glass.objects: o.hide_render = True
+    cam_d = bpy.data.cameras.new("dessus"); cam_d.type = "ORTHO"; cam_d.ortho_scale = max(BX1 - BX0, BY1 - BY0) * U; cam = bpy.data.objects.new("dessus", cam_d); scene.collection.objects.link(cam)
+    cam.location = W((BX0 + BX1) / 2, (BY0 + BY1) / 2, 30); scene.camera = cam; scene.render.resolution_x, scene.render.resolution_y, scene.render.resolution_percentage = round((BX1 - BX0) * PX), round((BY1 - BY0) * PX), 100
+    world = bpy.data.worlds.new("ciel"); scene.world = world; world.use_nodes = True; bg = world.node_tree.nodes["Background"]; bg.inputs[0].default_value = hexc("#E9ECFF"); bg.inputs[1].default_value = .62
+    sun_d = bpy.data.lights.new("soleil", "SUN"); sun_d.energy = 2.2; sun_d.angle = math.radians(2.5); sun_d.color = (1, .97, .92); sun = bpy.data.objects.new("soleil", sun_d); scene.collection.objects.link(sun); sun.rotation_euler = (math.radians(42), 0, math.radians(-28))
+    scene.view_layers[0].material_override = white
+    scene.render.engine = "CYCLES"; prefs = bpy.context.preferences.addons["cycles"].preferences; prefs.compute_device_type = "OPTIX"; prefs.get_devices()
+    for d in prefs.devices: d.use = d.type == "OPTIX"
+    scene.cycles.device = "GPU"; scene.cycles.samples = SAMPLES; scene.cycles.use_denoising = True; scene.view_settings.view_transform = "Standard"
+    scene.render.image_settings.file_format = "PNG"; scene.render.image_settings.color_mode = "RGB"; os.makedirs(os.path.join(HERE, "out"), exist_ok=True)
+    scene.render.filepath = os.path.join(HERE, "out", "light.png"); bpy.ops.render.render(write_still=True)
+if "--save" in argv: bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "out", "hopital.blend"))
