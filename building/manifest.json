@@ -1,0 +1,324 @@
+[
+ {
+  "file": "2026-12-21_155717_z2.png",
+  "date": "2026-12-21T15:57:17",
+  "title": "Carte unique : zoom",
+  "caption": "Le service sur un seul plan, qu'on fait glisser et zoomer.",
+  "phase": "1 · Le jeu de gestion (dessin vectoriel)"
+ },
+ {
+  "file": "2026-12-21_155719_z3.png",
+  "date": "2026-12-21T15:57:19",
+  "title": "Carte unique : glisser",
+  "caption": "Après un déplacement de la carte.",
+  "phase": "1 · Le jeu de gestion (dessin vectoriel)"
+ },
+ {
+  "file": "2026-12-21_155812_mob2.png",
+  "date": "2026-12-21T15:58:12",
+  "title": "Mobile",
+  "caption": "Même nombre de lits que sur PC.",
+  "phase": "1 · Le jeu de gestion (dessin vectoriel)"
+ },
+ {
+  "file": "2026-12-21_155826_after.png",
+  "date": "2026-12-21T15:58:26",
+  "title": "PC, après correction des sauts",
+  "caption": "Plus de personnages qui se téléportent.",
+  "phase": "1 · Le jeu de gestion (dessin vectoriel)"
+ },
+ {
+  "file": "2026-12-21_171712_rs1440.png",
+  "date": "2026-12-21T17:17:12",
+  "title": "Mise en page 1440 px",
+  "caption": "Équipe, KPI et carte Pouls sans chevauchement.",
+  "phase": "1 · Le jeu de gestion (dessin vectoriel)"
+ },
+ {
+  "file": "2026-12-21_171716_rs390.png",
+  "date": "2026-12-21T17:17:16",
+  "title": "Mise en page mobile 390 px",
+  "caption": "",
+  "phase": "1 · Le jeu de gestion (dessin vectoriel)"
+ },
+ {
+  "file": "2026-12-21_174307_flash.png",
+  "date": "2026-12-21T17:43:07",
+  "title": "Capture vidéo : image fixe",
+  "caption": "",
+  "phase": "1 · Le jeu de gestion (dessin vectoriel)"
+ },
+ {
+  "file": "2026-12-21_174307_page_6135fa6636fffdb1aa9abb6120b9ce65.webm",
+  "date": "2026-12-21T17:43:07",
+  "title": "Vidéo : le jeu en mouvement",
+  "caption": "Enregistrement du jeu pendant le test des sauts.",
+  "phase": "1 · Le jeu de gestion (dessin vectoriel)"
+ },
+ {
+  "file": "2026-12-21_174438_z4.png",
+  "date": "2026-12-21T17:44:38",
+  "title": "Zoom avant",
+  "caption": "",
+  "phase": "1 · Le jeu de gestion (dessin vectoriel)"
+ },
+ {
+  "file": "2026-12-21_174500_page_f6f5bbfff8058d8cd9f9a6beb5f6ee2f.webm",
+  "date": "2026-12-21T17:45:00",
+  "title": "Vidéo : le jeu après corrections",
+  "caption": "",
+  "phase": "1 · Le jeu de gestion (dessin vectoriel)"
+ },
+ {
+  "file": "2026-12-21_174519_flash.png",
+  "date": "2026-12-21T17:45:19",
+  "title": "Capture vidéo : image fixe",
+  "caption": "",
+  "phase": "1 · Le jeu de gestion (dessin vectoriel)"
+ },
+ {
+  "file": "2026-12-21_174557_big.png",
+  "date": "2026-12-21T17:45:57",
+  "title": "Vue large",
+  "caption": "",
+  "phase": "1 · Le jeu de gestion (dessin vectoriel)"
+ },
+ {
+  "file": "2026-12-21_190000_pc2.png",
+  "date": "2026-12-21T19:00:00",
+  "title": "Simulation réaliste : PC",
+  "caption": "Motifs, filières, box, SAUV, UHCD, imagerie.",
+  "phase": "1 · Le jeu de gestion (dessin vectoriel)"
+ },
+ {
+  "file": "2026-12-21_190133_z1.png",
+  "date": "2026-12-21T19:01:33",
+  "title": "Zoom : détail",
+  "caption": "",
+  "phase": "1 · Le jeu de gestion (dessin vectoriel)"
+ },
+ {
+  "file": "2026-12-21_190135_z0.png",
+  "date": "2026-12-21T19:01:35",
+  "title": "Zoom : vue d'ensemble",
+  "caption": "",
+  "phase": "1 · Le jeu de gestion (dessin vectoriel)"
+ },
+ {
+  "file": "2026-12-21_190212_tapm_crop.png",
+  "date": "2026-12-21T19:02:12",
+  "title": "Fiche patient (mobile, détail)",
+  "caption": "Motif, étape, examens.",
+  "phase": "1 · Le jeu de gestion (dessin vectoriel)"
+ },
+ {
+  "file": "2026-12-21_190312_mid.png",
+  "date": "2026-12-21T19:03:12",
+  "title": "Tablette",
+  "caption": "",
+  "phase": "1 · Le jeu de gestion (dessin vectoriel)"
+ },
+ {
+  "file": "2026-12-21_190326_ev.png",
+  "date": "2026-12-21T19:03:26",
+  "title": "Événement : accident de la route",
+  "caption": "Le SAMU prévient ; Pouls réévalue.",
+  "phase": "1 · Le jeu de gestion (dessin vectoriel)"
+ },
+ {
+  "file": "2026-12-21_190326_rep.png",
+  "date": "2026-12-21T19:03:26",
+  "title": "Bilan de 8 h",
+  "caption": "Le rapport quotidien.",
+  "phase": "1 · Le jeu de gestion (dessin vectoriel)"
+ },
+ {
+  "file": "2026-12-21_190353_pc.png",
+  "date": "2026-12-21T19:03:53",
+  "title": "PC",
+  "caption": "",
+  "phase": "1 · Le jeu de gestion (dessin vectoriel)"
+ },
+ {
+  "file": "2026-12-21_190357_mob.png",
+  "date": "2026-12-21T19:03:57",
+  "title": "Mobile",
+  "caption": "",
+  "phase": "1 · Le jeu de gestion (dessin vectoriel)"
+ },
+ {
+  "file": "2026-12-21_190401_tapm.png",
+  "date": "2026-12-21T19:04:01",
+  "title": "Fiche patient au toucher (mobile)",
+  "caption": "",
+  "phase": "1 · Le jeu de gestion (dessin vectoriel)"
+ },
+ {
+  "file": "2026-12-21_190416_prod.png",
+  "date": "2026-12-21T19:04:16",
+  "title": "En production : PC",
+  "caption": "",
+  "phase": "1 · Le jeu de gestion (dessin vectoriel)"
+ },
+ {
+  "file": "2026-12-21_190420_prodm.png",
+  "date": "2026-12-21T19:04:20",
+  "title": "En production : mobile",
+  "caption": "",
+  "phase": "1 · Le jeu de gestion (dessin vectoriel)"
+ },
+ {
+  "file": "2026-12-21_193755_prev.png",
+  "date": "2026-12-21T19:37:55",
+  "title": "Premier rendu Blender du service",
+  "caption": "Tout l'hôpital à l'échelle 1:1, Cycles GPU. Murs à 1,15 m.",
+  "phase": "2 · Modélisation et rendu Blender"
+ },
+ {
+  "file": "2026-12-21_193857_prev_doc.png",
+  "date": "2026-12-21T19:38:57",
+  "title": "Premier médecin animé",
+  "caption": "Premier essai : la blouse avale les bras, le buste penche en arrière.",
+  "phase": "2 · Modélisation et rendu Blender"
+ },
+ {
+  "file": "2026-12-21_194017_doc.png",
+  "date": "2026-12-21T19:40:17",
+  "title": "Planche du médecin",
+  "caption": "8 directions : marche 6 images, debout, soin.",
+  "phase": "2 · Modélisation et rendu Blender"
+ },
+ {
+  "file": "2026-12-21_194112_p1.png",
+  "date": "2026-12-21T19:41:12",
+  "title": "Médecin corrigé",
+  "caption": "Bras dégagés, bonne inclinaison.",
+  "phase": "2 · Modélisation et rendu Blender"
+ },
+ {
+  "file": "2026-12-21_194112_p2.png",
+  "date": "2026-12-21T19:41:12",
+  "title": "Patient : marche et assis",
+  "caption": "",
+  "phase": "2 · Modélisation et rendu Blender"
+ },
+ {
+  "file": "2026-12-21_194112_p3.png",
+  "date": "2026-12-21T19:41:12",
+  "title": "Patient couché, premier essai",
+  "caption": "Les jambes partaient en l'air.",
+  "phase": "2 · Modélisation et rendu Blender"
+ },
+ {
+  "file": "2026-12-21_194242_pt1.png",
+  "date": "2026-12-21T19:42:42",
+  "title": "Planche patient",
+  "caption": "",
+  "phase": "2 · Modélisation et rendu Blender"
+ },
+ {
+  "file": "2026-12-21_194242_pt1.lie.png",
+  "date": "2026-12-21T19:42:42",
+  "title": "Patient couché corrigé",
+  "caption": "",
+  "phase": "2 · Modélisation et rendu Blender"
+ },
+ {
+  "file": "2026-12-21_194339_old1.png",
+  "date": "2026-12-21T19:43:39",
+  "title": "Patient âgé",
+  "caption": "",
+  "phase": "2 · Modélisation et rendu Blender"
+ },
+ {
+  "file": "2026-12-21_194339_old1.lie.png",
+  "date": "2026-12-21T19:43:39",
+  "title": "Patient âgé couché",
+  "caption": "",
+  "phase": "2 · Modélisation et rendu Blender"
+ },
+ {
+  "file": "2026-12-21_194343_gur.png",
+  "date": "2026-12-21T19:43:43",
+  "title": "Brancard",
+  "caption": "4 directions.",
+  "phase": "2 · Modélisation et rendu Blender"
+ },
+ {
+  "file": "2026-12-21_194343_p4.png",
+  "date": "2026-12-21T19:43:43",
+  "title": "Couchés + brancard",
+  "caption": "Tête et oreiller du même côté.",
+  "phase": "2 · Modélisation et rendu Blender"
+ },
+ {
+  "file": "2026-12-21_195040_iao.png",
+  "date": "2026-12-21T19:50:40",
+  "title": "Infirmière d'accueil",
+  "caption": "",
+  "phase": "2 · Modélisation et rendu Blender"
+ },
+ {
+  "file": "2026-12-21_195510_crop.png",
+  "date": "2026-12-21T19:55:10",
+  "title": "Rendu final du service (détail)",
+  "caption": "Murs coupés à 70 cm : on voit les gens dans les couloirs.",
+  "phase": "2 · Modélisation et rendu Blender"
+ },
+ {
+  "file": "2026-12-21_200729_gl1.png",
+  "date": "2026-12-21T20:07:29",
+  "title": "Premier assemblage dans le jeu",
+  "caption": "Décor et personnages Blender, profondeur au pixel près.",
+  "phase": "3 · Le rendu Blender dans le jeu"
+ },
+ {
+  "file": "2026-12-21_200742_gl2.png",
+  "date": "2026-12-21T20:07:42",
+  "title": "Zoom : patients dans les lits",
+  "caption": "Sous la couverture ; brancardier qui pousse.",
+  "phase": "3 · Le rendu Blender dans le jeu"
+ },
+ {
+  "file": "2026-12-21_200750_gl3.png",
+  "date": "2026-12-21T20:07:50",
+  "title": "Mobile, rendu Blender",
+  "caption": "",
+  "phase": "3 · Le rendu Blender dans le jeu"
+ },
+ {
+  "file": "2026-12-21_200816_amb1.png",
+  "date": "2026-12-21T20:08:16",
+  "title": "Ambulance : arrivée",
+  "caption": "",
+  "phase": "3 · Le rendu Blender dans le jeu"
+ },
+ {
+  "file": "2026-12-21_200818_amb2.png",
+  "date": "2026-12-21T20:08:18",
+  "title": "Ambulance : dépose",
+  "caption": "",
+  "phase": "3 · Le rendu Blender dans le jeu"
+ },
+ {
+  "file": "2026-12-21_200821_amb3.png",
+  "date": "2026-12-21T20:08:21",
+  "title": "Ambulance : repartie",
+  "caption": "",
+  "phase": "3 · Le rendu Blender dans le jeu"
+ },
+ {
+  "file": "2026-12-21_200838_tap.png",
+  "date": "2026-12-21T20:08:38",
+  "title": "Fiche patient en rendu Blender",
+  "caption": "",
+  "phase": "3 · Le rendu Blender dans le jeu"
+ },
+ {
+  "file": "2026-12-21_200903_prodgl.png",
+  "date": "2026-12-21T20:09:03",
+  "title": "En production : rendu Blender",
+  "caption": "hopital.votrefacade.com",
+  "phase": "3 · Le rendu Blender dans le jeu"
+ }
+]
