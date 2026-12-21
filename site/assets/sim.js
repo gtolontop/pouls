@@ -1,5 +1,6 @@
-// L'accueil : le menu du mobile, le titre ajusté, puis l'urgence simulée du hero, en boucle.
+// L'accueil : le menu du mobile, le titre ajusté, puis le jeu des urgences du hero.
 import { createIso } from "/assets/iso.js";
+import { P, SCHED, ROLES, hourOf, advise, draw as trace } from "/assets/pouls.js";
 
 {
   // Le menu déroulant du mobile.
@@ -26,28 +27,29 @@ import { createIso } from "/assets/iso.js";
     }
   };
 
-  // L'urgence en boucle, en isométrie : des patients arrivent, attendent assis (rouge), suivent le
-  // couloir jusqu'à un lit libre, sont soignés (lit cyan), repartent. Toutes les 10 s, on bascule
-  // entre aujourd'hui et le scénario à 4 lits de plus : la file se vide.
-  // Le cadre est une fenêtre sur un étage plus grand que lui : le plan est dessiné à l'échelle de
-  // l'écran, centré sur l'accueil et les box, et ce qui dépasse est rogné. Sur un cadre large le
-  // service s'étale de gauche à droite ; sur un cadre haut (mobile), de haut en bas.
+  // Les urgences, comme un jeu de gestion, en isométrie. Les patients entrent à pied ou en ambulance ;
+  // l'infirmière d'accueil les trie et leur donne une couleur de gravité ; ils attendent assis qu'un box
+  // se libère ; un médecin vient les examiner ; un brancardier les emmène au scanner ou à l'étage ; ils
+  // repartent. Chaque étape attend une personne ou un lit. Le joueur règle l'équipe, heure par heure,
+  // et Pouls, qui rejoue les heures à venir, dit où ça va coincer et quoi changer.
+  // Le cadre est une fenêtre sur un étage plus grand que lui : sur un cadre large le service s'étale de
+  // gauche à droite ; sur un cadre haut (mobile), de haut en bas. Six box dans les deux cas.
   const NS = "http://www.w3.org/2000/svg";
   const app = document.querySelector(".app"), svg = app.querySelector(".plan svg"), plan = app.querySelector(".plan");
   const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
-  const seg = app.querySelector(".seg"), segS = [...seg.querySelectorAll("span")];
-  const kpi = app.querySelector(".kpi"), delta = app.querySelector(".delta");
-  const qEl = app.querySelector(".q"), occEl = app.querySelector(".occ"), clockEl = app.querySelector(".clock"), prog = app.querySelector(".prog i");
-  const hud = { q: "", occ: "", clock: "" };
   const warm = Math.max(0, Math.min(120, +(new URLSearchParams(location.search).get("t") || 5) || 0));
 
   const COS = Math.cos(Math.PI / 6);
   const H = 6, T = 1.6, TF = 2.6;      // murs : hauteur, épaisseur des cloisons et des façades
-  const R = 2.2, SEAT_H = 2.4, BED_H = 3.2; // rayon d'un patient, hauteur d'assise et de lit
+  const R = 2.2, SEAT_H = 2.4, BED_H = 3.2, GZ = 3.3, TABLE_H = 3.6; // un pion ; hauteurs d'assise, de lit, de brancard, de table
   const r2 = (v) => Math.round(v * 100) / 100;
 
-  let k, sc, W = 0, Hh = 0, L, beds = [], seats = [], pts = [], st = [], solids, figure, origin, ambG, gurG, amb = null, gur = null, nextAmb = 6;
-  let mode = 0, modeT = 0, nextArrival = 0, nextCall = 0, t = 0, shown = "", shownD = "", seq = 0, waitAvg = 60, ref = 60, first = true;
+  // Le monde dessiné, refait à chaque changement de cadre.
+  let k, sc, W = 0, Hh = 0, L, st = [], solids, figure, tpl = {}, ambG;
+  let ags = [], seats = [], stands = [], boxes = [], deskQ = [], amb = null, scanBusy = null;
+  let nextArrival = 0, nextAmb = 0, nextCall = 0;
+  // Le jeu, qui survit aux changements de cadre.
+  let t = 0, clock = 16 * 60, sched = SCHED(), speed = 1, seq = 0, waits = [], log = [], first = true, waitAvg = 30;
 
   const build = () => {
     const rc = plan.getBoundingClientRect(), bw = Math.round(rc.width), bh = Math.round(rc.height);
@@ -56,18 +58,25 @@ import { createIso } from "/assets/iso.js";
     plan.classList.add("still"); // rien ne s'anime pendant qu'on reconstruit : la scène apparaît dans son état
     // La caméra : l'échelle qui fait tenir la zone d'action (U de part et d'autre, V en haut et en bas), bornée.
     const tall = W / Hh < 1.25;
-    const cam = tall ? { U: 104, V: 190, u: 5, v: -8 } : { U: 210, V: 146, u: -10, v: 6 };
+    const cam = tall ? { U: 104, V: 190, u: 4, v: -8 } : { U: 210, V: 146, u: -10, v: 6 };
     sc = Math.max(1.6, Math.min(3.8, W / (2 * COS * cam.U), Hh / cam.V));
-    k = createIso({ scale: sc, origin: [W / 2 - cam.u * COS * sc, Hh / 2 - cam.v * sc / 2] });
-    origin = k.iso(0, 0, 0);
+    let oy = Hh / 2 - cam.v * sc / 2;
+    if (tall) {
+      // Sur mobile, les panneaux couvrent le haut et le bas : le service (de la porte d'entrée aux box du sud)
+      // tient dans la bande libre entre l'horloge et la carte de Pouls posée sur l'équipe.
+      const pr = plan.getBoundingClientRect(), top = app.querySelector(".hud.tl").getBoundingClientRect().bottom - pr.top + 8;
+      const bot = app.querySelector(".team").getBoundingClientRect().top - pr.top - 118, A0 = -150, A1 = 66;
+      if (bot - top > 80) { sc = Math.max(1.6, Math.min(sc, 2 * (bot - top) / (A1 - A0))); oy = (top + bot) / 2 - (A0 + A1) / 4 * sc; }
+    }
+    k = createIso({ scale: sc, origin: [W / 2 - cam.u * COS * sc, oy] });
 
     svg.replaceChildren();
     svg.setAttribute("viewBox", `0 0 ${W} ${Hh}`);
     const ground = el("g", { class: "ground" }, svg);
 
     /* ---------- Les outils de dessin ---------- */
-    const P = (cls, d, parent) => el("path", { class: cls, d }, parent);
-    const solid = (g, f) => { P("left", f.left, g); P("right", f.right, g); P("edges", f.edges, g); P("top", f.top, g); return g; };
+    const P_ = (cls, d, parent) => el("path", { class: cls, d }, parent);
+    const solid = (g, f) => { P_("left", f.left, g); P_("right", f.right, g); P_("edges", f.edges, g); P_("top", f.top, g); return g; };
     const bx = (x, y, w, d, h, z = 0, r = 0) => ({ x: r2(x), y: r2(y), z, w: r2(w), d: r2(d), h, r });
     const bbOf = ({ x, y, z, w, d, h }) => [k.iso(x, y + d, z)[0], k.iso(x, y, z + h)[1], k.iso(x + w, y, z)[0], k.iso(x + w, y + d, z)[1]];
     const M = 30;
@@ -84,21 +93,21 @@ import { createIso } from "/assets/iso.js";
     const G = (cls, box, fn, keep) => { if (!keep && !vis(box)) return null; const g = el("g", { class: cls }); fn(g); items.push({ el: g, box }); return g; };
     const S = (cls, x, y, w, d, h, z = 0, r = 0) => { const b = bx(x, y, w, d, h, z, r); return G(cls, b, (g) => solid(g, k.slab(b))); };
     const C = (cls, x, y, radius, h, z = 0) => G(cls, bx(x - radius, y - radius, 2 * radius, 2 * radius, h, z), (g) => cyl(g, x, y, radius, h, z));
-    const floor = (cls, x, y, w, d) => P("fl " + cls, k.quad(x, y, w, d, 0), ground);
-    const mark = (cls, d) => P(cls, d, ground);
+    const floor = (cls, x, y, w, d) => P_("fl " + cls, k.quad(x, y, w, d, 0), ground);
+    const mark = (cls, d) => P_(cls, d, ground);
 
-    // Un patient : un pion, dessiné une fois à l'origine du monde puis déplacé.
+    // Une personne : un pion, dessiné une fois à l'origine du monde puis déplacé. La tête porte la couleur
+    // de gravité ; au-dessus, la bulle « ! » de l'attente trop longue ; autour, l'anneau d'un soin en cours.
     figure = el("g");
     cyl(figure, 0, 0, R, 5.2);
-    { const [hx, hy] = k.iso(0, 0, 7.3); el("circle", { class: "top", cx: r2(hx), cy: r2(hy), r: r2(2 * sc) }, figure); }
-    { // La bulle « ! » du patient qui attend trop : un repère de jeu, au-dessus de la tête.
-      const [bx0, by0] = k.iso(0, 0, 7.3), bub = el("g", { class: "bub" }, figure), hb = 13;
-      el("rect", { x: r2(bx0 - 6), y: r2(by0 - 2 * sc - 4 - hb), width: 12, height: hb }, bub);
-      const tx = el("text", { x: r2(bx0), y: r2(by0 - 2 * sc - 7.5) }, bub); tx.textContent = "!";
+    {
+      const [hx, hy] = k.iso(0, 0, 7.3), hr = r2(2 * sc);
+      el("circle", { class: "top head", cx: r2(hx), cy: r2(hy), r: hr }, figure);
+      el("circle", { class: "pr", cx: r2(hx), cy: r2(hy), r: r2(hr + 3), pathLength: 1, transform: `rotate(-90 ${r2(hx)} ${r2(hy)})` }, figure);
+      const bub = el("g", { class: "bub" }, figure), hb = 13;
+      el("rect", { x: r2(hx - 6), y: r2(hy - hr - 4 - hb), width: 12, height: hb }, bub);
+      const tx = el("text", { x: r2(hx), y: r2(hy - hr - 7.5) }, bub); tx.textContent = "!";
     }
-    const staff = (x, y) => G("pt staff", bx(x - R, y - R, 2 * R, 2 * R, 9), (g) => {
-      const f = figure.cloneNode(true), s = k.shift(x, y, 0); f.setAttribute("transform", `translate(${s.x} ${s.y})`); g.appendChild(f);
-    });
 
     /* ---------- Les murs ---------- */
     // Un mur suit un axe, percé de portes [centre, largeur].
@@ -122,7 +131,7 @@ import { createIso } from "/assets/iso.js";
       G("seat", bx(x, c - 2.8, w, 5.6, SEAT_H), (g) => {
         sl(g, x, c - 2.8, w, 5.6, SEAT_H, 0, .7);
         let d = ""; for (let i = 1; i < n; i++) d += s3([x + .2 + i * 6.2, c - 2.6, SEAT_H], [x + .2 + i * 6.2, c + 2.6, SEAT_H]);
-        P("etch", d, g);
+        P_("etch", d, g);
       });
       S("seat", x, c - 3.9, w, 1.1, 5.4, 0, .4);
       return Array.from({ length: n }, (_, i) => [r2(x + 3.3 + i * 6.2), c]);
@@ -132,10 +141,10 @@ import { createIso } from "/assets/iso.js";
     const plant = (x, y) => G("plant", bx(x - 2.6, y - 2.6, 5.2, 5.2, 8), (g) => { cyl(el("g", { class: "pot" }, g), x, y, 1.7, 2.6); cyl(g, x, y, 2.7, 2.6, 2.6); cyl(g, x, y, 1.8, 2.2, 5.2); });
     const cabinet = (x, y, w, d, cls = "eq", sink = true, h = 4.4) => G(cls, bx(x, y, w, d, h), (g) => {
       sl(g, x, y, w, d, h, 0, .3);
-      P("etch", w >= d
+      P_("etch", w >= d
         ? s3([x + .7, y + d, h / 2], [x + w - .7, y + d, h / 2]) + s3([x + w / 2, y + d, .5], [x + w / 2, y + d, h - .5])
         : s3([x + w, y + .7, h / 2], [x + w, y + d - .7, h / 2]) + s3([x + w, y + d / 2, .5], [x + w, y + d / 2, h - .5]), g);
-      if (sink) P("etch", w >= d ? k.outline(x + 1, y + .9, w / 2 - 1.4, d - 1.8, .8, h) : k.outline(x + .9, y + 1, w - 1.8, d / 2 - 1.4, .8, h), g);
+      if (sink) P_("etch", w >= d ? k.outline(x + 1, y + .9, w / 2 - 1.4, d - 1.8, .8, h) : k.outline(x + .9, y + 1, w - 1.8, d / 2 - 1.4, .8, h), g);
     });
     const shelf = (x, y, w, d, h = 5.6) => G("eq", bx(x, y, w, d, h), (g) => {
       sl(g, x, y, w, d, h, 0, .2);
@@ -143,31 +152,34 @@ import { createIso } from "/assets/iso.js";
       for (const z of [h / 3, 2 * h / 3]) e += w >= d ? s3([x + .4, y + d, z], [x + w - .4, y + d, z]) : s3([x + w, y + .4, z], [x + w, y + d - .4, z]);
       const n = Math.round(Math.max(w, d) / 6);
       for (let i = 1; i < n; i++) e += w >= d ? s3([x + i * w / n, y + d, .3], [x + i * w / n, y + d, h - .3]) : s3([x + w, y + i * d / n, .3], [x + w, y + i * d / n, h - .3]);
-      P("etch", e, g);
+      P_("etch", e, g);
     });
     const ivPole = (x, y, cls = "eq") => G(cls, bx(x - 1.3, y - 1.3, 2.6, 2.6, 11.4), (g) => {
-      P("edges", k.ring("z", [x, y, 0], 1.3, 14) + s3([x, y, 0], [x, y, 11]) + s3([x - 1.5, y, 11], [x + 1.5, y, 11]), g);
-      P("bag", fY(x + .5, x + 2.3, y, 7.6, 10.5), g);
-      P("edges", s3([x + 1.4, y, 7.6], [x + 1.4, y, 5.2]), g);
+      P_("edges", k.ring("z", [x, y, 0], 1.3, 14) + s3([x, y, 0], [x, y, 11]) + s3([x - 1.5, y, 11], [x + 1.5, y, 11]), g);
+      P_("bag", fY(x + .5, x + 2.3, y, 7.6, 10.5), g);
+      P_("edges", s3([x + 1.4, y, 7.6], [x + 1.4, y, 5.2]), g);
     });
     const monitor = (x, y, cls = "eq") => G(cls, bx(x - 2.5, y - 1.2, 5, 2.4, 9.4), (g) => {
-      P("edges", k.ring("z", [x, y, 0], 1.2, 14) + s3([x, y, 0], [x, y, 5.6]), g);
+      P_("edges", k.ring("z", [x, y, 0], 1.2, 14) + s3([x, y, 0], [x, y, 5.6]), g);
       sl(el("g", { class: "scr" }, g), x - 2.5, y - .4, 5, .8, 3.6, 5.6, .2);
-      P("ecg", k.pathOf([[-1.9, 7.2], [-1, 7.2], [-.6, 8.4], [-.1, 6.3], [.4, 7.7], [.8, 7.2], [1.9, 7.2]].map(([dx, z]) => k.iso(x + dx, y + .4, z)), false), g);
+      P_("ecg", k.pathOf([[-1.9, 7.2], [-1, 7.2], [-.6, 8.4], [-.1, 6.3], [.4, 7.7], [.8, 7.2], [1.9, 7.2]].map(([dx, z]) => k.iso(x + dx, y + .4, z)), false), g);
     });
-    // Un lit, tête au fond (vers -y) : cadre, matelas, oreiller, et le patient couché qui apparaît quand il est pris.
+    // Un lit, tête au fond (vers -y) : cadre, matelas, oreiller. Le patient s'y assoit, dossier relevé.
     const bedUnit = (x, y, cls = "") => {
       const g = el("g", { class: "bed" + cls });
       sl(g, x, y - 1, 9, 1, 5.4, 0, .3);
       sl(g, x, y, 9, 19, BED_H, 0, 1);
-      P("etch", k.outline(x + .9, y + .9, 7.2, 17.2, .8, BED_H) + s3([x + .9, y + 8.2, BED_H], [x + 8.1, y + 8.2, BED_H]), g);
+      P_("etch", k.outline(x + .9, y + .9, 7.2, 17.2, .8, BED_H) + s3([x + .9, y + 8.2, BED_H], [x + 8.1, y + 8.2, BED_H]), g);
       sl(g, x + 1.7, y + 1.5, 5.6, 3.6, .7, BED_H, 1);
-      const body = el("g", { class: "body" }, g);
-      sl(body, x + 1.3, y + 6.4, 6.4, 11.4, 1.5, BED_H, 1.4);
-      cyl(body, x + 4.5, y + 3.3, 1.9, 1.6, BED_H + .7);
       items.push({ el: g, box: bx(x, y - 1, 9, 20, 5.4) });
-      g.c = [x + 4.5, y + 10.5]; // là où le patient s'allonge
+      g.c = [x + 4.5, y + 10.5]; // là où le patient s'installe
       return g;
+    };
+    // Le scanner : l'anneau, et sa table qui sort vers l'ouest.
+    const scanner = (x, y) => {
+      G("eq", bx(x, y, 6, 22, 13), (g) => { sl(g, x, y, 6, 22, 13, 0, 1.6); P_("etch", k.ring("x", [x + 6, y + 11, 6.8], 5.2), g); P_("bore", k.ring("x", [x + 6, y + 11, 6.8], 3.9), g); });
+      S("eq", x - 24, y + 8, 24, 6, TABLE_H, 0, 1);
+      mark("etch", k.ring("z", [x - 6, y + 11, 0], 21, 48));
     };
     // Une pièce de décor, meublée contre ses murs du fond.
     const decor = (x, y, w, d, v) => {
@@ -183,46 +195,50 @@ import { createIso } from "/assets/iso.js";
         cabinet(x + w / 2 - 5, y + 1.2, 10, 4.6, "eq", false);
       }
     };
-    const lift = (x, y, w, d, south) => { // deux cages et leurs portes, côté sud ou côté est
+    // Deux cages d'ascenseur ; leurs portes sur la face qu'on voit (sud ou est), ou sur celle qu'on ne voit pas (nord).
+    const lift = (x, y, w, d, side) => {
       floor("core", x, y, w, d);
+      const along = side !== "east";
       for (const i of [0, 1]) {
-        const [cx, cy, cw, cd] = south ? [x + 4 + i * (w / 2 - 1), y + 5, w / 2 - 7, d - 12] : [x + 5, y + 4 + i * (d / 2 - 1), w - 12, d / 2 - 7];
+        const [cx, cy, cw, cd] = along ? [x + 4 + i * (w / 2 - 1), y + 5, w / 2 - 7, d - 12] : [x + 5, y + 4 + i * (d / 2 - 1), w - 12, d / 2 - 7];
         mark("etch", k.quad(cx, cy, cw, cd, 0) + s3([cx, cy, 0], [cx + cw, cy + cd, 0]) + s3([cx + cw, cy, 0], [cx, cy + cd, 0]));
+        if (side === "north") continue;
+        const south = side === "south";
         const [a, b] = south ? [cx + cw / 2 - 6, cx + cw / 2 + 6] : [cy + cd / 2 - 6, cy + cd / 2 + 6], f = (south ? y + d : x + w) + T / 2;
         G("lift", south ? bx(a, f, 12, .1, 5) : bx(f, a, .1, 12, 5), (g) => {
-          P("door", south ? fY(a, b, f, 0, 4.8) : fX(f, a, b, 0, 4.8), g);
-          P("edges", south ? s3([(a + b) / 2, f, 0], [(a + b) / 2, f, 4.8]) : s3([f, (a + b) / 2, 0], [f, (a + b) / 2, 4.8]), g);
+          P_("door", south ? fY(a, b, f, 0, 4.8) : fX(f, a, b, 0, 4.8), g);
+          P_("edges", south ? s3([(a + b) / 2, f, 0], [(a + b) / 2, f, 4.8]) : s3([f, (a + b) / 2, 0], [f, (a + b) / 2, 4.8]), g);
         });
       }
     };
     const ambShape = (g, x, y, ax) => {
       if (ax) {
         sl(g, x, y, 18, 11, 8.4, 1.2, 1); sl(g, x + 18, y, 9, 11, 5.6, 1.2, 1.8);
-        P("band", fY(x + .8, x + 17.4, y + 11, 4.2, 5.6), g);
-        P("wheel", k.ring("y", [x + 5, y + 11, 1.7], 1.7, 16) + k.ring("y", [x + 22, y + 11, 1.7], 1.7, 16), g);
-        P("cross", fY(x + 8, x + 10, y + 11, 6.2, 8.8) + fY(x + 7.3, x + 10.7, y + 11, 7, 8), g);
+        P_("band", fY(x + .8, x + 17.4, y + 11, 4.2, 5.6), g);
+        P_("wheel", k.ring("y", [x + 5, y + 11, 1.7], 1.7, 16) + k.ring("y", [x + 22, y + 11, 1.7], 1.7, 16), g);
+        P_("cross", fY(x + 8, x + 10, y + 11, 6.2, 8.8) + fY(x + 7.3, x + 10.7, y + 11, 7, 8), g);
         sl(el("g", { class: "lamp" }, g), x + 14, y + 3, 2, 5, .9, 9.6, .4);
       } else {
         sl(g, x, y, 11, 18, 8.4, 1.2, 1); sl(g, x, y + 18, 11, 9, 5.6, 1.2, 1.8);
-        P("band", fX(x + 11, y + .8, y + 17.4, 4.2, 5.6), g);
-        P("wheel", k.ring("x", [x + 11, y + 5, 1.7], 1.7, 16) + k.ring("x", [x + 11, y + 22, 1.7], 1.7, 16), g);
-        P("cross", fX(x + 11, y + 8, y + 10, 6.2, 8.8) + fX(x + 11, y + 7.3, y + 10.7, 7, 8), g);
+        P_("band", fX(x + 11, y + .8, y + 17.4, 4.2, 5.6), g);
+        P_("wheel", k.ring("x", [x + 11, y + 5, 1.7], 1.7, 16) + k.ring("x", [x + 11, y + 22, 1.7], 1.7, 16), g);
+        P_("cross", fX(x + 11, y + 8, y + 10, 6.2, 8.8) + fX(x + 11, y + 7.3, y + 10.7, 7, 8), g);
         sl(el("g", { class: "lamp" }, g), x + 3, y + 14, 5, 2, .9, 9.6, .4);
       }
       return g;
     };
-    // Un brancard poussé par un ambulancier, dans le sens de la marche ; avec ou sans patient allongé.
-    const gurney = (dir, full) => {
+    // Un brancard poussé par un brancardier (ou un ambulancier), dans le sens de la marche ; avec ou sans
+    // patient assis dessus. Le patient porté est le même pion qu'à pied : on ne le voit jamais changer.
+    const gurney = (dir, full, role) => {
       const g = el("g", { class: "gur" }), ax = dir[1] === "x", s = dir[0] === "+" ? 1 : -1;
       const B = (u0, v0, lu, lv, h, z, r, gg = g) => (ax ? sl(gg, u0, v0, lu, lv, h, z, r) : sl(gg, v0, u0, lv, lu, h, z, r));
-      const medic = () => { const w = el("g", { class: "pt staff" }, g), f = figure.cloneNode(true), sh = ax ? k.shift(-9 * s, 0, 0) : k.shift(0, -9 * s, 0); f.setAttribute("transform", `translate(${sh.x} ${sh.y})`); w.appendChild(f); };
-      const head = () => { const hg = el("g", { class: "lay" }, g); ax ? cyl(hg, 4.4 * s, 0, 1.5, 1.4, 3.3) : cyl(hg, 0, 4.4 * s, 1.5, 1.4, 3.3); };
-      const torso = () => B(s > 0 ? -5.4 : -2.6, -1.9, 8, 3.8, 1.3, 3.3, 1, el("g", { class: "lay" }, g));
-      if (s > 0) medic();
+      const pusher = () => { const f = figure.cloneNode(true), sh = ax ? k.shift(-9 * s, 0, 0) : k.shift(0, -9 * s, 0); f.setAttribute("class", "pt staff " + role); f.setAttribute("transform", `translate(${sh.x} ${sh.y})`); g.appendChild(f); };
+      const rider = () => { const f = figure.cloneNode(true), sh = k.shift(0, 0, GZ); f.setAttribute("class", "pt rider"); f.setAttribute("transform", `translate(${sh.x} ${sh.y})`); g.appendChild(f); };
+      if (s > 0) pusher();
       B(-5, -1.2, 10, 2.4, 2, .4, .2, el("g", { class: "legs" }, g));
       B(-6.5, -2.6, 13, 5.2, .8, 2.5, .5);
-      if (full) { if (s > 0) { torso(); head(); } else { head(); torso(); } }
-      if (s < 0) medic();
+      if (full) rider();
+      if (s < 0) pusher();
       return g;
     };
     const tree = (x, y) => G("tree", bx(x - 4.2, y - 4.2, 8.4, 8.4, 14), (g) => { cyl(el("g", { class: "pot" }, g), x, y, .9, 5); cyl(g, x, y, 4.2, 5, 5); cyl(g, x, y, 2.8, 3.4, 10); });
@@ -250,8 +266,17 @@ import { createIso } from "/assets/iso.js";
     };
     const zebra = (x, y, w, d, ax) => { let s = ""; if (ax) for (let u = x + 2; u < x + w - 2; u += 6) s += k.quad(u, y, 3, d, 0); else for (let u = y + 2; u < y + d - 2; u += 6) s += k.quad(x, u, w, 3, 0); mark("zebra", s); };
 
-    seats = []; beds = [];
-    const bed = (g, extra, inn, out) => beds.push({ g, extra, who: null, inn, out });
+    /* ---------- Les lieux du jeu ----------
+       Un lieu est un point d'accroche sur le réseau des couloirs (n) et le chemin qui mène de là à
+       l'endroit exact (in, qui finit sur l'endroit). Aller d'un lieu à un autre : on rebrousse le chemin
+       du premier, on suit les couloirs, on prend celui du second. */
+    seats = []; stands = []; boxes = [];
+    const nodes = {}, edges = [];
+    const node = (id, x, y) => (nodes[id] = [x, y]);
+    const chain = (...ids) => { for (let i = 1; i < ids.length; i++) edges.push([ids[i - 1], ids[i]]); };
+    const at = (n, ...pts) => ({ n, in: pts });
+    const seat = (n, ax, sx, c, fy) => seats.push({ at: [sx, c], sit: true, who: null, loc: at(n, [ax, fy], [sx, fy], [sx, c]) });
+    const box = (g, side, loc, doc) => boxes.push({ g, c: g.c, side, loc, doc, who: null });
 
     /* ---------- Le plan large : l'accueil à gauche, les box à droite, autour d'un carrefour ---------- */
     const wideL = () => {
@@ -264,15 +289,13 @@ import { createIso } from "/assets/iso.js";
       floor("in", X0, Y0, X1 - X0, Y1 - Y0);
       floor("cor", X0, -12, X1 - X0, 24); floor("cor", -12, Y0, 24, Y1 - Y0); floor("cor", 12, 104, X1 - 12, 24);
       floor("wai", X0, 12, 92, 92);
-      floor("extra", 12, 12, 88, 46);
       tiles(X0, Y0, X1, Y1);
-      mark("flow", poly([[X0 + 4, 58], [-36, 58], [-36, 0], [228, 0]]) + poly([[0, 0], [0, Y0 + 6]]));
       mark("etch", k.outline(X0 + 3, 50, 9, 16, 1, 0) + k.outline(X0 + 3, -7, 7, 14, 1, 0));
 
       // Façades, puis cloisons quartier par quartier.
       wall(X0, Y0, X0, Y1, [[0, 16], [58, 20]], TF); wall(X0, Y0, X1, Y0, [[0, 14]], TF); wall(X0, Y1, X1, Y1, [[0, 14]], TF); wall(X1, Y0, X1, Y1, [], TF);
       wall(X0, 12, -44, 12); wall(-12, 44, -12, Y1, [[139, 12]]); wall(X0, 104, -12, 104, [[-81, 10], [-35, 10]]); wall(-58, 104, -58, Y1);
-      wall(X0, -58, -12, -58); wall(-58, Y0, -58, -12, [[-81, 10], [-127, 10]]); wall(X0, -12, -58, -12, [[-81, 12]]); wall(X0, -104, -12, -104); wall(-12, Y0, -12, -58, [[-127, 12]]);
+      wall(X0, -58, -12, -58); wall(-58, Y0, -58, -12, [[-81, 10], [-127, 10]]); wall(X0, -12, -58, -12, [[-81, 12]]); wall(X0, -104, -12, -104); wall(-12, Y0, -12, -58, [[-127, 12], [-92, 12]]);
       wall(12, -12, X1, -12, [[34, 12], [68, 12], [102, 12], [136, 12], [190, 12]]); wall(12, -58, X1, -58);
       for (const x of [46, 80, 114, 148]) wall(x, -58, x, -12);
       wall(12, Y0, 12, -12, [[-65, 11], [-99, 11]]); wall(12, -92, 58, -92); wall(12, -126, 58, -126); wall(58, Y0, 58, -58); wall(160, Y0, 160, -58, [[-104, 12]]);
@@ -280,56 +303,58 @@ import { createIso } from "/assets/iso.js";
       wall(12, 104, X1, 104, [[81, 12], [127, 12], [173, 12], [216, 12]]); wall(12, 128, X1, 128, [[35, 12], [81, 12], [127, 12], [173, 12], [216, 12]]);
       for (const x of [58, 104, 150, 196]) { wall(x, 58, x, 104); wall(x, 128, x, Y1); }
 
-      // L'accueil : portes vitrées, banque d'accueil, bancs.
+      // Les couloirs : le grand, d'ouest en est ; le transversal, du nord au sud ; la salle d'attente.
+      node("cW", -80, 0); node("cP", -38, 0); node("cH", -22, 0); node("c0", 0, 0);
+      for (const x of [34, 68, 102, 136]) node("c" + x, x, 0);
+      node("t65", 0, -65); node("cL", 0, -92); node("t99", 0, -99); node("s30", 0, 30); node("s150", 0, 160);
+      node("wC", -36, 28); node("wB", -70, 28);
+      chain("cW", "cP", "cH", "c0", "c34", "c68", "c102", "c136"); chain("c0", "t65", "cL", "t99"); chain("c0", "s30", "s150"); chain("cH", "wC", "wB");
+
+      // L'accueil : portes vitrées, banque d'accueil à deux postes, bancs.
       S("glass", X0 - .3, 48, .6, 6, H - .8); S("glass", X0 - .3, 62, .6, 6, H - .8);
       S("glass", X0 - .3, -8, .6, 4.5, H - .8); S("glass", X0 - .3, 3.5, .6, 4.5, H - .8);
-      S("eq", -98, 19, 26, 5, 4.2, 0, .4); screen(-91, 21.4, 4.2); screen(-80, 21.4, 4.2); staff(-86, 15.6);
+      S("eq", -98, 19, 26, 5, 4.2, 0, .4); screen(-91, 21.4, 4.2); screen(-80, 21.4, 4.2);
       S("scr", -64, 12.9, 12, .5, 3, 2.2, .1);
       plant(-48.5, 17); plant(-17, 49.5); plant(-99, 99);
       for (const c of [34, 46, 70, 84]) for (const x0 of [-97, -62]) bench(x0, c).forEach(([sx], i) => {
-        const fy = c + 5.4, ax = x0 === -97 || i === 0 ? -70 : -36;
-        seats.push({ at: [sx, c], who: null,
-          inn: [[-98, 58], [ax, 58], [ax, fy], [sx, fy], [sx, c]],
-          out: ax === -70 ? [[sx, fy], [-70, fy], [-70, 58], [-36, 58], [-34, 30]] : [[sx, fy], [-36, fy], [-34, 30]] });
+        const ax = x0 === -97 || i === 0 ? -70 : -36;
+        seat(ax === -70 ? "wB" : "wC", ax, sx, c, c + 5.4);
       });
+      for (const y of [62, 70, 78, 86, 94]) for (const x of [-30, -24, -18]) stands.push({ at: [x, y], who: null, loc: at("wC", [-36, y], [x, y]) });
       decor(X0, 104, 46, 70, 1); decor(-58, 104, 46, 70, 2);
 
-      // Le poste de soins, au carrefour ; le tri ; les ascenseurs.
+      // Le poste de soins, au carrefour : les médecins attendent devant ; le tri ; les ascenseurs.
       S("eq", -54, -19, 40, 5, 4.2, 0, .4); S("eq", -19, -54, 5, 35, 4.2, 0, .4);
       screen(-45, -16.6, 4.2); screen(-32, -16.6, 4.2); screen(-16.6, -40, 4.2, false);
-      staff(-37, -27); staff(-27, -42); stool(-46, -30); shelf(-56, -57, 26, 4); S("eq", -53, -44, 6, 9, 4, 0, .5);
+      stool(-46, -30); shelf(-56, -57, 26, 4); S("eq", -53, -44, 6, 9, 4, 0, .5);
       S("eq", -98, -52, 14, 6, 3.6, 0, .3); screen(-91, -50, 3.6); stool(-91, -42); bedUnit(-72, -55.2, " dim"); slide(true, -12, -75);
-      lift(-58, -104, 46, 46, false);
+      lift(-58, -104, 46, 46, "east");
       decor(X0, -104, 46, 46, 0); decor(X0, Y0, 46, 46, 0); decor(-58, Y0, 46, 46, 2);
 
-      // Les box. Rangée du couloir principal, porte au sud.
+      // Les box. Rangée du couloir principal, porte au sud ; le brancard se range le long du lit.
       for (let i = 0; i < 4; i++) {
-        const x0 = 12 + 34 * i, g = bedUnit(x0 + 5, -56);
+        const x0 = 12 + 34 * i, g = bedUnit(x0 + 5, -56), n = "c" + (x0 + 22);
         ivPole(x0 + 2.7, -54.4); monitor(x0 + 16.8, -54.6); cabinet(x0 + 21.5, -57, 10, 4.6); stool(x0 + 27, -40);
         mark("rail", poly([[x0 + 19.6, -57], [x0 + 19.6, -32], [x0 + 1, -32]]));
         slide(true, -12, x0 + 4.5);
-        bed(g, false, [[-22, 0, 1], [x0 + 22, 0, 2], [x0 + 22, -12], [x0 + 22, -30], [x0 + 17, -44]], [[x0 + 22, -30], [x0 + 22, -12], [x0 + 22, 0, 2]]);
+        box(g, [x0 + 17.5, -45], at(n, [x0 + 22, -28], [x0 + 17.5, -28], [x0 + 17.5, -45]), at(n, [x0 + 22, -28], [x0 + 9.5, -31]));
       }
       // Les box du couloir transversal, porte à l'ouest.
       for (let j = 0; j < 2; j++) {
-        const y0 = -92 - 34 * j, yd = y0 + 27, g = bedUnit(30, y0 + 2.8);
-        ivPole(27.6, y0 + 4.4); monitor(41.8, y0 + 4.2); cabinet(46.5, y0 + 1.8, 10, 4.6); stool(50, y0 + 16);
+        const y0 = -92 - 34 * j, yd = y0 + 27, g = bedUnit(30, y0 + 2.8), n = j ? "t99" : "t65";
+        ivPole(27.6, y0 + 4.4); monitor(41.8, y0 + 4.2); cabinet(46.5, y0 + 1.8, 10, 4.6); stool(51, y0 + 16);
         mark("rail", poly([[44.6, y0 + 1], [44.6, y0 + 24.5], [26, y0 + 24.5]]));
         slide(false, 12, yd - 17);
-        bed(g, false, [[-22, 0, 1], [0, 0, 1], [0, yd, 3], [12, yd], [42, yd], [42, y0 + 15]], [[42, yd], [12, yd], [0, yd, 3], [0, 0, 1]]);
+        box(g, [42.5, y0 + 14], at(n, [12, yd], [42.5, yd], [42.5, y0 + 14]), at(n, [12, yd], [34.5, y0 + 26]));
       }
       shelf(15, Y0 + 2.2, 38, 4); shelf(53, Y0 + 8, 4, 12);
-      // Les 4 lits du scénario : une salle sur le couloir, en face.
-      for (let n = 0; n < 4; n++) {
-        const x = 36 + 16 * n, g = bedUnit(x, 15, " extra");
-        monitor(x + 11.6, 16.4, "eq xeq");
-        if (n < 3) mark("rail xeq", poly([[x + 14.4, 13], [x + 14.4, 36]]));
-        bed(g, true, [[-22, 0, 1], [24, 0, 2], [24, 12], [24, 42], [x + 4.5, 42], [x + 4.5, 37.6]], [[x + 4.5, 42], [24, 42], [24, 12], [24, 0, 2]]);
-      }
-      slide(true, 12, 30, 5.5); cabinet(14, 46, 4.6, 10, "eq xeq");
 
-      // Le scanner et le reste du décor.
-      G("eq", bx(84, -120, 6, 22, 13), (g) => { sl(g, 84, -120, 6, 22, 13, 0, 1.6); P("etch", k.ring("x", [90, -109, 6.8], 5.2), g); P("bore", k.ring("x", [90, -109, 6.8], 3.9), g); });
+      // L'imagerie, en face des box : le scanner, sa console.
+      scanner(92, 28); S("eq", 40, 13.6, 16, 5, 3.6, 0, .3); screen(45, 15.6, 3.6); screen(52, 15.6, 3.6);
+      cabinet(14, 46, 4.6, 10);
+
+      // L'IRM, la réserve et le reste du décor.
+      G("eq", bx(84, -120, 6, 22, 13), (g) => { sl(g, 84, -120, 6, 22, 13, 0, 1.6); P_("etch", k.ring("x", [90, -109, 6.8], 5.2), g); P_("bore", k.ring("x", [90, -109, 6.8], 3.9), g); });
       S("eq", 90, -112, 24, 6, 3.6, 0, 1); mark("etch", k.ring("z", [98, -109, 0], 26, 48));
       S("eq", 128, -74, 22, 6, 3.6, 0, .3); screen(134, -72, 3.6); screen(143, -72, 3.6); stool(139, -66);
       decor(160, Y0, 76, 92, 1);
@@ -338,13 +363,25 @@ import { createIso } from "/assets/iso.js";
       [3, 0, 3, 0, 1].forEach((v, i) => decor(12 + 46 * i, 58, i < 4 ? 46 : 40, 46, v));
       [0, 2, 3, 0, 1].forEach((v, i) => decor(12 + 46 * i, 128, i < 4 ? 46 : 40, 46, v));
 
-      return { speed: 56, cap: 15, start: [X0 - 26, 58], far: [X0 - 96, 58], rate: .5, leave: [[-94, 0, 2], [X0, 2], [X0 - 26, 2], [X0 - 96, 2]],
+      return {
+        street: { far: [X0 - 96, 58], start: [X0 - 26, 58] },
+        // La file de l'accueil, de la banque jusqu'à la porte ; puis les deux postes de tri.
+        Q: [[-72, 29], [-70, 35], [-70, 41], [-70, 47], [-70, 53], [-76, 58], [-82, 58], [-88, 58], [-94, 58]],
+        desk: [-91, -80].map((x) => ({ by: null, loc: at("wB", [-68, 16], [x, 15.6]), tri: [x, 28], triLoc: at("wB", [-72, 28], [x, 28]) })),
+        poste: [-50, -42, -34, -26, -46].map((x, i) => ({ by: null, loc: at("cP", [x, i > 3 ? -6 : -9.5]) })),
+        base: [[-5, 42], [5, 42], [-5, 64], [5, 64]].map(([x, y]) => ({ by: null, dir: "+y", loc: at("s30", [x, y]) })),
+        lift: at("cL", [-4, -92], [-32, -92]),
+        scan: { loc: at("c0", [24, 6], [24, 20], [80, 29]), table: [80, 39] },
+        spawn: at("s150", [0, 176], [0, 206]),
+        exit: at("cW", [-94, 2], [X0, 2], [X0 - 26, 2], [X0 - 96, 2]),
         // L'ambulance descend la rue, se range sur l'aire, et le brancard entre par la porte du couloir.
         amb: { ax: false, inn: [[X0 - 48, Y0 - 260], [X0 - 48, -34], [X0 - 28, 6], [X0 - 28, 14]], out: [[X0 - 28, 22], [X0 - 48, 64], [X0 - 48, Y1 + 420]],
-          rear: [X0 - 22.5, 8], toPark: [[X0 - 22.5, -3], [X0 + 16, -3]], fromPark: [[-22, -3]] } };
+          rear: [X0 - 22.5, 8], toPark: [[X0 - 22.5, -3], [X0 + 16, -3]], park: at("cW", [X0 + 16, -3]) },
+        speed: 52,
+      };
     };
 
-    /* ---------- Le plan haut (mobile) : l'accueil en haut, les box dessous, le couloir en travers ---------- */
+    /* ---------- Le plan haut (mobile) : l'accueil en haut, le couloir en travers, les box de part et d'autre ---------- */
     const tallL = () => {
       const X0 = -110, Y0 = -84, X1 = 236, Y1 = 174;
       site(X0, Y0, X1, Y1, [[-62, Y0 - 22, 30], [X0 - 22, 0, 20], [-28, Y0 - 22, 24]]);
@@ -355,66 +392,92 @@ import { createIso } from "/assets/iso.js";
       floor("in", X0, Y0, X1 - X0, Y1 - Y0);
       floor("cor", X0, -12, X1 - X0, 24); floor("cor", X0, 104, X1 - X0, 24);
       floor("wai", X0, Y0, 76, 72);
-      floor("extra", -34, -58, 88, 46);
       tiles(X0, Y0, X1, Y1);
-      mark("flow", poly([[-62, Y0 + 4], [-62, -24], [-52, 0], [228, 0]]) + poly([[-52, 0], [X0 + 4, 0]]));
       mark("etch", k.outline(-70, Y0 + 3, 16, 9, 1, 0) + k.outline(X0 + 3, -7, 7, 14, 1, 0));
 
       wall(X0, Y0, X0, Y1, [[0, 16], [116, 14]], TF); wall(X0, Y0, X1, Y0, [[-62, 18]], TF); wall(X0, Y1, X1, Y1, [], TF); wall(X1, Y0, X1, Y1, [], TF);
       wall(X0, -12, -68, -12); wall(-34, Y0, -34, -12);
-      wall(-34, -12, X1, -12, [[-24, 12], [77, 12], [123, 12], [169, 12], [214, 12]]); wall(-34, -58, 54, -58);
-      for (const x of [54, 100, 146, 192]) wall(x, Y0, x, -12);
-      wall(X0, 12, X1, 12, [[-63, 44.4], [-16, 12], [18, 12], [52, 12], [86, 12], [119, 12], [165, 12], [212, 12]]);
-      for (const x of [-86, -40, -6, 28, 62, 96, 142, 188]) wall(x, 12, x, 58);
+      // Au nord du couloir : trois box, puis des pièces fermées.
+      wall(-34, -12, X1, -12, [[-12, 12], [22, 12], [56, 12], [91, 12], [137, 12], [183, 12], [221, 12]]); wall(-34, -58, 68, -58);
+      for (const x of [0, 34]) wall(x, -58, x, -12);
+      for (const x of [68, 114, 160, 206]) wall(x, Y0, x, -12);
+      // Au sud : le poste de soins, trois box, les ascenseurs, le scanner.
+      wall(X0, 12, X1, 12, [[-63, 44.4], [-16, 12], [18, 12], [52, 12], [74, 12], [127, 12], [169, 12], [214, 12]]);
+      for (const x of [-86, -40, -6, 28, 62, 108, 146, 192]) wall(x, 12, x, 58);
       wall(X0, 58, X1, 58);
       const xs = [-110, -64, -18, 28, 74, 120, 166, 212, 236], mid = xs.slice(0, -1).map((x, i) => [(x + xs[i + 1]) / 2, 12]);
-      wall(X0, 104, X1, 104, mid.filter((_, i) => i !== 2)); wall(X0, 128, X1, 128, mid);
+      wall(X0, 104, X1, 104, mid); wall(X0, 128, X1, 128, mid);
       for (const x of xs.slice(1, -1)) { wall(x, 58, x, 104); wall(x, 128, x, Y1); }
+
+      node("cW", -100, 0); node("cA", -80, 0); node("cP", -68, 0); node("cH", -50, 0);
+      for (const x of [-16, -12, 18, 22, 52, 56, 74, 127]) node("c" + x, x, 0);
+      node("wA", -62, -62); node("wH", -60, -20);
+      chain("cW", "cA", "cP", "cH", "c-16", "c-12", "c18", "c22", "c52", "c56", "c74", "c127"); chain("cH", "wH", "wA");
 
       // L'accueil.
       S("glass", -71, Y0 - .3, 5.5, .6, H - .8); S("glass", -58.5, Y0 - .3, 5.5, .6, H - .8);
       S("glass", X0 - .3, -8, .6, 4.5, H - .8); S("glass", X0 - .3, 3.5, .6, 4.5, H - .8);
-      S("eq", -105, -78, 25, 5, 4.2, 0, .4); screen(-98, -75.6, 4.2); screen(-88, -75.6, 4.2); staff(-93, -80.4);
+      S("eq", -105, -78, 25, 5, 4.2, 0, .4); screen(-98, -75.6, 4.2); screen(-88, -75.6, 4.2);
       plant(-38.5, -79); plant(-105, -17); plant(-72.5, -17);
-      const row = (x0, c) => bench(x0, c).forEach(([sx]) => {
-        const fy = c + 5.4;
-        seats.push({ at: [sx, c], who: null, inn: [[-62, -79], [-62, fy], [sx, fy], [sx, c]], out: [[sx, fy], [-62, fy], [-56, -20]] });
-      });
-      for (const c of [-58, -44, -30]) { row(-107, c); row(-88, c); }
-      for (const c of [-70, -56, -42]) row(-54.4, c);
-
-      // Les 4 lits du scénario, à côté de l'accueil.
-      for (let n = 0; n < 4; n++) {
-        const x = -14 + 16 * n, g = bedUnit(x, -56, " extra");
-        monitor(x + 11.6, -54.6, "eq xeq");
-        if (n < 3) mark("rail xeq", poly([[x + 14.4, -57], [x + 14.4, -34]]));
-        bed(g, true, [[-50, 0, 1], [-24, 0, 2], [-24, -12], [-24, -25], [x + 4.5, -25], [x + 4.5, -33.4]], [[x + 4.5, -25], [-24, -25], [-24, -12], [-24, 0, 2]]);
-      }
-      slide(true, -12, -18); cabinet(-32.6, -50, 4.6, 10, "eq xeq");
+      for (const c of [-58, -44, -30]) for (const x0 of [-107, -88]) bench(x0, c).forEach(([sx]) => seat("wA", -62, sx, c, c + 5.4));
+      for (const c of [-70, -56, -42]) bench(-54.4, c).forEach(([sx]) => seat("wA", -62, sx, c, c + 5.4));
+      for (const y of [-32, -25]) for (const x of [-50, -44, -38]) stands.push({ at: [x, y], who: null, loc: at("wH", [x, y]) });
       shelf(-30, Y0 + 1.6, 40, 4); shelf(16, Y0 + 1.6, 34, 4); S("eq", -28, -72, 8, 6, 4, 0, .3);
 
-      // Les box, porte au nord sur le couloir.
-      [-40, -6, 28, 62].forEach((x0) => {
-        const g = bedUnit(x0 + 5.2, 15);
-        ivPole(x0 + 2.7, 16.6); monitor(x0 + 16.6, 16.6); cabinet(x0 + 1.2, 38, 4.6, 10); stool(x0 + 26, 42);
+      // Les box du nord, porte au sud.
+      for (const x0 of [-34, 0, 34]) {
+        const g = bedUnit(x0 + 5, -56), n = "c" + (x0 + 22);
+        ivPole(x0 + 2.7, -54.4); monitor(x0 + 16.8, -54.6); cabinet(x0 + 21.5, -57, 10, 4.6); stool(x0 + 27, -40);
+        mark("rail", poly([[x0 + 19.6, -57], [x0 + 19.6, -32], [x0 + 1, -32]]));
+        slide(true, -12, x0 + 4.5);
+        box(g, [x0 + 17.5, -45], at(n, [x0 + 22, -28], [x0 + 17.5, -28], [x0 + 17.5, -45]), at(n, [x0 + 22, -28], [x0 + 9.5, -31]));
+      }
+      // Les box du sud, porte au nord ; le brancard se range le long du lit, côté couloir.
+      for (const x0 of [-40, -6, 28]) {
+        const g = bedUnit(x0 + 5.2, 15), n = "c" + (x0 + 24);
+        ivPole(x0 + 2.7, 16.6); monitor(x0 + 16.6, 16.6); cabinet(x0 + 1.2, 38, 4.6, 10); stool(x0 + 28, 50);
         mark("rail", poly([[x0 + 1, 37], [x0 + 20, 37]]));
-        bed(g, false, [[-50, 0, 1], [x0 + 24, 0, 2], [x0 + 24, 12], [x0 + 24, 24], [x0 + 17.6, 28]], [[x0 + 24, 24], [x0 + 24, 12], [x0 + 24, 0, 2]]);
-      });
+        box(g, [x0 + 17.8, 30], at(n, [x0 + 24, 40], [x0 + 17.8, 40], [x0 + 17.8, 30]), at(n, [x0 + 24, 38], [x0 + 9.7, 38]));
+      }
 
-      // Le poste de soins et le décor.
-      S("eq", -84, 14, 42, 5, 4.2, 0, .4); screen(-74, 16.4, 4.2); screen(-60, 16.4, 4.2); staff(-68, 26); staff(-54, 31); shelf(-85, 26, 4, 26); stool(-74, 34);
+      // Le poste de soins, les ascenseurs, le scanner, le décor.
+      S("eq", -84, 14, 42, 5, 4.2, 0, .4); screen(-74, 16.4, 4.2); screen(-60, 16.4, 4.2); shelf(-85, 26, 4, 26); stool(-74, 34);
       shelf(X0 + 1.6, 20, 4, 30);
-      [1, 0, 2, 0].forEach((v, i) => decor(54 + 46 * i, Y0, i < 3 ? 46 : 44, 72, v));
-      [1, 2, 0].forEach((v, i) => decor(96 + 46 * i, 12, 46, 46, v));
-      const kinds = [0, 3, -1, 2, 3, 0, 1, 0];
-      kinds.forEach((v, i) => { if (v < 0) lift(xs[i], 58, 46, 46, true); else decor(xs[i], 58, xs[i + 1] - xs[i], 46, v); decor(xs[i], 128, xs[i + 1] - xs[i], 46, (v + 5) % 4); });
+      lift(62, 12, 46, 46, "north");
+      scanner(134, 34); S("eq", 132, 14, 12, 5, 3.6, 0, .3); screen(138, 16, 3.6);
+      decor(146, 12, 46, 46, 1); decor(192, 12, 44, 46, 2);
+      decor(68, Y0, 46, 72, 1); decor(114, Y0, 46, 72, 0); decor(160, Y0, 46, 72, 2); decor(206, Y0, 30, 72, 0);
+      const kinds = [0, 3, 1, 2, 3, 0, 1, 0];
+      kinds.forEach((v, i) => { decor(xs[i], 58, xs[i + 1] - xs[i], 46, v); decor(xs[i], 128, xs[i + 1] - xs[i], 46, (v + 5) % 4); });
 
-      return { speed: 48, cap: 13, start: [-62, Y0 - 26], far: [-62, Y0 - 96], rate: .33, leave: [[-100, 0, 2], [X0, 2], [X0 - 26, 2], [X0 - 96, 2]],
+      return {
+        street: { far: [-62, Y0 - 96], start: [-62, Y0 - 26] },
+        Q: [[-80, -69], [-74, -69], [-68, -69], [-62, -71], [-62, -77], [-62, -83], [-62, -90], [-62, -96], [-62, -102]],
+        desk: [-98, -88].map((x) => ({ by: null, loc: at("wA", [-64, -79], [-77, -80.4], [x, -80.4]), tri: [x, -69], triLoc: at("wA", [-68, -66], [x, -69]) })),
+        poste: [-80, -72, -64, -56, -88].map((x) => ({ by: null, loc: at("cP", [x, 7.5]) })),
+        base: [[-44, -7], [5, -7], [39, -7]].map(([x, y]) => ({ by: null, dir: "+x", loc: at(x < -20 ? "cH" : x < 20 ? "c-12" : "c22", [x - 8, y], [x, y]) })),
+        lift: at("c74", [74, 14], [74, 36]),
+        scan: { loc: at("c127", [127, 16], [122, 35]), table: [122, 45] },
+        spawn: at("cW", [X0, -4], [X0 - 26, -4], [X0 - 96, -4]),
+        exit: at("cW", [X0, 3], [X0 - 26, 3], [X0 - 96, 3]),
         amb: { ax: true, inn: [[X0 - 260, Y0 - 66], [-78, Y0 - 66], [-48, Y0 - 28], [-44, Y0 - 28]], out: [[-36, Y0 - 34], [-6, Y0 - 66], [X1 + 420, Y0 - 66]],
-          rear: [-48, Y0 - 22.5], toPark: [[-59, Y0 - 22.5], [-59, Y0 + 8]], fromPark: [[-59, -22], [-50, -3]] } };
+          rear: [-48, Y0 - 22.5], toPark: [[-59, Y0 - 22.5], [-59, Y0 + 8], [-59, -20], [-80, -5]], park: at("cA", [-80, -5]) },
+        speed: 50,
+      };
     };
 
     L = (tall ? tallL : wideL)();
+    L.nodes = nodes;
+    L.lanes = new Set(Object.keys(nodes).filter((id) => !id.startsWith("w")));
+    // Le plus court chemin entre deux accroches, calculé une fois (Floyd–Warshall sur une vingtaine de points).
+    {
+      const ids = Object.keys(nodes), n = ids.length, D = ids.map(() => Array(n).fill(Infinity)), N = ids.map(() => Array(n).fill(-1));
+      ids.forEach((_, i) => { D[i][i] = 0; N[i][i] = i; });
+      for (const [a, b] of edges) { const i = ids.indexOf(a), j = ids.indexOf(b), d = Math.hypot(nodes[a][0] - nodes[b][0], nodes[a][1] - nodes[b][1]); D[i][j] = D[j][i] = d; N[i][j] = j; N[j][i] = i; }
+      for (let m = 0; m < n; m++) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (D[i][m] + D[m][j] < D[i][j]) { D[i][j] = D[i][m] + D[m][j]; N[i][j] = N[i][m]; }
+      L.next = {};
+      ids.forEach((a, i) => { L.next[a] = {}; ids.forEach((b, j) => { if (N[i][j] >= 0) L.next[a][b] = ids[N[i][j]]; }); });
+    }
 
     /* ---------- Les murs, fondus en un seul réseau ---------- */
     // Les murs se recouvrent aux angles : une grille dit où il y a de la matière, et seuls les
@@ -428,31 +491,31 @@ import { createIso } from "/assets/iso.js";
         const [i0, i1, j0, j1] = [xi.get(w.x), xi.get(r2(w.x + w.w)), yi.get(w.y), yi.get(r2(w.y + w.d))];
         for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) if (own[j * nx + i] < 0) own[j * nx + i] = p;
       });
-      const at = (i, j) => (i >= 0 && j >= 0 && i < nx && j < ny ? own[j * nx + i] : -1);
+      const atG = (i, j) => (i >= 0 && j >= 0 && i < nx && j < ny ? own[j * nx + i] : -1);
       const parts = walls.map(() => ({ left: "", right: "", edges: "", top: "" }));
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-        const p = at(i, j); if (p < 0) continue;
+        const p = atG(i, j); if (p < 0) continue;
         const q = parts[p], [x0, x1, y0, y1] = [xs[i], xs[i + 1], ys[j], ys[j + 1]];
         q.top += k.quad(x0, y0, x1 - x0, y1 - y0, H);
-        if (at(i, j + 1) < 0) { q.left += fY(x0, x1, y1, 0, H); q.edges += s3([x0, y1, 0], [x1, y1, 0]) + s3([x0, y1, H], [x1, y1, H]); }
-        if (at(i + 1, j) < 0) { q.right += fX(x1, y0, y1, 0, H); q.edges += s3([x1, y0, 0], [x1, y1, 0]) + s3([x1, y0, H], [x1, y1, H]); }
-        if (at(i, j - 1) < 0) q.edges += s3([x0, y0, H], [x1, y0, H]);
-        if (at(i - 1, j) < 0) q.edges += s3([x0, y0, H], [x0, y1, H]);
+        if (atG(i, j + 1) < 0) { q.left += fY(x0, x1, y1, 0, H); q.edges += s3([x0, y1, 0], [x1, y1, 0]) + s3([x0, y1, H], [x1, y1, H]); }
+        if (atG(i + 1, j) < 0) { q.right += fX(x1, y0, y1, 0, H); q.edges += s3([x1, y0, 0], [x1, y1, 0]) + s3([x1, y0, H], [x1, y1, H]); }
+        if (atG(i, j - 1) < 0) q.edges += s3([x0, y0, H], [x1, y0, H]);
+        if (atG(i - 1, j) < 0) q.edges += s3([x0, y0, H], [x0, y1, H]);
       }
       for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
-        const [a, b, c] = [at(i - 1, j - 1), at(i, j - 1), at(i - 1, j)], [A, Bb, Cc] = [a >= 0, b >= 0, c >= 0];
-        if (at(i, j) >= 0 || !(A || Bb || Cc) || (A && Bb && !Cc) || (A && Cc && !Bb)) continue;
+        const [a, b, c] = [atG(i - 1, j - 1), atG(i, j - 1), atG(i - 1, j)], [A, Bb, Cc] = [a >= 0, b >= 0, c >= 0];
+        if (atG(i, j) >= 0 || !(A || Bb || Cc) || (A && Bb && !Cc) || (A && Cc && !Bb)) continue;
         parts[A ? a : Bb ? b : c].edges += s3([xs[i], ys[j], 0], [xs[i], ys[j], H]);
       }
       walls.forEach((w, p) => {
         const q = parts[p], g = el("g", { class: "wall" });
-        P("left", q.left, g); P("right", q.right, g); P("cap", q.top, g); P("edges", q.edges, g);
+        P_("left", q.left, g); P_("right", q.right, g); P_("cap", q.top, g); P_("edges", q.edges, g);
         items.push({ el: g, box: w });
       });
     }
 
     /* ---------- Le tri en profondeur ---------- */
-    // Tout ce qui ne bouge pas est trié une fois ; les patients viennent s'y glisser à chaque image.
+    // Tout ce qui ne bouge pas est trié une fois ; ce qui bouge vient s'y glisser à chaque image.
     // A passe avant B s'il est derrière lui le long d'un axe ; seuls ceux qui se recouvrent à l'écran comptent.
     {
       for (const it of items) { const b = it.box; it.bb = bbOf(b); it.sum = b.x + b.w / 2 + b.y + b.d / 2 + b.z + b.h / 2; }
@@ -481,55 +544,228 @@ import { createIso } from "/assets/iso.js";
       svg.appendChild(solids);
     }
 
-    /* ---------- Ce qui roule : l'ambulance et le brancard, dessinés une fois à l'origine du monde ---------- */
+    /* ---------- Ce qui roule : l'ambulance et les brancards, dessinés une fois à l'origine du monde ---------- */
     ambG = ambShape(el("g", { class: "amb" }), 0, 0, L.amb.ax);
-    gurG = {};
-    for (const d of ["+x", "-x", "+y", "-y"]) for (const f of [0, 1]) gurG[d + f] = gurney(d, f);
-    beds.filter((b) => b.extra).forEach((b, i) => (b.g.style.transitionDelay = `${i * 90}ms`));
+    tpl = {};
+    for (const role of ["br", "amb"]) for (const d of ["+x", "-x", "+y", "-y"]) for (const f of [0, 1]) tpl[role + d + f] = gurney(d, f, role);
 
-    /* ---------- La simulation repart, déjà vivante ---------- */
-    pts = []; nextArrival = 0; nextCall = 0; t = 0; amb = null; gur = null; nextAmb = 3 + Math.random() * 4; waits = [];
-    if (first) { mode = 0; modeT = 0; }
-    setMode(mode);
-    for (let i = 0; i < (mode ? 2 : 9); i++) spawn();
-    pts.forEach((p) => { [p.x, p.y] = p.seat.at; p.path = []; p.age = 1; p.since = -Math.random() * 12; });
-    // Les lits ouverts sont déjà occupés, chacun à un moment différent de son soin.
-    for (const b of beds) {
-      if (b.extra && !mode) continue;
-      const p = { g: figure.cloneNode(true), x: b.g.c[0], y: b.g.c[1], z: 0, age: 1, o: 0, v: L.speed, state: "care", bed: b, path: [], seq: 0, until: .4 + Math.random() * CARE };
-      p.g.setAttribute("class", "pt"); b.who = p; b.g.classList.add("on", "in"); b.g.classList.remove("ghost"); pts.push(p);
-    }
-    const n = (first ? warm : 4) * 30;
-    for (let i = 0; i < n; i++) tick(1 / 30, !first);
+    /* ---------- La partie reprend, déjà vivante ---------- */
+    populate();
+    const n = (first ? warm : 2) * 30;
+    for (let i = 0; i < n; i++) tick(1 / 30, true);
     first = false;
-    draw();
+    draw(); hud(true);
     requestAnimationFrame(() => requestAnimationFrame(() => plan.classList.remove("still")));
   };
 
-  /* ---------- Le modèle ----------
-     Les arrivées suivent un processus de Poisson ; chaque lit enchaîne trajet, soin et sortie.
-     L'attente affichée est la vraie : la moyenne des derniers patients appelés, à l'échelle de l'horloge. */
-  const MIN = 6;                       // minutes de l'horloge par seconde simulée
-  const CARE = 6;                      // durée moyenne d'un soin, en secondes simulées
-  const FLUX = [.75, 1.3, 1.9];        // arrivées, en multiple de ce que les lits d'aujourd'hui écoulent : calme, normal, fort
-  const LIE = .5;                      // secondes pour monter sur le lit, ou en descendre
-  let flux = 1, speed = 1, auto = true, waits = [];
+  /* ---------- Le jeu ----------
+     Toutes les durées du service sont celles du moteur de Pouls (pouls.js), en minutes d'horloge ;
+     les trajets, eux, se font à pied, dans le plan. */
+  const MIN = 3;                                  // minutes d'horloge par seconde, à 1×
+  const LIE = .5;                                 // secondes pour monter sur un lit ou en descendre
+  const V = { doc: 72, iao: 72, br: 50, amb: 40 };
+  const MAX = { doc: 5, iao: 2, br: 4 };
+  const NAME = { doc: ["médecin", "médecins"], iao: ["infirmière d'accueil", "infirmières d'accueil"], br: ["brancardier", "brancardiers"] };
   const ease = (u) => u * u * (3 - 2 * u);
-  const way = (p, path) => path.map(([x, y, f]) => (f === 1 ? [x + p.o, y + p.o] : f === 2 ? [x, y + p.o] : f === 3 ? [x + p.o, y] : [x, y]));
-  const care = () => CARE * (.7 + .6 * Math.random());
+  const sec = (m) => m / MIN;
+  const expo = (rate) => -Math.log(1 - Math.random()) / rate;
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const end = (loc) => loc.in[loc.in.length - 1];
+  const rate = (share) => P.LAMBDA[hourOf(clock)] / 60 * MIN * share; // arrivées par seconde simulée
 
-  const spawn = () => {
-    const free = seats.filter((s) => !s.who);
-    if (!free.length) return;
-    const seat = free[Math.floor(Math.random() * free.length)];
-    const g = figure.cloneNode(true); g.setAttribute("class", "pt wait");
-    // On arrive par la rue, hors champ, et on passe les portes : personne n'apparaît au milieu de la scène.
-    const p = { g, x: L.far[0], y: L.far[1], z: 0, age: 0, o: 0, v: L.speed * (.9 + .2 * Math.random()), state: "wait", seat, since: t, seq: ++seq };
-    p.path = way(p, [L.start, ...seat.inn]);
-    seat.who = p; pts.push(p);
+  // D'un lieu à un autre, par les couloirs ; lane écarte les marcheurs les uns des autres.
+  const route = (a, b, lane = 0) => {
+    const out = a.in.slice(0, -1).reverse().map((q) => [...q]);
+    for (let id = a.n, guard = 0; id && guard < 40; guard++) {
+      const [x, y] = L.nodes[id];
+      out.push(L.lanes.has(id) ? [x + lane, y + lane] : [x, y]);
+      if (id === b.n) break;
+      id = L.next[id][b.n];
+    }
+    for (const q of b.in) out.push([...q]);
+    return out;
   };
 
-  // Une ambulance à la fois : elle arrive, dépose son brancard, attend qu'il revienne, repart.
+  // Un acteur : il suit un chemin, glisse d'un endroit à un autre (lit, brancard, table), ou attend ;
+  // then est appelé quand c'est fini.
+  const mk = (kind, x, y, extra) => { const a = { kind, x, y, z: 0, path: [], seq: ++seq, lane: 0, age: 0, then: null, until: 0, ...extra }; ags.push(a); return a; };
+  const go = (a, path, then = null) => { a.path = path; a.then = then; a.until = 0; };
+  const wait = (a, s, then = null) => { a.until = t + s; a.then = then; };
+  const slide = (a, to, z1, then = null, dur = LIE) => { a.sl = { x0: a.x, y0: a.y, z0: a.z, x1: to[0], y1: to[1], z1, t0: t, dur }; a.then = then; a.until = 0; };
+  const kill = (a) => { const i = ags.indexOf(a); if (i >= 0) ags.splice(i, 1); if (a.g) a.g.remove(); a.dead = true; };
+
+  const person = (cls, x, y, extra) => { const g = figure.cloneNode(true); g.setAttribute("class", cls); const a = mk("walk", x, y, { g, ...extra }); a.ring = g.querySelector(".pr"); return a; };
+  const patient = (info, x, y) => person("pt", x, y, { info, grav: 0, v: L.speed * (.9 + .2 * Math.random()), lane: -4 + 9 * Math.random(), st: "in", pt: true });
+  const showGrav = (p) => { p.grav = p.info.grav; p.g.classList.add("g" + p.grav); };
+  const cart = (role, x, y, dir) => mk("gur", x, y, { role, dir, v: V[role], rider: null, key: "", st: "in" });
+  const prio = (a, b) => b.grav - a.grav || a.c0 - b.c0;
+  // Les durées vraiment mesurées dans le plan, en minutes d'horloge : de quoi caler le moteur de Pouls.
+  const meter = {};
+  const note = (k2, m) => { const e = meter[k2] || (meter[k2] = { n: 0, s: 0 }); e.n++; e.s += m; };
+
+  /* ---------- L'équipe ---------- */
+  const homes = (role) => (role === "doc" ? L.poste : role === "iao" ? L.desk : L.base);
+  const freeSpot = (role) => homes(role).find((s) => !s.by) || homes(role)[0];
+  const hire = (role, home) => {
+    const sp = freeSpot(role), [hx, hy] = end(sp.loc), [sx, sy] = end(L.spawn);
+    const a = role === "br" ? cart("br", sx, sy, sp.dir) : person("pt staff " + role, sx, sy, { v: V[role] });
+    a.role = role; a.spot = sp; sp.by = a;
+    const settle = () => { a.at = sp.loc; a.st = role === "iao" ? "desk" : "idle"; };
+    if (home) { a.x = hx; a.y = hy; a.age = 9; settle(); }
+    else { a.at = L.spawn; a.st = "come"; a.fade = true; go(a, route(L.spawn, sp.loc, role === "br" ? 0 : 1), settle); }
+  };
+  const leave = (a) => {
+    if (a.spot) { a.spot.by = null; a.spot = null; }
+    a.st = "leave";
+    go(a, route(a.at, L.spawn, 1), () => kill(a));
+  };
+  const goHome = (a) => {
+    if (a.leaving) return leave(a);
+    const sp = freeSpot(a.role); sp.by = a; a.spot = sp; a.st = "home";
+    go(a, route(a.at, sp.loc, a.role === "br" ? 0 : 1), () => { a.at = sp.loc; a.st = "idle"; if (a.job) { note(a.job, clock - a.t0); a.job = null; } });
+  };
+  const idle = (a) => a.st === "idle" || (a.st === "desk" && !a.busy);
+  const staffing = () => {
+    const h = hourOf(clock);
+    for (const role of ROLES) {
+      const on = ags.filter((a) => a.role === role && !a.leaving), want = sched[role][h];
+      for (let i = on.length; i < want; i++) hire(role, false);
+      if (on.length > want) {
+        const order = on.filter(idle).concat(on.filter((a) => !idle(a)));
+        for (let i = 0; i < on.length - want; i++) { const a = order[i]; a.leaving = true; if (idle(a)) leave(a); }
+      }
+    }
+  };
+
+  /* ---------- Le parcours du patient ---------- */
+  const qAt = (i) => L.Q[Math.min(i, L.Q.length - 1)];
+  const walkIn = () => {
+    const p = patient(trace(Math.random, false), ...L.street.far);
+    p.c0 = clock + MIN * dist(L.street.far, L.street.start) / p.v; // l'heure où il passe la porte
+    p.st = "q"; p.fade = true;
+    deskQ.push(p);
+    go(p, [[...L.street.start], ...L.Q.slice(Math.min(deskQ.length - 1, L.Q.length - 1)).reverse().map((q) => [...q])]);
+  };
+  // L'accueil : l'infirmière libre prend le premier de la file ; la file avance d'une place.
+  const desk = () => {
+    for (const n of ags) {
+      if (n.role !== "iao" || n.st !== "desk" || n.busy || n.leaving) continue;
+      const p = deskQ[0];
+      if (!p || p.path.length || dist([p.x, p.y], L.Q[0]) > .6) break;
+      deskQ.shift();
+      deskQ.forEach((q, i) => { const a = qAt(i + 1), b = qAt(i); if (a !== b) q.path.push([...b]); });
+      n.busy = p; p.st = "toTri";
+      const sp = n.spot;
+      go(p, [[...sp.tri]], () => {
+        p.st = "tri"; p.prog = { t0: t, dur: sec(P.TRI) };
+        wait(p, sec(P.TRI), () => { p.prog = null; n.busy = null; triaged(p, sp); if (n.leaving) leave(n); });
+      });
+    }
+  };
+  const triaged = (p, sp) => {
+    showGrav(p); p.st = "toSeat";
+    const free = seats.filter((s) => !s.who), s = free.length ? free[Math.floor(Math.random() * free.length)] : stands.find((s) => !s.who) || stands[Math.floor(Math.random() * stands.length)];
+    s.who = p; p.seat = s;
+    go(p, route(sp.triLoc, s.loc, p.lane), () => { p.st = "wait"; if (s.sit) slide(p, s.at, SEAT_H, null, .25); });
+  };
+  // Un box se libère : le plus grave passe d'abord, puis celui qui attend depuis le plus longtemps.
+  const callBoxes = () => {
+    if (t < nextCall) return;
+    const b = boxes.find((x) => !x.who);
+    if (!b) return;
+    let best = null;
+    for (const a of ags) {
+      const p = a.kind === "gur" ? (a.st === "park" ? a.rider : null) : a.st === "wait" && !a.sl ? a : null;
+      if (p && (!best || prio(p, best.p) < 0)) best = { a, p };
+    }
+    if (!best) return;
+    nextCall = t + .45;
+    const { a, p } = best;
+    b.who = p; p.box = b; b.g.classList.add("on");
+    if (a.kind === "gur") {
+      a.st = "toBox";
+      go(a, route(L.amb.park, b.loc), () => unload(a, b.c, BED_H, () => { p.st = "needDoc"; }, () => ambBack(a, b)));
+    } else {
+      const s = p.seat; s.who = null; p.seat = null; p.st = "toBox";
+      const t0 = clock, walk = () => go(p, route(s.loc, b.loc, p.lane), () => { note("walk", clock - t0); p.st = "climb"; slide(p, b.c, BED_H, () => { p.st = "needDoc"; }); });
+      if (p.z > 0) slide(p, [p.x, p.y], 0, walk, .2); else walk();
+    }
+  };
+  // Le médecin libre le plus proche de son tour va au box du patient le plus prioritaire.
+  const callDocs = () => {
+    const need = ags.filter((p) => p.pt && p.st === "needDoc" && !p.doc).sort(prio);
+    for (const d of ags) {
+      if (!need.length) return;
+      if (d.role !== "doc" || d.leaving || !(d.st === "idle" || d.st === "free")) continue;
+      const p = need.shift();
+      p.doc = d; d.st = "go"; const t0 = clock;
+      if (d.spot) { d.spot.by = null; d.spot = null; }
+      go(d, route(d.at, p.box.doc, 1), () => {
+        d.at = p.box.doc; d.st = "exam"; p.st = "exam"; seen(p); note("docwalk", clock - t0);
+        const dur = sec(P.EXAM * p.info.fe); p.prog = { t0: t, dur };
+        wait(d, dur, () => { p.prog = null; p.doc = null; afterExam(p); d.st = "free"; d.freeT = t; });
+      });
+    }
+  };
+  const seen = (p) => { const w = clock - p.c0; p.seen = true; waits.push(w); if (waits.length > 15) waits.shift(); log.push({ c0: p.c0, w }); if (log.length > 600) log.shift(); };
+  const afterExam = (p) => {
+    if (p.info.scan) { p.st = "needBr"; p.job = "scan"; p.req = t; }
+    else { p.st = "res"; wait(p, sec(P.RES * p.info.fr), () => done(p)); }
+  };
+  const done = (p) => {
+    if (p.info.hosp) { p.st = "needBr"; p.job = "hosp"; p.req = t; return; }
+    const b = p.box; p.st = "getup";
+    slide(p, b.side, 0, () => {
+      b.who = null; b.g.classList.remove("on"); p.box = null; p.st = "out";
+      go(p, route(b.loc, L.exit, p.lane), () => kill(p));
+    });
+  };
+  // Les brancardiers : au scanner (s'il est libre), ou à l'étage par l'ascenseur.
+  const callBr = () => {
+    const jobs = ags.filter((p) => p.pt && p.st === "needBr").sort((a, b) => b.grav - a.grav || a.req - b.req);
+    for (const p of jobs) {
+      if (p.job === "scan" && scanBusy) continue;
+      const G = ags.find((a) => a.role === "br" && a.st === "idle" && !a.leaving);
+      if (!G) return;
+      p.st = "waitBr"; if (p.job === "scan") scanBusy = p; G.t0 = clock; G.job = p.job;
+      G.st = "job"; if (G.spot) { G.spot.by = null; G.spot = null; }
+      const b = p.box;
+      go(G, route(G.at, b.loc), () => { G.at = b.loc; load(G, p, () => (p.job === "scan" ? toScan(G, p, b) : toLift(G, p, b))); });
+    }
+  };
+  // Du lit au brancard, du brancard au lit : le patient glisse ; une fois dessus, c'est le brancard qui le porte.
+  const load = (G, p, then) => { p.st = "ride"; slide(p, [G.x, G.y], GZ, () => { p.hidden = true; G.rider = p; then(); }, .6); };
+  const unload = (G, to, z, then, after) => {
+    const p = G.rider; G.rider = null;
+    p.hidden = false; p.x = G.x; p.y = G.y; p.z = GZ; p.st = "climb";
+    slide(p, to, z, then, .6);
+    wait(G, .7, after);
+  };
+  const toLift = (G, p, b) => {
+    b.who = null; b.g.classList.remove("on"); p.box = null;
+    go(G, route(b.loc, L.lift), () => {
+      G.hidden = true; G.rider = null; kill(p);
+      wait(G, sec(P.AWAY), () => { G.hidden = false; G.at = L.lift; G.age = 0; goHome(G); });
+    });
+  };
+  const toScan = (G, p, b) => go(G, route(b.loc, L.scan.loc), () => {
+    G.at = L.scan.loc;
+    unload(G, L.scan.table, TABLE_H, () => {
+      p.st = "scan"; const dur = sec(P.SCAN); p.prog = { t0: t, dur };
+      wait(p, dur, () => {
+        p.prog = null;
+        load(G, p, () => {
+          scanBusy = null;
+          go(G, route(L.scan.loc, b.loc), () => {
+            G.at = b.loc;
+            unload(G, b.c, BED_H, () => { p.st = "res"; wait(p, sec(P.RES * p.info.fr), () => done(p)); }, () => goHome(G));
+          });
+        });
+      });
+    });
+  });
+
+  // Une ambulance à la fois : elle arrive, son brancard entre et attend un box, revient, elle repart.
   const callAmb = () => {
     if (amb || !L) return false;
     const [x, y] = L.amb.inn[0];
@@ -538,6 +774,10 @@ import { createIso } from "/assets/iso.js";
     syncAmb();
     return true;
   };
+  const ambBack = (G, b) => go(G, [...route(b.loc, L.amb.park), ...L.amb.toPark.slice(0, -1).reverse().map((q) => [...q]), [...L.amb.rear]], () => {
+    kill(G);
+    if (amb) { amb.state = "out"; amb.path = L.amb.out.map((q) => [...q]); }
+  });
   const step = (o, d) => { // avance o le long de son chemin, retient le sens de la marche
     let s = d;
     while (s > 0 && o.path.length) {
@@ -548,74 +788,57 @@ import { createIso } from "/assets/iso.js";
   };
   const left = (o) => { let d = 0, x = o.x, y = o.y; for (const [px, py] of o.path) { d += Math.hypot(px - x, py - y); x = px; y = py; } return d; };
 
-  const setMode = (m) => {
-    mode = m; app.classList.toggle("scen", m === 1);
-    segS.forEach((s, i) => s.classList.toggle("on", i === m));
-    beds.forEach((b) => b.g.classList.toggle("ghost", b.extra && m === 0 && !b.who));
+  // La scène de départ : l'équipe à son poste, des box occupés, quelques patients déjà assis.
+  const populate = () => {
+    ags = []; deskQ = []; amb = null; scanBusy = null; ambG.remove();
+    nextArrival = 0; nextAmb = 4 + Math.random() * 6; nextCall = 0;
+    for (const role of ROLES) for (let i = 0; i < sched[role][hourOf(clock)]; i++) hire(role, true);
+    boxes.forEach((b, i) => {
+      if (i === 2) return;
+      const p = patient(trace(Math.random, false), ...b.c);
+      showGrav(p); p.c0 = clock - 40 - 60 * Math.random(); p.seen = true; p.z = BED_H; p.box = b; b.who = p; b.g.classList.add("on");
+      p.info.scan = false; p.st = "res"; wait(p, Math.random() * sec(P.RES * 1.4), () => done(p));
+    });
+    const free = seats.slice().sort(() => Math.random() - .5);
+    for (let i = 0; i < 5; i++) {
+      const s = free[i], p = patient(trace(Math.random, false), ...s.at);
+      showGrav(p); p.c0 = clock - 50 * Math.random(); p.z = SEAT_H; p.seat = s; s.who = p; p.st = "wait";
+    }
   };
-  const switchTo = (m) => { if (m === mode) return; modeT = 0; setMode(m); };
-  segS.forEach((s, i) => s.addEventListener("click", () => { auto = false; app.classList.add("manual"); switchTo(i); }));
 
+  /* ---------- Le temps ---------- */
   const tick = (dt, frozen) => {
     if (!(dt > 0) || !L) return;
-    t += dt;
-    if (!frozen && auto) { modeT += dt; if (modeT > 12) switchTo(1 - mode); }
+    t += dt; clock += dt * MIN;
 
-    // Les arrivées à pied.
-    if (t > nextArrival) { spawn(); nextArrival = t - Math.log(1 - Math.random()) / (FLUX[flux] * L.rate); }
-    // Les ambulances, de temps en temps.
-    if (!frozen && auto && t > nextAmb && !amb) callAmb();
+    if (t > nextArrival) { walkIn(); nextArrival = t + expo(rate(1 - P.AMB)); }
+    if (!amb && t > nextAmb) callAmb();
+    staffing(); desk(); callBoxes(); callDocs(); callBr();
+    for (const d of ags) if (d.role === "doc" && d.st === "free" && t - d.freeT > .15) goHome(d);
 
-    // Un lit libre prend d'abord le brancard qui attend, puis le patient assis depuis le plus longtemps.
-    for (const b of beds) {
-      if (t < nextCall) break;
-      if (b.who || (b.extra && mode === 0)) continue;
-      if (gur && gur.state === "park") {
-        b.who = gur; gur.bed = b; b.g.classList.add("on");
-        const tail = way(gur, [...L.amb.fromPark, ...b.inn.slice(1, -1)]); // il s'arrête au pied du lit, pas dessus
-        gur.path = tail.map((q) => [...q]); gur.route.push(...tail); gur.state = "toBed";
-        nextCall = t + .4; continue;
-      }
-      let p = null;
-      for (const q of pts) if (q.state === "wait" && !q.path.length && (!p || q.since < p.since)) p = q;
-      if (!p) break;
-      waits.push((t - p.since) * MIN); if (waits.length > 14) waits.shift();
-      p.seat.who = null; b.who = p; p.bed = b; b.g.classList.add("on");
-      p.g.classList.remove("wait", "long"); p.long = false;
-      p.o = -(2 + 6 * Math.random());
-      p.path = way(p, [...p.seat.out, ...b.inn]); p.state = "toBed"; p.seq = ++seq;
-      nextCall = t + .5;
-    }
-
-    for (let i = pts.length - 1; i >= 0; i--) {
-      const p = pts[i];
-      p.age += dt;
-      if (p.state === "climb" || p.state === "getup") {
-        p.lie += dt;
-        const u = ease(Math.min(1, p.lie / LIE)), [ax, ay] = p.state === "climb" ? p.from : p.bed.g.c, [bx2, by2] = p.state === "climb" ? p.bed.g.c : p.from;
-        p.x = ax + (bx2 - ax) * u; p.y = ay + (by2 - ay) * u;
-        if (p.lie >= LIE) {
-          if (p.state === "climb") { p.state = "care"; p.until = t + care(); p.g.remove(); p.bed.g.classList.add("in"); }
-          else { const b = p.bed; p.state = "out"; p.o = 2 + 6 * Math.random(); p.path = way(p, [...b.out, ...L.leave]); p.seq = ++seq; b.who = null; b.g.classList.remove("on"); if (b.extra && mode === 0) b.g.classList.add("ghost"); }
+    for (const a of ags.slice()) {
+      if (a.dead) continue;
+      a.age += dt;
+      if (a.sl) {
+        const s = a.sl, u = ease(Math.min(1, (t - s.t0) / s.dur));
+        a.x = s.x0 + (s.x1 - s.x0) * u; a.y = s.y0 + (s.y1 - s.y0) * u; a.z = s.z0 + (s.z1 - s.z0) * u;
+        if (u < 1) continue;
+        a.sl = null;
+      } else if (a.path.length) {
+        let s = a.v * dt;
+        if (a.kind === "walk") {
+          // On ne se marche pas dessus : qui trouve un autre marcheur juste devant lui, parti avant lui, attend son tour.
+          const [nx, ny] = a.path[0], nd = Math.hypot(nx - a.x, ny - a.y) || 1, ux = (nx - a.x) / nd, uy = (ny - a.y) / nd;
+          for (const q of ags) {
+            if (q === a || q.kind !== "walk" || q.seq > a.seq || q.hidden || q.sl || !q.path.length) continue;
+            const ax = q.x - a.x, ay = q.y - a.y, f = ax * ux + ay * uy;
+            if (f > 0 && f < 5.4 && Math.abs(ax * uy - ay * ux) < 4) { s = 0; break; }
+          }
         }
-      } else if (p.path.length) {
-        let s = p.v * dt;
-        // On ne se marche pas dessus : qui trouve un autre marcheur juste devant lui, parti avant lui, attend son tour.
-        const [nx, ny] = p.path[0], nd = Math.hypot(nx - p.x, ny - p.y) || 1, ux = (nx - p.x) / nd, uy = (ny - p.y) / nd;
-        for (const q of pts) {
-          if (q === p || q.seq > p.seq || q.state === "care" || q.state === "climb" || q.state === "getup" || (!q.path.length && q.state === "wait")) continue;
-          const ax = q.x - p.x, ay = q.y - p.y, f = ax * ux + ay * uy;
-          if (f > 0 && f < 5.4 && Math.abs(ax * uy - ay * ux) < 4) { s = 0; break; }
-        }
-        step(p, s);
-      } else if (p.state === "toBed") {
-        p.state = "climb"; p.lie = 0; p.from = [p.x, p.y]; // il monte sur le lit, puis s'y allonge d'un coup
-      } else if (p.state === "care" && t > p.until) {
-        // Il se lève : le corps allongé disparaît, le pion réapparaît sur le lit et en descend.
-        p.bed.g.classList.remove("in"); p.state = "getup"; p.lie = 0; p.from = p.bed.inn[p.bed.inn.length - 1].slice(0, 2); p.age = 1; p.os = "";
-      } else if (p.state === "out") {
-        p.g.remove(); pts.splice(i, 1);
+        step(a, s);
+        if (a.path.length) continue;
       }
+      if (a.then && (!a.until || t >= a.until)) { const f = a.then; a.then = null; a.until = 0; f(); }
     }
 
     // L'ambulance : elle freine à l'approche, attend son brancard, repart en accélérant.
@@ -625,58 +848,25 @@ import { createIso } from "/assets/iso.js";
       step(amb, amb.v * dt);
       if (amb.state === "in" && !amb.path.length) {
         amb.state = "stop"; amb.g.classList.remove("siren");
-        const [x, y] = L.amb.rear;
-        gur = { x, y, o: -3, v: 26, full: 1, state: "in", dir: L.amb.ax ? "-x" : "-y", age: 0, path: L.amb.toPark.map((q) => [...q]) };
-        gur.route = [[x, y], ...gur.path.map((q) => [...q])];
+        const [x, y] = L.amb.rear, G = cart("amb", x, y, L.amb.ax ? "-x" : "-y"); G.fade = true;
+        const p = patient(trace(Math.random, true), x, y);
+        showGrav(p); p.hidden = true; p.c0 = clock; p.st = "amb"; G.rider = p;
+        go(G, L.amb.toPark.map((q) => [...q]), () => { G.st = "park"; });
       } else if (amb.state === "out" && !amb.path.length) {
-        amb.g.remove(); amb = null; nextAmb = t + 14 + Math.random() * 12;
-      }
-    }
-    if (gur) {
-      gur.age += dt;
-      step(gur, gur.state === "park" || gur.state === "hold" ? 0 : gur.v * dt);
-      if (gur.state === "in" && !gur.path.length) gur.state = "park";
-      else if (gur.state === "toBed" && !gur.path.length) {
-        // Le transfert : le patient passe du brancard au lit ; il est pris en charge sans attendre.
-        const b = gur.bed, p = { g: figure.cloneNode(true), x: b.g.c[0], y: b.g.c[1], z: 0, age: 1, o: 0, v: L.speed, state: "care", bed: b, path: [], seq: 0, until: t + care() * 1.4 };
-        p.g.setAttribute("class", "pt"); b.who = p; b.g.classList.add("in"); pts.push(p);
-        gur.full = 0; gur.state = "hold"; gur.hold = t + .6;
-      } else if (gur.state === "hold" && t > gur.hold) {
-        gur.state = "back"; gur.path = gur.route.slice(0, -1).reverse().map((q) => [...q]); gur.v = 34;
-      } else if (gur.state === "back" && !gur.path.length) {
-        gur.g && gur.g.remove(); gur = null;
-        if (amb) { amb.state = "out"; amb.path = L.amb.out.map((q) => [...q]); }
+        amb.g.remove(); amb = null; nextAmb = t + expo(rate(P.AMB));
       }
     }
 
-    if (frozen) waits.length = Math.min(waits.length, 14);
-    // L'attente : la vraie, moyenne des derniers patients appelés ; ceux qui attendent encore la tirent vers le haut.
-    const queue = pts.reduce((n, p) => n + (p.state === "wait"), 0);
+    // L'attente : la vraie, moyenne des derniers patients vus par un médecin ; ceux qui attendent encore la tirent vers le haut.
     let sum = 0, cnt = 0;
     for (const w of waits) { sum += w; cnt++; }
-    for (const q of pts) if (q.state === "wait" && !q.path.length && (t - q.since) * MIN > (cnt ? sum / cnt : 0)) { sum += (t - q.since) * MIN; cnt++; }
+    const avg = cnt ? sum / cnt : 0;
+    for (const p of ags) if (p.pt && !p.seen && p.c0 < clock && clock - p.c0 > avg) { sum += clock - p.c0; cnt++; }
     const target = cnt ? sum / cnt : 10;
     waitAvg += (target - waitAvg) * Math.min(1, dt * 1.2);
     if (!Number.isFinite(waitAvg)) waitAvg = target;
-    if (!mode) ref = waitAvg;
-    const m = Math.max(1, Math.round(waitAvg));
-    const txt = m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`;
-    const gain = Math.round(ref - waitAvg);
-    const dl = mode && gain > 0 ? `−${gain} min` : "";
-    if (shown !== txt) kpi.textContent = shown = txt;
-    if (shownD !== dl) delta.textContent = shownD = dl;
-    const open = mode ? beds.length : beds.length - 4;
-    const used = beds.reduce((n, b) => n + (!!b.who && !(b.extra && !mode)), 0);
-    const put = (k2, e, v) => { if (hud[k2] !== v) e.textContent = hud[k2] = v; };
-    put("q", qEl, String(queue)); put("occ", occEl, `${Math.min(used, open)}/${open}`);
-    clock += dt * MIN;
-    const cm = Math.floor(clock) % 1440;
-    put("clock", clockEl, `${String(Math.floor(cm / 60)).padStart(2, "0")}:${String(cm % 60).padStart(2, "0")}`);
-    prog.style.setProperty("--p", Math.min(1, modeT / 12).toFixed(3));
-    if (ambBtn.disabled !== !!amb) { ambBtn.disabled = !!amb; ambLbl.textContent = amb ? "En route" : "Ambulance"; }
-    for (const q of pts) if (q.state === "wait") { const long = !q.path.length && t - q.since > 20; if (q.long !== long) q.g.classList.toggle("long", q.long = long); }
+    if (!frozen) pouls();
   };
-  let clock = 8 * 60;
 
   /* ---------- Le dessin ----------
      Tout ce qui bouge est glissé dans la pile, juste devant ce qu'il cache et derrière ce qui le cache. */
@@ -694,41 +884,48 @@ import { createIso } from "/assets/iso.js";
     }
     return firstF >= 0 && firstF <= lastB ? firstF : lastB >= 0 ? lastB + 1 : firstF;
   };
-  const place = (o, g, pb, act) => {
+  const place = (g, pb, act) => {
     const sum = pb.x + pb.w / 2 + pb.y + pb.d / 2 + pb.z + pb.h / 2, bb = sbb(pb);
     let slot = slotOf(pb, sum, bb, 0);
     if (slot < 0) slot = slotOf(pb, sum, bb, 14 * sc);
     act.push({ g, slot: slot < 0 ? st.length : slot, sum });
   };
   const syncAmb = () => { if (amb) { const s = k.shift(amb.x, amb.y, 0); amb.g.setAttribute("transform", `translate(${s.x} ${s.y})`); } };
+  const fadeOut = (a) => (a.path.length === 1 && (a.st === "out" || a.st === "leave") ? Math.min(1, Math.hypot(a.path[0][0] - a.x, a.path[0][1] - a.y) / 40) : 1);
   const draw = () => {
     if (!solids) return;
     const act = [];
-    for (const p of pts) {
-      if (p.state === "care") continue;
-      const u = p.state === "climb" || p.state === "getup" ? ease(Math.min(1, p.lie / LIE)) : 0;
-      p.z = p.state === "wait" && !p.path.length ? SEAT_H : p.state === "climb" ? u * BED_H : p.state === "getup" ? (1 - u) * BED_H : 0;
-      const s = k.shift(p.x, p.y, p.z);
-      p.g.setAttribute("transform", `translate(${s.x} ${s.y})`);
-      // Fondus doux en arrivant de la rue et en la rejoignant ; aucun fondu au lit : on y monte, on s'y couche.
-      let o = Math.min(1, p.age / .8);
-      if (p.state === "out" && p.path.length === 1) o = Math.min(o, Math.hypot(p.path[0][0] - p.x, p.path[0][1] - p.y) / 40);
-      const os = o.toFixed(2);
-      if (p.os !== os) { p.os = os; p.g.setAttribute("opacity", os); }
-      place(p, p.g, { x: p.x - R, y: p.y - R, z: p.z, w: 2 * R, d: 2 * R, h: 8 }, act);
+    for (const a of ags) {
+      if (a.hidden) { if (a.g && a.g.parentNode) a.g.remove(); continue; }
+      if (a.kind === "gur") {
+        const key = a.role + a.dir + (a.rider ? 1 : 0);
+        if (a.key !== key) { const g = tpl[key].cloneNode(true); if (a.g && a.g.parentNode) a.g.replaceWith(g); a.g = g; a.key = key; a.gc = ""; }
+        const gc = a.rider ? "gur g" + a.rider.grav : "gur";
+        if (a.gc !== gc) { a.g.setAttribute("class", gc); a.gc = gc; }
+        const s = k.shift(a.x, a.y, 0);
+        a.g.setAttribute("transform", `translate(${s.x} ${s.y})`);
+        const o = Math.min(a.fade ? a.age / .5 : 1, fadeOut(a)).toFixed(2);
+        if (a.os !== o) { a.os = o; a.g.setAttribute("opacity", o); }
+        const ax = a.dir[1] === "x", u0 = a.dir[0] === "+" ? -11.4 : -6.5;
+        place(a.g, ax ? { x: a.x + u0, y: a.y - 2.6, z: 0, w: 17.9, d: 5.2, h: 9 } : { x: a.x - 2.6, y: a.y + u0, z: 0, w: 5.2, d: 17.9, h: 9 }, act);
+        continue;
+      }
+      const s = k.shift(a.x, a.y, a.z);
+      a.g.setAttribute("transform", `translate(${s.x} ${s.y})`);
+      // Un fondu en arrivant de la rue et en la rejoignant ; aucun ailleurs : on monte sur le lit, on en descend.
+      const o = Math.min(a.fade ? a.age / .8 : 1, fadeOut(a)).toFixed(2);
+      if (a.os !== o) { a.os = o; a.g.setAttribute("opacity", o); }
+      if (a.prog) {
+        const f = Math.min(1, (t - a.prog.t0) / a.prog.dur).toFixed(2);
+        if (a.pf !== f) { a.pf = f; a.ring.setAttribute("stroke-dasharray", `${f} 1`); }
+      }
+      const busy = !!a.prog;
+      if (a.busy_ !== busy) { a.busy_ = busy; a.g.classList.toggle("busy", busy); }
+      place(a.g, { x: a.x - R, y: a.y - R, z: a.z, w: 2 * R, d: 2 * R, h: 8 }, act);
     }
     if (amb) {
       syncAmb();
-      place(amb, amb.g, L.amb.ax ? { x: amb.x, y: amb.y, z: 0, w: 27, d: 11, h: 10 } : { x: amb.x, y: amb.y, z: 0, w: 11, d: 27, h: 10 }, act);
-    }
-    if (gur) {
-      const key = gur.dir + gur.full, g = gurG[key];
-      if (gur.g !== g) { gur.g && gur.g.remove(); gur.g = g; }
-      const s = k.shift(gur.x, gur.y, 0);
-      g.setAttribute("transform", `translate(${s.x} ${s.y})`);
-      g.setAttribute("opacity", Math.min(1, gur.age / .4).toFixed(2));
-      const ax = gur.dir[1] === "x", sg = gur.dir[0] === "+" ? 1 : -1, u0 = sg > 0 ? -11.4 : -6.5;
-      place(gur, g, ax ? { x: gur.x + u0, y: gur.y - 2.6, z: 0, w: 17.9, d: 5.2, h: 9 } : { x: gur.x - 2.6, y: gur.y + u0, z: 0, w: 5.2, d: 17.9, h: 9 }, act);
+      place(amb.g, L.amb.ax ? { x: amb.x, y: amb.y, z: 0, w: 27, d: 11, h: 10 } : { x: amb.x, y: amb.y, z: 0, w: 11, d: 27, h: 10 }, act);
     }
     act.sort((a, b) => a.slot - b.slot || a.sum - b.sum);
     let next = null, ai = act.length - 1;
@@ -742,20 +939,140 @@ import { createIso } from "/assets/iso.js";
     }
   };
 
-  /* ---------- Les commandes du joueur ---------- */
-  const ambBtn = app.querySelector(".amb-btn"), ambLbl = ambBtn.querySelector("span");
-  ambBtn.addEventListener("click", () => callAmb());
+  /* ---------- Pouls ----------
+     Toutes les heures d'horloge, Pouls rejoue les douze heures qui viennent à partir de l'état du service,
+     avec l'équipe prévue puis avec chaque renfort ou retrait possible, et propose le meilleur. Une fois
+     appliqué, il compare ce qu'il avait prévu sans le changement à l'attente vraiment mesurée. */
+  let adv = null, nextAdv = 0, thinking = false;
+  const hh = (h) => { h = ((h % 24) + 24) % 24; return h ? `${h} h` : "minuit"; };
+  const fmt = (m) => { m = Math.max(0, Math.round(m)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`; };
+  const euros = (v) => `${Math.abs(Math.round(v)).toLocaleString("fr-FR")} €`;
+  const who = (role, n) => `${n} ${NAME[role][n > 1 ? 1 : 0]}`;
+  const snapshot = () => {
+    const init = { tri: [], box: [], doc: [], beds: [], docs: [], brs: [] };
+    for (const a of ags) {
+      if (a.role === "br" && !idle(a) && a.st !== "come") init.brs.push(10);
+      if (a.role === "doc" && a.st === "exam") init.docs.push(Math.max(1, (a.until - t) * MIN));
+      if (!a.pt) continue;
+      const p = { t: a.c0, ...a.info };
+      if (["q", "toTri", "tri"].includes(a.st)) init.tri.push(p);
+      else if (["toSeat", "wait", "amb"].includes(a.st) || (a.st === "climb" && !a.box)) init.box.push(p);
+      else if (["toBox", "needDoc"].includes(a.st) || (a.st === "climb" && !a.seen)) init.doc.push(p);
+      else if (a.st === "exam") init.beds.push(P.EXAM / 2 + P.RES);
+      else if (a.st === "res") init.beds.push(Math.max(1, (a.until - t) * MIN));
+      else if (["needBr", "waitBr", "ride", "scan", "climb"].includes(a.st)) init.beds.push(20);
+    }
+    return init;
+  };
+  const think = () => {
+    thinking = true; card();
+    setTimeout(() => {
+      const r = advise({ now: clock, sched, init: snapshot() });
+      thinking = false;
+      adv = r.best ? { ...r.best, st: "show", a: r.best.start * 60, b: (r.best.start + r.best.len) * 60, at: clock } : { st: "ok", base: r.base, until: clock + 90 };
+      card(); team();
+    }, 20);
+  };
+  const pouls = () => {
+    if (!adv && !thinking && clock >= nextAdv) think();
+    else if (adv && adv.st === "show" && clock > Math.max(adv.at + 120, adv.a + 30)) { adv = null; team(); }
+    else if (adv && adv.st === "ok" && clock > adv.until) { adv = null; nextAdv = clock; }
+    else if (adv && adv.st === "applied" && clock > adv.b + 60) { adv.st = "done"; adv.until = clock + 120; card(); }
+    else if (adv && adv.st === "done" && clock > adv.until) { adv = null; nextAdv = clock; team(); }
+  };
+  const measured = () => {
+    let s = 0, c = 0;
+    for (const e of log) if (e.c0 >= adv.a && e.c0 < adv.b + 60) { s += e.w; c++; }
+    for (const p of ags) if (p.pt && !p.seen && p.c0 >= adv.a && p.c0 < adv.b + 60) { s += clock - p.c0; c++; }
+    return c >= 3 ? s / c : null;
+  };
+
+  /* ---------- Les commandes ---------- */
+  const $ = (s) => app.querySelector(s);
+  const clockEl = $(".clock"), kpiEl = $(".kpi"), qEl = $(".q"), costEl = $(".cost b");
+  const pc = $(".pouls"), pst = pc.querySelector(".pst"), pmsg = pc.querySelector(".pmsg"), pwhat = pc.querySelector(".pwhat"), pnum = pc.querySelector(".pnum"), pgo = pc.querySelector(".go"), pno = pc.querySelector(".no");
+  const roles = Object.fromEntries(ROLES.map((r) => {
+    const box = app.querySelector(`.role[data-r="${r}"]`), day = box.querySelector(".day");
+    for (let h = 0; h < 24; h++) day.appendChild(document.createElement("i"));
+    return [r, { box, n: box.querySelector("b"), cells: [...day.children] }];
+  }));
+  const shown = {};
+  const put = (key, e, v) => { if (shown[key] !== v) { shown[key] = v; e.textContent = v; } };
+  const team = () => {
+    const h = hourOf(clock), win = adv && (adv.st === "show" || adv.st === "applied") ? adv : null;
+    let cost = 0;
+    for (const r of ROLES) {
+      const R_ = roles[r];
+      put("n" + r, R_.n, String(sched[r][h]));
+      R_.cells.forEach((c, i) => {
+        const n = sched[r][i], inWin = win && win.role === r && [...Array(win.len)].some((_, j) => (win.start + j) % 24 === i);
+        c.style.setProperty("--n", n + (inWin && win.st === "show" ? win.d : 0));
+        c.className = (i === h ? "now " : "") + (inWin ? (win.st === "show" ? "pv" : "ap") : "");
+      });
+      R_.box.classList.toggle("hint", !!(win && win.st === "show" && win.role === r));
+      cost += sched[r].reduce((s, n) => s + n, 0) * P.COST[r];
+    }
+    put("cost", costEl, euros(cost));
+  };
+  const card = () => {
+    let s = "", m = "", w = "", num = "", act = false;
+    if (thinking && !adv) { s = "Analyse"; m = "Pouls rejoue les 12 prochaines heures…"; }
+    else if (!adv) { s = ""; m = "Pouls surveille le service."; }
+    else if (adv.st === "ok") { s = "Rien à changer"; m = `L'équipe prévue tient. Attente prévue : ${fmt(adv.base)}.`; }
+    else {
+      w = `${adv.d > 0 ? "+" : "−"} 1 ${NAME[adv.role][0]} de ${hh(adv.start)} à ${hh(adv.start + adv.len)}`;
+      if (adv.st === "show") {
+        s = adv.d > 0 ? "Blocage prévu" : "Économie possible";
+        m = adv.d > 0 ? `Sans changement : ${fmt(adv.baseW)} d'attente de ${hh(adv.start)} à ${hh(adv.start + adv.len)}.` : `Les ${NAME[adv.role][1]} auront peu à faire de ${hh(adv.start)} à ${hh(adv.start + adv.len)}.`;
+        num = adv.d > 0 ? `−${Math.round(adv.gain)} min · +${euros(adv.cost)}` : `${adv.gain < -.5 ? "+" + Math.round(-adv.gain) + " min · " : ""}−${euros(-adv.cost)}`;
+        act = true;
+      } else {
+        const got = measured();
+        s = adv.st === "done" ? "Résultat" : "Appliqué";
+        m = `Prévu : ${fmt(adv.baseW)} sans, ${fmt(adv.candW)} avec.`;
+        num = got == null ? "Mesure en cours" : `${adv.st === "done" ? "Mesuré" : "Mesuré pour l'instant"} : ${fmt(got)}`;
+      }
+    }
+    put("pst", pst, s); put("pmsg", pmsg, m); put("pwhat", pwhat, w); put("pnum", pnum, num);
+    pc.classList.toggle("act", act);
+    pc.classList.toggle("on", !!adv && adv.st !== "ok");
+  };
+  const hud = (force) => {
+    const cm = Math.floor(clock) % 1440;
+    put("clock", clockEl, `${String(Math.floor(cm / 60)).padStart(2, "0")}:${String(cm % 60).padStart(2, "0")}`);
+    put("kpi", kpiEl, fmt(waitAvg));
+    put("q", qEl, String(ags.reduce((n, p) => n + (p.pt && !p.seen ? 1 : 0), 0)));
+    for (const p of ags) if (p.pt) {
+      const long = !p.seen && clock - p.c0 > (p.grav ? P.TARGET[p.grav] : 30);
+      if (p.long !== long) p.g.classList.toggle("long", (p.long = long));
+    }
+    const h = hourOf(clock);
+    if (force || shown.h !== h) { shown.h = h; team(); }
+    if (adv && adv.st !== "show") card();
+  };
+
+  pgo.addEventListener("click", () => {
+    if (!adv || adv.st !== "show") return;
+    for (let j = 0; j < adv.len; j++) { const h = (adv.start + j) % 24; sched[adv.role][h] = Math.max(P.MIN_STAFF[adv.role], Math.min(MAX[adv.role], sched[adv.role][h] + adv.d)); }
+    adv.st = "applied"; card(); team();
+  });
+  pno.addEventListener("click", () => { adv = null; nextAdv = clock + 120; card(); team(); });
+  for (const r of ROLES) for (const b of roles[r].box.querySelectorAll("button")) b.addEventListener("click", () => {
+    const d = b.classList.contains("p") ? 1 : -1;
+    sched[r] = sched[r].map((n) => Math.max(P.MIN_STAFF[r], Math.min(MAX[r], n + d)));
+    if (adv && (adv.st === "show" || adv.st === "ok")) { adv = null; nextAdv = clock + 10; }
+    card(); team();
+  });
   for (const b of app.querySelectorAll(".spd button")) b.addEventListener("click", () => {
     speed = +b.dataset.s;
     for (const o of app.querySelectorAll(".spd button")) o.classList.toggle("on", o === b);
     app.classList.toggle("paused", !speed);
   });
-  const fl = [...app.querySelectorAll(".flux span")];
-  fl.forEach((b, i) => b.addEventListener("click", () => { flux = i; fl.forEach((o, j) => o.classList.toggle("on", j === i)); nextArrival = Math.min(nextArrival, t + 1 / (FLUX[i] * L.rate)); }));
 
   // La scène démarre déjà vivante : quelques secondes simulées d'avance. Elle est redessinée quand le cadre change de taille.
   fit();
   build();
+  card();
   let rz = 0;
   new ResizeObserver(() => {
     const rc = plan.getBoundingClientRect();
@@ -763,15 +1080,19 @@ import { createIso } from "/assets/iso.js";
     if (W && Math.abs(rc.width - W) < .04 * W && Math.abs(rc.height - Hh) < .04 * Hh && rc.width / rc.height < 1.25 === W / Hh < 1.25) return;
     rz = setTimeout(build, 140);
   }).observe(plan);
-  let last = performance.now();
+  let last = performance.now(), hudT = 0;
   const frame = (now) => {
     requestAnimationFrame(frame);
     const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now;
     for (let i = 0; i < speed; i++) tick(dt);
     draw();
+    if ((hudT += dt) > .12) { hudT = 0; hud(); }
   };
   requestAnimationFrame(frame);
-  window.__sim = { get t() { return t; }, get pts() { return pts; }, get beds() { return beds; }, get waitAvg() { return waitAvg; }, get amb() { return amb; }, get gur() { return gur; }, callAmb, tick, draw };
+  window.__sim = {
+    get t() { return t; }, get clock() { return clock; }, get ags() { return ags; }, get boxes() { return boxes; }, get adv() { return adv; },
+    get sched() { return sched; }, get waitAvg() { return waitAvg; }, get log() { return log; }, get amb() { return amb; }, meter, callAmb, tick, draw, hud,
+  };
   addEventListener("resize", () => fit());
   document.fonts.ready.then(() => fit());
 }

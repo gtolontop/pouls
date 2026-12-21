@@ -99,57 +99,69 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--ink);outline-offset
 .bar .links a{transition:color .2s}
 .bar .links a:hover{color:var(--ink)}
 
-/* L'urgence, comme un jeu de gestion : la scène plein cadre, et trois panneaux blancs posés dans les coins,
-   même hauteur, même marge, même filet. */
+/* Les urgences, comme un jeu de gestion : la scène plein cadre, et quatre panneaux blancs posés dans les coins,
+   même marge, même filet, angles droits. En haut l'horloge et l'attente ; en bas l'équipe et Pouls. */
 .app{--in:16px;--hh:40px;position:relative;flex:1;min-height:0;display:flex;margin-top:clamp(24px,5vh,56px);background:#F1F4F7;overflow:hidden}
 .hud{position:absolute;z-index:2;display:flex;background:#fff;box-shadow:0 0 0 1px var(--line),0 6px 18px -10px rgba(10,22,40,.25);font-variant-numeric:tabular-nums;user-select:none}
-.hud.tl{top:var(--in);left:var(--in);flex-direction:column}
-.seg{position:relative;display:grid;grid-template-columns:1fr 1fr;height:var(--hh);font-size:13px;font-weight:500;color:var(--mute)}
-.seg span{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;padding:0 16px;cursor:pointer;white-space:nowrap;transition:color .35s}
-.seg span.on{color:#fff}
-.seg i{position:absolute;inset:0 50% 0 0;background:var(--ink);transition:transform .45s var(--ease),background .45s}
-.scen .seg i{transform:translateX(100%);background:var(--cyan-deep)}
-.prog{position:absolute;left:0;right:0;bottom:-1px;height:2px}
-.prog i{display:block;height:100%;background:var(--ink);opacity:.18;transform-origin:left;transform:scaleX(var(--p,0))}
-.hud.tr{top:var(--in);right:var(--in);align-items:center;height:var(--hh)}
-.hud.tr .clock{padding:0 14px}
+.hud.tl{top:var(--in);left:var(--in);align-items:center;height:var(--hh)}
+.clock{padding:0 14px;font:600 15px/1 var(--title);letter-spacing:.02em;color:var(--ink)}
+.paused .clock{color:var(--mute)}
 .hud button{display:flex;align-items:center;justify-content:center;gap:8px;height:100%;padding:0 12px;border:0;border-left:1px solid var(--line);background:#fff;color:var(--mute);font:500 13px/1 var(--font);cursor:pointer;transition:background .2s,color .2s}
 .hud button:hover{color:var(--ink);background:#F4F7FA}
 .hud button.on{color:#fff;background:var(--ink)}
 .hud button svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1.8}
 .spd{display:flex;height:100%}
 .spd button{min-width:36px;padding:0 10px}
-.hud.br{right:var(--in);bottom:var(--in);align-items:stretch;height:var(--hh)}
-.flux{display:flex;align-items:stretch;font-size:13px;font-weight:500;color:var(--mute)}
-.flux small{display:flex;align-items:center;padding:0 12px 0 14px;font-size:11px;color:var(--mute)}
-.flux span{display:flex;align-items:center;padding:0 12px;border-left:1px solid var(--line);cursor:pointer;transition:background .2s,color .2s}
-.flux span:hover{color:var(--ink)}
-.flux span.on{color:#fff;background:var(--ink)}
-.amb-btn svg{width:18px!important;height:13px!important;stroke-width:1.4!important}
-.hud .amb-btn{padding:0 16px;color:var(--ink);font-weight:600}
-.hud .amb-btn:disabled{color:#B6C3CF;cursor:default;background:#fff}
-.manual .prog{display:none}
-.paused .clock{color:var(--mute)}
-.clock{font:600 15px/1 var(--title);letter-spacing:.02em;color:var(--ink)}
-.hud.bl{left:var(--in);bottom:var(--in);display:grid;grid-auto-flow:column}
-.st{display:flex;flex-direction:column;justify-content:center;gap:8px;padding:12px 18px;border-left:1px solid var(--line)}
+.hud.tr{top:var(--in);right:var(--in)}
+.st{display:flex;flex-direction:column;justify-content:center;gap:7px;padding:10px 16px;border-left:1px solid var(--line)}
 .st:first-child{border:0}
-.st small{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:500;color:var(--mute);white-space:nowrap}
-.st small i{width:7px;height:7px}
-.st .w{background:var(--alert)}
-.st .c{background:var(--cyan-deep)}
-.st b{display:flex;align-items:baseline;gap:8px;font:700 20px/1 var(--title);letter-spacing:-.01em;color:var(--ink);white-space:nowrap}
-.st em{font:600 13px/1 var(--font);font-style:normal;color:var(--cyan-deep)}
-.st em:empty{display:none}
-.plan{position:relative;flex:1;min-height:0;overflow:hidden;background:#F7F9FB}
+.st small,.role small,.cost small{font-size:11px;font-weight:500;color:var(--mute);white-space:nowrap}
+.st b{font:700 20px/1 var(--title);letter-spacing:-.01em;color:var(--ink);white-space:nowrap}
+
+/* L'équipe : par métier, le nombre de l'heure, − et +, et la journée en 24 barres. */
+.team{left:var(--in);bottom:var(--in)}
+.role{display:grid;grid-template-rows:auto auto auto;gap:6px;padding:10px 12px 10px 14px;border-left:1px solid var(--line);transition:background .3s}
+.role:first-child{border:0}
+.ctl{display:flex;align-items:center;height:28px;box-shadow:inset 0 0 0 1px var(--line)}
+.ctl b{flex:1;min-width:28px;text-align:center;font:700 17px/1 var(--title);color:var(--ink)}
+.hud .ctl button{width:28px;padding:0;border:0;font-size:16px;color:var(--ink)}
+.hud .ctl button:hover{background:var(--soft)}
+.day{display:grid;grid-template-columns:repeat(24,3px);gap:1px;align-items:end;height:14px}
+.day i{display:block;height:calc(var(--n,1) * 2.8px);background:#C9D4DE}
+.day i.now{background:var(--ink)}
+.day i.pv{background:var(--cyan)}
+.day i.ap{background:var(--cyan-deep)}
+.role.hint{background:color-mix(in oklab,#fff,#22D3EE 10%)}
+.cost{display:flex;flex-direction:column;justify-content:center;gap:7px;padding:10px 16px;border-left:1px solid var(--line)}
+.cost b{font:700 17px/1 var(--title);color:var(--ink);white-space:nowrap}
+
+/* Pouls : ce qu'il voit venir, ce qu'il propose, ce qu'il a mesuré. */
+.pouls{right:var(--in);bottom:var(--in);flex-direction:column;width:min(340px,calc(100% - 2 * var(--in)));padding:12px 14px;gap:8px;transition:box-shadow .3s}
+.pouls.on{box-shadow:0 0 0 1px var(--cyan-deep),0 10px 28px -12px rgba(8,145,178,.45)}
+.ph{display:flex;align-items:center;gap:8px;font:700 13px/1 var(--title);letter-spacing:.02em;color:var(--ink)}
+.ph svg{width:22px;height:11px;overflow:visible}
+.pst{margin-left:auto;font:500 11px/1 var(--font);letter-spacing:0;color:var(--cyan-deep)}
+.pwhat{font:700 16px/1.2 var(--title);letter-spacing:-.01em;color:var(--ink)}
+.pwhat:empty{display:none}
+.pmsg{font-size:13px;line-height:1.45;color:var(--text)}
+.pfoot{display:none;align-items:center;gap:0;margin:2px -14px -12px;border-top:1px solid var(--line);height:38px}
+.pouls.act .pfoot,.pouls.on .pfoot{display:flex}
+.pnum{flex:1;padding:0 14px;font:600 13px/1 var(--font);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pfoot button{display:none}
+.pouls.act .pfoot button{display:flex}
+.hud .pfoot .go{color:#fff;background:var(--ink);font-weight:600}
+.hud .pfoot .go:hover{background:var(--cyan);color:var(--ink)}
+
+.plan{position:relative;flex:1;min-height:0;overflow:hidden;background:#F1F4F7}
+.plan svg{position:absolute;inset:0;display:block;width:100%;height:100%}
 .plan .bub{display:none}
 .plan .pt.long .bub{display:inline}
 .plan .bub rect{fill:#fff;stroke:var(--alert)}
 .plan .bub text{fill:var(--alert);font:700 9px/1 var(--font);text-anchor:middle}
-.plan svg{position:absolute;inset:0;display:block;width:100%;height:100%}
+.plan .pr{display:none}
+.plan .busy > .pr{display:inline;stroke:#0891B2;stroke-width:2.2;stroke-linecap:butt}
 
-/* L'urgence en isométrie : faces blanches et grises, arêtes fines, cyan pour ce qui est pris en charge, rouge pour l'attente. */
-.plan{background:#F1F4F7}
+/* L'isométrie : faces blanches et grises, arêtes fines ; cyan pour le soin, couleurs de gravité sur les têtes. */
 .plan svg{--iso-top:#FFFFFF;--iso-left:#F4F7FA;--iso-right:#E9EEF3;--iso-edge:#9FB0C0;--iso-etch:#D6DFE7}
 .plan path,.plan circle{fill:none;stroke:none;vector-effect:non-scaling-stroke;stroke-width:1;stroke-linejoin:round;stroke-linecap:round}
 .plan .top{fill:var(--iso-top);stroke:var(--iso-edge)}
@@ -161,8 +173,6 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--ink);outline-offset
 .plan .fl.in{fill:#fff}
 .plan .fl.cor{fill:#F9FBFC}
 .plan .fl.wai{fill:color-mix(in oklab,#fff,#EF4444 3%)}
-.plan .fl.extra{fill:#fff;transition:fill .6s}
-.scen .plan .fl.extra{fill:color-mix(in oklab,#fff,#22D3EE 13%)}
 .plan .fl.core{fill:#EEF2F6}
 .plan .fl.road{fill:#E4E9EF}
 .plan .grid{stroke:#EDF1F5}
@@ -170,11 +180,8 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--ink);outline-offset
 .plan .lane{stroke:#fff;stroke-width:1.5;stroke-dasharray:10 10;stroke-linecap:butt}
 .plan .zebra{fill:#fff}
 .plan .bay{stroke:#B9C6D2;stroke-dasharray:4 4}
-.plan .flow{stroke:color-mix(in oklab,#fff,#0891B2 50%);stroke-width:1.5;stroke-dasharray:1 6}
 .plan .rail{stroke:#B9C6D2;stroke-dasharray:3 3}
 .plan.still *{transition:none!important}
-.plan .xeq{opacity:0;transition:opacity .5s}
-.scen .plan .xeq{opacity:1}
 .plan .wall{--iso-left:#EFF3F6;--iso-right:#E1E8EE}
 .plan .seat{--iso-top:#F6F8FA;--iso-left:#E9EEF3;--iso-right:#DCE4EB}
 .plan .glass{--iso-top:rgba(34,211,238,.22);--iso-left:rgba(34,211,238,.09);--iso-right:rgba(34,211,238,.16);--iso-edge:#7CCFE0}
@@ -189,22 +196,25 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--ink);outline-offset
 .plan .amb .wheel{fill:#0A1628}
 .plan .amb .cross{fill:#EF4444}
 .plan .amb .lamp{--iso-top:#22D3EE;--iso-left:#22D3EE;--iso-right:#0891B2;--iso-edge:#0891B2}
-.plan .bed .body{opacity:0;--iso-top:color-mix(in oklab,#fff,#0891B2 34%);--iso-left:color-mix(in oklab,#fff,#0891B2 55%);--iso-right:color-mix(in oklab,#fff,#0891B2 72%)}
-.plan .bed.on{--iso-top:color-mix(in oklab,#fff,#0891B2 10%);--iso-left:color-mix(in oklab,#fff,#0891B2 18%);--iso-right:color-mix(in oklab,#fff,#0891B2 28%);--iso-edge:#0891B2;--iso-etch:#0891B2}
-.plan .bed.in .body{opacity:1}
-.plan .bed.ghost{--iso-top:transparent;--iso-left:transparent;--iso-right:transparent;--iso-edge:#A9B8C5;--iso-etch:transparent}
-.plan .bed.ghost path{stroke-dasharray:3 3}
-/* Les lits du scénario se posent, l'un après l'autre ; ils repartent en pointillés une fois vides. */
-.plan .bed.extra{transition:transform .55s cubic-bezier(.34,1.5,.6,1),opacity .3s}
-.plan .bed.extra.ghost{transform:translateY(-9px);opacity:.75;transition-duration:.3s}
-.plan .gur .legs{--iso-top:#D6DFE7;--iso-left:#B9C6D2;--iso-right:#9FB0C0;--iso-edge:#8FA1B2}
-.plan .gur .lay{--iso-top:color-mix(in oklab,#fff,#0891B2 34%);--iso-left:color-mix(in oklab,#fff,#0891B2 55%);--iso-right:color-mix(in oklab,#fff,#0891B2 72%);--iso-edge:#0891B2}
 .plan .amb.siren .lamp{animation:siren .5s steps(2,jump-none) infinite}
 @keyframes siren{50%{--iso-top:#EF4444;--iso-left:#EF4444;--iso-right:#DC2626;--iso-edge:#DC2626}}
 @media (prefers-reduced-motion:reduce){.plan .amb.siren .lamp{animation:none}}
-.plan .pt{--iso-top:color-mix(in oklab,#fff,#0891B2 25%);--iso-left:color-mix(in oklab,#fff,#0891B2 55%);--iso-right:#0891B2;--iso-edge:#0891B2}
-.plan .pt.wait{--iso-top:color-mix(in oklab,#fff,#EF4444 28%);--iso-left:color-mix(in oklab,#fff,#EF4444 58%);--iso-right:#EF4444;--iso-edge:#DC2626}
+/* Un lit pris se teinte de cyan, dès qu'un patient y est appelé. */
+.plan .bed{transition:none}
+.plan .bed.on{--iso-top:color-mix(in oklab,#fff,#0891B2 10%);--iso-left:color-mix(in oklab,#fff,#0891B2 18%);--iso-right:color-mix(in oklab,#fff,#0891B2 28%);--iso-edge:#0891B2;--iso-etch:#0891B2}
+.plan .gur .legs{--iso-top:#D6DFE7;--iso-left:#B9C6D2;--iso-right:#9FB0C0;--iso-edge:#8FA1B2}
+/* Les gens. Patients : corps clair, tête à la couleur de gravité donnée au tri (blanche avant). */
+.plan .pt{--iso-top:#FFFFFF;--iso-left:#E3EAF0;--iso-right:#C9D4DE;--iso-edge:#7F93A7}
+.plan .g1 > .head,.plan .g1 .rider > .head{fill:#22C55E;stroke:#15803D}
+.plan .g2 > .head,.plan .g2 .rider > .head{fill:#FACC15;stroke:#B08B05}
+.plan .g3 > .head,.plan .g3 .rider > .head{fill:#FB923C;stroke:#C2410C}
+.plan .g4 > .head,.plan .g4 .rider > .head{fill:#EF4444;stroke:#B91C1C}
+/* L'équipe : médecin en blouse blanche cerclée d'encre, infirmière d'accueil en cyan, brancardiers et ambulanciers en encre. */
 .plan .pt.staff{--iso-top:#55657A;--iso-left:#2B3A4E;--iso-right:#0A1628;--iso-edge:#0A1628}
+.plan .pt.doc{--iso-top:#FFFFFF;--iso-left:#FFFFFF;--iso-right:#E9EEF3;--iso-edge:#0A1628}
+.plan .pt.doc > .head{fill:#0A1628}
+.plan .pt.iao{--iso-top:color-mix(in oklab,#fff,#0891B2 30%);--iso-left:color-mix(in oklab,#fff,#0891B2 62%);--iso-right:#0891B2;--iso-edge:#0E7490}
+.plan .pt.amb{--iso-top:#FCA5A5;--iso-left:#EF4444;--iso-right:#B91C1C;--iso-edge:#991B1B}
 
 @media (max-width:760px){
   .bar{height:64px}
@@ -220,24 +230,25 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--ink);outline-offset
   .pitch{grid-template-columns:minmax(0,1fr);gap:20px}
   .aside{gap:20px}
   .pitch .btn{height:50px}
-  .app{--in:12px;--hh:38px}
-  .seg{font-size:12px}
-  .seg span{padding:0 12px}
-  .hud.tr .clock{padding:0 10px;font-size:14px}
-  .spd button[data-s="2"],.spd button[data-s="4"]{display:none}
-  .spd button{min-width:34px;padding:0 8px}
-  .hud.br{left:var(--in);bottom:calc(var(--in) + 66px)}
-  .flux{flex:1}
-  .flux small{display:none}
-  .flux span{flex:1;justify-content:center;padding:0 6px;font-size:12px}
-  .flux span:first-of-type{border:0}
-  .hud .amb-btn{padding:0 12px;font-size:12px}
-  .hud.bl{height:56px}
-  .hud.bl{right:var(--in);grid-auto-columns:1fr}
-  .st{padding:10px 12px;gap:6px}
-  .st b{font-size:17px;gap:6px}
-  .st em{font-size:11px}
+  /* Le jeu : l'horloge et l'attente en haut ; Pouls puis l'équipe en bas, sur toute la largeur. */
+  .app{--in:10px;--hh:36px}
+  .clock{padding:0 10px;font-size:14px}
+  .spd button{min-width:32px;padding:0 7px;font-size:12px}
+  .hud.tr .st.n,.st .lg,.spd button[data-s="4"]{display:none}
+  .st{padding:0 10px;gap:4px;height:var(--hh);flex-direction:row;align-items:center}
   .st small{font-size:10px}
+  .st b{font-size:15px}
+  .team{right:var(--in);display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .role{padding:7px 8px;gap:5px}
+  .role small{font-size:10px}
+  .day,.cost{display:none}
+  .ctl{height:26px}
+  .ctl b{font-size:15px}
+  .pouls{left:var(--in);right:var(--in);width:auto;bottom:calc(var(--in) + 66px);padding:9px 12px;gap:6px}
+  .pmsg{font-size:12px;line-height:1.4}
+  .pwhat{font-size:14px}
+  .pfoot{margin:0 -12px -9px;height:34px}
+  .pnum{padding:0 12px;font-size:12px}
   }
 @media (prefers-reduced-motion:reduce){.blip{animation:none}}
 
