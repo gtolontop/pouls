@@ -11,7 +11,7 @@
 export const X0 = 0, Y0 = 0, X1 = 304, Y1 = 182;
 export const FL = 1.21;                                    // le sol du bâtiment, 12 cm au-dessus de la rue
 export const BOUNDS = [-122, -62, 372, 262];
-export const FRAME = [-34, -6, 268, 186];                  // ce que l'on cadre d'abord
+export const FRAME = [-12, -8, 312, 186];                  // ce que l'on cadre d'abord : le bâtiment entier
 export const FRAME_SM = [-6, 34, 128, 160];                // sur un téléphone : l'accueil, le tri, le poste
 
 const N = -Math.PI / 2, S = Math.PI / 2, E = 0, O = Math.PI; // regarder vers le nord (le fond), le sud (nous), l'est, l'ouest
