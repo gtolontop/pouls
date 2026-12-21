@@ -93,9 +93,10 @@ import { createGL } from "/assets/gl.js?v=30";
       el("circle", { class: "top head", cx: r2(hx), cy: r2(hy), r: hr }, figure);
       el("circle", { class: "pr", cx: r2(hx), cy: r2(hy), r: r2(hr + 3), pathLength: 1, transform: `rotate(-90 ${r2(hx)} ${r2(hy)})` }, figure);
       el("circle", { class: "ring", cx: r2(hx), cy: r2(hy), r: r2(hr + 5.5) }, figure);
-      const bub = el("g", { class: "bub" }, figure), hb = 13;
-      el("rect", { x: r2(hx - 6), y: r2(hy - hr - 4 - hb), width: 12, height: hb }, bub);
-      const tx = el("text", { x: r2(hx), y: r2(hy - hr - 7.5) }, bub); tx.textContent = "!";
+      // L'attente trop longue : une pastille ronde, accrochée en haut à droite du repère de gravité.
+      const bub = el("g", { class: "bub" }, figure), bx_ = r2(hx + hr * .95), by_ = r2(hy - hr * .95);
+      el("circle", { cx: bx_, cy: by_, r: 4.6 }, bub);
+      const tx = el("text", { x: bx_, y: r2(by_ + 2.9) }, bub); tx.textContent = "!";
     }
 
     /* ---------- Les murs ---------- */
@@ -408,10 +409,10 @@ import { createGL } from "/assets/gl.js?v=30";
         street: { far: [X0 - 96, 58], start: [X0 - 26, 58] },
         // La file de l'accueil, de la banque jusqu'à la porte ; puis les deux postes de tri.
         Q: [[-72, 29], [-70, 35], [-70, 41], [-70, 47], [-70, 53], [-76, 58], [-82, 58], [-88, 58], [-94, 58]],
-        desk: [-91, -80].map((x) => ({ by: null, loc: at("wB", [-68, 16], [x, 15.6]), tri: [x, 28], triLoc: at("wB", [-72, 28], [x, 28]) })),
-        poste: [[-44, -9.5], [-36, -9.5], [-28, -9.5], [-20, -9.5], [-40, -5], [-32, -5]].map((q) => ({ by: null, loc: at("cP", q) })),
-        ides: [[-42, -27], [-34, -27], [-26, -27], [-40, -36], [-32, -36], [-24, -36]].map(([x, y]) => ({ by: null, loc: y > -30 ? at("cP", [-52, -8], [-52, -22], [x, -22], [x, y]) : at("cP", [-52, -8], [-52, -31], [x, -31], [x, y]) })),
-        base: [[-5, 42], [5, 42], [-5, 64], [5, 64]].map(([x, y]) => ({ by: null, dir: "+y", loc: at("s30", [x, y]) })),
+        desk: [-91, -80].map((x) => ({ by: null, face: 2, loc: at("wB", [-68, 16], [x, 15.6]), tri: [x, 28], triLoc: at("wB", [-72, 28], [x, 28]) })),
+        poste: [[-44, -9.5], [-36, -9.5], [-28, -9.5], [-20, -9.5], [-40, -5], [-32, -5]].map((q) => ({ by: null, face: 6, loc: at("cP", q) })),
+        ides: [[-42, -22.6], [-34, -22.6], [-26, -22.6], [-40, -33], [-32, -33], [-24, -33]].map(([x, y]) => ({ by: null, face: 2, loc: y > -30 ? at("cP", [-52, -8], [-52, -22], [x, -22], [x, y]) : at("cP", [-52, -8], [-52, -31], [x, -31], [x, y]) })),
+        base: [[-5, 40], [5, 40], [-5, 70], [5, 70]].map(([x, y]) => ({ by: null, dir: "+y", loc: at("s30", [x, y]) })),
         lift: at("cL", [-4, -92], [-32, -92]),
         scan: { loc: at("c0", [24, 6], [24, 20], [80, 29]), table: [80, 39] },
         radio: { loc: at("c123", [123, 24], [124, 37]), table: [124, 47] },
@@ -531,6 +532,7 @@ import { createGL } from "/assets/gl.js?v=30";
     const [x0, y0, x1, y1] = L.view;
     cam.x = Math.max(x0, Math.min(x1, cam.x)); cam.y = Math.max(y0, Math.min(y1, cam.y));
     camG.setAttribute("transform", `translate(${r2(cam.ox - cam.x * cam.z)} ${r2(cam.oy - cam.y * cam.z)}) scale(${cam.z.toFixed(4)})`);
+    svg.style.setProperty("--lz", (1 / cam.z).toFixed(4));
   };
   const zLim = () => [W < 760 ? .5 : .45, 1.8];
   const frame0 = () => {
@@ -609,7 +611,7 @@ import { createGL } from "/assets/gl.js?v=30";
   const person = (cls, x, y, extra) => { const g = figure.cloneNode(true); g.setAttribute("class", cls); const a = mk("walk", x, y, { g, ...extra }); a.ring = g.querySelector(".pr"); return a; };
   const patient = (info, x, y) => person("pt", x, y, { info, grav: 0, v: L.speed * (.9 + .2 * Math.random()) * (info.age > 80 ? .8 : 1), lane: -4 + 9 * Math.random(), st: "in", pt: true, img: [] });
   const showGrav = (p) => { p.grav = p.info.grav; p.g.classList.add("g" + p.grav); };
-  const PUSH = 8.6; // le pousseur, à cette distance du centre du brancard
+  const PUSH = 12.6; // le pousseur, à cette distance du centre du brancard : juste derrière ses poignées
   const axis = (dir) => (dir[1] === "x" ? [dir[0] === "+" ? 1 : -1, 0] : [0, dir[0] === "+" ? 1 : -1]);
   const cart = (role, x, y, dir) => {
     const g = figure.cloneNode(true), [ux, uy] = axis(dir);
@@ -1056,7 +1058,7 @@ import { createGL } from "/assets/gl.js?v=30";
         const q = ambQ.shift(), sp = L.amb.parks.find((s) => !s.by), [x, y] = L.amb.rear, G = cart("amb", x, y, "-y"); G.fade = true;
         const p = patient(q.info, x, y);
         showGrav(p); p.hidden = true; p.c0 = clock; p.st = "amb"; G.rider = p; sp.by = G; G.park = sp; ds.arr++;
-        go(G, sp.path.map((q2) => [...q2]), () => { G.st = "park"; G.at = sp.loc; });
+        go(G, sp.path.map((q2) => [...q2]), () => { G.st = "park"; G.at = sp.loc; G.dir = "-y"; });
         amb.leaveT = t + 1.4;
       } else if (amb.state === "stop" && t > amb.leaveT) {
         amb.state = "out"; amb.path = L.amb.out.map((q2) => [...q2]);
@@ -1144,8 +1146,9 @@ import { createGL } from "/assets/gl.js?v=30";
       }
       const busy = !!a.prog;
       if (a.busy_ !== busy) { a.busy_ = busy; a.g.classList.toggle("busy", busy); }
-      const lie = a.z >= 1.6;
+      const lie = a.z >= 2.8, sit = a.z > .6 && !lie;
       if (a.lie_ !== lie) { a.lie_ = lie; a.g.classList.toggle("lie", lie); }
+      if (a.sit_ !== sit) { a.sit_ = sit; a.g.classList.toggle("sit", sit); }
       const se = a === sel || a === hov;
       if (a.se !== se) { a.se = se; a.g.classList.toggle("sel", se); }
       place_(a.g, { x: a.x - R, y: a.y - R, z: a.z, w: 2 * R, d: 2 * R, h: 8 }, act);
@@ -1222,26 +1225,29 @@ import { createGL } from "/assets/gl.js?v=30";
         continue;
       }
       const go_ = moved(a, a.x, a.y), name = lookOf(a), kid = a.pt && a.info.age < 14 ? .72 : 1;
-      if (a.z >= 1.6) {
+      if (a.z >= 2.8) {
         // Couché : sur un lit (tête au nord), la table de radio, un brancard.
         const tbl = a.z > 3.45, gz = a.z > 3.25 && !tbl;
         spr(name, "lie", tbl ? 0 : 1, 0, a.x, a.y, FL + (tbl ? .7 : gz ? 0 : -1.2), op, kid);
         continue;
       }
       let kind = "idle", dir = a.d8 ?? 2, f = 0;
+      const home = !a.pt && a.spot && a.at === a.spot.loc && (a.st === "idle" || a.st === "desk");
       if (a.z > .6) { kind = "sit"; dir = 2; }
       else if (go_) { kind = "walk"; f = step6(a); }
+      else if (home) { dir = a.spot.face ?? dir; kind = a.role === "ide" || (a.role === "iao" && a.busy) ? "work" : "idle"; }
       else if (!a.pt && (a.prog || a.busy || a.st === "exam" || a.st === "care")) kind = "work";
       spr(name, kind, dir, f, a.x, a.y, FL, op, kid);
       shadows.push({ x: a.x, y: a.y, z: FL, rx: 2.6 * kid, ry: 2.6 * kid, a: .22 * op });
     }
     if (amb) {
-      const cx = amb.x + 5.5, cy = amb.y + 13.5, dx = cx - (amb.lx ?? cx), dy = cy - (amb.ly ?? cy);
+      // À l'échelle réelle (2 × 6 m) : elle s'arrête le long du trottoir, portes arrière sur l'aire.
+      const cx = amb.x + 4, cy = amb.y + 24, dx = cx - (amb.lx ?? cx), dy = cy - (amb.ly ?? cy);
       if (Math.hypot(dx, dy) > .05) amb.d4 = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 0 : 2) : (dy > 0 ? 1 : 3);
       amb.lx = cx; amb.ly = cy;
       const d = amb.d4 ?? 1, ax = d % 2 === 0;
-      spr("ambu", "drive", d, 0, cx, cy, 0, 1, .8);
-      shadows.push({ x: cx, y: cy, z: 0, rx: ax ? 22 : 8.5, ry: ax ? 8.5 : 22, a: .25 });
+      spr("ambu", "drive", d, 0, cx, cy, Math.max(0, Math.min(FL, (cx + 148) / 10 * FL)), 1, 1);
+      shadows.push({ x: cx, y: cy, z: 0, rx: ax ? 31 : 11.5, ry: ax ? 11.5 : 31, a: .28 });
     }
     glr.render([W, Hh], { k: S0 * cam.z, ox: cam.ox - cam.x * cam.z, oy: cam.oy - cam.y * cam.z }, list, shadows);
   };
@@ -1565,6 +1571,7 @@ import { createGL } from "/assets/gl.js?v=30";
     get t() { return t; }, get clock() { return clock; }, get ags() { return ags; }, get places() { return places; }, get adv() { return adv; },
     get sched() { return sched; }, get waitAvg() { return waitAvg; }, get log() { return log; }, get amb() { return amb; }, get aval() { return aval; }, get avalQ() { return avalQ; },
     pos: (a) => toScreen(a.x, a.y, (a.z || 0) + 4), get L() { return L; }, get evs() { return evs; }, get scanBusy() { return scanBusy; }, get radioBusy() { return radioBusy; }, get ds() { return ds; }, cam, meter, tick, draw, hud, snapshot, report, toast,
+    look: (x, y, z) => { const [px, py] = k.iso(x, y); cam.x = px; cam.y = py; cam.z = z; cam.user = true; applyCam(); },
   };
   addEventListener("resize", () => fit());
   document.fonts.ready.then(() => fit());

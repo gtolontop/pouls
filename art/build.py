@@ -381,8 +381,14 @@ def site(X0, Y0, X1, Y1, clear):
         if free(X1 + 22, y): tree(X1 + 22, y)
         y += 38
     # L'aire des ambulances, et le totem URGENCES.
-    for (a, b, c, d) in ((X0 - 30, 12, X0 - 29.4, 44), (X0 - 15.6, 12, X0 - 15, 44), (X0 - 30, 12, X0 - 15, 12.6), (X0 - 30, 43.4, X0 - 15, 44)):
-        box(a, b, .12, c, d, .125, M["yellow"], name="aire")
+    # L'aire des ambulances, sur le parvis : un emplacement de 2,1 × 7,4 m et, derrière, la zone de déchargement hachurée.
+    ax0, ay0, ax1, ay1 = X0 - 33.6, -6, X0 - 12.6, 68
+    Y_ = lambda a, b, c, d: box(a, b, .12, c, d, .126, M["yellow"], name="aire")
+    for (a, b, c, d) in ((ax0, ay0, ax0 + .8, ay1), (ax1 - .8, ay0, ax1, ay1), (ax0, ay0, ax1, ay0 + .8), (ax0, ay1 - .8, ax1, ay1), (ax0, 10, ax1, 10.8)):
+        Y_(a, b, c, d)
+    for i in range(7):
+        y_ = ay0 + 2 + i * 2.2
+        Y_(ax0 + 1.6, y_, ax1 - 1.6, y_ + .8)
     box(X0 - 24, -26, 0, X0 - 22, -22, 2.4, M["white"], .03, name="totem"); box(X0 - 22.05, -25.6, 1.7, X0 - 21.95, -22.4, 2.3, M["red"], name="croix")
 
 def zebra(x, y, w, d):

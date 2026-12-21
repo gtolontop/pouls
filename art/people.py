@@ -198,24 +198,81 @@ def gurney_obj():
     rbox(.3, .5, .1, mat("#FFFFFF", .85), root, (-.75, 0, .76), .04, "oreiller")
     return root
 
+def prism(profile, x0, x1, m, parent, name="prisme"):
+    """Un profil (y, z) extrudé de x0 à x1 : la cabine, le capot, le pare-brise."""
+    me = bpy.data.meshes.new(name); bm = bmesh.new()
+    a = [bm.verts.new((x0, y, z)) for y, z in profile]; b = [bm.verts.new((x1, y, z)) for y, z in profile]
+    n = len(profile)
+    bm.faces.new(a[::-1]); bm.faces.new(b)
+    for i in range(n): bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free()
+    o = obj(me, m, parent, name)
+    md = o.modifiers.new("b", "BEVEL"); md.width = .03; md.segments = 3; md.limit_method = "ANGLE"
+    return o
+
+def cylinder(r, depth, m, parent, loc, rot=(0, math.pi / 2, 0), verts=28, name="cyl"):
+    me = bpy.data.meshes.new(name); bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=verts, radius1=r, radius2=r, depth=depth)
+    bm.to_mesh(me); bm.free()
+    for p_ in me.polygons: p_.use_smooth = True
+    o = obj(me, m, parent, name); o.location = loc; o.rotation_euler = rot
+    return o
+
 def ambulance_obj():
+    """Une ambulance de type cellule sur châssis cabine, 2 × 6 m, l'avant vers -y (le sens de la marche)."""
     root = empty("ambulance", (0, 0, 0))
-    w, red, gl, dk = mat("#FAFBFC", .35, 0), mat("#E5484D", .4), mat("#1D2B3A", .1, .2), mat("#1F2833", .8)
-    yl = mat("#F5C543", .45)
-    rbox(1.95, 3.6, 2.15, w, root, (0, .55, 1.37), .08, "cellule")
-    rbox(1.9, 1.5, 1.35, w, root, (0, -1.85, .95), .1, "cabine")
-    rbox(1.8, .6, .55, gl, root, (0, -2.35, 1.35), .05, "pare-brise")
-    for x in (-.99, .99):
-        rbox(.02, 3.4, .18, yl, root, (x, .55, 1.0), .005, "bande")
-        rbox(.02, 3.4, .1, red, root, (x, .55, 1.25), .005, "bande")
-        rbox(.02, .6, .45, gl, root, (x, -1.75, 1.35), .02, "vitre")
-        rbox(.022, .28, .28, red, root, (x, .9, 1.85), .005, "croix")
-        rbox(.022, .1, .5, w, root, (x, .9, 1.85), .002, "croix")
-    rbox(1.4, .3, .14, mat("#22D3EE", .3, 0, "#22D3EE", 3), root, (0, -1.4, 2.52), .04, "gyrophare")
-    for y in (-1.7, 1.5):
-        for x in (-.9, .9):
-            bpy.ops.mesh.primitive_cylinder_add(radius=.36, depth=.26, location=(x, y, .36), rotation=(0, math.pi / 2, 0))
-            t = bpy.context.active_object; t.data.materials.append(dk); [c.objects.unlink(t) for c in t.users_collection]; col.objects.link(t); t.parent = root
+    w, gl, dk, tyre = mat("#FBFCFD", .32), mat("#16212D", .06, .3), mat("#2A3440", .6), mat("#15191E", .85)
+    yl, bl, red, chrome = mat("#F2C230", .4), mat("#1F5FBF", .4), mat("#D93B3B", .4), mat("#C9D1D8", .25, .9)
+    blue_l, red_l, white_l, amber_l = mat("#3B82F6", .3, 0, "#3B82F6", 6), mat("#EF4444", .3, 0, "#EF4444", 3), mat("#FFFFFF", .2, 0, "#FFF8E8", 4), mat("#F59E0B", .3, 0, "#F59E0B", 2)
+    # Le châssis, les jupes et les pare-chocs.
+    rbox(1.86, 5.7, .34, dk, root, (0, .05, .52), .04, "chassis")
+    rbox(2.02, .22, .3, dk, root, (0, -3.0, .55), .06, "pare-chocs")
+    rbox(2.0, .3, .18, dk, root, (0, 3.02, .5), .03, "marchepied")
+    # La cabine : capot plongeant, pare-brise incliné, toit.
+    prof = [(-3.08, .42), (-3.12, .92), (-2.95, 1.2), (-2.25, 1.36), (-1.62, 2.28), (-1.05, 2.34), (-1.05, .42)]
+    prism(prof, -.99, .99, w, root, "cabine")
+    prism([(-2.27, 1.40), (-1.66, 2.26), (-1.62, 2.30), (-2.22, 1.44)], -.93, .93, gl, root, "pare-brise")
+    rbox(1.2, .04, .2, dk, root, (0, -3.1, .78), .01, "calandre")
+    for x in (-.72, .72):
+        rbox(.34, .05, .14, white_l, root, (x, -3.09, 1.0), .02, "phare")
+        rbox(.2, .04, .07, amber_l, root, (x * 1.18, -3.06, .86), .01, "clignotant")
+        rbox(.03, .55, .52, gl, root, (x / .72 * 1.0, -1.38, 1.86), .02, "vitre")
+        rbox(.05, .12, .26, dk, root, (x / .72 * 1.15, -1.95, 1.78), .02, "retro")
+    # La cellule sanitaire.
+    rbox(2.14, 4.08, 2.3, w, root, (0, .98, 1.52), .07, "cellule")
+    # Les bandes : un damier jaune et bleu sur le bas, un filet rouge au-dessus, prolongé sur la cabine.
+    n = 14
+    for x in (-1.075, 1.075):
+        for i in range(n):
+            y = -1.0 + (i + .5) * 4.0 / n
+            rbox(.012, 4.0 / n, .32, yl if i % 2 == 0 else bl, root, (x, y, 1.05), .0, "damier")
+        rbox(.012, 4.0, .06, red, root, (x, .98, 1.3), .0, "filet")
+        rbox(.012, 1.5, .06, red, root, (x * .93, -1.9, 1.12), .0, "filet")
+        # L'étoile de vie, bleue, sur chaque flanc.
+        for k in range(3):
+            o = rbox(.014, .14, .6, bl, root, (0, 0, 0), .01, "etoile"); o.location = (x * 1.002, 1.75, 1.95); o.rotation_euler = (math.radians(60 * k), 0, 0)
+        rbox(.016, .03, .42, w, root, (x * 1.004, 1.75, 1.95), .003, "baton")
+    # La porte latérale (côté droit, -x) et sa vitre ; les portes arrière.
+    rbox(.014, .02, 1.75, dk, root, (-1.077, -.2, 1.45), 0, "joint"); rbox(.014, .02, 1.75, dk, root, (-1.077, .78, 1.45), 0, "joint")
+    rbox(.014, .78, .02, dk, root, (-1.077, .29, 2.32), 0, "joint"); rbox(.016, .6, .38, gl, root, (-1.078, .29, 2.0), .02, "vitre")
+    rbox(.02, .015, 2.0, dk, root, (0, 3.03, 1.45), 0, "joint")
+    for x in (-.5, .5):
+        rbox(.62, .015, .42, gl, root, (x, 3.03, 2.05), .02, "vitre arriere")
+        rbox(.12, .02, .3, red_l, root, (x * 1.9, 3.03, .9), .02, "feu")
+    rbox(1.0, .015, .15, dk, root, (0, 3.03, 1.2), .0, "poignees")
+    rbox(2.0, .012, .12, red, root, (0, 3.035, 1.3), .0, "bande arriere")
+    # Les feux bleus : une rampe sur la cabine, quatre aux coins de la cellule.
+    rbox(1.5, .32, .14, dk, root, (0, -1.32, 2.4), .04, "rampe")
+    for x in (-.5, .5): rbox(.6, .26, .12, blue_l, root, (x, -1.32, 2.45), .04, "gyro")
+    for x in (-.98, .98):
+        for y in (-.98, 2.95): rbox(.14, .14, .1, blue_l, root, (x, y, 2.7), .02, "flash")
+    rbox(1.2, .8, .1, mat("#E9EEF2", .5), root, (0, 1.6, 2.7), .03, "clim")
+    # Les roues.
+    for y in (-2.05, 1.95):
+        for x in (-.86, .86):
+            cylinder(.37, .26, tyre, root, (x, y, .37), name="pneu")
+            cylinder(.2, .27, chrome, root, (x, y, .37), verts=20, name="jante")
+            rbox(.3, .96, .1, dk, root, (x * 1.12, y, .82), .03, "passage")
     return root
 
 # ---------------------------------------------------------------- qui est qui
@@ -371,8 +428,8 @@ if not ONLY or "ambu" in ONLY:
     a = ambulance_obj(); items = []
     for di, d in enumerate(DIRS4):
         a.rotation_euler = (0, 0, math.atan2(-d[1], d[0]) - math.atan2(-1, 0)); bpy.context.view_layer.update()
-        frame_cam(400, 300, 200, 180); C, Z = render_pair(os.path.join(TMP, "f"), 2, -60); items.append((("drive", di), C, Z))
-    index["ambu"] = {"std": sheet("ambu", items, 400, 300, 200, 180, 2, -60)}
+        frame_cam(470, 430, 235, 255); C, Z = render_pair(os.path.join(TMP, "f"), 2, -60); items.append((("drive", di), C, Z))
+    index["ambu"] = {"std": sheet("ambu", items, 470, 430, 235, 255, 2, -60)}
 
 save_index()
 print("PLANCHES", list(index), flush=True)
