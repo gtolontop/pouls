@@ -1,0 +1,378 @@
+# Pouls : les gens et ce qui roule, modélisés, articulés et animés dans Blender, rendus en planches pour le jeu.
+#
+#   blender -b --factory-startup -P art/people.py -- [--scale 6] [--only doc,pt1] [--samples 24]
+#
+# Pour chaque personnage : marche (6 images), debout, et selon le métier pousser un brancard, soigner, s'asseoir,
+# être allongé ; dans 8 directions (4 pour allongé). Chaque image a sa couleur et sa profondeur, rangées dans
+# deux planches (sprites/<nom>.png et sprites/<nom>.z.png) et décrites dans sprites/<nom>.json.
+#
+# Repères : ceux de build.py. Le point d'ancrage d'une image est le sol sous le personnage (x, y, 0 du jeu) ;
+# la profondeur d'un pixel est x + y + z relatifs à ce point, en unités de jeu, codée (k + 16) * 6 sur 8 bits.
+import bpy, bmesh, json, math, os, sys
+from mathutils import Vector, Matrix, Euler
+
+argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+def arg(name, default):
+    return type(default)(argv[argv.index(name) + 1]) if name in argv else default
+HERE = os.path.dirname(os.path.abspath(__file__))
+SCALE = arg("--scale", 6.0)
+SAMPLES = arg("--samples", 24)
+ONLY = [s for s in arg("--only", "").split(",") if s]
+OUT = os.path.abspath(arg("--out", os.path.join(HERE, "out", "sprites")))
+os.makedirs(OUT, exist_ok=True)
+U = .1
+COS30 = math.cos(math.pi / 6)
+R = Vector((1, 1, 0)).normalized(); UP = Vector((-1, 1, 2)).normalized(); BACK = Vector((1, -1, 1)).normalized()
+PX_PER_M = SCALE * 10 * 2 / math.sqrt(2) * COS30
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+
+def hexc(h):
+    h = h.lstrip("#"); c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    return tuple((v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4) for v in c) + (1.0,)
+MATS = {}
+def mat(color, rough=.6, metal=0.0, emit=None, es=0.0, alpha=1.0):
+    key = (color, rough, metal, emit, es, alpha)
+    if key in MATS: return MATS[key]
+    m = bpy.data.materials.new(color); m.use_nodes = True
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = hexc(color); b.inputs["Roughness"].default_value = rough; b.inputs["Metallic"].default_value = metal
+    if emit: b.inputs["Emission Color"].default_value = hexc(emit); b.inputs["Emission Strength"].default_value = es
+    if alpha < 1: b.inputs["Alpha"].default_value = alpha; b.inputs["Transmission Weight"].default_value = .5
+    MATS[key] = m
+    return m
+
+col = bpy.data.collections.new("gens"); scene.collection.children.link(col)
+def obj(me, m, parent=None, name="p"):
+    o = bpy.data.objects.new(name, me); o.data.materials.append(m); col.objects.link(o)
+    if parent: o.parent = parent
+    return o
+def empty(name, loc, parent=None):
+    e = bpy.data.objects.new(name, None); e.location = loc; col.objects.link(e)
+    if parent: e.parent = parent
+    return e
+def rbox(sx, sy, sz, m, parent, loc=(0, 0, 0), bevel=.03, name="b"):
+    """Une boîte arrondie de dimensions sx, sy, sz (mètres), centrée en loc, dans le repère du parent."""
+    me = bpy.data.meshes.new(name); bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, vec=(sx, sy, sz), verts=bm.verts); bmesh.ops.translate(bm, vec=loc, verts=bm.verts)
+    bm.to_mesh(me); bm.free()
+    o = obj(me, m, parent, name)
+    if bevel: md = o.modifiers.new("b", "BEVEL"); md.width = min(bevel, .48 * min(sx, sy, sz)); md.segments = 4
+    for p in me.polygons: p.use_smooth = True
+    return o
+def ball(r, m, parent, loc=(0, 0, 0), s=(1, 1, 1), name="s"):
+    me = bpy.data.meshes.new(name); bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=14, radius=r)
+    bmesh.ops.scale(bm, vec=s, verts=bm.verts); bmesh.ops.translate(bm, vec=loc, verts=bm.verts); bm.to_mesh(me); bm.free()
+    for p in me.polygons: p.use_smooth = True
+    return obj(me, m, parent, name)
+def limb(r0, r1, length, m, parent, name="l"):
+    """Un membre, du pivot vers le bas (-z)."""
+    me = bpy.data.meshes.new(name); bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=16, radius1=r1, radius2=r0, depth=length)
+    bmesh.ops.translate(bm, vec=(0, 0, -length / 2), verts=bm.verts); bm.to_mesh(me); bm.free()
+    for p in me.polygons: p.use_smooth = True
+    o = obj(me, m, parent, name)
+    md = o.modifiers.new("b", "BEVEL"); md.width = min(r0, r1) * .8; md.segments = 3; md.limit_method = "ANGLE"
+    return o
+
+# ---------------------------------------------------------------- un personnage articulé
+SKIN = ["#F1C9A8", "#E0AC85", "#C68B62", "#8D5A3B", "#5E3B27"]
+HAIR = ["#2A2018", "#5A3B22", "#9C6B3A", "#D8B26A", "#C9CDD2", "#1B1B1B"]
+
+def person(look):
+    """look : top, bottom, shoes, skin, hair, coat (blouse), hairstyle, stetho, stripes, bracelet, old."""
+    root = empty("racine", (0, 0, 0))
+    body = empty("corps", (0, 0, 0), root)             # tout ce qui monte et descend avec le pas
+    sk, top, bot = mat(look["skin"], .5), mat(look["top"], .75), mat(look["bottom"], .8)
+    hip_z = .9 if not look.get("old") else .86
+    pelvis = rbox(.32, .2, .16, bot, body, (0, 0, hip_z), .06, "bassin")
+    torso = empty("buste", (0, 0, hip_z + .04), body)
+    if look.get("old"): torso.rotation_euler = (math.radians(9), 0, 0)
+    rbox(.36, .22, .5, top, torso, (0, 0, .26), .09, "torse")
+    if look.get("coat"):
+        coat = mat("#FBFCFD", .7)
+        rbox(.38, .25, .74, coat, torso, (0, 0, .15), .08, "blouse")
+        rbox(.07, .01, .5, mat(look["top"], .75), torso, (0, -.126, .3), .005, "col")
+        rbox(.08, .01, .05, mat("#0891B2", .4), torso, (.11, -.126, .34), .005, "badge")
+    if look.get("stripes"):
+        st = mat("#E8F0F2", .2, .6)
+        for z in (.12, .2): rbox(.37, .23, .025, st, torso, (0, 0, z), .005, "bande")
+    if look.get("stetho"):
+        bpy.ops.mesh.primitive_torus_add(major_radius=.1, minor_radius=.008, location=(0, -.02, .49))
+        t = bpy.context.active_object; t.data.materials.append(mat("#0E7490", .4)); [c.objects.unlink(t) for c in t.users_collection]; col.objects.link(t); t.parent = torso
+        t.rotation_euler = (math.radians(70), 0, 0)
+    neck = empty("cou", (0, 0, .52), torso)
+    limb(.05, .055, .08, sk, neck, "nuque").location = (0, 0, .08)
+    head = empty("tete", (0, 0, .17), neck)
+    ball(.105, sk, head, (0, 0, 0), (1, 1.05, 1.12), "visage")
+    ball(.018, sk, head, (0, -.1, -.01), (1, 1, 1), "nez")
+    hs, hm = look.get("hairstyle", "short"), mat(look["hair"], .85)
+    if hs == "short": ball(.11, hm, head, (0, .015, .03), (1.02, 1.05, .95), "cheveux")
+    elif hs == "long": ball(.112, hm, head, (0, .02, .025), (1.03, 1.07, 1.0), "cheveux"); rbox(.2, .07, .24, hm, head, (0, .07, -.1), .04, "nuque")
+    elif hs == "bun": ball(.11, hm, head, (0, .015, .03), (1.02, 1.05, .95), "cheveux"); ball(.05, hm, head, (0, .09, .08), (1, 1, 1), "chignon")
+    elif hs == "bald": ball(.106, hm, head, (0, .03, .0), (1.0, .95, .9), "couronne")
+    elif hs == "cap": ball(.112, mat(look["top"], .7), head, (0, .01, .045), (1.02, 1.05, .8), "calot")
+    arms, legs = {}, {}
+    for side, sx in (("g", -1), ("d", 1)):
+        sh = empty("epaule" + side, (sx * (.245 if look.get("coat") else .22), 0, .44), torso)
+        sleeve = mat("#FBFCFD", .7) if look.get("coat") else top
+        limb(.055, .048, .29, sleeve, sh, "bras")
+        el = empty("coude" + side, (0, 0, -.29), sh)
+        limb(.045, .038, .26, sk if look.get("short_sleeves") else sleeve, el, "avant-bras")
+        ball(.045, sk, el, (0, 0, -.3), (1, .8, 1.15), "main")
+        if look.get("bracelet") and side == "g": limb(.042, .042, .03, mat(look["bracelet"], .4), el, "bracelet").location = (0, 0, -.22)
+        arms[side] = (sh, el)
+        hp = empty("hanche" + side, (sx * .09, 0, hip_z - .02), body)
+        limb(.075, .06, .43, bot, hp, "cuisse")
+        kn = empty("genou" + side, (0, 0, -.43), hp)
+        limb(.058, .045, .41, bot, kn, "jambe")
+        ft = empty("cheville" + side, (0, 0, -.41), kn)
+        rbox(.1, .25, .08, mat(look["shoes"], .5), ft, (0, -.05, -.02), .03, "chaussure")
+        legs[side] = (hp, kn, ft)
+    return {"root": root, "body": body, "torso": torso, "head": head, "neck": neck, "arms": arms, "legs": legs, "hip": hip_z}
+
+def reset(P):
+    for o in [P["body"], P["torso"], P["neck"], P["head"]]: o.rotation_euler = (0, 0, 0)
+    P["body"].location = (0, 0, 0)
+    for side in "gd":
+        for o in P["arms"][side] + P["legs"][side]: o.rotation_euler = (0, 0, 0)
+
+def pose(P, kind, f=0.0):
+    """Pose les membres. Rotations autour de x : positif = vers l'arrière pour une jambe (le personnage regarde -y)."""
+    reset(P)
+    r = math.radians
+    if kind in ("walk", "push"):
+        s = math.sin(2 * math.pi * f); c = math.cos(2 * math.pi * f)
+        amp = 24
+        for side, sg in (("g", 1), ("d", -1)):
+            hp, kn, ft = P["legs"][side]
+            a = sg * s * amp
+            hp.rotation_euler = (r(a), 0, 0)
+            kn.rotation_euler = (r(max(0, -sg * c) * 38 + 4), 0, 0)
+            ft.rotation_euler = (r(-a * .4), 0, 0)
+        P["body"].location = (0, 0, -.025 + .025 * abs(c))
+        if kind == "walk":
+            for side, sg in (("g", -1), ("d", 1)):
+                sh, el = P["arms"][side]
+                sh.rotation_euler = (r(sg * s * 20), r(-4 if side == "g" else 4), 0); el.rotation_euler = (r(-14), 0, 0)
+        else:
+            for side in "gd":
+                sh, el = P["arms"][side]
+                sh.rotation_euler = (r(-58), 0, 0); el.rotation_euler = (r(-26), 0, 0)
+            P["torso"].rotation_euler = (r(9), 0, 0)
+    elif kind == "idle":
+        for side, sg in (("g", -1), ("d", 1)):
+            sh, el = P["arms"][side]; sh.rotation_euler = (r(2), 0, 0); el.rotation_euler = (r(-8), 0, 0)
+    elif kind == "work":
+        for side in "gd":
+            sh, el = P["arms"][side]; sh.rotation_euler = (r(-34), 0, 0); el.rotation_euler = (r(-48), 0, 0)
+        P["torso"].rotation_euler = (r(16), 0, 0); P["neck"].rotation_euler = (r(18), 0, 0)
+    elif kind == "sit":
+        P["body"].location = (0, 0, -(P["hip"] - .47))
+        for side in "gd":
+            hp, kn, ft = P["legs"][side]; hp.rotation_euler = (r(-88), 0, r(-5 if side == "g" else 5)); kn.rotation_euler = (r(86), 0, 0)
+            sh, el = P["arms"][side]; sh.rotation_euler = (r(-14), 0, 0); el.rotation_euler = (r(-50), 0, 0)
+        P["torso"].rotation_euler = (r(-4), 0, 0)
+    elif kind == "lie":
+        # Allongé sur le dos sur un matelas à 72 cm, dossier relevé : le bassin au point d'ancrage.
+        P["body"].rotation_euler = (r(-88), 0, 0)
+        P["body"].location = (0, -P["hip"], .72)
+        P["torso"].rotation_euler = (r(24), 0, 0); P["neck"].rotation_euler = (r(10), 0, 0)
+        for side, sg in (("g", -1), ("d", 1)):
+            sh, el = P["arms"][side]; sh.rotation_euler = (r(-6), 0, 0); el.rotation_euler = (r(-28), 0, 0)
+            hp, kn, ft = P["legs"][side]; kn.rotation_euler = (r(4), 0, 0); ft.rotation_euler = (r(-70), 0, 0)
+
+# ---------------------------------------------------------------- les objets qui roulent
+def gurney_obj():
+    root = empty("brancard", (0, 0, 0))
+    mt, mm, wh = mat("#C3CCD5", .3, .85), mat("#E6EDF2", .7), mat("#1F2833", .8)
+    rbox(1.9, .62, .12, mm, root, (0, 0, .66), .05, "matelas")
+    rbox(1.8, .5, .04, mt, root, (0, 0, .58), .01, "cadre")
+    rbox(.12, .3, .5, mt, root, (0, 0, .32), .02, "colonne")
+    rbox(1.4, .1, .05, mt, root, (0, 0, .12), .01, "base")
+    for x in (-.75, .75):
+        rbox(.06, .52, .05, mt, root, (x, 0, .12), .01, "traverse")
+        for y in (-.24, .24): ball(.055, wh, root, (x, y, .055), (1, .5, 1), "roue")
+    for y in (-.33, .33): rbox(1.2, .025, .03, mt, root, (0, y, .78), .005, "barriere")
+    rbox(.3, .5, .1, mat("#FFFFFF", .85), root, (-.75, 0, .76), .04, "oreiller")
+    return root
+
+def ambulance_obj():
+    root = empty("ambulance", (0, 0, 0))
+    w, red, gl, dk = mat("#FAFBFC", .35, 0), mat("#E5484D", .4), mat("#1D2B3A", .1, .2), mat("#1F2833", .8)
+    yl = mat("#F5C543", .45)
+    rbox(1.95, 3.6, 2.15, w, root, (0, .55, 1.37), .08, "cellule")
+    rbox(1.9, 1.5, 1.35, w, root, (0, -1.85, .95), .1, "cabine")
+    rbox(1.8, .6, .55, gl, root, (0, -2.35, 1.35), .05, "pare-brise")
+    for x in (-.99, .99):
+        rbox(.02, 3.4, .18, yl, root, (x, .55, 1.0), .005, "bande")
+        rbox(.02, 3.4, .1, red, root, (x, .55, 1.25), .005, "bande")
+        rbox(.02, .6, .45, gl, root, (x, -1.75, 1.35), .02, "vitre")
+        rbox(.022, .28, .28, red, root, (x, .9, 1.85), .005, "croix")
+        rbox(.022, .1, .5, w, root, (x, .9, 1.85), .002, "croix")
+    rbox(1.4, .3, .14, mat("#22D3EE", .3, 0, "#22D3EE", 3), root, (0, -1.4, 2.52), .04, "gyrophare")
+    for y in (-1.7, 1.5):
+        for x in (-.9, .9):
+            bpy.ops.mesh.primitive_cylinder_add(radius=.36, depth=.26, location=(x, y, .36), rotation=(0, math.pi / 2, 0))
+            t = bpy.context.active_object; t.data.materials.append(dk); [c.objects.unlink(t) for c in t.users_collection]; col.objects.link(t); t.parent = root
+    return root
+
+# ---------------------------------------------------------------- qui est qui
+LOOKS = {
+    "doc": dict(top="#DCE6EE", bottom="#24364D", shoes="#1B2533", skin=SKIN[1], hair=HAIR[1], coat=True, stetho=True, hairstyle="short"),
+    "doc2": dict(top="#DCE6EE", bottom="#2E3B4F", shoes="#E9EDF0", skin=SKIN[3], hair=HAIR[5], coat=True, stetho=True, hairstyle="bun"),
+    "ide": dict(top="#2BB3A3", bottom="#2BB3A3", shoes="#F2F4F6", skin=SKIN[0], hair=HAIR[3], hairstyle="bun", short_sleeves=True),
+    "ide2": dict(top="#2BB3A3", bottom="#2BB3A3", shoes="#F2F4F6", skin=SKIN[2], hair=HAIR[0], hairstyle="cap", short_sleeves=True),
+    "iao": dict(top="#3BA7D6", bottom="#3BA7D6", shoes="#F2F4F6", skin=SKIN[1], hair=HAIR[2], hairstyle="long", short_sleeves=True),
+    "br": dict(top="#25354B", bottom="#1C2838", shoes="#11161D", skin=SKIN[2], hair=HAIR[0], hairstyle="short", short_sleeves=True),
+    "amb": dict(top="#F06A2C", bottom="#1E2A39", shoes="#11161D", skin=SKIN[0], hair=HAIR[1], hairstyle="short", stripes=True),
+    "pt1": dict(top="#8EA4B8", bottom="#3F5873", shoes="#E9EDF0", skin=SKIN[0], hair=HAIR[2], hairstyle="short", bracelet="#FFFFFF"),
+    "pt2": dict(top="#D9B99B", bottom="#4B4F57", shoes="#3A2A20", skin=SKIN[2], hair=HAIR[0], hairstyle="long", bracelet="#FFFFFF"),
+    "pt3": dict(top="#B5445A", bottom="#2E3A4E", shoes="#F0F0F0", skin=SKIN[4], hair=HAIR[5], hairstyle="short", bracelet="#FFFFFF"),
+    "pt4": dict(top="#E7E2D5", bottom="#6A7F95", shoes="#2B2B2B", skin=SKIN[1], hair=HAIR[3], hairstyle="bun", bracelet="#FFFFFF"),
+    "pt5": dict(top="#7B9A6E", bottom="#38404D", shoes="#4A3628", skin=SKIN[3], hair=HAIR[1], hairstyle="short", bracelet="#FFFFFF"),
+    "old1": dict(top="#9C8A78", bottom="#6B6F78", shoes="#3A2E26", skin=SKIN[0], hair=HAIR[4], hairstyle="bald", old=True, bracelet="#FFFFFF"),
+    "old2": dict(top="#B9A6C9", bottom="#5E6470", shoes="#3A2E26", skin=SKIN[1], hair=HAIR[4], hairstyle="bun", old=True, bracelet="#FFFFFF"),
+}
+POSES = {
+    "doc": ["walk", "idle", "work"], "doc2": ["walk", "idle", "work"], "ide": ["walk", "idle", "work"], "ide2": ["walk", "idle", "work"], "iao": ["walk", "idle", "work", "sit"],
+    "br": ["walk", "idle", "push"], "amb": ["walk", "idle", "push"],
+}
+for k in LOOKS:
+    if k.startswith(("pt", "old")): POSES[k] = ["walk", "idle", "sit", "lie"]
+FRAMES = {"walk": 6, "push": 6, "idle": 1, "work": 1, "sit": 1, "lie": 1}
+# Les directions : celle du jeu (dx, dy) ; 0 = +x (vers le bas à droite de l'écran), puis dans le sens horaire à l'écran.
+DIRS8 = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]
+DIRS4 = [(1, 0), (0, 1), (-1, 0), (0, -1)]
+
+# ---------------------------------------------------------------- la caméra, la lumière, le rendu
+cam_d = bpy.data.cameras.new("iso"); cam_d.type = "ORTHO"; cam_d.clip_start = .05; cam_d.clip_end = 100
+cam = bpy.data.objects.new("iso", cam_d); scene.collection.objects.link(cam); scene.camera = cam
+def frame_cam(fw, fh, ax, ay):
+    """Une image fw × fh où le point (0, 0, 0) tombe au pixel (ax, ay)."""
+    cam_d.ortho_scale = max(fw, fh) / PX_PER_M
+    scene.render.resolution_x, scene.render.resolution_y = fw, fh
+    # Le centre de l'image doit être décalé de (fw/2 - ax, fh/2 - ay) pixels par rapport à l'origine.
+    dx, dy = (fw / 2 - ax) / PX_PER_M, (ay - fh / 2) / PX_PER_M
+    cam.matrix_world = Matrix((R, UP, BACK)).transposed().to_4x4()
+    cam.location = R * dx + UP * dy + BACK * 30
+world = bpy.data.worlds.new("ciel"); scene.world = world; world.use_nodes = True
+world.node_tree.nodes["Background"].inputs[0].default_value = hexc("#EAF2F8"); world.node_tree.nodes["Background"].inputs[1].default_value = .9
+sun_d = bpy.data.lights.new("soleil", "SUN"); sun_d.energy = 3.2; sun_d.angle = math.radians(4); sun_d.color = (1, .98, .95)
+sun = bpy.data.objects.new("soleil", sun_d); scene.collection.objects.link(sun); sun.rotation_euler = (math.radians(42), 0, math.radians(-28))
+scene.render.engine = "CYCLES"
+prefs = bpy.context.preferences.addons["cycles"].preferences; prefs.compute_device_type = "OPTIX"; prefs.get_devices()
+for d in prefs.devices: d.use = d.type == "OPTIX"
+scene.cycles.device = "GPU"; scene.render.film_transparent = True; scene.render.use_persistent_data = True
+scene.render.resolution_percentage = 100
+scene.render.image_settings.file_format = "PNG"; scene.render.image_settings.color_mode = "RGBA"
+
+dm = bpy.data.materials.new("profondeur"); dm.use_nodes = True
+nt = dm.node_tree; N = nt.nodes; Lk = nt.links; N.clear()
+geo = N.new("ShaderNodeNewGeometry"); sep = N.new("ShaderNodeSeparateXYZ"); Lk.new(geo.outputs["Position"], sep.inputs[0])
+a1 = N.new("ShaderNodeMath"); a1.operation = "SUBTRACT"; Lk.new(sep.outputs[0], a1.inputs[0]); Lk.new(sep.outputs[1], a1.inputs[1])
+a2 = N.new("ShaderNodeMath"); a2.operation = "ADD"; Lk.new(a1.outputs[0], a2.inputs[0]); Lk.new(sep.outputs[2], a2.inputs[1])
+a3 = N.new("ShaderNodeMath"); a3.operation = "ADD"; a3.inputs[1].default_value = 100.0; Lk.new(a2.outputs[0], a3.inputs[0])
+em = N.new("ShaderNodeEmission"); Lk.new(a3.outputs[0], em.inputs[1]); out = N.new("ShaderNodeOutputMaterial"); Lk.new(em.outputs[0], out.inputs[0])
+
+import numpy as np
+def render_pair(path, zq=6, z0=-16):
+    """Rend la couleur puis la profondeur ; rend deux tableaux (h, w, 4) et (h, w)."""
+    vl = scene.view_layers[0]
+    vl.material_override = None; scene.world = world; sun.hide_render = False
+    scene.cycles.samples = SAMPLES; scene.cycles.use_denoising = True; scene.cycles.filter_width = 1.5
+    scene.view_settings.view_transform = "AgX"; scene.view_settings.look = "AgX - Medium High Contrast"; scene.view_settings.exposure = .35
+    scene.render.image_settings.file_format = "PNG"; scene.render.image_settings.color_depth = "8"; scene.render.filepath = path + "_c.png"
+    bpy.ops.render.render(write_still=True)
+    vl.material_override = dm; scene.world = None; sun.hide_render = True
+    scene.cycles.samples = 1; scene.cycles.use_denoising = False; scene.cycles.filter_width = .01
+    scene.view_settings.view_transform = "Standard"; scene.view_settings.look = "None"; scene.view_settings.exposure = 0
+    scene.render.image_settings.file_format = "OPEN_EXR"; scene.render.image_settings.color_depth = "32"; scene.render.filepath = path + "_z.exr"
+    bpy.ops.render.render(write_still=True)
+    c = bpy.data.images.load(path + "_c.png"); z = bpy.data.images.load(path + "_z.exr")
+    w, h = c.size
+    C = np.array(c.pixels[:], dtype=np.float32).reshape(h, w, 4)[::-1].copy()
+    Z = np.array(z.pixels[:], dtype=np.float32).reshape(h, w, 4)[::-1]
+    key = (Z[..., 0] - 100.0) / U
+    zc = np.where(Z[..., 3] > .5, np.clip((key - z0) * zq, 1, 255), 0)
+    bpy.data.images.remove(c); bpy.data.images.remove(z)
+    os.remove(path + "_c.png"); os.remove(path + "_z.exr")
+    return C, zc
+
+def face(root, d):
+    """Tourne le personnage (qui regarde -y Blender, c'est-à-dire +y du jeu… ) vers la direction de jeu d."""
+    dx, dy = d
+    # Direction de jeu (dx, dy) -> Blender (dx, -dy). Le modèle regarde -Y Blender au repos.
+    ang = math.atan2(-dy, dx) - math.atan2(-1, 0)
+    root.rotation_euler = (0, 0, ang)
+
+def sheet(name, items, fw, fh, ax, ay, zq=6, z0=-16):
+    """Range les images dans une planche ; rend la description."""
+    cols = max(1, min(len(items), 2048 // fw))
+    rows = math.ceil(len(items) / cols)
+    Cs = np.zeros((rows * fh, cols * fw, 4), dtype=np.float32); Zs = np.zeros((rows * fh, cols * fw), dtype=np.float32)
+    meta = {}
+    for i, (key, C, Z) in enumerate(items):
+        r_, c_ = divmod(i, cols)
+        Cs[r_ * fh:(r_ + 1) * fh, c_ * fw:(c_ + 1) * fw] = C; Zs[r_ * fh:(r_ + 1) * fh, c_ * fw:(c_ + 1) * fw] = Z
+        meta.setdefault(key[0], {}).setdefault(str(key[1]), []).append([c_ * fw, r_ * fh])
+    def save(arr, path, depth=False):
+        h, w = arr.shape[:2]
+        img = bpy.data.images.new(os.path.basename(path), w, h, alpha=True)
+        if depth:
+            a = np.zeros((h, w, 4), dtype=np.float32); a[..., 0] = arr / 255; a[..., 3] = 1; img.colorspace_settings.name = "Non-Color"
+        else:
+            a = arr; img.colorspace_settings.name = "sRGB"
+        img.pixels = a[::-1].ravel(); img.filepath_raw = path; img.file_format = "PNG"; img.save(); bpy.data.images.remove(img)
+    save(Cs, os.path.join(OUT, name + ".png")); save(Zs, os.path.join(OUT, name + ".z.png"), True)
+    return {"w": fw, "h": fh, "ax": ax, "ay": ay, "frames": meta, "zq": zq, "z0": z0}
+
+def save_index():
+    p = os.path.join(OUT, "index.json")
+    old = json.load(open(p)) if os.path.exists(p) else {}
+    old.update(index); old["_"] = {"scale": SCALE, "zq": 6, "z0": -16}
+    json.dump(old, open(p, "w"))
+TMP = os.path.join(OUT, "_tmp"); os.makedirs(TMP, exist_ok=True)
+FW, FH, AX, AY = 72, 128, 36, 116            # debout
+LW, LH, LX, LY = 156, 144, 78, 106             # allongé
+index = {}
+for name, look in LOOKS.items():
+    if ONLY and name not in ONLY: continue
+    for o in list(col.objects): bpy.data.objects.remove(o)
+    P = person(look)
+    items_std, items_lie = [], []
+    for kind in POSES[name]:
+        dirs = DIRS4 if kind == "lie" else DIRS8
+        for di, d in enumerate(dirs):
+            face(P["root"], d)
+            for f in range(FRAMES[kind]):
+                pose(P, kind, f / FRAMES[kind])
+                bpy.context.view_layer.update()
+                if kind == "lie": frame_cam(LW, LH, LX, LY)
+                else: frame_cam(FW, FH, AX, AY)
+                C, Z = render_pair(os.path.join(TMP, "f"))
+                (items_lie if kind == "lie" else items_std).append(((kind, di), C, Z))
+    index[name] = {"std": sheet(name, items_std, FW, FH, AX, AY)}
+    if items_lie: index[name]["lie"] = sheet(name + ".lie", items_lie, LW, LH, LX, LY)
+    print("FAIT", name, len(items_std) + len(items_lie), flush=True)
+    save_index()
+
+# Le brancard (vide) et l'ambulance.
+if not ONLY or "gur" in ONLY:
+    for o in list(col.objects): bpy.data.objects.remove(o)
+    g = gurney_obj(); items = []
+    for di, d in enumerate(DIRS4):
+        g.rotation_euler = (0, 0, math.atan2(-d[1], d[0])); bpy.context.view_layer.update()
+        frame_cam(170, 132, 85, 84); C, Z = render_pair(os.path.join(TMP, "f")); items.append((("gur", di), C, Z))
+    index["gur"] = {"std": sheet("gur", items, 170, 132, 85, 84)}
+if not ONLY or "ambu" in ONLY:
+    for o in list(col.objects): bpy.data.objects.remove(o)
+    a = ambulance_obj(); items = []
+    for di, d in enumerate(DIRS4):
+        a.rotation_euler = (0, 0, math.atan2(-d[1], d[0]) - math.atan2(-1, 0)); bpy.context.view_layer.update()
+        frame_cam(400, 300, 200, 180); C, Z = render_pair(os.path.join(TMP, "f"), 2, -60); items.append((("drive", di), C, Z))
+    index["ambu"] = {"std": sheet("ambu", items, 400, 300, 200, 180, 2, -60)}
+
+save_index()
+print("PLANCHES", list(index), flush=True)

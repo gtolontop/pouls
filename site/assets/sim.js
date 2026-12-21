@@ -1,6 +1,7 @@
 // L'accueil : le menu du mobile, le titre ajusté, puis le jeu des urgences du hero.
 import { createIso } from "/assets/iso.js?v=29";
 import { P, MOTIFS, SCHED, ROLES, hourOf, prepare, draw as trace, victims, areaOf, tests } from "/assets/pouls.js?v=29";
+import { createGL } from "/assets/gl.js?v=30";
 
 {
   // Le menu déroulant du mobile.
@@ -74,10 +75,10 @@ import { P, MOTIFS, SCHED, ROLES, hourOf, prepare, draw as trace, victims, areaO
 
     // Tout ce qui a un volume passe par G : il sera trié en profondeur.
     const items = [];
-    const G = (cls, box, fn) => { const g = el("g", { class: cls }); fn(g); items.push({ el: g, box }); return g; };
-    const S = (cls, x, y, w, d, h, z = 0, r = 0) => { const b = bx(x, y, w, d, h, z, r); return G(cls, b, (g) => solid(g, k.slab(b))); };
-    const C = (cls, x, y, radius, h, z = 0) => G(cls, bx(x - radius, y - radius, 2 * radius, 2 * radius, h, z), (g) => cyl(g, x, y, radius, h, z));
-    const floor = (cls, x, y, w, d) => P_("fl " + cls, k.quad(x, y, w, d, 0), ground);
+    let G = (cls, box, fn) => { const g = el("g", { class: cls }); fn(g); items.push({ el: g, box }); return g; };
+    let S = (cls, x, y, w, d, h, z = 0, r = 0) => { const b = bx(x, y, w, d, h, z, r); return G(cls, b, (g) => solid(g, k.slab(b))); };
+    let C = (cls, x, y, radius, h, z = 0) => G(cls, bx(x - radius, y - radius, 2 * radius, 2 * radius, h, z), (g) => cyl(g, x, y, radius, h, z));
+    let floor = (cls, x, y, w, d) => P_("fl " + cls, k.quad(x, y, w, d, 0), ground);
     const mark = (cls, d) => P_(cls, d, ground);
     // Une enseigne : le nom de la pièce, posé au-dessus de son mur du fond, toujours lisible.
     const tags = [];
@@ -100,7 +101,7 @@ import { P, MOTIFS, SCHED, ROLES, hourOf, prepare, draw as trace, victims, areaO
     /* ---------- Les murs ---------- */
     // Un mur suit un axe, percé de portes [centre, largeur].
     const walls = [];
-    const wall = (x0, y0, x1, y1, gaps = [], th = T) => {
+    let wall = (x0, y0, x1, y1, gaps = [], th = T) => {
       const ax = y0 === y1, a1 = ax ? x1 : y1, f = ax ? y0 : x0;
       let u = (ax ? x0 : y0) - th / 2;
       const cuts = gaps.map(([c, w]) => [c - w / 2, c + w / 2]).sort((a, b) => a[0] - b[0]);
@@ -110,11 +111,11 @@ import { P, MOTIFS, SCHED, ROLES, hourOf, prepare, draw as trace, victims, areaO
       }
     };
     // Une porte coulissante vitrée, rangée contre le mur, du côté qu'on voit.
-    const slide = (ax, f, from, len = 11.5) => (ax ? S("glass", from, f + T / 2, len, .6, H - 1.2) : S("glass", f + T / 2, from, .6, len, H - 1.2));
+    let slide = (ax, f, from, len = 11.5) => (ax ? S("glass", from, f + T / 2, len, .6, H - 1.2) : S("glass", f + T / 2, from, .6, len, H - 1.2));
 
     /* ---------- Le mobilier ---------- */
     // Un banc de trois places, dossier au fond : rend le centre de chaque assise.
-    const bench = (x, c, n = 3) => {
+    let bench = (x, c, n = 3) => {
       const w = n * 6.2 + .4;
       G("seat", bx(x, c - 2.8, w, 5.6, SEAT_H), (g) => {
         sl(g, x, c - 2.8, w, 5.6, SEAT_H, 0, .7);
@@ -124,17 +125,17 @@ import { P, MOTIFS, SCHED, ROLES, hourOf, prepare, draw as trace, victims, areaO
       S("seat", x, c - 3.9, w, 1.1, 5.4, 0, .4);
       return Array.from({ length: n }, (_, i) => [r2(x + 3.3 + i * 6.2), c]);
     };
-    const screen = (x, y, z, ax = true) => (ax ? S("scr", x - 1.9, y - .3, 3.8, .6, 2.7, z + .5, .2) : S("scr", x - .3, y - 1.9, .6, 3.8, 2.7, z + .5, .2));
-    const stool = (x, y, cls = "eq") => C(cls, x, y, 1.5, 2.4);
-    const plant = (x, y) => G("plant", bx(x - 2.6, y - 2.6, 5.2, 5.2, 8), (g) => { cyl(el("g", { class: "pot" }, g), x, y, 1.7, 2.6); cyl(g, x, y, 2.7, 2.6, 2.6); cyl(g, x, y, 1.8, 2.2, 5.2); });
-    const cabinet = (x, y, w, d, cls = "eq", sink = true, h = 4.4) => G(cls, bx(x, y, w, d, h), (g) => {
+    let screen = (x, y, z, ax = true) => (ax ? S("scr", x - 1.9, y - .3, 3.8, .6, 2.7, z + .5, .2) : S("scr", x - .3, y - 1.9, .6, 3.8, 2.7, z + .5, .2));
+    let stool = (x, y, cls = "eq") => C(cls, x, y, 1.5, 2.4);
+    let plant = (x, y) => G("plant", bx(x - 2.6, y - 2.6, 5.2, 5.2, 8), (g) => { cyl(el("g", { class: "pot" }, g), x, y, 1.7, 2.6); cyl(g, x, y, 2.7, 2.6, 2.6); cyl(g, x, y, 1.8, 2.2, 5.2); });
+    let cabinet = (x, y, w, d, cls = "eq", sink = true, h = 4.4) => G(cls, bx(x, y, w, d, h), (g) => {
       sl(g, x, y, w, d, h, 0, .3);
       P_("etch", w >= d
         ? s3([x + .7, y + d, h / 2], [x + w - .7, y + d, h / 2]) + s3([x + w / 2, y + d, .5], [x + w / 2, y + d, h - .5])
         : s3([x + w, y + .7, h / 2], [x + w, y + d - .7, h / 2]) + s3([x + w, y + d / 2, .5], [x + w, y + d / 2, h - .5]), g);
       if (sink) P_("etch", w >= d ? k.outline(x + 1, y + .9, w / 2 - 1.4, d - 1.8, .8, h) : k.outline(x + .9, y + 1, w - 1.8, d / 2 - 1.4, .8, h), g);
     });
-    const shelf = (x, y, w, d, h = 5.6) => G("eq", bx(x, y, w, d, h), (g) => {
+    let shelf = (x, y, w, d, h = 5.6) => G("eq", bx(x, y, w, d, h), (g) => {
       sl(g, x, y, w, d, h, 0, .2);
       let e = "";
       for (const z of [h / 3, 2 * h / 3]) e += w >= d ? s3([x + .4, y + d, z], [x + w - .4, y + d, z]) : s3([x + w, y + .4, z], [x + w, y + d - .4, z]);
@@ -142,18 +143,18 @@ import { P, MOTIFS, SCHED, ROLES, hourOf, prepare, draw as trace, victims, areaO
       for (let i = 1; i < n; i++) e += w >= d ? s3([x + i * w / n, y + d, .3], [x + i * w / n, y + d, h - .3]) : s3([x + w, y + i * d / n, .3], [x + w, y + i * d / n, h - .3]);
       P_("etch", e, g);
     });
-    const ivPole = (x, y, cls = "eq") => G(cls, bx(x - 1.3, y - 1.3, 2.6, 2.6, 11.4), (g) => {
+    let ivPole = (x, y, cls = "eq") => G(cls, bx(x - 1.3, y - 1.3, 2.6, 2.6, 11.4), (g) => {
       P_("edges", k.ring("z", [x, y, 0], 1.3, 14) + s3([x, y, 0], [x, y, 11]) + s3([x - 1.5, y, 11], [x + 1.5, y, 11]), g);
       P_("bag", fY(x + .5, x + 2.3, y, 7.6, 10.5), g);
       P_("edges", s3([x + 1.4, y, 7.6], [x + 1.4, y, 5.2]), g);
     });
-    const monitor = (x, y, cls = "eq") => G(cls, bx(x - 2.5, y - 1.2, 5, 2.4, 9.4), (g) => {
+    let monitor = (x, y, cls = "eq") => G(cls, bx(x - 2.5, y - 1.2, 5, 2.4, 9.4), (g) => {
       P_("edges", k.ring("z", [x, y, 0], 1.2, 14) + s3([x, y, 0], [x, y, 5.6]), g);
       sl(el("g", { class: "scr" }, g), x - 2.5, y - .4, 5, .8, 3.6, 5.6, .2);
       P_("ecg", k.pathOf([[-1.9, 7.2], [-1, 7.2], [-.6, 8.4], [-.1, 6.3], [.4, 7.7], [.8, 7.2], [1.9, 7.2]].map(([dx, z]) => k.iso(x + dx, y + .4, z)), false), g);
     });
     // Un lit, tête au fond (vers -y) : cadre, matelas, oreiller. Le patient s'y assoit, dossier relevé.
-    const bedUnit = (x, y, cls = "") => {
+    let bedUnit = (x, y, cls = "") => {
       const g = el("g", { class: "bed" + cls });
       sl(g, x, y - 1, 9, 1, 5.4, 0, .3);
       sl(g, x, y, 9, 19, BED_H, 0, 1);
@@ -164,13 +165,13 @@ import { P, MOTIFS, SCHED, ROLES, hourOf, prepare, draw as trace, victims, areaO
       return g;
     };
     // Le fauteuil de consultation, dossier au nord.
-    const chair = (x, y) => {
+    let chair = (x, y) => {
       const g = G("bed chair", bx(x - 2.6, y - 3.4, 5.2, 6, 5.4), (g) => { sl(g, x - 2.6, y - 2.6, 5.2, 5.2, SEAT_H, 0, .6); sl(g, x - 2.6, y - 3.4, 5.2, .9, 5.4, 0, .3); });
       g.c = [x, y];
       return g;
     };
     // Le scanner : l'anneau, et sa table qui sort vers l'ouest.
-    const scanner = (x, y) => {
+    let scanner = (x, y) => {
       G("eq", bx(x, y, 6, 22, 13), (g) => { sl(g, x, y, 6, 22, 13, 0, 1.6); P_("etch", k.ring("x", [x + 6, y + 11, 6.8], 5.2), g); P_("bore", k.ring("x", [x + 6, y + 11, 6.8], 3.9), g); });
       S("eq", x - 24, y + 8, 24, 6, TABLE_H, 0, 1);
       mark("etch", k.ring("z", [x - 6, y + 11, 0], 21, 48));
@@ -189,7 +190,7 @@ import { P, MOTIFS, SCHED, ROLES, hourOf, prepare, draw as trace, victims, areaO
       }
     };
     // Deux cages d'ascenseur, portes à l'est.
-    const lift = (x, y, w, d) => {
+    let lift = (x, y, w, d) => {
       floor("core", x, y, w, d);
       for (const i of [0, 1]) {
         const [cx, cy, cw, cd] = [x + 5, y + 4 + i * (d / 2 - 1), w - 12, d / 2 - 7];
@@ -217,10 +218,10 @@ import { P, MOTIFS, SCHED, ROLES, hourOf, prepare, draw as trace, victims, areaO
       if (full) rider();
       return g;
     };
-    const tree = (x, y) => G("tree", bx(x - 4.2, y - 4.2, 8.4, 8.4, 14), (g) => { cyl(el("g", { class: "pot" }, g), x, y, .9, 5); cyl(g, x, y, 4.2, 5, 5); cyl(g, x, y, 2.8, 3.4, 10); });
+    let tree = (x, y) => G("tree", bx(x - 4.2, y - 4.2, 8.4, 8.4, 14), (g) => { cyl(el("g", { class: "pot" }, g), x, y, .9, 5); cyl(g, x, y, 4.2, 5, 5); cyl(g, x, y, 2.8, 3.4, 10); });
 
     // Les abords : trottoir, chaussée et arbres tout autour du bâtiment ; rien n'y gêne les portes.
-    const site = (X0, Y0, X1, Y1, clear) => {
+    let site = (X0, Y0, X1, Y1, clear) => {
       const o = 34, rw = 46, e = 260;
       mark("fl road", k.quad(X0 - o - rw, Y0 - e, rw, Y1 - Y0 + 2 * e, 0) + k.quad(X0 - e, Y0 - o - rw, X1 - X0 + 2 * e, rw, 0) + k.quad(X0 - e, Y1 + o, X1 - X0 + 2 * e, rw, 0) + k.quad(X1 + o, Y0 - e, rw, Y1 - Y0 + 2 * e, 0));
       mark("lane", s3([X0 - o - rw / 2, Y0 - e, 0], [X0 - o - rw / 2, Y1 + e, 0]) + s3([X0 - e, Y0 - o - rw / 2, 0], [X1 + e, Y0 - o - rw / 2, 0]) + s3([X0 - e, Y1 + o + rw / 2, 0], [X1 + e, Y1 + o + rw / 2, 0]) + s3([X1 + o + rw / 2, Y0 - e, 0], [X1 + o + rw / 2, Y1 + e, 0]));
@@ -234,13 +235,41 @@ import { P, MOTIFS, SCHED, ROLES, hourOf, prepare, draw as trace, victims, areaO
       for (let y = Y0 + 18; y <= Y1 - 10; y += 38) { if (free(X0 - 22, y)) tree(X0 - 22, y); if (free(X1 + 22, y)) tree(X1 + 22, y); }
     };
     // Le carrelage : une trame sur tout le bâtiment.
-    const tiles = (X0, Y0, X1, Y1) => {
+    let tiles = (X0, Y0, X1, Y1) => {
       let d = "";
       for (let x = X0 + 12; x < X1; x += 12) d += s3([x, Y0, 0], [x, Y1, 0]);
       for (let y = Y0 + 12; y < Y1; y += 12) d += s3([X0, y, 0], [X1, y, 0]);
       mark("grid", d);
     };
-    const zebra = (x, y, w, d) => { let s = ""; for (let u = y + 2; u < y + d - 2; u += 6) s += k.quad(x, u, w, 3, 0); mark("zebra", s); };
+    let zebra = (x, y, w, d) => { let s = ""; for (let u = y + 2; u < y + d - 2; u += 6) s += k.quad(x, u, w, 3, 0); mark("zebra", s); };
+
+    // Le plan, objet par objet, tel que Blender le reconstruit (art/build.py) : chaque appel de premier niveau
+    // à un meuble, un mur, un sol est noté avec ses arguments ; ce qu'il dessine à l'intérieur ne l'est pas.
+    const props = [];
+    let lvl = 0;
+    const rec = (t, fn) => (...a) => { if (!lvl) props.push({ t, a: a.map((v) => (typeof v === "number" ? r2(v) : v)) }); lvl++; try { return fn(...a); } finally { lvl--; } };
+    G = rec("G", G);
+    S = rec("S", S);
+    C = rec("C", C);
+    floor = rec("floor", floor);
+    wall = rec("wall", wall);
+    slide = rec("slide", slide);
+    bench = rec("bench", bench);
+    screen = rec("screen", screen);
+    stool = rec("stool", stool);
+    plant = rec("plant", plant);
+    cabinet = rec("cabinet", cabinet);
+    shelf = rec("shelf", shelf);
+    ivPole = rec("ivPole", ivPole);
+    monitor = rec("monitor", monitor);
+    bedUnit = rec("bedUnit", bedUnit);
+    chair = rec("chair", chair);
+    scanner = rec("scanner", scanner);
+    lift = rec("lift", lift);
+    tree = rec("tree", tree);
+    site = rec("site", site);
+    tiles = rec("tiles", tiles);
+    zebra = rec("zebra", zebra);
 
     /* ---------- Les lieux du jeu ----------
        Un lieu est un point d'accroche sur le réseau des couloirs (n) et le chemin qui mène de là à
@@ -396,6 +425,7 @@ import { P, MOTIFS, SCHED, ROLES, hourOf, prepare, draw as trace, victims, areaO
     };
 
     L = layout();
+    L.props = props;
     L.nodes = nodes;
     L.lanes = new Set(Object.keys(nodes).filter((id) => !id.startsWith("w")));
     // Le plus court chemin entre deux accroches, calculé une fois (Floyd–Warshall sur une vingtaine de points).
@@ -1114,6 +1144,8 @@ import { P, MOTIFS, SCHED, ROLES, hourOf, prepare, draw as trace, victims, areaO
       }
       const busy = !!a.prog;
       if (a.busy_ !== busy) { a.busy_ = busy; a.g.classList.toggle("busy", busy); }
+      const lie = a.z >= 1.6;
+      if (a.lie_ !== lie) { a.lie_ = lie; a.g.classList.toggle("lie", lie); }
       const se = a === sel || a === hov;
       if (a.se !== se) { a.se = se; a.g.classList.toggle("sel", se); }
       place_(a.g, { x: a.x - R, y: a.y - R, z: a.z, w: 2 * R, d: 2 * R, h: 8 }, act);
@@ -1142,6 +1174,76 @@ import { P, MOTIFS, SCHED, ROLES, hourOf, prepare, draw as trace, victims, areaO
     const hf = (clock % 1440) / 60, n = Math.max(0, Math.min(1, Math.min(hf < 12 ? 7 - hf : hf - 20, 2) / 2)) * .16;
     const nv = n.toFixed(3);
     if (nightR.__n !== nv) { nightR.__n = nv; nightR.setAttribute("opacity", nv); }
+  };
+
+  /* ---------- Le rendu Blender ----------
+     Une fois les images chargées, le décor et les gens sont ceux de Blender, assemblés par la carte graphique ;
+     le dessin vectoriel ne garde que les repères (gravité, soin en cours, attente trop longue, sélection). */
+  let glr = null;
+  {
+    const glc = document.createElement("canvas"); glc.className = "gl"; plan.insertBefore(glc, svg);
+    if (!new URLSearchParams(location.search).has("svg"))
+      createGL(glc, "/assets/art/").then((r) => { if (r) { glr = r; svg.classList.add("gl"); } }).catch((e) => console.warn("rendu Blender indisponible :", e));
+  }
+  const FL = 1.21;                                   // le sol du bâtiment, 12 cm au-dessus de la rue
+  const d8 = (dx, dy) => ((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) % 8) + 8) % 8;
+  const D4 = { "+x": 0, "+y": 1, "-x": 2, "-y": 3 };
+  const lookOf = (a) => a.look || (a.look = a.pt
+    ? (a.info.age >= 75 ? ["old1", "old2"][a.seq % 2] : ["pt1", "pt2", "pt3", "pt4", "pt5"][a.seq % 5])
+    : a.role === "doc" ? ["doc", "doc2"][a.seq % 2] : a.role === "ide" ? ["ide", "ide2"][a.seq % 2] : a.role);
+  // Le sens de la marche et le pas : retenus d'une image à l'autre.
+  const moved = (a, x, y) => {
+    const dx = x - (a.lx ?? x), dy = y - (a.ly ?? y), d = Math.hypot(dx, dy);
+    a.lx = x; a.ly = y;
+    if (d > .02) { a.d8 = d8(dx, dy); a.wd = (a.wd || 0) + d; a.mt = t; }
+    return t - (a.mt ?? -9) < .15;
+  };
+  const glDraw = () => {
+    const list = [], shadows = [];
+    const spr = (name, kind, dir, f, x, y, z, a = 1, s = 1) => {
+      const S = glr.sheets[name + (kind === "lie" ? ".lie" : ".std")], fr = S && S.frames[kind] && S.frames[kind][dir];
+      if (!fr) return;
+      const [u, v] = glr.U(x, y, z);
+      list.push({ sheet: S, f: fr[f % fr.length], u, v, key: x + y + z, a, s });
+    };
+    const step6 = (a) => Math.floor((a.wd || 0) / 13 * 6) % 6;
+    for (const a of ags) {
+      if (a.hidden) continue;
+      const op = Math.max(0, Math.min(1, +(a.os ?? 1)));
+      if (a.kind === "gur") {
+        const di = D4[a.dir] ?? 0, ax = di % 2 === 0, go_ = moved(a, a.x, a.y);
+        spr("gur", "gur", di, 0, a.x, a.y, FL, op);
+        shadows.push({ x: a.x, y: a.y, z: FL, rx: ax ? 9.5 : 3.6, ry: ax ? 3.6 : 9.5, a: .2 * op });
+        if (a.rider) spr(lookOf(a.rider), "lie", di, 0, a.x, a.y, FL, op, a.rider.info.age < 14 ? .75 : 1);
+        const P_ = a.pu, pm = moved(P_, P_.x, P_.y) || go_;
+        const face = d8(a.x - P_.x, a.y - P_.y);
+        spr(lookOf(a), pm ? "push" : "idle", face, step6(P_), P_.x, P_.y, FL, op);
+        shadows.push({ x: P_.x, y: P_.y, z: FL, rx: 2.6, ry: 2.6, a: .22 * op });
+        continue;
+      }
+      const go_ = moved(a, a.x, a.y), name = lookOf(a), kid = a.pt && a.info.age < 14 ? .72 : 1;
+      if (a.z >= 1.6) {
+        // Couché : sur un lit (tête au nord), la table de radio, un brancard.
+        const tbl = a.z > 3.45, gz = a.z > 3.25 && !tbl;
+        spr(name, "lie", tbl ? 0 : 1, 0, a.x, a.y, FL + (tbl ? .7 : gz ? 0 : -1.2), op, kid);
+        continue;
+      }
+      let kind = "idle", dir = a.d8 ?? 2, f = 0;
+      if (a.z > .6) { kind = "sit"; dir = 2; }
+      else if (go_) { kind = "walk"; f = step6(a); }
+      else if (!a.pt && (a.prog || a.busy || a.st === "exam" || a.st === "care")) kind = "work";
+      spr(name, kind, dir, f, a.x, a.y, FL, op, kid);
+      shadows.push({ x: a.x, y: a.y, z: FL, rx: 2.6 * kid, ry: 2.6 * kid, a: .22 * op });
+    }
+    if (amb) {
+      const cx = amb.x + 5.5, cy = amb.y + 13.5, dx = cx - (amb.lx ?? cx), dy = cy - (amb.ly ?? cy);
+      if (Math.hypot(dx, dy) > .05) amb.d4 = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 0 : 2) : (dy > 0 ? 1 : 3);
+      amb.lx = cx; amb.ly = cy;
+      const d = amb.d4 ?? 1, ax = d % 2 === 0;
+      spr("ambu", "drive", d, 0, cx, cy, 0, 1, .8);
+      shadows.push({ x: cx, y: cy, z: 0, rx: ax ? 22 : 8.5, ry: ax ? 8.5 : 22, a: .25 });
+    }
+    glr.render([W, Hh], { k: S0 * cam.z, ox: cam.ox - cam.x * cam.z, oy: cam.oy - cam.y * cam.z }, list, shadows);
   };
 
   /* ---------- Pouls ----------
@@ -1454,6 +1556,7 @@ import { P, MOTIFS, SCHED, ROLES, hourOf, prepare, draw as trace, victims, areaO
     for (let i = 0; i < speed; i++) tick(dt);
     thinkStep();
     draw();
+    if (glr) glDraw();
     toastTick(dt);
     if ((hudT += dt) > .12) { hudT = 0; hud(); }
   };
@@ -1461,7 +1564,7 @@ import { P, MOTIFS, SCHED, ROLES, hourOf, prepare, draw as trace, victims, areaO
   window.__sim = {
     get t() { return t; }, get clock() { return clock; }, get ags() { return ags; }, get places() { return places; }, get adv() { return adv; },
     get sched() { return sched; }, get waitAvg() { return waitAvg; }, get log() { return log; }, get amb() { return amb; }, get aval() { return aval; }, get avalQ() { return avalQ; },
-    pos: (a) => toScreen(a.x, a.y, (a.z || 0) + 4), get evs() { return evs; }, get scanBusy() { return scanBusy; }, get radioBusy() { return radioBusy; }, get ds() { return ds; }, cam, meter, tick, draw, hud, snapshot, report, toast,
+    pos: (a) => toScreen(a.x, a.y, (a.z || 0) + 4), get L() { return L; }, get evs() { return evs; }, get scanBusy() { return scanBusy; }, get radioBusy() { return radioBusy; }, get ds() { return ds; }, cam, meter, tick, draw, hud, snapshot, report, toast,
   };
   addEventListener("resize", () => fit());
   document.fonts.ready.then(() => fit());
