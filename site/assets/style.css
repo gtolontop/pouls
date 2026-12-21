@@ -92,7 +92,7 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--ink);outline-offset
 .aside{display:flex;flex-direction:column;justify-content:space-between;gap:20px}
 .pitch .sub{max-width:none;margin:0;line-height:1.5;text-box:trim-both cap alphabetic}
 .pitch .btn{display:flex;justify-content:center;width:100%;height:54px;padding:0 26px;font-size:15px}
-/* Titre et description : deux lignes chacun, calées sur la largeur de leur colonne (taille et espacement ajustés par sim.js). */
+/* Titre et description : deux lignes chacun, calées sur la largeur de leur colonne (taille et espacement ajustés par hero/main.js). */
 .fit{display:grid;justify-items:start}
 .fit span{white-space:nowrap}
 .bar .links{display:flex;gap:32px;margin:0 32px 0 auto;font-size:15px;color:var(--mute)}
@@ -127,7 +127,7 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--ink);outline-offset
 .role:first-child{border:0}
 .role small{display:flex;align-items:center;gap:6px}
 .role small::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--rc,#7F93A7);box-shadow:0 0 0 1px rgba(10,22,40,.12)}
-.role[data-r="doc"]{--rc:#FFFFFF}.role[data-r="ide"]{--rc:#2BB3A3}.role[data-r="iao"]{--rc:#3BA7D6}.role[data-r="br"]{--rc:#25354B}.role[data-r="uhcd"]{--rc:#B9E5EE}
+.role[data-r="doc"]{--rc:#FFFFFF}.role[data-r="ide"]{--rc:#35B8A6}.role[data-r="iao"]{--rc:#F58F3C}.role[data-r="br"]{--rc:#3D6FD6}.role[data-r="uhcd"]{--rc:#B9E5EE}
 .ctl{display:flex;align-items:center;gap:2px;height:26px}
 .ctl b{order:0;min-width:26px;text-align:left;font:700 21px/1 var(--title);letter-spacing:-.02em;color:var(--ink)}
 .hud .ctl button{order:1;width:22px;height:22px;padding:0;border:0;border-radius:50%;background:transparent;font-size:15px;line-height:1;color:var(--mute);opacity:.75;transition:background .2s,color .2s,opacity .2s}
@@ -160,87 +160,17 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--ink);outline-offset
 .hud .pfoot .go{color:#fff;background:var(--ink);font-weight:600}
 .hud .pfoot .go:hover{background:var(--cyan);color:var(--ink)}
 
-.plan{position:relative;flex:1;min-height:0;overflow:hidden;background:#F1F4F7}
-.plan svg{position:absolute;inset:0;display:block;width:100%;height:100%}
-.plan .bub{display:none}
-.plan .pt.long .bub{display:inline}
-.plan .bub circle{fill:var(--alert);stroke:#fff;stroke-width:1.5}
-.plan .bub text{fill:#fff;font:800 7.5px/1 var(--font);text-anchor:middle}
-.plan .pt.long .bub{animation:bub 1.6s ease-in-out infinite}
-@keyframes bub{50%{opacity:.55}}
-@media (prefers-reduced-motion:reduce){.plan .pt.long .bub{animation:none}}
-.plan .pr{display:none}
-.plan .busy > .pr{display:inline;stroke:#0891B2;stroke-width:2.2;stroke-linecap:butt}
+.plan{position:relative;flex:1;min-height:0;overflow:hidden;background:#B9E3A0}
+.plan canvas,.plan img{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
+.plan canvas{opacity:0;transition:opacity .6s}
+.plan.ready canvas{opacity:1}
+.plan img{object-fit:cover}
+.app.still .hud{display:none}
 
-/* L'isométrie : faces blanches et grises, arêtes fines ; cyan pour le soin, couleurs de gravité sur les têtes. */
-.plan svg{--iso-top:#FFFFFF;--iso-left:#F4F7FA;--iso-right:#E9EEF3;--iso-edge:#9FB0C0;--iso-etch:#D6DFE7}
-.plan path,.plan circle{fill:none;stroke:none;vector-effect:non-scaling-stroke;stroke-width:1;stroke-linejoin:round;stroke-linecap:round}
-.plan .top{fill:var(--iso-top);stroke:var(--iso-edge)}
-.plan .cap{fill:var(--iso-top)}
-.plan .left{fill:var(--iso-left)}
-.plan .right{fill:var(--iso-right)}
-.plan .edges{stroke:var(--iso-edge)}
-.plan .etch{stroke:var(--iso-etch)}
-.plan .fl.in{fill:#fff}
-.plan .fl.cor{fill:#F9FBFC}
-.plan .fl.wai{fill:color-mix(in oklab,#fff,#EF4444 3%)}
-.plan .fl.core{fill:#EEF2F6}
-.plan .fl.road{fill:#E4E9EF}
-.plan .grid{stroke:#EDF1F5}
-.plan .kerb{stroke:#C5D0DA}
-.plan .lane{stroke:#fff;stroke-width:1.5;stroke-dasharray:10 10;stroke-linecap:butt}
-.plan .zebra{fill:#fff}
-.plan .bay{stroke:#B9C6D2;stroke-dasharray:4 4}
-.plan .rail{stroke:#B9C6D2;stroke-dasharray:3 3}
-.plan.still *{transition:none!important}
-.plan .wall{--iso-left:#EFF3F6;--iso-right:#E1E8EE}
-.plan .seat{--iso-top:#F6F8FA;--iso-left:#E9EEF3;--iso-right:#DCE4EB}
-.plan .glass{--iso-top:rgba(34,211,238,.22);--iso-left:rgba(34,211,238,.09);--iso-right:rgba(34,211,238,.16);--iso-edge:#7CCFE0}
-.plan .scr{--iso-left:color-mix(in oklab,#fff,#22D3EE 42%);--iso-right:color-mix(in oklab,#fff,#22D3EE 58%);--iso-edge:#0891B2}
-.plan .ecg{stroke:#0891B2}
-.plan .bag{fill:color-mix(in oklab,#fff,#22D3EE 30%);stroke:#0891B2}
-.plan .bore{fill:#DCE4EB;stroke:var(--iso-edge)}
-.plan .lift .door{fill:#F4F7FA;stroke:var(--iso-edge)}
-.plan .plant,.plan .tree{--iso-top:#EAF4F6;--iso-left:#DAEBEF;--iso-right:#CAE1E7;--iso-edge:#8DBDC9}
-.plan .pot{--iso-top:#fff;--iso-left:#F4F7FA;--iso-right:#E9EEF3;--iso-edge:#9FB0C0}
-.plan .amb .band{fill:#22D3EE}
-.plan .amb .wheel{fill:#0A1628}
-.plan .amb .cross{fill:#EF4444}
-.plan .amb .lamp{--iso-top:#22D3EE;--iso-left:#22D3EE;--iso-right:#0891B2;--iso-edge:#0891B2}
-.plan .amb.siren .lamp{animation:siren .5s steps(2,jump-none) infinite}
-@keyframes siren{50%{--iso-top:#EF4444;--iso-left:#EF4444;--iso-right:#DC2626;--iso-edge:#DC2626}}
-@media (prefers-reduced-motion:reduce){.plan .amb.siren .lamp{animation:none}}
-/* Un lit pris se teinte de cyan, dès qu'un patient y est appelé. */
-.plan .bed{transition:none}
-.plan .bed.on{--iso-top:color-mix(in oklab,#fff,#0891B2 10%);--iso-left:color-mix(in oklab,#fff,#0891B2 18%);--iso-right:color-mix(in oklab,#fff,#0891B2 28%);--iso-edge:#0891B2;--iso-etch:#0891B2}
-.plan .gur .legs{--iso-top:#D6DFE7;--iso-left:#B9C6D2;--iso-right:#9FB0C0;--iso-edge:#8FA1B2}
-/* Les gens. Patients : corps clair, tête à la couleur de gravité donnée au tri (blanche avant). */
-.plan .pt{--iso-top:#FFFFFF;--iso-left:#E3EAF0;--iso-right:#C9D4DE;--iso-edge:#7F93A7}
-.plan .g1 > .head,.plan .g1 .rider > .head{fill:#22C55E;stroke:#15803D}
-.plan .g2 > .head,.plan .g2 .rider > .head{fill:#FACC15;stroke:#B08B05}
-.plan .g3 > .head,.plan .g3 .rider > .head{fill:#FB923C;stroke:#C2410C}
-.plan .g4 > .head,.plan .g4 .rider > .head{fill:#EF4444;stroke:#B91C1C}
-/* L'équipe : médecin en blouse blanche cerclée d'encre, infirmière d'accueil en cyan, brancardiers et ambulanciers en encre. */
-.plan .pt.staff{--iso-top:#55657A;--iso-left:#2B3A4E;--iso-right:#0A1628;--iso-edge:#0A1628}
-.plan .pt.doc{--iso-top:#FFFFFF;--iso-left:#FFFFFF;--iso-right:#E9EEF3;--iso-edge:#0A1628}
-.plan .pt.doc > .head{fill:#0A1628}
-.plan .pt.iao{--iso-top:color-mix(in oklab,#fff,#0891B2 30%);--iso-left:color-mix(in oklab,#fff,#0891B2 62%);--iso-right:#0891B2;--iso-edge:#0E7490}
-.plan .pt.amb{--iso-top:#FCA5A5;--iso-left:#EF4444;--iso-right:#B91C1C;--iso-edge:#991B1B}
-.plan .pt.ide{--iso-top:#F0FDFA;--iso-left:#99F6E4;--iso-right:#2DD4BF;--iso-edge:#0F766E}
-.plan .pt.ide > .head{fill:#fff;stroke:#0F766E}
-/* Le plan se fait glisser et zoomer ; un patient touché porte un anneau. */
+/* Le plan se fait glisser et zoomer ; une personne touchée porte un anneau, la caméra la suit. */
 .plan{touch-action:none;cursor:grab}
 .plan.drag{cursor:grabbing}
 .plan.pick{cursor:pointer}
-.plan .ring{display:none}
-.plan .sel > .ring,.plan .gur.sel .rider > .ring{display:inline;stroke:#0891B2;stroke-width:1.6}
-.plan .night{fill:#0A1628;pointer-events:none}
-/* Les enseignes gardent la même taille à l'écran quel que soit le zoom : discrètes, jamais envahissantes. */
-.plan text.lbl{font:700 calc(10.5px * var(--lz,1))/1 var(--title);letter-spacing:.16em;fill:#7F93A7;stroke:rgba(255,255,255,.92);stroke-width:calc(3.2px * var(--lz,1));stroke-linejoin:round;paint-order:stroke;text-anchor:middle;pointer-events:none}
-.plan .fl.crit{fill:color-mix(in oklab,#fff,#EF4444 4%)}
-.plan .fl.uh{fill:color-mix(in oklab,#fff,#0891B2 3%)}
-.plan .fl.img,.plan .fl.cc{fill:#FBFCFD}
-.plan .bed.off{opacity:.38}
 .st b.bad{color:var(--alert)}
 .role .sm{display:none}
 @media (max-width:1240px){.day{grid-template-columns:repeat(24,2px)}.cost small{white-space:normal;max-width:64px}}
@@ -375,17 +305,4 @@ footer.site a:hover{color:var(--ink)}
   footer.site{flex-direction:column;align-items:flex-start}
 }
 @media (prefers-reduced-motion:reduce){.proof-chart .now,.proof-chart .sc{animation:none;stroke-dashoffset:0}}
-/* Le rendu Blender : la toile dessine le service ; le dessin vectoriel ne garde que les repères, posés au-dessus des têtes. */
-.plan canvas.gl{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
-.plan svg.gl .ground,.plan svg.gl .solids{visibility:hidden}
-.plan svg.gl .head{display:none}
-.plan svg.gl .g1 > .head,.plan svg.gl .g2 > .head,.plan svg.gl .g3 > .head,.plan svg.gl .g4 > .head,
-.plan svg.gl .g1 .rider > .head,.plan svg.gl .g2 .rider > .head,.plan svg.gl .g3 .rider > .head,.plan svg.gl .g4 .rider > .head{display:inline}
-.plan svg.gl .solids .head,.plan svg.gl .solids .pr,.plan svg.gl .solids .ring,.plan svg.gl .solids .bub{visibility:visible;translate:0 -42px}
-.plan svg.gl .head{stroke:#fff!important;stroke-width:2;filter:drop-shadow(0 1px 1.5px rgba(10,22,40,.35))}
-.plan svg.gl .busy > .pr{stroke-width:2.4}
-.plan svg.gl .solids .rider > *{translate:0 -14px}
-.plan svg.gl .lbl{translate:0 -16px}
-.plan svg.gl .solids .lie > *{translate:0 -6px}
-.plan svg.gl .solids .sit > *{translate:0 -16px}
 @media (max-width:759px){.st small,.role small{letter-spacing:.02em;text-transform:none;font-size:10.5px}.role small::before{display:none}.st{padding:8px 10px}}

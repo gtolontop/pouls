@@ -523,5 +523,54 @@
   "title": "En production",
   "caption": "hopital.votrefacade.com",
   "phase": "5 · Style dessin animé et ambulances réalistes"
+ },
+ {
+  "file": "2026-12-21_223643_f_dehors.jpg",
+  "date": "2026-12-21T22:36:43",
+  "title": "Le SMUR",
+  "caption": "Du véhicule au déchocage",
+  "phase": "Le service vivant"
+ },
+ {
+  "file": "2026-12-21_223649_f_scan.jpg",
+  "date": "2026-12-21T22:36:49",
+  "title": "Le scanner",
+  "caption": "Le brancardier attend dans le couloir",
+  "phase": "Le service vivant"
+ },
+ {
+  "file": "2026-12-21_223652_f_bequilles.jpg",
+  "date": "2026-12-21T22:36:52",
+  "title": "Béquilles",
+  "caption": "Il repart appareillé",
+  "phase": "Le service vivant"
+ },
+ {
+  "file": "2026-12-21_223659_f_securite.jpg",
+  "date": "2026-12-21T22:36:59",
+  "title": "La sécurité",
+  "caption": "Quelqu'un est raccompagné",
+  "phase": "Le service vivant"
+ },
+ {
+  "file": "2026-12-21_225130_live_pc.png",
+  "date": "2026-12-21T22:51:30",
+  "title": "Le service refait",
+  "caption": "Vrais modèles 3D, un scénario par personne",
+  "phase": "Le service vivant"
+ },
+ {
+  "file": "2026-12-21_225133_live_pc2.png",
+  "date": "2026-12-21T22:51:33",
+  "title": "La fiche",
+  "caption": "On touche quelqu'un, on sait ce qu'il attend",
+  "phase": "Le service vivant"
+ },
+ {
+  "file": "2026-12-21_225146_live_mobile.png",
+  "date": "2026-12-21T22:51:46",
+  "title": "Sur mobile",
+  "caption": "60 images par seconde",
+  "phase": "Le service vivant"
  }
 ]

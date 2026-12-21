@@ -9,9 +9,9 @@
   <link rel="icon" href="/assets/favicon.svg?v=16" type="image/svg+xml">
   <link rel="preload" href="/assets/fonts/space-grotesk-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/style.css?v=32">
+  <link rel="stylesheet" href="/assets/style.css?v=34">
   <script src="/assets/app.js?v=16" defer></script>
-  <script type="module" src="/assets/sim.js?v=33"></script>
+  <script type="module" src="/assets/hero/main.js?v=34"></script>
 </head>
 <body class="white">
   <header class="bar">
@@ -40,10 +40,10 @@
       </div>
 
       <div class="app in" style="--d:.3s" aria-label="Les urgences en jeu : réglez l'équipe, Pouls vous conseille">
-        <div class="plan"><svg preserveAspectRatio="xMidYMid slice"></svg></div>
+        <div class="plan"><canvas class="gl"></canvas><canvas class="ov"></canvas></div>
         <div class="hud tl">
           <b class="clock">16:00</b>
-          <div class="spd"><button data-s="0" aria-label="Pause"><svg viewBox="0 0 10 10"><path d="M2.5 1.5v7M7.5 1.5v7"/></svg></button><button data-s="1" class="on" aria-label="Vitesse normale">1×</button><button data-s="2" aria-label="Vitesse ×2">2×</button><button data-s="4" aria-label="Vitesse ×4">4×</button></div>
+          <div class="spd"><button data-s="0" aria-label="Pause"><svg viewBox="0 0 10 10"><path d="M2.5 1.5v7M7.5 1.5v7"/></svg></button><button data-s="1" class="on" aria-label="Vitesse normale">1×</button><button data-s="3" aria-label="Vitesse ×3">3×</button><button data-s="8" aria-label="Vitesse ×8">8×</button></div>
         </div>
         <div class="hud tr">
           <div class="st"><small>Attente<span class="lg"> avant médecin</span></small><b class="kpi">—</b></div>

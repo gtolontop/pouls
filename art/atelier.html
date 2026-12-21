@@ -1,0 +1,34 @@
+<!doctype html><meta charset="utf-8"><title>Pouls, l'atelier</title>
+<style>body{margin:0;background:#fff;font:600 11px system-ui;color:#0A1628}canvas{display:block;width:100vw;height:100vh}b{position:absolute;transform:translate(-50%,0);background:#fffc;padding:1px 4px}</style>
+<canvas></canvas>
+<script type="module">
+// L'atelier : toutes les poses, toutes les tenues, tous les objets, sur une grille. Pour juger les modèles sans lancer le jeu.
+//   python -m http.server 8130   puis   http://127.0.0.1:8130/art/atelier.html?what=poses|cast|props&t=1.5
+import { createGL } from "../site/assets/hero/gl.js";
+import * as A from "../site/assets/hero/anim.js";
+import { lookOf, dress, rgb } from "../site/assets/hero/cast.js";
+const q = new URLSearchParams(location.search), what = q.get("what") || "poses", cv = document.querySelector("canvas");
+const gl = await createGL(cv, "../site/assets/art/"); A.setPivots(gl.lib);
+const list = [];
+if (what === "poses") for (const n of A.POSES) list.push({ n, L: lookOf(list.length + 3, { f: list.length % 2 > 0, age: 30, role: ["exam", "care", "wrap", "inject", "drip", "cpr"].includes(n) ? "ide" : null }) });
+else if (what === "cast") { for (const r of ["doc", "ide", "iao", "as", "br", "adm", "manip", "lab", "ash", "guard", "sp", "amb", "smur"]) for (const f of [0, 1]) list.push({ n: r, L: lookOf(list.length * 1.7 + 2, { role: r, f: !!f }) }); for (let i = 0; i < 40; i++) list.push({ n: "p" + i, L: lookOf(i * 3.3 + 1, { age: [30, 6, 80, 45, 10][i % 5], f: i % 2 > 0 }) }); }
+else if (what === "care") for (const [n, pose, add, gown, held] of [["plâtre bras", "idle", ["castArm", "sling"], 0, "sling"], ["béquilles", "crutch", ["castLeg", "crutches"]], ["attelle", "crutchIdle", ["splint", "crutches"]], ["tête", "idle", ["bandHead"]], ["main", "idle", ["bandHand"], 0, "hand"], ["masque", "sit", ["mask"]], ["oxygène", "sitSlump", ["oxygen"], 1], ["collier", "idle", ["collar"]], ["chemise", "walk", ["bracelet"], 1], ["ECG", "idle", ["electrodes", "cuff"], 1], ["téléphone", "sitPhone", ["phone"]], ["café", "drink", ["cup"]], ["écrire", "write", ["clipboard"]], ["tablette", "read", ["tablet"]], ["radio", "look", ["xray"]], ["mallette", "walk", ["kit"], 0, "bag"], ["doudou", "idle", ["teddy"], 0, "one"], ["canne", "walk", ["cane"]], ["seringue", "inject", ["syringe"]], ["tubes", "walk", ["tubes"], 0, "one"], ["essuyer", "wipe", ["spray", "rag"]], ["ventre", "walk", [], 0, "belly"], ["dos", "walk", [], 0, "back"], ["thorax", "idle", [], 0, "chest"], ["tête mal", "idle", [], 0, "head"], ["drap", "lie", ["blanket"], 1], ["sac", "walk", ["bag"], 0, "bag"], ["glace", "sit", ["ice"], 0, "hand"], ["casque", "salute", ["helmet"]]]) list.push({ n, pose, add, gown, held, L: lookOf(list.length * 2.3 + 1, { f: list.length % 2 > 0, age: 34 }) });
+else for (const n of ["stretcher", "stretcherPro", "wheelchair", "ambulance", "vsav", "smur", "car", "treeRound", "treeTall", "treeCherry", "bush", "plant", "bird", "mopbucket", "wetsign", "cart", "stool", "gantry", "tubehead", "balloon"]) list.push({ n, prop: 1 });
+const big = what === "props", dx = big ? 78 : 13, cols = big ? 6 : Math.ceil(Math.sqrt(list.length * 1.9)), H = +(q.get("h") || .9);
+const at = (i) => { const c = i % cols, r = Math.floor(i / cols), u = (c - (cols - 1) / 2) * dx * 1.22, v = (r - (Math.ceil(list.length / cols) - 1) / 2) * dx * (big ? 1.0 : 1.75) + 6; return [(u / .866 + 2 * v) / 2, (2 * v - u / .866) / 2]; };
+for (const [i, e] of list.entries()) { e.b = A.newBody(); e.a = { ...e.L, seed: .37 + i * .13, back: .5, bedZ: 0 }; e.tag = document.createElement("b"); e.tag.textContent = e.n; document.body.append(e.tag); }
+const k = +(q.get("k") || Math.min(innerWidth / (cols * dx * 1.24), innerHeight / (Math.ceil(list.length / cols) * dx * (big ? 1.02 : 1.8))));
+let t = 0; const step = (dt) => { t += dt; for (const e of list) if (!e.prop) { const pose = e.pose || (what === "poses" ? e.n : "idle"), v = { walk: 17, limp: 9, crutch: 11, push: 17, escort: 15 }[pose] || 0; A.animate(e.b, e.a, pose, dt, v * dt, e.held); } };
+const draw = () => {
+  gl.begin(); const cam = { k, ox: innerWidth / 2, oy: innerHeight / 2 }, turn = q.has("spin") ? t : 0;
+  list.forEach((e, i) => {
+    const [x, y] = at(i), o = gl.row(1, 1, 0); e.tag.style.left = (x - y) * .866 * k + cam.ox + "px"; e.tag.style.top = (x + y) / 2 * k + cam.oy + (big ? 90 : 22) + "px";
+    if (e.prop) { A.writeRigid(gl.rows, o, x, y, 0, H + turn, 1, 1, 1, 8); for (let j = 0; j < 8; j++) gl.rows.set([...rgb("#5BB7E5"), 1], o + (48 + j) * 4); gl.draw(e.n, o); return; }
+    e.L.pal.forEach((c, j) => gl.rows.set([...c, 1], o + (48 + j) * 4)); A.writeBody(gl.rows, o, e.b, e.a, x, y, 0, H + turn);
+    for (const m of dress(e.L, { gown: e.gown, add: e.add })) gl.draw(m, o); gl.draw(e.b.cur[A.G.MO] > .3 ? "mouthO" : "mouth", o, false);
+  });
+  gl.render([innerWidth, innerHeight], cam, [1, 1, 1]);
+};
+if (q.has("t")) { for (let i = 0; i < +q.get("t") * 60; i++) step(1 / 60); draw(); document.title = "prêt"; }
+else { let last = performance.now(); (function f(n) { requestAnimationFrame(f); step(Math.min(.05, (n - last) / 1000)); last = n; draw(); })(last); }
+</script>
