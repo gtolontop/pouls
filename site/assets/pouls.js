@@ -9,12 +9,12 @@ export const P = {
   // Les trajets sont ceux mesurés dans le plan du hero, à pied, d'un bout du service à l'autre.
   WALK: 16,           // du siège au box
   OUT: 2,             // le patient se lève et libère le box
-  DOCWALK: 6,         // le médecin rejoint le box
+  DOCWALK: 9,         // le médecin rejoint le box
   EXAM: 16,           // examen par le médecin (moyenne)
   RES: 18,            // attente des résultats, au box
   SCAN: 12,           // l'examen au scanner
-  SCAN_TRIP: 53,      // brancardier : chercher le patient, l'amener au scanner, le ramener, revenir
-  HOSP_TRIP: 31,      // brancardier : chercher le patient, l'amener à l'ascenseur, revenir
+  SCAN_TRIP: 58,      // brancardier : chercher le patient, l'amener au scanner, le ramener, revenir
+  HOSP_TRIP: 36,      // brancardier : chercher le patient, l'amener à l'ascenseur, revenir
   AWAY: 12,           // le temps de monter le patient à l'étage
   P_SCAN: .25, P_HOSP: .2, P_HOSP_SCAN: .35, AMB: .14,
   GRAV: [0, .34, .45, .18, .03],       // 1 vert, 2 jaune, 3 orange, 4 rouge

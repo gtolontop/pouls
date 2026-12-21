@@ -229,18 +229,15 @@ import { P, SCHED, ROLES, hourOf, advise, draw as trace } from "/assets/pouls.js
       }
       return g;
     };
-    // Un brancard poussé par un brancardier (ou un ambulancier), dans le sens de la marche ; avec ou sans
-    // patient assis dessus. Le patient porté est le même pion qu'à pied : on ne le voit jamais changer.
-    const gurney = (dir, full, role) => {
-      const g = el("g", { class: "gur" }), ax = dir[1] === "x", s = dir[0] === "+" ? 1 : -1;
+    // Un brancard, dans le sens de la marche ; avec ou sans patient assis dessus. Le patient porté est le même
+    // pion qu'à pied : on ne le voit jamais changer. Celui qui pousse est dessiné à part : il marche autour.
+    const gurney = (dir, full) => {
+      const g = el("g", { class: "gur" }), ax = dir[1] === "x";
       const B = (u0, v0, lu, lv, h, z, r, gg = g) => (ax ? sl(gg, u0, v0, lu, lv, h, z, r) : sl(gg, v0, u0, lv, lu, h, z, r));
-      const pusher = () => { const f = figure.cloneNode(true), sh = ax ? k.shift(-9 * s, 0, 0) : k.shift(0, -9 * s, 0); f.setAttribute("class", "pt staff " + role); f.setAttribute("transform", `translate(${sh.x} ${sh.y})`); g.appendChild(f); };
       const rider = () => { const f = figure.cloneNode(true), sh = k.shift(0, 0, GZ); f.setAttribute("class", "pt rider"); f.setAttribute("transform", `translate(${sh.x} ${sh.y})`); g.appendChild(f); };
-      if (s > 0) pusher();
       B(-5, -1.2, 10, 2.4, 2, .4, .2, el("g", { class: "legs" }, g));
       B(-6.5, -2.6, 13, 5.2, .8, 2.5, .5);
       if (full) rider();
-      if (s < 0) pusher();
       return g;
     };
     const tree = (x, y) => G("tree", bx(x - 4.2, y - 4.2, 8.4, 8.4, 14), (g) => { cyl(el("g", { class: "pot" }, g), x, y, .9, 5); cyl(g, x, y, 4.2, 5, 5); cyl(g, x, y, 2.8, 3.4, 10); });
@@ -550,16 +547,16 @@ import { P, SCHED, ROLES, hourOf, advise, draw as trace } from "/assets/pouls.js
     /* ---------- Ce qui roule : l'ambulance et les brancards, dessinés une fois à l'origine du monde ---------- */
     ambG = ambShape(el("g", { class: "amb" }), 0, 0, L.amb.ax);
     tpl = {};
-    for (const role of ["br", "amb"]) for (const d of ["+x", "-x", "+y", "-y"]) for (const f of [0, 1]) tpl[role + d + f] = gurney(d, f, role);
+    for (const d of ["+x", "-x", "+y", "-y"]) for (const f of [0, 1]) tpl[d + f] = gurney(d, f);
 
     /* ---------- La partie reprend, déjà vivante ---------- */
     if (keep) {
       // Les lieux et les places restent ceux d'avant ; seuls les dessins sont neufs, à la nouvelle échelle.
-      old.boxes.forEach((b, i) => { const g = boxes[i].g; g.classList.toggle("on", b.g.classList.contains("on")); b.g = g; });
+      old.boxes.forEach((b, i) => { b.g = boxes[i].g; b.on = undefined; });
       ({ L, seats, stands, boxes } = old);
       for (const a of ags) {
         a.os = a.pf = a.busy_ = undefined;
-        if (a.kind === "gur") { a.key = ""; continue; }
+        if (a.kind === "gur") { a.key = ""; const g = figure.cloneNode(true); g.setAttribute("class", a.pu.g.getAttribute("class")); a.pu.g = g; continue; }
         const g = figure.cloneNode(true); g.setAttribute("class", a.g.getAttribute("class")); a.g = g; a.ring = g.querySelector(".pr");
       }
       if (amb) { ambG.classList.toggle("siren", amb.g.classList.contains("siren")); amb.g = ambG; } else ambG.remove();
@@ -578,7 +575,7 @@ import { P, SCHED, ROLES, hourOf, advise, draw as trace } from "/assets/pouls.js
      les trajets, eux, se font à pied, dans le plan. */
   const MIN = 3;                                  // minutes d'horloge par seconde, à 1×
   const LIE = .5;                                 // secondes pour monter sur un lit ou en descendre
-  const V = { doc: 72, iao: 72, br: 50, amb: 40 };
+  const V = { doc: 56, iao: 56, br: 46, amb: 40 };
   const MAX = { doc: 5, iao: 2, br: 4 };
   const NAME = { doc: ["médecin", "médecins"], iao: ["infirmière d'accueil", "infirmières d'accueil"], br: ["brancardier", "brancardiers"] };
   const ease = (u) => u * u * (3 - 2 * u);
@@ -607,12 +604,25 @@ import { P, SCHED, ROLES, hourOf, advise, draw as trace } from "/assets/pouls.js
   const go = (a, path, then = null) => { a.path = path; a.then = then; a.until = 0; };
   const wait = (a, s, then = null) => { a.until = t + s; a.then = then; };
   const slide = (a, to, z1, then = null, dur = LIE) => { a.sl = { x0: a.x, y0: a.y, z0: a.z, x1: to[0], y1: to[1], z1, t0: t, dur }; a.then = then; a.until = 0; };
-  const kill = (a) => { const i = ags.indexOf(a); if (i >= 0) ags.splice(i, 1); if (a.g) a.g.remove(); a.dead = true; };
+  const kill = (a) => { const i = ags.indexOf(a); if (i >= 0) ags.splice(i, 1); if (a.g) a.g.remove(); if (a.pu) a.pu.g.remove(); a.dead = true; };
 
   const person = (cls, x, y, extra) => { const g = figure.cloneNode(true); g.setAttribute("class", cls); const a = mk("walk", x, y, { g, ...extra }); a.ring = g.querySelector(".pr"); return a; };
   const patient = (info, x, y) => person("pt", x, y, { info, grav: 0, v: L.speed * (.9 + .2 * Math.random()), lane: -4 + 9 * Math.random(), st: "in", pt: true });
   const showGrav = (p) => { p.grav = p.info.grav; p.g.classList.add("g" + p.grav); };
-  const cart = (role, x, y, dir) => mk("gur", x, y, { role, dir, v: V[role], rider: null, key: "", st: "in" });
+  const PUSH = 8.6; // le pousseur, à cette distance du centre du brancard
+  const axis = (dir) => (dir[1] === "x" ? [dir[0] === "+" ? 1 : -1, 0] : [0, dir[0] === "+" ? 1 : -1]);
+  const cart = (role, x, y, dir) => {
+    const g = figure.cloneNode(true), [ux, uy] = axis(dir);
+    g.setAttribute("class", "pt staff " + role);
+    return mk("gur", x, y, { role, dir, v: V[role], rider: null, key: "", st: "in", pu: { g, ang: Math.atan2(-uy, -ux), x: x - ux * PUSH, y: y - uy * PUSH } });
+  };
+  // Le pousseur se tient derrière le brancard ; quand celui-ci change de sens, il en fait le tour à pied.
+  const push = (G, dt) => {
+    const P_ = G.pu, [ux, uy] = axis(G.dir), want = Math.atan2(-uy, -ux);
+    let d = want - P_.ang; d = Math.atan2(Math.sin(d), Math.cos(d));
+    P_.ang += Math.sign(d) * Math.min(Math.abs(d), 7 * dt);
+    P_.x = G.x + Math.cos(P_.ang) * PUSH; P_.y = G.y + Math.sin(P_.ang) * PUSH;
+  };
   const prio = (a, b) => b.grav - a.grav || a.c0 - b.c0;
   // Les durées vraiment mesurées dans le plan, en minutes d'horloge : de quoi caler le moteur de Pouls.
   const meter = {};
@@ -696,13 +706,13 @@ import { P, SCHED, ROLES, hourOf, advise, draw as trace } from "/assets/pouls.js
     if (!best) return;
     nextCall = t + .45;
     const { a, p } = best;
-    b.who = p; p.box = b; b.g.classList.add("on");
+    b.who = p; p.box = b;
     if (a.kind === "gur") {
       a.st = "toBox";
-      go(a, route(L.amb.park, b.loc), () => unload(a, b.c, BED_H, () => { p.st = "needDoc"; }, () => ambBack(a, b)));
+      go(a, route(L.amb.park, b.loc), () => unload(a, b.c, BED_H, () => { p.st = "needDoc"; p.inBed = true; }, () => ambBack(a, b)));
     } else {
       const s = p.seat; s.who = null; p.seat = null; p.st = "toBox";
-      const t0 = clock, walk = () => go(p, route(s.loc, b.loc, p.lane), () => { note("walk", clock - t0); p.st = "climb"; slide(p, b.c, BED_H, () => { p.st = "needDoc"; }); });
+      const t0 = clock, walk = () => go(p, route(s.loc, b.loc, p.lane), () => { note("walk", clock - t0); p.st = "climb"; slide(p, b.c, BED_H, () => { p.st = "needDoc"; p.inBed = true; }); });
       if (p.z > 0) slide(p, [p.x, p.y], 0, walk, .2); else walk();
     }
   };
@@ -729,9 +739,9 @@ import { P, SCHED, ROLES, hourOf, advise, draw as trace } from "/assets/pouls.js
   };
   const done = (p) => {
     if (p.info.hosp) { p.st = "needBr"; p.job = "hosp"; p.req = t; return; }
-    const b = p.box; p.st = "getup";
+    const b = p.box; p.st = "getup"; p.inBed = false;
     slide(p, b.side, 0, () => {
-      b.who = null; b.g.classList.remove("on"); p.box = null; p.st = "out";
+      b.who = null; p.box = null; p.st = "out";
       go(p, route(b.loc, L.exit, p.lane), () => kill(p));
     });
   };
@@ -749,7 +759,7 @@ import { P, SCHED, ROLES, hourOf, advise, draw as trace } from "/assets/pouls.js
     }
   };
   // Du lit au brancard, du brancard au lit : le patient glisse ; une fois dessus, c'est le brancard qui le porte.
-  const load = (G, p, then) => { p.st = "ride"; slide(p, [G.x, G.y], GZ, () => { p.hidden = true; G.rider = p; then(); }, .6); };
+  const load = (G, p, then) => { p.st = "ride"; p.inBed = false; slide(p, [G.x, G.y], GZ, () => { p.hidden = true; G.rider = p; then(); }, .6); };
   const unload = (G, to, z, then, after) => {
     const p = G.rider; G.rider = null;
     p.hidden = false; p.x = G.x; p.y = G.y; p.z = GZ; p.st = "climb";
@@ -757,7 +767,7 @@ import { P, SCHED, ROLES, hourOf, advise, draw as trace } from "/assets/pouls.js
     wait(G, .7, after);
   };
   const toLift = (G, p, b) => {
-    b.who = null; b.g.classList.remove("on"); p.box = null;
+    b.who = null; p.box = null;
     go(G, route(b.loc, L.lift), () => {
       G.hidden = true; G.rider = null; kill(p);
       wait(G, sec(P.AWAY), () => { G.hidden = false; G.at = L.lift; G.age = 0; goHome(G); });
@@ -773,7 +783,7 @@ import { P, SCHED, ROLES, hourOf, advise, draw as trace } from "/assets/pouls.js
           scanBusy = null;
           go(G, route(L.scan.loc, b.loc), () => {
             G.at = b.loc;
-            unload(G, b.c, BED_H, () => { p.st = "res"; wait(p, sec(P.RES * p.info.fr), () => done(p)); }, () => goHome(G));
+            unload(G, b.c, BED_H, () => { p.st = "res"; p.inBed = true; wait(p, sec(P.RES * p.info.fr), () => done(p)); }, () => goHome(G));
           });
         });
       });
@@ -811,7 +821,7 @@ import { P, SCHED, ROLES, hourOf, advise, draw as trace } from "/assets/pouls.js
     boxes.forEach((b, i) => {
       if (i === 2) return;
       const p = patient(trace(Math.random, false), ...b.c);
-      showGrav(p); p.c0 = clock - 40 - 60 * Math.random(); p.seen = true; p.z = BED_H; p.box = b; b.who = p; b.g.classList.add("on");
+      showGrav(p); p.c0 = clock - 40 - 60 * Math.random(); p.seen = true; p.z = BED_H; p.box = b; b.who = p; p.inBed = true;
       p.info.scan = false; p.st = "res"; wait(p, Math.random() * sec(P.RES * 1.4), () => done(p));
     });
     const free = seats.slice().sort(() => Math.random() - .5);
@@ -851,8 +861,9 @@ import { P, SCHED, ROLES, hourOf, advise, draw as trace } from "/assets/pouls.js
           }
         }
         step(a, s);
+        if (a.pu) push(a, dt);
         if (a.path.length) continue;
-      }
+      } else if (a.pu) push(a, dt);
       if (a.then && (!a.until || t >= a.until)) { const f = a.then; a.then = null; a.until = 0; f(); }
     }
 
@@ -892,18 +903,25 @@ import { P, SCHED, ROLES, hourOf, advise, draw as trace } from "/assets/pouls.js
     for (let j = 0; j < st.length; j++) {
       const s = st[j], q = s.bb;
       if (q[0] > x1 || q[2] < x0 || q[1] > y1 || q[3] < y0) continue;
-      const sb = s.box;
-      const sBehind = sb.x + sb.w <= pb.x || sb.y + sb.d <= pb.y || sb.z + sb.h <= pb.z;
-      const pBehind = pb.x + pb.w <= sb.x || pb.y + pb.d <= sb.y || pb.z + pb.h <= sb.z;
-      if (sBehind !== pBehind ? sBehind : s.sum < sum) lastB = j; else if (firstF < 0) firstF = j;
+      if (order(s.box, pb) < 0) lastB = j; else if (firstF < 0) firstF = j;
     }
     return firstF >= 0 && firstF <= lastB ? firstF : lastB >= 0 ? lastB + 1 : firstF;
+  };
+  // Qui passe devant : un plan qui sépare les deux boîtes le dit ; si elles s'interpénètrent (un pion qui frôle
+  // le bout d'un mur, un brancard contre un lit), c'est l'axe où elles se recouvrent le moins qui tranche.
+  // La règle varie sans à-coup avec la position : personne ne passe derrière le décor une image sur deux.
+  const order = (a, b) => {
+    const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), oy = Math.min(a.y + a.d, b.y + b.d) - Math.max(a.y, b.y), oz = Math.min(a.z + a.h, b.z + b.h) - Math.max(a.z, b.z);
+    const m = Math.min(ox, oy, oz);
+    if (m === oz) return a.z + a.h / 2 < b.z + b.h / 2 ? -1 : 1;
+    if (m === ox) return a.x + a.w / 2 < b.x + b.w / 2 ? -1 : 1;
+    return a.y + a.d / 2 < b.y + b.d / 2 ? -1 : 1;
   };
   const place = (g, pb, act) => {
     const sum = pb.x + pb.w / 2 + pb.y + pb.d / 2 + pb.z + pb.h / 2, bb = sbb(pb);
     let slot = slotOf(pb, sum, bb, 0);
     if (slot < 0) slot = slotOf(pb, sum, bb, 14 * sc);
-    act.push({ g, slot: slot < 0 ? st.length : slot, sum });
+    act.push({ g, slot: slot < 0 ? st.length : slot, sum, pb });
   };
   const syncAmb = () => { if (amb) { const s = k.shift(amb.x, amb.y, 0); amb.g.setAttribute("transform", `translate(${s.x} ${s.y})`); } };
   const fadeOut = (a) => (a.path.length === 1 && (a.st === "out" || a.st === "leave") ? Math.min(1, Math.hypot(a.path[0][0] - a.x, a.path[0][1] - a.y) / 40) : 1);
@@ -911,18 +929,21 @@ import { P, SCHED, ROLES, hourOf, advise, draw as trace } from "/assets/pouls.js
     if (!solids) return;
     const act = [];
     for (const a of ags) {
-      if (a.hidden) { if (a.g && a.g.parentNode) a.g.remove(); continue; }
+      if (a.hidden) { if (a.g && a.g.parentNode) a.g.remove(); if (a.pu && a.pu.g.parentNode) a.pu.g.remove(); continue; }
       if (a.kind === "gur") {
-        const key = a.role + a.dir + (a.rider ? 1 : 0);
+        const key = a.dir + (a.rider ? 1 : 0);
         if (a.key !== key) { const g = tpl[key].cloneNode(true); if (a.g && a.g.parentNode) a.g.replaceWith(g); a.g = g; a.key = key; a.gc = ""; }
         const gc = a.rider ? "gur g" + a.rider.grav : "gur";
         if (a.gc !== gc) { a.g.setAttribute("class", gc); a.gc = gc; }
         const s = k.shift(a.x, a.y, 0);
         a.g.setAttribute("transform", `translate(${s.x} ${s.y})`);
         const o = Math.min(a.fade ? a.age / .5 : 1, fadeOut(a)).toFixed(2);
-        if (a.os !== o) { a.os = o; a.g.setAttribute("opacity", o); }
-        const ax = a.dir[1] === "x", u0 = a.dir[0] === "+" ? -11.4 : -6.5;
-        place(a.g, ax ? { x: a.x + u0, y: a.y - 2.6, z: 0, w: 17.9, d: 5.2, h: 9 } : { x: a.x - 2.6, y: a.y + u0, z: 0, w: 5.2, d: 17.9, h: 9 }, act);
+        if (a.os !== o) { a.os = o; a.g.setAttribute("opacity", o); a.pu.g.setAttribute("opacity", o); }
+        const ps = k.shift(a.pu.x, a.pu.y, 0);
+        a.pu.g.setAttribute("transform", `translate(${ps.x} ${ps.y})`);
+        place(a.pu.g, { x: a.pu.x - R, y: a.pu.y - R, z: 0, w: 2 * R, d: 2 * R, h: 8 }, act);
+        const ax = a.dir[1] === "x";
+        place(a.g, ax ? { x: a.x - 6.5, y: a.y - 2.6, z: 0, w: 13, d: 5.2, h: a.rider ? 11 : 3.3 } : { x: a.x - 2.6, y: a.y - 6.5, z: 0, w: 5.2, d: 13, h: a.rider ? 11 : 3.3 }, act);
         continue;
       }
       const s = k.shift(a.x, a.y, a.z);
@@ -938,11 +959,13 @@ import { P, SCHED, ROLES, hourOf, advise, draw as trace } from "/assets/pouls.js
       if (a.busy_ !== busy) { a.busy_ = busy; a.g.classList.toggle("busy", busy); }
       place(a.g, { x: a.x - R, y: a.y - R, z: a.z, w: 2 * R, d: 2 * R, h: 8 }, act);
     }
+    // Un lit se teinte quand un patient y est installé, pas avant, pas après.
+    for (const b of boxes) { const on = !!(b.who && b.who.inBed); if (b.on !== on) b.g.classList.toggle("on", (b.on = on)); }
     if (amb) {
       syncAmb();
       place(amb.g, L.amb.ax ? { x: amb.x, y: amb.y, z: 0, w: 27, d: 11, h: 10 } : { x: amb.x, y: amb.y, z: 0, w: 11, d: 27, h: 10 }, act);
     }
-    act.sort((a, b) => a.slot - b.slot || a.sum - b.sum);
+    act.sort((a, b) => a.slot - b.slot || order(a.pb, b.pb));
     let next = null, ai = act.length - 1;
     for (let j = st.length; j >= 0; j--) {
       while (ai >= 0 && act[ai].slot === j) {
