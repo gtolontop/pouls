@@ -42,6 +42,7 @@ site/                  le site, en HTML, CSS et JS, sans build
 │   ├── main.js                la page, la caméra, le dessin, les panneaux
 │   ├── sim.js                 la simulation : un scénario par personne
 │   ├── engine.js              le moteur de Pouls : patients, durées, conseils
+│   ├── data.js                les données du modèle et leurs sources ; les constantes des patients
 │   ├── plan.js                le plan : murs, meubles, lieux, chemins
 │   ├── anim.js  cast.js       les poses et la marche ; les tenues et les soins visibles
 │   └── gl.js                  le rendu WebGL 2
@@ -88,7 +89,8 @@ dans `index.html` et `main.js`.
 ## Essayer
 
 ```sh
-node art/essai.mjs 72     # 72 minutes de jeu sans dessin : personne ne reste coincé, durées des trajets
+node art/essai.mjs 72     # 72 minutes de jeu sans dessin (14 heures d'horloge) : personne ne reste coincé, durées des trajets
+node art/calibrage.mjs    # le modèle comparé à l'enquête Urgences 2023 de la DREES, ligne à ligne
 node art/moteur.mjs       # le conseil de Pouls, et le temps qu'il lui faut
 ```
 
@@ -96,8 +98,25 @@ node art/moteur.mjs       # le conseil de Pouls, et le temps qu'il lui faut
 `/art/atelier.html?what=poses`, `cast`, `care` ou `props`). Si le plan change les trajets, reporter les durées mesurées par
 `essai.mjs` dans `P`, en tête de `engine.js`.
 
-Les durées et les parts d'arrivée sont des ordres de grandeur tirés de l'enquête Urgences 2023 de la DREES et du référentiel
-de tri de la SFMU ; elles ne décrivent aucun hôpital en particulier.
+## Ce qui est réel, ce qui ne l'est pas
+
+Toutes les données sont dans `data.js`, marquées `[D]` (mesurées) ou `[H]` (hypothèses).
+
+- **Mesuré** : modes d'arrivée, répartition jour et nuit, âges, motifs principaux, niveaux de tri, part des examens,
+  hospitalisations, départs sans soins, délais à chaque étape, attente d'un lit. Source : DREES, enquête Urgences 2023,
+  [n° 1334](https://drees.solidarites-sante.gouv.fr/publications-communique-de-presse/etudes-et-resultats/250319_ER_urgences-la-moitie-des-patients-y-restent-plus-de-trois-heures-en-2023),
+  [n° 1372](https://drees.solidarites-sante.gouv.fr/publications-communique-de-presse/etudes-et-resultats/260602-urgences-duree-de-passage-augmente-en-dix-ans-patients-parcours-longs),
+  [n° 1373](https://drees.solidarites-sante.gouv.fr/publications-communique-de-presse/etudes-et-resultats/260602-attente-urgences-durees-contrastees).
+  Tri : grille [FRENCH](https://www.sfmu.org/upload/referentielsSFMU/2019%2012%2006%20FRENCH%20pour%20PDF%20A4%20V1.2%20site.pdf) de la SFMU.
+  Score d'alerte : [NEWS2](https://www.rcp.ac.uk/media/a4ibkkbf/news2-final-report_0_0.pdf).
+- **Hypothèse** : la durée de chaque geste, les effectifs, les coûts, l'effet du jour de la semaine, l'évolution des
+  constantes et leur réponse aux traitements. Réglées pour que l'ensemble retombe sur les mesures.
+- **Absent** : les décès, l'UHCD de surveillance (elle ne sert ici qu'à attendre un lit), les transferts vers un autre hôpital.
+
+Un seul service est simulé, de 62 passages par jour ; il n'en représente aucun en particulier. Ce n'est pas un outil médical.
+
+En `1:1`, une seconde vaut une seconde. En accéléré, la marche reste à vitesse humaine et le retard qu'elle prend sur
+l'horloge est rendu sur le geste suivant.
 
 ## Charte
 

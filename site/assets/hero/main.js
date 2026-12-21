@@ -1,7 +1,8 @@
 // Le hero : la page autour du jeu (menu, titre), puis le jeu lui-même : il fait avancer la simulation (sim.js), dessine
 // chacun là où il est (gl.js, anim.js), pose les repères par-dessus, et tient les panneaux et les conseils de Pouls.
 import { P, MOTIFS, SCHED, ROLES, hourOf, prepare } from "./engine.js";
-import { createSim } from "./sim.js";
+import { createSim, RATE } from "./sim.js";
+import { DETAIL, DAYS, triLevel } from "./data.js";
 import { createGL } from "./gl.js";
 import { G, setPivots, animate, writeBody, writeRigid, turnBone } from "./anim.js";
 import { rgb, dress } from "./cast.js";
@@ -31,10 +32,11 @@ function still() { app.classList.add("still"); const i = new Image(); i.src = "/
 
 async function start() {
   const plan = app.querySelector(".plan"), cv = plan.querySelector("canvas.gl"), ov = plan.querySelector("canvas.ov"), g2 = ov.getContext("2d"), $ = (s) => app.querySelector(s);
-  const params = new URLSearchParams(location.search), gl = await createGL(cv, "/assets/art/", "?v=37"); if (!gl) return still();
+  const params = new URLSearchParams(location.search), gl = await createGL(cv, "/assets/art/", "?v=40"); if (!gl) return still();
   setPivots(gl.lib);
   const toasts = [], S = createSim({ toast: (msg, kind) => { toasts.push({ msg, kind }); if (toasts.length > 3) toasts.splice(1, 1); }, sched: SCHED() });
-  for (let i = 0, n = Math.min(600, +(params.get("t") || 24)) * 30; i < n; i++) S.tick(1 / 30);
+  // Le service tourne déjà quand on arrive : deux heures jouées d'avance, à grands pas, puis le rythme normal.
+  S.rate = .5; for (let i = 0, n = Math.min(4000, +(params.get("t") || 240)) * 15; i < n; i++) S.tick(1 / 15); S.rate = RATE.fast;
 
   /* ---------- La caméra : cam.x, cam.y, le point du dessin au centre de la zone libre ; cam.k, les pixels par unité ---------- */
   const C30 = Math.cos(Math.PI / 6), iso = (x, y, z = 0) => [(x - y) * C30, (x + y) / 2 - z];
@@ -96,8 +98,8 @@ async function start() {
   const desks = L.props.filter((q) => q.t === "screen" && q.a[3] === "S").map((q) => ({ x: q.a[0], y: q.a[1] + .42, z: L.FL + q.a[2] * 10 + 1.65, ct: q.a[0] > 160 && q.a[0] < 172 && q.a[1] > 132 }));
   const screens = () => {
     for (const m of mons) {
-      const p = m.pl.who; if (!vis(m.x, m.y) || !p || p.away || !(p.monitor || p.inBed && m.pl.kind === "uhcd")) continue; const flat = p.sg.out_ && !p.stable, hr = flat ? 0 : [0, 74, 82, 96, 118][p.grav || 1] + Math.round(4 * sin(S.t * .3 + p.id));
-      gl.screen(m.x, m.y + .8, L.FL + 12.0, 4.8, 3.6, 1, S.t, flat ? 0 : hr / 60, hr, flat ? 71 : 97 - (p.grav > 2 ? 4 : 0) + Math.round(sin(S.t * .17 + p.id)));
+      const p = m.pl.who; if (!vis(m.x, m.y) || !p || p.away || !(p.monitor || p.inBed && m.pl.kind === "uhcd")) continue; const flat = p.sg.out_ && !p.stable, v = p.vit, hr = flat ? 0 : Math.round(v.hr + 1.5 * sin(S.t * .3 + p.id));
+      gl.screen(m.x, m.y + .8, L.FL + 12.0, 4.8, 3.6, 1, S.t, flat ? 0 : hr / 60, hr, flat ? 71 : Math.round(Math.min(100, v.spo2 + .4 * sin(S.t * .17 + p.id))));
     }
     for (const [i, d] of desks.entries()) if (vis(d.x, d.y)) gl.screen(d.x, d.y, d.z, 4.4, 2.6, d.ct ? 3 : 2, S.t, L.imaging.scan.on ? 1 : 0, 0, i * 3.7);
   };
@@ -152,7 +154,7 @@ async function start() {
     const cur = sel || hov; if (cur && !cur.dead && !cur.hidden) { const [x, y] = toScreen(cur.x, cur.y, floorZ(cur.x, cur.y)); g2.strokeStyle = "#0891B2"; g2.lineWidth = 2; g2.beginPath(); g2.ellipse(x, y, 4.6 * cam.k, 2.6 * cam.k, 0, 0, 7); g2.stroke(); }
     const r = Math.max(3, Math.min(6.5, 1.25 * cam.k)), list = S.folk.filter((a) => !a.hidden && !a.off).sort((a, b) => a.x + a.y - b.x - b.y);
     for (const a of list) {
-      const b = a.body, al = Math.max(0, Math.min(1, alphaOf(a))); if (al < .05) continue; const [x, y0] = toScreen(b.hx ?? a.x, b.hy ?? a.y, b.hz ?? 14); let y = y0 - r - 3; g2.globalAlpha = al; const prog = a.prog && S.t < a.prog.t0 + a.prog.dur ? (S.t - a.prog.t0) / a.prog.dur : null;
+      const b = a.body, al = Math.max(0, Math.min(1, alphaOf(a))); if (al < .05) continue; const [x, y0] = toScreen(b.hx ?? a.x, b.hy ?? a.y, b.hz ?? 14); let y = y0 - r - 3; g2.globalAlpha = al; const prog = a.prog && S.clock < a.prog.c + a.prog.m ? (S.clock - a.prog.c) / a.prog.m : null;
       if (a.pt && a.grav && a.st !== "out" && a.st !== "psa" && a.st !== "getup") {
         const p = a.long ? 1 + .16 * sin(S.t * 5) : 1; if (a.long) { g2.fillStyle = "rgba(239,68,68,.22)"; g2.beginPath(); g2.arc(x, y - r, r * 1.9 * p, 0, 7); g2.fill(); }
         g2.fillStyle = COL[a.grav]; g2.strokeStyle = "#fff"; g2.lineWidth = 1.6; g2.beginPath(); g2.arc(x, y - r, r * p, Math.PI * .75, Math.PI * .25); g2.lineTo(x, y + r * .55); g2.closePath(); g2.stroke(); g2.fill();
@@ -181,7 +183,7 @@ async function start() {
   const measured = () => { let s = 0, c = 0; for (const e of S.log) if (e.c0 >= adv.a && e.c0 < adv.b + 60) { s += e.psa ? P.PSA : e.w; c++; } for (const p of S.folk) if (p.pt && !p.seen && p.st !== "psa" && p.c0 >= adv.a && p.c0 < adv.b + 60) { s += S.clock - p.c0; c++; } return c >= 3 ? s / c : null; };
 
   /* ---------- Les panneaux ---------- */
-  const clockEl = $(".clock"), kpiEl = $(".kpi"), qEl = $(".q"), psaEl = $(".psa"), avalEl = $(".aval"), costEl = $(".cost b"), pc = $(".pouls"), [pst, pmsg, pwhat, pnum, pgo, pno] = [".pst", ".pmsg", ".pwhat", ".pnum", ".go", ".no"].map((s) => pc.querySelector(s));
+  const clockEl = $(".clock b"), dowEl = $(".clock small"), kpiEl = $(".kpi"), qEl = $(".q"), psaEl = $(".psa"), avalEl = $(".aval"), costEl = $(".cost b"), pc = $(".pouls"), [pst, pmsg, pwhat, pnum, pgo, pno] = [".pst", ".pmsg", ".pwhat", ".pnum", ".go", ".no"].map((s) => pc.querySelector(s));
   const roles = Object.fromEntries(ROLES.map((r) => { const b = $(`.role[data-r="${r}"]`), day = b.querySelector(".day"); for (let h = 0; h < 24; h++) day.appendChild(document.createElement("i")); return [r, { box: b, n: b.querySelector("b"), cells: [...day.children] }]; }));
   const shown = {}, put = (key, e, v) => { if (e && shown[key] !== v) { shown[key] = v; e.textContent = v; } };
   const team = () => {
@@ -215,31 +217,32 @@ async function start() {
   const repEl = $(".rep"); let repT = 0;
   const report = () => {
     const d = S.newDay(); if (!d.arr) return;
-    const rows = [["Patients arrivés", String(d.arr)], ["Attente moyenne avant médecin", d.seen ? fmt(d.w / d.seen) : "—"], ["Partis sans soins", String(d.psa)], ["Hospitalisés", `${d.hosp}${d.uhcd ? ` (dont ${d.uhcd} passés par l'UHCD)` : ""}`], ["Heure la plus dure", `${hh(d.worstH)} · ${fmt(d.worst)}`], ["Coût de l'équipe", euros(d.cost)]];
+    const rows = [["Patients arrivés", String(d.arr)], ["Attente moyenne avant médecin", d.seen ? fmt(d.w / d.seen) : "—"], ["Partis sans soins", String(d.psa)], ["Réorientés vers la ville", String(d.reo)], ["Aggravés en salle d'attente", String(d.late)], ["Hospitalisés", `${d.hosp}${d.uhcd ? ` (dont ${d.uhcd} passés par l'UHCD)` : ""}`], ["Heure la plus dure", `${hh(d.worstH)} · ${fmt(d.worst)}`], ["Coût de l'équipe", euros(d.cost)]];
     repEl.querySelector(".rh").textContent = `Bilan, de ${hm(d.from)} à 08:00`; repEl.querySelector(".rb").replaceChildren(...rows.map(([a, b]) => { const r = document.createElement("p"), x = document.createElement("span"), y = document.createElement("b"); x.textContent = a; y.textContent = b; r.append(x, y); return r; })); repEl.classList.add("on"); repT = 14;
   };
   repEl.querySelector("button").addEventListener("click", () => repEl.classList.remove("on"));
   // La fiche : on touche quelqu'un, on sait qui il est, ce qu'il fait et pourquoi il est là.
-  const pcEl = $(".pcard"), GRAV = ["", "Vert", "Jaune", "Orange", "Rouge"], cap = (s) => s[0].toUpperCase() + s.slice(1), JOB = { doc: "Médecin", ide: "Infirmi|er|ère", iao: "Infirmi|er|ère d'accueil", as: "Aide-soignant||e", br: "Brancardi|er|ère", adm: "Agent d'accueil", manip: "Manipulat|eur|rice radio", lab: "Technicien||ne de laboratoire", ash: "Agent d'entretien", guard: "Agent de sécurité", sp: "Pompi|er|ère", amb: "Ambulanci|er|ère", smur: "SMUR" };
+  const pcEl = $(".pcard"), cap = (s) => s[0].toUpperCase() + s.slice(1), JOB = { doc: "Médecin", ide: "Infirmi|er|ère", iao: "Infirmi|er|ère d'accueil", as: "Aide-soignant||e", br: "Brancardi|er|ère", adm: "Agent d'accueil", manip: "Manipulat|eur|rice radio", lab: "Technicien||ne de laboratoire", ash: "Agent d'entretien", guard: "Agent de sécurité", sp: "Pompi|er|ère", amb: "Ambulanci|er|ère", smur: "SMUR" };
   const job = (a) => { const m = JOB[a.role].match(/^(.*?)\|(.*?)\|(\S*)(.*)$/); return m ? m[1] + (a.f ? m[3] : m[2]) + m[4] : JOB[a.role]; };
   const step = (p) => { const wt = fmt(S.clock - p.c0); if (p.docOn?.near) return p.examined ? "le médecin lui explique ses résultats" : "se fait examiner par le médecin"; if (p.ideOn?.near) return p.careOn ? "reçoit ses soins" : "se fait installer : constantes, prise de sang"; if (p.st === "tri") return "au tri, avec l'infirmière d'accueil"; if (p.st === "wait" && !p.fetch) return `${p.doing}, depuis ${wt}`; if (p.waitAval) return `attend un lit d'étage depuis ${fmt(S.clock - p.avalT)}, sa place reste prise`; return p.doing; };
   const pcard = () => {
     const p = sel || hov; if (!p || p.dead) { if (sel?.dead) sel = null; if (shown.pc !== "") { shown.pc = ""; pcEl.classList.remove("on"); } return; } let html;
     if (p.pt) {
-      const i = p.info, ex = [["Bilan", i.bio, p.labAt != null && p.labAt <= S.clock], ["ECG", i.ecg, p.ideDone], ["Radio", i.radio, p.examined && !p.img.includes("radio")], ["Scanner", i.scan, p.examined && !p.img.includes("scan")]].filter((e) => e[1] && p.grav);
-      html = `<b>${cap(S.who(p))}, ${i.age} ans</b><span class="g g${p.grav}">${p.grav ? GRAV[p.grav] : "Non trié"}</span><p class="mo">${p.grav ? MOTIFS[i.motif][0] : "Motif à préciser au tri"}</p><p class="sp">${cap(step(p) || "")}${p.inBed && p.place ? ` · ${p.place.name}` : ""}</p>${ex.length ? `<p class="ex">${ex.map(([n, , d]) => `<i class="${d ? "ok" : ""}">${n}</i>`).join("")}</p>` : ""}<p class="ar">Arrivé${i.f ? "e" : ""} à ${hm(p.c0)}${p.seen ? "" : ` · ${fmt(S.clock - p.c0)}`}</p>`;
+      const i = p.info, D = DETAIL[i.motif], ex = [[D[0] || "Bilan", i.bio, p.labAt != null && p.labAt <= S.clock], ["ECG", i.ecg, p.ideDone], [D[1] ? "Radio : " + D[1].toLowerCase() : "Radio", i.radio, p.shots?.radio <= S.clock], [D[2] || "Scanner", i.scan, p.shots?.scan <= S.clock], ["Avis spécialisé", i.avis && p.examined, p.avisAt <= S.clock]].filter((e) => e[1] && p.grav && (p.examined || e[0] === "ECG" || (p.ideDone && e[0] === (D[0] || "Bilan")))), m = p.meas, bad = (c) => (c ? ` class="x"` : ""), kid = i.age < 16;
+      html = `<b>${cap(S.who(p))}, ${i.age} ans</b><span class="g g${p.grav}">${p.grav ? "Tri " + triLevel(i) : "Non trié"}</span><p class="mo">${p.grav ? MOTIFS[i.motif][0] : "Motif à préciser au tri"}</p><p class="sp">${cap(step(p) || "")}${p.inBed && p.place ? ` · ${p.place.name}` : ""}</p>${m && p.st !== "out" ? `<div class="cst"><span${bad(!kid && (m.hr > 110 || m.hr <= 50))}><small>FC</small>${p.sg.out_ && !p.stable ? 0 : m.hr}</span><span${bad(!kid && (m.sbp <= 100 || m.sbp >= 180))}><small>TA</small>${m.sbp}/${m.dbp}</span><span${bad(m.spo2 < 94)}><small>SpO₂</small>${m.spo2} %</span><span${bad(!kid && (m.rr > 20 || m.rr < 9))}><small>FR</small>${m.rr}</span><span${bad(m.temp > 38 || m.temp <= 35)}><small>T°</small>${m.temp.toFixed(1).replace(".", ",")}</span><span${bad(m.pain >= 7)}><small>Douleur</small>${m.pain}/10</span></div><p class="nw">${m.news != null ? `Score d'alerte NEWS2 : <b${bad(m.news >= 5)}>${m.news}</b>` : "Enfant : normes selon l'âge"} · ${p.monitor && p.inBed ? "scope, en direct" : "relevé à " + hm(m.c)}</p>` : ""}${p.meds.length ? `<p class="tt">${p.meds.join(" · ")}</p>` : ""}${p.done && p.examined ? `<p class="dx">${D[i.hosp ? 5 : 4]}</p>` : ""}${ex.length ? `<p class="ex">${ex.map(([n, , d]) => `<i class="${d ? "ok" : ""}">${n}</i>`).join("")}</p>` : ""}<p class="ar">Arrivé${i.f ? "e" : ""} à ${hm(p.c0)}${p.seen ? "" : ` · ${fmt(S.clock - p.c0)}`}</p>`;
     } else html = `<b>${p.role ? job(p) : p.isComp ? "Accompagnant" + (p.f ? "e" : "") : "Passant" + (p.f ? "e" : "")}</b><p class="sp">${cap(p.doing || "")}</p>`;
     if (shown.pc !== html) { shown.pc = html; pcEl.innerHTML = html; pcEl.classList.add("on"); }
   };
   const hud = (force) => {
-    put("clock", clockEl, hm(Math.floor(S.clock))); put("kpi", kpiEl, fmt(S.waitAvg)); put("q", qEl, String(S.folk.reduce((n, p) => n + (p.pt && !p.seen && p.st !== "psa" ? 1 : 0), 0))); put("psa", psaEl, String(S.ds.psa)); psaEl.classList.toggle("bad", S.ds.psa > 0);
+    put("clock", clockEl, hm(Math.floor(S.clock)) + (S.rate < .05 ? ":" + String(Math.floor(S.clock * 60 % 60)).padStart(2, "0") : "")); put("dow", dowEl, DAYS[S.day]); put("kpi", kpiEl, fmt(S.waitAvg)); put("q", qEl, String(S.folk.reduce((n, p) => n + (p.pt && !p.seen && p.st !== "psa" ? 1 : 0), 0))); put("psa", psaEl, String(S.ds.psa)); psaEl.classList.toggle("bad", S.ds.psa > 0);
     const n = S.avalQ.length; put("aval", avalEl, n ? `${n} en attente` : `${S.aval} libre${S.aval > 1 ? "s" : ""}`); avalEl.classList.toggle("bad", n > 0); const h = hourOf(S.clock); if (force || shown.h !== h) { shown.h = h; team(); } if (adv && adv.st !== "show") card(); pcard();
   };
   pgo.addEventListener("click", () => { if (adv?.st !== "show") return; const s = S.sched[adv.role]; for (let j = 0; j < adv.len; j++) { const h = (adv.start + j) % 24; s[h] = Math.max(P.MIN_STAFF[adv.role], Math.min(P.MAX_STAFF[adv.role], s[h] + adv.d)); } adv.st = "applied"; card(); team(); });
   pno.addEventListener("click", () => { adv = null; nextAdv = S.clock + 120; card(); team(); });
   for (const r of ROLES) for (const b of roles[r].box.querySelectorAll("button")) b.addEventListener("click", () => { const d = b.classList.contains("p") ? 1 : -1; S.sched[r] = S.sched[r].map((n) => Math.max(P.MIN_STAFF[r], Math.min(P.MAX_STAFF[r], n + d))); if (r === "uhcd") S.serveAval(); if (adv && (adv.st === "show" || adv.st === "ok")) { adv = null; nextAdv = S.clock + 10; } thinking = null; card(); team(); });
-  const setSpeed = (s) => { speed = s; for (const o of app.querySelectorAll(".spd button")) o.classList.toggle("on", +o.dataset.s === s); app.classList.toggle("paused", !s); };
-  for (const b of app.querySelectorAll(".spd button")) b.addEventListener("click", () => setSpeed(+b.dataset.s));
+  // "r" : le temps réel, une seconde pour une seconde. Sinon 12, 36 ou 96 fois plus vite.
+  const setSpeed = (s) => { speed = s === "r" ? 1 : s; if (s) S.rate = s === "r" ? RATE.real : RATE.fast; for (const o of app.querySelectorAll(".spd button")) o.classList.toggle("on", o.dataset.s === String(s)); app.classList.toggle("paused", !s); };
+  for (const b of app.querySelectorAll(".spd button")) b.addEventListener("click", () => setSpeed(b.dataset.s === "r" ? "r" : +b.dataset.s));
   for (const b of app.querySelectorAll(".zm button")) b.addEventListener("click", () => zoomAt(cam.cx, cam.cy, cam.k * (b.dataset.z === "+" ? 1.35 : 1 / 1.35)));
 
   /* ---------- Toucher le plan : glisser, pincer, Ctrl + molette, toucher quelqu'un (la caméra le suit) ---------- */

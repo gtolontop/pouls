@@ -2,13 +2,16 @@
 // « va au guichet, parle deux minutes, va t'asseoir, attends qu'on t'appelle ». Personne ne reste planté : qui n'a rien à
 // faire a une occupation, un endroit où l'avoir, et une raison (a.doing) que la fiche affiche.
 //
-// Le temps : t en secondes de jeu, clock en minutes d'horloge ; une seconde vaut une demi-minute (MIN).
-import { P, MOTIFS, CARE, SCHED, hourOf, draw as trace, victims, areaOf, tests } from "./engine.js";
+// Le temps : t en secondes de jeu, clock en minutes d'horloge. Les distances et la vitesse de marche sont vraies (une unité
+// vaut 10 cm). En temps réel, une seconde vaut une seconde. En accéléré, les gestes vont RATE fois plus vite que la marche ;
+// le retard pris en marchant (debt) est rendu sur le geste suivant, pour que la journée d'un soignant reste juste.
+import { P, MOTIFS, AVP, CARE, SCHED, hourOf, draw as trace, victims, areaOf, tests, bedsAt } from "./engine.js";
+import { dayOf, vitals, live, news2, DETAIL } from "./data.js";
 import * as L from "./plan.js";
 import { lookOf } from "./cast.js";
 import { newBody } from "./anim.js";
 
-export const MIN = .5;
+export const RATE = { real: 1 / 60, fast: .2 };
 export const PEOPLE = ["doc", "ide", "iao", "br"];
 const { FL, at, end, spots } = L, S = Math.PI / 2, N = -S, E = 0, O = Math.PI;
 const V = { doc: 20, ide: 21, iao: 20, as: 20, br: 21, adm: 17, manip: 18, lab: 16, ash: 14, guard: 16, amb: 20, sp: 21, smur: 25 };
@@ -22,21 +25,22 @@ export const SIGNS = {
   5: { add: [], iao: ["mask"], cough: 1 }, 6: { hold: "head" }, 7: { hold: "chest", chair: 1, iao: ["oxygen"], cough: 1 }, 8: { hold: "head", iao: ["bandHead"], after: ["bandHead"] }, 9: { hold: "arm", iao: ["sling"], after: ["castArm", "sling"], outHold: "sling" },
   10: { hold: "belly", hurt: 1, pace: 1 }, 11: { hold: "head" }, 12: { add: ["scarf"], cough: 1 }, 13: { sleepy: 1 }, 14: { sleepy: 1 }, 15: { out_: 1 }, 16: { hold: "back" }, 17: { hold: "hand", add: ["rag"], after: ["bandHand"] },
   18: { walk: "limp", chair: 1, iao: ["splint"], after: ["castLeg", "crutches"], out: "crutch" }, 19: { add: ["collar"], hurt: 1, after: ["bandHead", "castArm", "sling"], outHold: "sling" },
+  20: { hold: "belly", hurt: 1 }, 21: { pace: 1 }, 22: { chair: 1, sleepy: 1 }, 23: { hold: "chest", cough: 1 }, 24: { hold: "belly", pace: 1 }, 25: { hold: "chest" },
 };
 
 export const createSim = ({ toast = () => {}, sched: sched0 } = {}) => {
-  let t = 0, clock = 16 * 60, seq = 0, sched = sched0 || SCHED(), waits = [], log = [], waitAvg = 30, aval = 1, evs = [], day = -1, relT = [], ds, calling = null;
+  let MIN = RATE.fast, t = 0, clock = 16 * 60, seq = 0, sched = sched0 || SCHED(), waits = [], log = [], waitAvg = 30, aval = 1, evs = [], day = -1, relT = [], ds, calling = null, shiftH = -1;
   const folk = [], carts = [], vehs = [], props = [], tasks = [], rolled = new Set(), meter = {};
   const triQ = [], deskQ = [], askQ = [], avalQ = [], ambQ = [], handQ = [], fetchQ = [];
-  let nextArrival = 0, nextAmb = 0, nextCar = 0, nextWalker = 0;
-  const min = (m) => m / MIN, note = (k, m) => { const e = meter[k] || (meter[k] = { n: 0, s: 0 }); e.n++; e.s += m; };
-  const newDay = () => ({ from: clock, arr: 0, seen: 0, w: 0, psa: 0, hosp: 0, uhcd: 0, home: 0, worst: 0, worstH: 0, cost: 0 }); ds = newDay();
+  let nextArrival = clock, nextAmb = clock, nextCar = 0, nextWalker = 0;
+  const min = (m) => ({ m }), note = (k, m) => { const e = meter[k] || (meter[k] = { n: 0, s: 0 }); e.n++; e.s += m; };
+  const newDay = () => ({ from: clock, arr: 0, seen: 0, w: 0, psa: 0, hosp: 0, uhcd: 0, home: 0, worst: 0, worstH: 0, cost: 0, reo: 0, late: 0 }); ds = newDay();
 
   /* ---------- Les scénarios ----------
-     Un scénario rend (yield) soit une durée en secondes, soit une condition à attendre. */
+     Un scénario rend (yield) soit une durée en secondes, soit une durée en minutes d'horloge (min), soit une condition. */
   const run = (g) => { const k = { g, w: null, done: false }; tasks.push(k); return k; };
   const until = (cond, s = Infinity) => { const T = t + s; return () => t >= T || cond(); };
-  const stepTask = (k) => { for (let i = 0; i < 8; i++) { if (k.w !== null && (typeof k.w === "number" ? t < k.w : !k.w())) return; const r = k.g.next(); if (r.done) { k.done = true; return; } k.w = typeof r.value === "number" ? t + r.value : r.value; } };
+  const stepTask = (k) => { for (let i = 0; i < 8; i++) { if (k.w !== null && (typeof k.w === "number" ? t < k.w : !k.w())) return; const r = k.g.next(); if (r.done) { k.done = true; return; } const v = r.value; if (v?.m != null) { const c = clock + v.m; k.w = () => clock >= c; } else k.w = typeof v === "number" ? t + v : v; } };
 
   /* ---------- Les gens ---------- */
   const person = (o) => {
@@ -61,12 +65,18 @@ export const createSim = ({ toast = () => {}, sched: sched0 } = {}) => {
   };
   const plen = (x, y, path) => { let d = 0; for (const [px, py] of path) { d += Math.hypot(px - x, py - y); x = px; y = py; } return d; };
   function* go(a, loc, hurry = 0) {
-    a.face = null; a.hurry = hurry; a.path = route(a.at, loc, a.lane); if (hurry) a.lane = 3;
-    yield () => !a.path.length; a.hurry = 0; a.at = loc; if (loc.h != null) a.face = loc.h;
+    a.face = null; a.hurry = hurry; a.path = route(a.at, loc, a.lane); if (hurry) a.lane = 3; const c = clock, d = plen(a.x, a.y, a.path);
+    yield () => !a.path.length; owe(a, clock - c - d / a.v / 60); a.hurry = 0; a.at = loc; if (loc.h != null) a.face = loc.h;
   }
   function* glide(a, x, y, h, s = .5) { const x0 = a.x, y0 = a.y, h0 = a.h, dh = wrap(h - h0), T0 = t; a.face = null; a.gliding = true; while (t < T0 + s) { const u = ease((t - T0) / s); a.x = x0 + (x - x0) * u; a.y = y0 + (y - y0) * u; a.h = h0 + dh * u; yield 0; } a.x = x; a.y = y; a.h = a.face = h; a.gliding = false; }
   function* sitAt(a, [x, y], h, z = 4.5, pose = "sit") { a.seatZ = z; a.sitting = true; a.pose = pose; yield* glide(a, x, y, h, .5); }
   function* standUp(a) { if (!a.sitting) return; a.sitting = false; a.pose = "idle"; const [x, y] = end(a.at); yield* glide(a, x, y, a.h, .45); }
+  // Le retard dû à l'horloge accélérée, et le geste qui le rattrape : m minutes, moins ce que la marche a déjà pris.
+  const owe = (a, m) => { a.debt = Math.min(15, (a.debt || 0) + Math.max(0, m)); };
+  const due = (a, m) => { const w = Math.max(m * .4, m - (a.debt || 0)); a.debt = Math.max(0, (a.debt || 0) - (m - w)); return w; };
+  // Un geste long : m minutes d'horloge, pendant lesquelles on enchaîne des poses. acts : [pose, accessoires, ce qu'on fait].
+  function* work(a, m, acts, p = null) { const c = clock + m; for (let i = 0; clock < c; i++) { const [ps, add = [], doing] = acts[i % acts.length]; a.pose = ps; a.add = add; if (doing) a.doing = doing; if (p && i && rnd() < .18) say(p, pick(["Aïe", "D'accord", "Oui", "Depuis ce matin", "Un peu"]), 2); yield until(() => clock >= c, 5 + 4 * rnd()); } }
+  const prog = (p, m) => { p.prog = { c: clock, m }; };
   const lookAt = (a, b) => { a.face = Math.atan2(b.y - a.y, b.x - a.x); };
   const near = (a, x, y, d) => dist(a.x, a.y, x, y) < d;
 
@@ -87,7 +97,7 @@ export const createSim = ({ toast = () => {}, sched: sched0 } = {}) => {
     const f = pts[0] || end(loc), revOut = !chair && Math.cos(G.h) * (f[0] - G.x) + Math.sin(G.h) * (f[1] - G.y) < -1;
     const z = pts[pts.length - 1], y = pts[pts.length - 2] || [G.x, G.y], revIn = !chair && loc.h != null && Math.cos(loc.h) * (z[0] - y[0]) + Math.sin(loc.h) * (z[1] - y[1]) < -.5;
     G.segs = pts.map(([px, py], i) => ({ x: px, y: py, rev: i >= pts.length - nIn ? revIn : i <= nOut ? revOut : false })); G.v = hurry ? 27 : 17; G.want = null;
-    yield () => !G.segs.length; if (loc.h != null) { G.want = loc.h; yield until(() => Math.abs(wrap(G.h - loc.h)) < .03, 3); G.h = loc.h; } G.want = null; G.at = loc;
+    const c = clock, d = plen(G.x, G.y, pts); yield () => !G.segs.length; if (G.pusher) owe(G.pusher, clock - c - d / G.v / 60); if (loc.h != null) { G.want = loc.h; yield until(() => Math.abs(wrap(G.h - loc.h)) < .03, 3); G.h = loc.h; } G.want = null; G.at = loc;
   }
   const stepCart = (G, dt) => {
     let want = G.h, stop = false;
@@ -130,6 +140,7 @@ export const createSim = ({ toast = () => {}, sched: sched0 } = {}) => {
   function* pass(a, pose, doing, s, add = [], held = null) { a.pose = pose; a.doing = doing; a.add = add; a.held = held; yield until(() => a.wanted?.() || a.leaving, s); a.add = []; a.held = null; a.pose = "idle"; }
   const chat = (a) => folk.find((b) => b !== a && b.role && b.role !== "guard" && !b.path.length && !b.pushing && near(b, a.x, a.y, 14) && b.pose !== "exam");
   function* idleAct(a) {
+    a.debt = 0;
     const r = rnd(), typing = () => { const s = take(spots.poste); return s ? occupy(a, s, pass(a, "type", a.role === "doc" ? "écrit ses comptes rendus" : "note ses soins dans le dossier", 9 + 8 * rnd())) : pass(a, "write", "relit ses notes", 5, ["clipboard"]); };
     if (a.role === "iao") {
       if (r < .5 && triQ.length + folk.filter((p) => p.st === "wait").length) {   // le tour de la salle : revoir ceux qui attendent
@@ -173,6 +184,8 @@ export const createSim = ({ toast = () => {}, sched: sched0 } = {}) => {
   const hire = (role, home) => { const s = home ? (role === "iao" ? spots.iaoDesk : take(homes[role]) || homes[role][0]) : L.staffDoor, a = staff(role, s, home ? {} : { fadeIn: t }); if (!home) a.doing = "prend son service"; run(staffLife(a, JOBS[role])); return a; };
   const staffing = () => {
     const h = hourOf(clock);
+    // La relève : à l'heure dite, l'équipe suivante arrive ; chacun finit ce qu'il a commencé, transmet, puis s'en va.
+    if (h !== shiftH) { const first = shiftH < 0; shiftH = h; if (!first) for (const role of h === 7 || h === 19 ? ["ide", "iao", "br"] : h === 8 || h === 20 ? ["doc"] : []) for (const a of folk) if (a.role === role && !a.crew) a.leaving = true; }
     for (const role of PEOPLE) { const on = folk.filter((a) => a.role === role && !a.leaving && !a.crew); for (let i = on.length; i < sched[role][h]; i++) hire(role, false); if (on.length > sched[role][h]) on.sort((a, b) => (a.busy ? 1 : 0) - (b.busy ? 1 : 0)).slice(0, on.length - sched[role][h]).forEach((a) => (a.leaving = true)); }
   };
 
@@ -184,6 +197,7 @@ export const createSim = ({ toast = () => {}, sched: sched0 } = {}) => {
   const inBed = (p) => p.pt && p.inBed && !p.away;
   const JOBS = {
     iao: (a, look) => {
+      const w = folk.find((p) => p.sick && !p.retri && p.st === "wait" && !p.place); if (w) { if (look) return true; w.retri = a; return reassess(a, w); }
       const h = handQ.find((p) => !p.iaoOn); if (h) { if (look) return true; h.iaoOn = a; return handover(a, h); }
       const p = triQ[0]; if (p && !spots.triChair.by) { if (look) return true; triQ.shift(); spots.triChair.by = p; return triage(a, p); }
       return null;
@@ -219,7 +233,7 @@ export const createSim = ({ toast = () => {}, sched: sched0 } = {}) => {
   const NAMES = [["Léo", "Lina"], ["Noé", "Inès"], ["Adam", "Jade"], ["Malo", "Zoé"], ["Sami", "Rose"], ["Hugo", "Nour"], ["Tom", "Lou"], ["Ilyès", "Mia"]], LAST = ["Petit", "Benali", "Moreau", "Diallo", "Garcia", "Nguyen", "Leroy", "Rossi"];
   const patient = (info, o = {}) => {
     info.nm = Math.floor(rnd() * 8); const sg = SIGNS[info.motif] || {}, look = lookOf(seq * 1.37 + rnd() * 99, { age: info.age, f: info.f });
-    return person({ pt: true, info, grav: 0, sg, look, f: info.f, img: [], c0: clock, st: "in", v: (sg.walk === "limp" ? 9.5 : info.age > 75 ? 11 : info.age < 12 ? 17 : 15) * (.92 + .16 * rnd()), walk: sg.walk || "walk", carry: sg.hold || null, care: [...(sg.add || [])], ...o });
+    return person({ pt: true, info, grav: 0, sg, look, f: info.f, img: [], c0: clock, vit: vitals(info), meds: [], st: "in", v: (sg.walk === "limp" ? 9.5 : info.age > 75 ? 11 : info.age < 12 ? 17 : 15) * (.92 + .16 * rnd()), walk: sg.walk || "walk", carry: sg.hold || null, care: [...(sg.add || [])], ...o });
   };
   const goalFor = (p, loc, pose, sit) => { if (p.comp) p.comp.goal = { loc, pose, sit }; };
   function* companion(c, p) {
@@ -250,7 +264,7 @@ export const createSim = ({ toast = () => {}, sched: sched0 } = {}) => {
     p.st = "triQ"; yield* takeSeat(p); triQ.push(p); yield* waitSeat(p, () => p.called, "attend d'être vu par l'infirmière d'accueil");
     yield* answer(p); goalFor(p, spots.triComp, "listen"); yield* go(p, spots.triChair); yield* sitAt(p, L.spots.triPos, S, 4.5, p.sg.walk === "limp" ? "sitLeg" : "sit"); p.st = "tri"; p.ready = true;
     yield () => p.trie; p.ready = false; p.called = null; yield* standUp(p); p.st = "wait"; spots.triChair.by = null;
-    if (areaOf(p.info) === "sauv") p.info.motif === 15 && (p.st = "wait");
+    if (p.info.reo && p.grav === 1) { p.st = "out"; freeSeat(p); p.doing = "est orienté" + (p.f ? "e" : "") + " vers la maison médicale de garde"; ds.reo++; p.add = [...p.care, "paper"]; return yield* leave(p); }
     yield* backToSeat(p); yield* waitSeat(p, () => p.called || p.quit, "attend qu'un box se libère");
     if (p.quit) return yield* giveUp(p);
     yield* answer(p); p.st = "toBox"; freeSeat(p); yield* go(p, p.meet); p.ready = true;       // rejoint le soignant qui l'appelle ; la suite est dans fetch_
@@ -273,7 +287,7 @@ export const createSim = ({ toast = () => {}, sched: sched0 } = {}) => {
     while (!cond()) {
       const w = clock - p.arr0, r = rnd(), base = () => { p.add = [...p.care]; p.held = p.sitting && p.held === "bag" ? null : p.carry; p.doing = doing; };
       base(); if (ill.cough && rnd() < .6) p.coughs = 2;
-      if (p.st === "wait" && w > p.info.patience && !p.fetch && !p.place) { p.quit = true; break; }
+      if (p.st === "wait" && w > p.info.patience && !p.fetch && !p.place && !p.sick) { p.quit = true; break; }
       if (away < 2 && r < (kid ? .5 : .2) + Math.min(.15, w / 600) && !ill.chair && ill.walk !== "limp" && !(p.st === "triQ" && triQ[0] === p)) {
         away++; yield* standUp(p); yield* errand(p, cond, w, kid); away--; if (!cond()) { p.doing = "retourne s'asseoir"; yield* go(p, p.seat.loc); if (!p.seat.stand) yield* sitAt(p, p.seat.pos, S); } continue;
       }
@@ -296,7 +310,7 @@ export const createSim = ({ toast = () => {}, sched: sched0 } = {}) => {
     if (!spots.fountain.by) { spots.fountain.by = p; p.doing = "prend un verre d'eau"; yield* go(p, spots.fountain); p.add = [...p.care, "cup"]; p.held = null; p.pose = "drink"; yield stop(6); p.pose = "idle"; spots.fountain.by = null; }
   }
   // On l'appelle : il lève la main, se lève, y va.
-  function* answer(p) { p.pose = p.sitting ? "sit" : "raise"; p.add = [...p.care]; yield .5; p.hop = .35; if (p.sitting) { yield* standUp(p); } p.held = null; p.pose = "raise"; say(p, "C'est moi !", 1.6); yield 1.3; p.pose = "idle"; p.held = p.carry; }
+  function* answer(p) { p.doing = "répond à l'appel"; p.pose = p.sitting ? "sit" : "raise"; p.add = [...p.care]; yield .5; p.hop = .35; if (p.sitting) { yield* standUp(p); } p.held = null; p.pose = "raise"; say(p, "C'est moi !", 1.6); yield 1.3; p.pose = "idle"; p.held = p.carry; }
   // Parti sans avoir vu de médecin. Certains le font savoir, et la sécurité les raccompagne.
   function* giveUp(p) {
     p.st = "psa"; ds.psa++; log.push({ c0: p.c0, w: clock - p.c0, psa: true }); toast(`${who(p)[0].toUpperCase() + who(p).slice(1)} repart sans avoir vu de médecin, après ${fmt(clock - p.c0)} d'attente.`, "bad"); yield* standUp(p); freeSeat(p);
@@ -309,16 +323,26 @@ export const createSim = ({ toast = () => {}, sched: sched0 } = {}) => {
   /* ---------- Le tri ---------- */
   function* call(a, p, loc) { a.doing = "appelle " + who(p); yield* go(a, loc); a.pose = "call"; say(a, who(p).replace(/^l[ae] petite? /, "") + " ?", 2.6, "call"); calling = { text: who(p), until: t + 9 }; yield .9; p.called = a; yield 1.4; a.pose = "idle"; }
   function* triage(a, p) {
-    const T0 = clock; yield* call(a, p, spots.iaoCall); a.doing = "trie " + who(p); yield* go(a, spots.iaoCare); yield () => p.ready; p.prog = { t0: t, dur: 6.5 };
-    lookAt(a, p); a.pose = "talk"; yield 1.3; a.pose = "exam"; p.add = [...p.care, "cuff"]; p.pose = "sitArm"; yield 2.2; p.add = [...p.care]; yield* go(a, spots.iaoDesk); a.pose = "type"; yield 2; a.pose = "idle"; p.grav = p.info.grav; p.prog = null;
+    const T0 = clock; yield* call(a, p, spots.iaoCall); a.doing = "trie " + who(p); yield* go(a, spots.iaoCare); yield () => p.ready; const m = due(a, P.TRI * Math.sqrt(p.info.fe)); prog(p, m); lookAt(a, p);
+    yield* work(a, m * .35, [["talk", [], "demande à " + who(p) + " ce qui l'amène"], ["listen"]], p); p.pose = "sitArm"; p.add = [...p.care, "cuff"]; yield* work(a, m * .3, [["exam", [], "prend les constantes de " + who(p)], ["care"]]); measure(p); if (p.vit.pain >= 4) give(p, "pain", "Paracétamol 1 g"); if (p.vit.temp > 38.5) give(p, "temp", "Paracétamol 1 g"); p.add = [...p.care]; yield* go(a, spots.iaoDesk); a.debt = 0; yield* work(a, m * .35, [["type", [], "cote l'urgence de " + who(p)], ["talk"], ["type"]]); a.pose = "idle"; a.add = []; p.grav = p.info.grav; p.prog = null;
     for (const x of p.sg.iao || []) if (!p.care.includes(x) && x !== "oxygen") p.care.push(x); if (p.sg.iao?.includes("sling")) p.carry = "sling"; if (p.sg.iao?.length) p.care = p.care.filter((x) => x !== "teddy" || x === "teddy"); p.add = [...p.care]; p.trie = true; note("tri", clock - T0);
+  }
+  // Les constantes : relevées à la main au tri et aux rondes, en continu quand le patient est branché au scope.
+  const measure = (p) => { const v = p.vit; p.meas = { c: clock, hr: Math.round(v.hr), sbp: Math.round(v.sbp), dbp: Math.round(v.dbp), rr: Math.round(v.rr), spo2: Math.round(v.spo2), temp: Math.round(v.temp * 10) / 10, gcs: Math.round(v.gcs), pain: Math.round(v.pain), news: p.info.age >= 16 ? news2(v) : null }; };
+  const give = (p, k, name) => { p.vit.tx[k] = true; if (name && !p.meds.includes(name)) p.meds.push(name); };
+  // Le premier traitement du motif, sans redire le paracétamol déjà donné.
+  const firstCare = (p) => { let x = DETAIL[p.info.motif][3]; if (p.vit.tx.pain) x = x.replace(/^Paracétamol(, )?|(, )?antalgique$/, ""); if (x) { x = x[0].toUpperCase() + x.slice(1); if (!p.meds.includes(x)) p.meds.push(x); } };
+  // L'état de quelqu'un se dégrade en salle d'attente : l'infirmière d'accueil le réévalue et le reclasse.
+  function* reassess(a, p) {
+    a.doing = "réévalue " + who(p) + ", dont l'état se dégrade"; const [x, y] = [p.x, p.y]; if (p.seat?.loc && p.sitting) yield* go(a, at(p.seat.loc.n, N, ...p.seat.loc.in.slice(0, -1), [p.seat.pos[0], p.seat.pos[1] + 7.4]), 1); else yield* go(a, p.slot ? p.slot.ide : spots.iaoCall, 1);
+    lookAt(a, { x, y }); const m = due(a, 3); yield* work(a, m, [["exam"], ["care"]]); measure(p); if (p.info.grav < 4) { p.info.grav++; p.grav = p.info.grav; } if (p.st === "wait" && p.grav > 2 && !p.on) p.sg = { ...p.sg, chair: 1 }; p.sick = false; p.worsened = true; say(a, "Il faut le voir maintenant".replace("le", p.f ? "la" : "le"), 3, "bad"); toast(`${who(p)[0].toUpperCase() + who(p).slice(1)} s'aggrave en salle d'attente : l'infirmière d'accueil l'a reclassé${p.f ? "e" : ""}.`, "bad"); a.pose = "idle"; a.add = [];
   }
   /* ---------- Le guichet ---------- */
   function* admLife(a, i) {
     for (;;) {
       const p = i ? askQ[0] : deskQ[0];
       if (i && p) { askQ.shift(); a.doing = "répond à une question"; a.pose = "talk"; say(a, pick(["Encore un peu de patience", "On vous appelle bientôt", "Les urgences vitales d'abord"]), 3); yield 3; p.told = true; a.pose = "idle"; continue; }
-      if (!i && p?.atDesk) { a.doing = "enregistre " + who(p); a.pose = "talk"; yield 1.1; a.pose = "type"; yield 1.6; a.pose = "talk"; yield .5; p.reg = true; p.atDesk = false; a.pose = "idle"; yield .4; continue; }
+      if (!i && p?.atDesk) { a.doing = "enregistre " + who(p); yield* work(a, 1.6 + rnd(), [["talk"], ["type"], ["type"]]); a.pose = "talk"; yield .5; p.reg = true; p.atDesk = false; a.pose = "idle"; yield .4; continue; }
       a.pose = pick(["type", "type", "phoneCall", "write"]); a.add = a.pose === "phoneCall" ? ["phone"] : a.pose === "write" ? ["clipboard"] : []; a.doing = { type: "saisit les dossiers d'admission", phoneCall: "répond au téléphone", write: "remplit un formulaire" }[a.pose];
       yield until(() => (i ? askQ.length : deskQ[0]?.atDesk), 7 + 5 * rnd()); a.add = []; a.pose = "idle";
     }
@@ -359,7 +383,7 @@ export const createSim = ({ toast = () => {}, sched: sched0 } = {}) => {
       if (!p.docOn?.near && !p.ideOn?.near && !p.away) {
         const lie = p.lying, sick = p.sg.hurt && !p.examined, out = p.sg.out_ && !p.stable; p.add = [...p.care.filter((x) => x !== "teddy")]; if (p.info.motif === 7 && !p.add.includes("oxygen")) { p.care.push("oxygen"); p.add.push("oxygen"); }
         p.pose = out ? "lieOut" : lie ? (sick ? "lieHurt" : pick(p.sg.sleepy ? ["lieSleep", "lieSleep", "lie"] : ["lie", "liePhone", "lieSleep", "lie"])) : p.sg.walk === "limp" ? pick(["sitLeg", "sitPhone", "sit"]) : pick(["sit", "sitPhone", "sitWatch"]);
-        p.doing = p.careQ ? "attend " + (CARE[p.info.motif][1] === "platre" ? "son plâtre" : "ses soins") : p.waitAval ? "attend qu'un lit se libère dans les étages" : p.need ? "attend le brancardier" : !p.examined ? "attend le médecin" : p.img.length ? "attend son tour en imagerie" : p.info.bio && !(p.labAt <= clock) ? "attend les résultats du laboratoire" : "attend que le médecin revienne conclure";
+        p.doing = p.going ? "attend son ordonnance et son courrier" : p.careOn ? "reçoit ses soins" : p.careQ ? "attend " + (CARE[p.info.motif][1] === "platre" ? "son plâtre" : "ses soins") : p.waitAval ? "attend qu'un lit se libère dans les étages" : p.need ? "attend le brancardier" : !p.examined ? "attend le médecin" : p.img.length ? "attend son tour en imagerie" : p.bedAt > clock ? "attend : on cherche un lit dans les étages" : p.avisAt > clock ? "attend l'avis du spécialiste" : p.readAt > clock && !(p.info.bio && !(p.labAt <= clock)) ? "attend le compte rendu du radiologue" : p.info.bio && !(p.labAt <= clock) ? "attend les résultats du laboratoire" : "attend que le médecin revienne conclure";
         if (/hone/.test(p.pose)) p.add.push("phone"); if (p.sg.cough && rnd() < .5) p.coughs = 2; if (p.pose === "lieSleep" && rnd() < .5) say(p, "zzz", 4, "z");
       }
       yield until(() => !p.inBed && !p.away, 5 + 7 * rnd());
@@ -369,29 +393,30 @@ export const createSim = ({ toast = () => {}, sched: sched0 } = {}) => {
   /* ---------- Les soins ---------- */
   const seen = (p) => { const w = clock - p.c0; p.seen = true; waits.push({ c: clock, w }); if (waits.length > 60) waits.shift(); log.push({ c0: p.c0, w }); if (log.length > 900) log.shift(); ds.seen++; ds.w += w; };
   function* consult(a, p) {
-    const syn = p.examined, pl = p.place, T0 = clock, dur = syn ? P.SYN : P.EXAM[p.info.grav] * p.info.fe, grave = p.info.grav === 4; a.doing = p.expected ? "se prépare au déchocage" : syn ? "apporte les résultats à " + who(p) : "va examiner " + who(p);
-    a.jobEnd = p.docEnd = clock + plen(a.x, a.y, route(a.at, pl.doc)) / a.v * MIN + dur; yield* go(a, pl.doc, grave); if (p.expected) { a.pose = "cross"; yield () => p.inBed; a.jobEnd = p.docEnd = clock + dur; }
-    if (!syn) seen(p); note("docwalk", clock - T0); a.near = true; lookAt(a, p); p.prog = { t0: t, dur: min(dur) }; const s = min(dur), lying = p.lying;
-    if (syn) { a.doing = "explique les résultats à " + who(p); a.pose = "talk"; a.add = ["tablet"]; p.pose = lying ? "lie" : "sit"; yield s * .6; say(p, p.info.hosp ? "Je dois rester ?" : "Ouf, merci !", 2.4); a.pose = "write"; a.add = ["clipboard"]; yield s * .4; }
-    else if (p.sg.out_ && grave) { a.doing = "masse, il faut faire repartir le cœur"; p.pose = "lieOut"; p.cpr = true; a.pose = "cpr"; yield s * .5; p.cpr = false; p.stable = true; p.pose = "lie"; say(a, "On a un pouls !", 3, "good"); a.pose = "exam"; yield s * .3; a.pose = "write"; a.add = ["clipboard"]; yield s * .2; }
-    else { a.doing = "examine " + who(p); a.pose = "talk"; yield s * .2; a.pose = "exam"; p.pose = lying ? "lie" : "sit"; yield s * .42; a.add = ["penlight"]; a.pose = "inject"; yield s * .13; a.add = ["clipboard"]; a.pose = "write"; a.doing = "note l'examen de " + who(p); yield s * .25; }
+    const syn = p.examined, pl = p.place, T0 = clock, full = syn ? P.SYN : P.EXAM[p.info.grav] * p.info.fe, grave = p.info.grav === 4, D = DETAIL[p.info.motif]; a.doing = p.expected ? "se prépare au déchocage" : syn ? "apporte les résultats à " + who(p) : "va examiner " + who(p);
+    a.jobEnd = p.docEnd = clock + full + 1; yield* go(a, pl.doc, grave); if (p.expected) { a.pose = "cross"; yield () => p.inBed; a.debt = 0; }
+    const m = due(a, full); a.jobEnd = p.docEnd = clock + m; if (!syn) seen(p); note("docwalk", clock - T0); a.near = true; lookAt(a, p); prog(p, m); const lying = p.lying;
+    if (syn) { p.pose = lying ? "lie" : "sit"; yield* work(a, m * .3, [["read", ["tablet"], "relit les résultats de " + who(p)]]); yield* work(a, m * .4, [["talk", ["tablet"], "explique les résultats à " + who(p)], ["listen"]], p); say(p, p.info.hosp ? "Je dois rester ?" : "Ouf, merci !", 2.4); yield* work(a, m * .3, [["write", ["clipboard"], p.info.hosp ? "rédige la demande d'hospitalisation" : "rédige l'ordonnance"]]); }
+    else if (p.sg.out_ && grave && !p.stable) { p.pose = "lieOut"; p.cpr = true; yield* work(a, m * .35, [["cpr", [], "masse, il faut faire repartir le cœur"]]); p.cpr = false; p.stable = true; give(p, "stable", "Adrénaline 1 mg"); p.pose = "lie"; say(a, "On a un pouls !", 3, "good"); yield* work(a, m * .4, [["exam", [], "stabilise " + who(p)], ["inject", ["syringe"]], ["exam", ["penlight"]]]); yield* work(a, m * .25, [["write", ["clipboard"], "note la réanimation"]]); }
+    else { p.pose = lying ? "lie" : "sit"; yield* work(a, m * .25, [["talk", [], "interroge " + who(p)], ["listen"]], p); yield* work(a, m * .4, [["exam", [], "examine " + who(p)], ["inject", ["penlight"]], ["exam"], ["care"]], p); if (D[3] && p.info.grav > 1) firstCare(p); yield* work(a, m * .35, [["write", ["clipboard"], tests(p.info) ? "prescrit " + [p.info.bio && "un bilan", p.info.radio && "une radio", p.info.scan && "un scanner ou une échographie"].filter(Boolean).join(", ") : "note l'examen de " + who(p)], ["phoneCall", ["phone"], "téléphone pour " + who(p)], ["write", ["clipboard"]]]); }
     a.near = false; p.prog = null; p.docOn = null; a.add = []; a.pose = "idle";
     if (syn) { p.synDone = true; p.synQ = false; } else { p.examined = true; p.img = []; if (p.info.radio) p.img.push("radio"); if (p.info.scan) p.img.push("scan"); nextImage(p); }
     check(p);
   }
   function* settle(a, p) {
-    const pl = p.place, T0 = clock, dur = P.INST + (p.info.ecg ? P.ECG : 0); a.doing = p.expected ? "prépare le déchocage" : "va installer " + who(p); a.jobEnd = p.ideEnd = clock + plen(a.x, a.y, route(a.at, pl.ide)) / a.v * MIN + dur;
-    yield* go(a, pl.ide, p.info.grav === 4); if (p.expected) { a.pose = "drip"; yield () => p.inBed; a.jobEnd = p.ideEnd = clock + dur; } note("idewalk", clock - T0); a.near = true; lookAt(a, p); a.prog = { t0: t, dur: min(dur) }; p.monitor = true;
-    a.doing = "prend la tension de " + who(p); p.pose = p.sg.out_ && !p.stable ? "lieOut" : "lieArm"; p.add = [...p.care, "cuff"]; a.pose = "care"; yield min(P.INST) * .35;
-    if (p.info.bio) { a.doing = "fait une prise de sang à " + who(p); a.add = ["syringe"]; a.pose = "inject"; p.add = [...p.care]; yield min(P.INST) * .35; a.add = ["tubes"]; } else yield min(P.INST) * .35;
-    if (p.info.grav > 1) { p.drip = true; a.pose = "drip"; a.doing = "pose une perfusion à " + who(p); } yield min(P.INST) * .3;
-    if (p.info.ecg) { a.doing = "fait l'ECG de " + who(p); p.gown = true; p.care.push("electrodes"); p.add = [...p.care]; a.pose = "care"; yield min(P.ECG); p.care = p.care.filter((x) => x !== "electrodes"); }
-    a.near = false; a.prog = null; p.ideOn = null; p.ideDone = true; p.add = [...p.care]; if (p.info.bio) p.labAt = clock + P.LAB * p.info.fr; check(p);
+    const pl = p.place, T0 = clock, full = (P.INST + (p.info.ecg ? P.ECG : 0)); a.doing = p.expected ? "prépare le déchocage" : "va installer " + who(p); a.jobEnd = p.ideEnd = clock + full + 1;
+    yield* go(a, pl.ide, p.info.grav === 4); if (p.expected) { a.pose = "drip"; yield () => p.inBed; a.debt = 0; } const m = due(a, full), u = m / full; a.jobEnd = p.ideEnd = clock + m; note("idewalk", clock - T0); a.near = true; lookAt(a, p); a.prog = { c: clock, m }; p.monitor = true;
+    p.pose = p.sg.out_ && !p.stable ? "lieOut" : "lieArm"; p.add = [...p.care, "cuff"]; yield* work(a, P.INST * .35 * u, [["care", [], "prend les constantes de " + who(p)], ["exam"]]); measure(p); p.add = [...p.care]; const v = p.vit;
+    if (v.spo2 < 94) { give(p, "o2", "Oxygène"); if (!p.care.includes("oxygen")) p.care.push("oxygen"); } if (v.pain >= 4 || v.tx.pain) give(p, "pain", v.pain >= 7 ? "Morphine, titrée" : "Paracétamol 1 g"); if (v.temp > 38.5) give(p, "temp", "Paracétamol 1 g"); p.add = [...p.care];
+    yield* work(a, P.INST * .35 * u, p.info.bio ? [["inject", ["syringe"], "fait une prise de sang à " + who(p)], ["care", ["tubes"]]] : [["talk", [], "rassure " + who(p)], ["care"]], p);
+    if (p.info.grav > 1) { p.drip = true; if (v.sbp < 105 || p.info.grav > 2) give(p, "fluid", v.sbp < 105 ? "Remplissage, 500 ml" : null); } yield* work(a, P.INST * .3 * u, [["drip", [], p.drip ? "pose une perfusion à " + who(p) : "installe " + who(p)], ["write", ["clipboard"]]]);
+    if (p.info.ecg) { p.gown = true; p.care.push("electrodes"); p.add = [...p.care]; yield* work(a, P.ECG * u, [["care", [], "fait l'ECG de " + who(p)], ["look"]]); p.care = p.care.filter((x) => x !== "electrodes"); }
+    a.near = false; a.prog = null; a.add = []; p.ideOn = null; p.ideDone = true; p.add = [...p.care]; if (p.info.bio) p.labAt = clock + P.LAB * p.info.fr; check(p);
     if (p.info.bio) { a.doing = "envoie les tubes au laboratoire"; a.pose = "idle"; a.add = ["tubes"]; a.held = "one"; yield* go(a, spots.board); a.pose = "care"; yield .8; }
   }
   // Le soin qui répare : l'attelle, les points, le plâtre. On en repart différent.
   function* treat(a, p) {
-    const [m, where, what] = CARE[p.info.motif], after = p.sg.after || [], T0 = clock; a.doing = what.toLowerCase() + " : " + who(p); p.careQ = false; p.careOn = true; a.jobEnd = p.ideEnd = clock + m + 10;
+    const [m0, where, what] = CARE[p.info.motif], after = p.sg.after || [], T0 = clock; a.doing = what.toLowerCase() + " : " + who(p); p.careQ = false; p.careOn = true; a.jobEnd = p.ideEnd = clock + m0 + 3;
     const done = () => { p.care = p.care.filter((x) => !["rag", "ice", "splint", "bandHead", "sling", "mask", "oxygen", "scarf"].includes(x) || (x === "mask" && p.info.motif === 5)).concat(after); p.walk = p.sg.out || "walk"; p.carry = p.sg.outHold || null; if (p.walk === "crutch") p.v = 11; else p.v = Math.max(p.v, 12); };
     if (where === "platre") {
       const R = L.platre; R.who = p; const pl = p.place; let G = null; yield* go(a, pl.foot || pl.ide); lookAt(a, p); a.pose = "talk"; say(a, "On va vous plâtrer", 2.2); yield 1; a.pose = "idle"; p.inBed = false; p.away = false; goalFor(p, R.chair, "idle");
@@ -399,20 +424,21 @@ export const createSim = ({ toast = () => {}, sched: sched0 } = {}) => {
       if (G) { G.kept = a; yield* grab(a, G); yield* drive(G, chairSpot(pl)); }
       if (p.lying) yield* getDown(p, pl.pat); else yield* standUp(p); p.gown = false; p.cover = false; p.drip = false; p.monitor = false; p.held = p.carry;
       if (G) { yield* go(p, chairSpot(pl)); yield* glide(p, G.x, G.y, G.h, .5); ride(G, p); release(pl); yield* drive(G, at("b180", S, [180, 105], [186, 103])); G.rider = null; p.on = null; p.at = at("b180", S, [180, 105], [186, 103]); p.pose = "idle"; yield* go(p, R.pat); letGo(a); G.kept = null; } else { const k = run(go(a, R.carer)); yield* go(p, R.pat); release(pl); yield () => k.done; }
-      p.held = null; const arm = after.includes("castArm"); yield* sitAt(p, R.sit, S, 5.6, arm ? "sitArm" : "sitLeg"); yield* go(a, R.carer); lookAt(a, p); a.pose = "wrap"; if (arm) a.pose = "care"; p.prog = { t0: t, dur: min(m) }; note("care", clock - T0);
-      yield min(m) * .3; p.care = p.care.filter((x) => x !== "splint" && x !== "sling" && x !== "ice"); p.care.push(arm ? "castArm" : "castLeg"); p.add = [...p.care]; yield min(m) * .6; a.pose = "talk"; say(a, arm ? "Six semaines sans sport" : "Et voilà des béquilles !", 2.6); yield min(m) * .1; p.prog = null; done(); p.care = [...new Set(p.care)]; p.add = [...p.care]; p.ideOn = null; p.careOn = false; p.careDone = true; p.done = true; R.who = null;
+      p.held = null; const arm = after.includes("castArm"); yield* sitAt(p, R.sit, S, 5.6, arm ? "sitArm" : "sitLeg"); yield* go(a, R.carer); lookAt(a, p); a.pose = arm ? "care" : "wrap"; const m = due(a, m0); prog(p, m); note("care", clock - T0);
+      yield min(m * .3); p.care = p.care.filter((x) => x !== "splint" && x !== "sling" && x !== "ice"); p.care.push(arm ? "castArm" : "castLeg"); p.add = [...p.care]; yield min(m * .6); a.pose = "talk"; say(a, arm ? "Six semaines sans sport" : "Et voilà des béquilles !", 2.6); yield min(m * .1); p.prog = null; done(); p.care = [...new Set(p.care)]; p.add = [...p.care]; p.ideOn = null; p.careOn = false; p.careDone = true; p.done = true; R.who = null;
       p.pose = "sit"; run(goHome(p, false)); a.pose = "care"; a.doing = "nettoie la salle des plâtres"; yield 2; return;
     }
-    yield* go(a, p.place.kind === "cc" ? p.place.ide : p.place.ide); a.near = true; lookAt(a, p); p.prog = { t0: t, dur: min(m) }; p.pose = p.lying ? "lieArm" : p.sg.walk === "limp" ? "sitLeg" : "sitArm"; note("care", clock - T0);
-    a.pose = /oints|Injec|Antal/.test(what) ? "inject" : "care"; a.add = /oints|Injec/.test(what) ? ["syringe"] : []; yield min(m) * .4; a.add = []; a.pose = after.some((x) => /band|splint/.test(x)) ? "care" : "talk"; yield min(m) * .3; done(); p.care = [...new Set(p.care)]; p.add = [...p.care.filter((x) => x !== "crutches")]; yield min(m) * .3;
+    yield* go(a, p.place.kind === "cc" ? p.place.ide : p.place.ide); a.near = true; lookAt(a, p); const m = due(a, m0); prog(p, m); (p.vit.tx.pain && /ntalgique|aracétamol/.test(what)) || p.meds.includes(what) || p.meds.push(what); p.pose = p.lying ? "lieArm" : p.sg.walk === "limp" ? "sitLeg" : "sitArm"; note("care", clock - T0);
+    a.pose = /oints|Injec|Antal/.test(what) ? "inject" : "care"; a.add = /oints|Injec/.test(what) ? ["syringe"] : []; yield min(m * .4); a.add = []; a.pose = after.some((x) => /band|splint/.test(x)) ? "care" : "talk"; yield min(m * .3); done(); p.care = [...new Set(p.care)]; p.add = [...p.care.filter((x) => x !== "crutches")]; yield min(m * .3);
     a.near = false; p.prog = null; p.ideOn = null; p.careOn = false; p.careDone = true; a.pose = "idle"; dispose(p);
   }
   // Tout est là ? Le médecin revient conclure, sinon on passe au soin.
-  const check = (p) => { if (p.done || !p.examined || p.img.length || p.imgOn || !p.ideDone || p.docOn) return; if (p.info.bio && !(p.labAt <= clock)) return; if (p.synDone || !tests(p.info)) dispose(p); else p.synQ = true; };
+  const check = (p) => { if (p.done || !p.examined || p.img.length || p.imgOn || !p.ideDone || p.docOn) return; if (p.info.bio && !(p.labAt <= clock)) return; if (p.readAt > clock) return; if (!p.synDone && tests(p.info)) { p.synQ = true; return; } if (p.info.avis && !(p.avisAt <= clock)) { if (p.avisAt == null) p.avisAt = clock + P.AVIS * p.info.fr; return; } dispose(p); };
   const dispose = (p) => {
+    if (p.info.hosp && p.place.kind !== "cc" && !(p.bedAt <= clock)) { if (p.bedAt == null) { p.synQ = false; p.bedAt = clock + P.FIND * p.info.fr; } return; }
     p.done = true; p.synQ = false;
     if (!p.careDone && !p.info.hosp) { p.careQ = true; p.req = t; return; }
-    if (!p.info.hosp) { run(goHome(p, true)); return; }
+    if (!p.info.hosp) { if (!p.going) { p.going = true; run(goHome(p, true)); } return; }
     if (p.place.kind === "cc") { p.info.hosp = false; return dispose(p); }
     if (p.place.kind === "sauv" || p.grav === 4) { p.need = "rea"; p.req = t; return; }
     if (aval > 0) { aval--; p.need = "hosp"; p.req = t; return; }
@@ -421,7 +447,7 @@ export const createSim = ({ toast = () => {}, sched: sched0 } = {}) => {
   };
   const release = (pl) => { pl.who = null; pl.dirty = true; };
   function* goHome(p, fromBed) {
-    const pl = p.place; p.st = "getup"; p.inBed = false; p.away = false; ds.home++; yield .3;
+    const pl = p.place; p.doing = "attend son ordonnance et son courrier"; yield min(P.OUT * .7); p.st = "getup"; p.inBed = false; p.away = false; ds.home++; yield .3;
     if (fromBed) { if (p.lying) { yield* getDown(p, pl.pat); } else yield* standUp(p); p.gown = false; p.cover = false; p.drip = false; p.monitor = false; release(pl); } else yield* standUp(p);
     p.place = null; p.add = [...p.care]; p.held = p.carry; p.pose = "idle"; p.doing = "rentre à la maison, soigné" + (p.f ? "e" : ""); say(p, pick(["Merci !", "Au revoir !", "Merci à tous !"]), 2.2, "good"); if (p.walk !== "crutch") { p.pose = "wave"; yield 1.4; p.pose = "idle"; }
     if (rnd() < .55 && !spots.desk[1].by) { spots.desk[1].by = p; goalFor(p, at("h29", N, [44, 121]), "idle"); p.st = "out"; p.doing = "récupère son ordonnance à l'accueil"; yield* go(p, spots.desk[1]); p.pose = p.walk === "crutch" ? "crutchIdle" : "talk"; askQ.push(p); yield until(() => p.told, 9); const i = askQ.indexOf(p); if (i >= 0) askQ.splice(i, 1); p.pose = "idle"; if (p.walk !== "crutch" && !p.held) { p.add.push("paper"); p.held = "one"; } spots.desk[1].by = null; }
@@ -433,8 +459,8 @@ export const createSim = ({ toast = () => {}, sched: sched0 } = {}) => {
 
   /* ---------- Les brancardiers ---------- */
   const nextImage = (p) => { p.need = null; const k = p.img[0]; if (!k) return; p.req = t; const walks = k === "radio" && (p.place.kind === "cc" || (p.info.grav <= 2 && !p.sg.chair && p.info.age < 75 && p.info.motif !== 19)); if (walks) run(walkImage(p)); else if (p.place.kind === "cc") { p.img.shift(); nextImage(p); check(p); } else p.need = k; };
-  const imageDone = (p) => { p.imgOn = false; p.away = false; p.img.shift(); nextImage(p); check(p); };
-  function* shoot(p, im, k) { p.prog = { t0: t, dur: min(k === "scan" ? P.SCAN : P.RADIO) }; im.on = p; p.doing = "passe " + im.name; p.pose = "lie"; p.add = p.care.filter((x) => x !== "teddy"); if (k === "scan") { yield* glide(p, im.in[0], im.in[1], im.h, 2); yield min(P.SCAN) - 4; yield* glide(p, ...im.table, im.h, 2); } else yield min(P.RADIO); im.on = null; p.prog = null; }
+  const imageDone = (p) => { p.imgOn = false; p.away = false; const k = p.img.shift(); p.readAt = Math.max(p.readAt || 0, clock + P.READ[k] * p.info.fr); (p.shots ||= {})[k] = p.readAt; nextImage(p); check(p); };
+  function* shoot(p, im, k) { prog(p, k === "scan" ? P.SCAN : P.RADIO); im.on = p; p.doing = "passe " + im.name; p.pose = "lie"; p.add = p.care.filter((x) => x !== "teddy"); if (k === "scan") { yield* glide(p, im.in[0], im.in[1], im.h, 2); yield min(P.SCAN - 4 * MIN); yield* glide(p, ...im.table, im.h, 2); } else yield min(P.RADIO); im.on = null; p.prog = null; }
   // La radio à pied : il se lève, y va, s'allonge, revient.
   function* walkImage(p) {
     const im = L.imaging.radio; p.imgOn = true; yield () => !im.busy && !p.docOn && !p.ideOn && p.inBed; const T0 = clock, pl = p.place; im.busy = p; p.away = true; p.inBed = false; p.imgEnd = clock + P.RADIO_WALK + P.RADIO; p.doing = "va à la radio";
@@ -495,7 +521,7 @@ export const createSim = ({ toast = () => {}, sched: sched0 } = {}) => {
     let over = null;
     if (grave) { if (!p.place) { yield* drive(G, HANDS[0], 1); yield () => { const pl = freeOf("sauv")[0] || freeOf("box")[0]; if (pl) { pl.who = p; p.place = pl; p.t1 = clock; } return pl; }; } p.grav = info.grav; yield* drive(G, p.place.side, 1); over = p.place.cartOf; }
     else {
-      let hs; yield () => (hs = HANDS.find((h) => !h.by)); hs.by = v; yield* drive(G, hs); p.st = "hand"; p.doing = "attend avec son équipage"; handQ.push(p); c1.pose = "write"; c1.add = ["clipboard"]; if (c2) c2.pose = "talk"; let on = true;
+      let hs; yield () => (hs = HANDS.find((h) => !h.by)); hs.by = v; yield* drive(G, hs); p.st = "hand"; p.doing = "attend avec son équipage"; handQ.push(p); measure(p); if (p.info.motif === 7 || p.vit.spo2 < 92) give(p, "o2", "Oxygène"); c1.pose = "write"; c1.add = ["clipboard"]; if (c2) c2.pose = "talk"; let on = true;
       crew.forEach((c, i) => run((function* () { yield 4 + 3 * i; while (on) { if (!p.iaoOn) { const k = pick(i ? ["cross", "phone", "talk", "idle", "write"] : ["idle", "talk", "look"]); c.pose = k === "phone" ? "read" : k; c.add = k === "phone" ? ["phone"] : k === "write" ? ["clipboard"] : []; c.doing = p.trie ? "attend qu'une place se libère, son brancard est bloqué" : "attend l'infirmière d'accueil pour les transmissions"; if (rnd() < .3) p.pose = pick(p.sg.hurt ? ["lieHurt", "lie"] : ["lie", "lieSleep", "liePhone"]); } yield until(() => !on, 6 + 5 * rnd()); } c.add = []; c.pose = "idle"; })()));
       yield () => p.trie;
       // Un box tout de suite s'il y en a un ; sinon l'attente couchée, dès qu'un brancard de l'hôpital est libre.
@@ -509,8 +535,8 @@ export const createSim = ({ toast = () => {}, sched: sched0 } = {}) => {
     yield* drive(G, { n: "outN", h: N, in: [[bay.x, 60]] }); letGo(c0); crew.slice(1).forEach((c) => { c.follow = null; c.at = { n: "outN", h: O, in: [[c.x, c.y]] }; }); const [wa, wb] = [c0, c1]; wb.doing = "désinfecte le brancard avant de repartir"; yield* go(wb, { n: "outN", h: O, in: [[bay.x + 7, 61]] }); lookAt(wb, G); wb.pose = "wipe"; wb.add = ["spray", "rag"]; wa.pose = "write"; wa.add = ["clipboard"]; yield 5 + 3 * rnd(); wb.add = wa.add = []; wb.pose = wa.pose = "idle";
     G.pusher = c0; c0.pushing = G; G.segs = [{ x: bay.x, y: bay.inside[1], rev: false }]; G.v = 10; yield () => !G.segs.length; G.fading = t; yield .5; dropCart(G); c0.pushing = null; for (const c of crew) { c.fading = t; } yield .6; crew.forEach(kill); v.doors = 0; yield 1.2; v.path = bay.out.map((z) => [...z]); v.through = true; bay.by = null; yield () => !v.path.length; vehs.splice(vehs.indexOf(v), 1);
   }
-  const AVPI = MOTIFS.length - 1;
-  function* handover(a, p) { a.doing = "écoute les transmissions pour " + who(p); const G = p.on; yield* go(a, at(G.at.n, N, [G.x + 5, 61 + 8.4])); lookAt(a, p); a.pose = "listen"; yield 2.4; a.pose = "exam"; yield 1.4; a.pose = "write"; a.add = ["tablet"]; yield 1.4; a.add = []; p.grav = p.info.grav; p.trie = true; p.iaoOn = null; const i = handQ.indexOf(p); if (i >= 0) handQ.splice(i, 1); }
+  const AVPI = AVP;
+  function* handover(a, p) { a.doing = "écoute les transmissions pour " + who(p); const G = p.on; yield* go(a, at(G.at.n, N, [G.x + 5, 61 + 8.4])); lookAt(a, p); { const m = due(a, P.TRI_AMB * Math.sqrt(p.info.fe)); prog(p, m); yield* work(a, m * .5, [["listen"], ["talk"]]); yield* work(a, m * .25, [["exam", [], "prend les constantes de " + who(p)]]); measure(p); yield* work(a, m * .25, [["write", ["tablet"], "cote l'urgence de " + who(p)]]); p.prog = null; } a.add = []; a.pose = "idle"; p.grav = p.info.grav; p.trie = true; p.iaoOn = null; const i = handQ.indexOf(p); if (i >= 0) handQ.splice(i, 1); }
   function* slotLife(p) { while (p.slot) { if (!p.brOn) { p.pose = p.sg.hurt ? pick(["lieHurt", "lie"]) : p.sg.sleepy ? "lieSleep" : pick(["lie", "liePhone", "lieSleep"]); p.add = [...p.care, ...(p.pose === "liePhone" ? ["phone"] : [])]; p.doing = "attend un box, couché" + (p.f ? "e" : ""); const w = folk.find((s) => s.role && !s.crew && s.path.length && near(s, p.x, p.y - 20, 16)); if (w && rnd() < .5) { say(p, "S'il vous plaît ?", 2); } } yield 6 + 5 * rnd(); } }
 
   /* ---------- Ceux qui font tourner la maison ---------- */
@@ -542,9 +568,9 @@ export const createSim = ({ toast = () => {}, sched: sched0 } = {}) => {
   const mult = (tt, known = false) => evs.reduce((m, e) => (e.f && tt >= e.t && tt < e.end && (!known || e.ann <= clock) ? m * e.f : m), 1);
   const rollDay = (d) => {
     const b = d * 1440; if (d === 0 && !evs.length) { evs.push({ kind: "avp", t: b + 18 * 60 + 40, ann: b + 18 * 60 + 5, n: 4, seed: 4242 }); return; }
-    if (rnd() < .55) { const tt = b + (9 + rnd() * 13) * 60; evs.push({ kind: "avp", t: tt, ann: tt - 35, n: 3 + Math.floor(rnd() * 3), seed: Math.floor(rnd() * 1e6) }); }
-    if (rnd() < .2) { const tt = b + (6 + rnd() * 10) * 60; evs.push({ kind: "flu", t: tt, ann: tt, end: tt + (24 + rnd() * 24) * 60, f: 1.3 }); }
-    if (rnd() < .2) { const tt = b + (12 + rnd() * 6) * 60; evs.push({ kind: "near", t: tt, ann: tt - 60, end: tt + 480, f: 1.2 }); }
+    if (rnd() < .12) { const tt = b + (9 + rnd() * 13) * 60; evs.push({ kind: "avp", t: tt, ann: tt - 35, n: 3 + Math.floor(rnd() * 3), seed: Math.floor(rnd() * 1e6) }); }
+    if (rnd() < .04) { const tt = b + (6 + rnd() * 10) * 60; evs.push({ kind: "flu", t: tt, ann: tt, end: tt + (24 + rnd() * 24) * 60, f: 1.3 }); }
+    if (rnd() < .05) { const tt = b + (12 + rnd() * 6) * 60; evs.push({ kind: "near", t: tt, ann: tt - 60, end: tt + 480, f: 1.2 }); }
   };
   let onEvent = () => {};
   const events = () => {
@@ -555,7 +581,7 @@ export const createSim = ({ toast = () => {}, sched: sched0 } = {}) => {
     }
     evs = evs.filter((e) => (e.end || e.t) > clock - 1440);
   };
-  const releaseBeds = () => { const h = Math.floor(clock / 60); if (relT.h !== h) { relT = []; relT.h = h; const n = P.AVAL[hourOf(clock)]; for (let i = 0; i < n; i++) relT.push(h * 60 + (i + .5) * 60 / n); } while (relT.length && clock >= relT[0]) { relT.shift(); aval++; serveAval(); } };
+  const releaseBeds = () => { const h = Math.floor(clock / 60); if (relT.h !== h) { relT = []; relT.h = h; const n = bedsAt(h * 60); for (let i = 0; i < n; i++) relT.push(h * 60 + (i + .5) * 60 / n); } while (relT.length && clock >= relT[0]) { relT.shift(); aval = Math.min(P.AVAL_MAX, aval + 1); serveAval(); } };
 
   /* ---------- La scène de départ : le service tourne déjà ---------- */
   const populate = () => {
@@ -570,20 +596,24 @@ export const createSim = ({ toast = () => {}, sched: sched0 } = {}) => {
     run(manipLife(staff("manip", L.imaging.radio.op), L.imaging.radio, "radio")); run(manipLife(staff("manip", L.imaging.scan.op), L.imaging.scan, "scan")); run(labLife(staff("lab", spots.labBench))); run(ashLife(staff("ash", spots.linen))); run(guardLife(staff("guard", spots.guard)));
     L.places.forEach((pl, i) => {
       if (pl.kind === "uhcd" || [1, 5, 9].includes(i)) return; let info; for (let k = 0; k < 900; k++) { info = trace(rnd, pl.kind === "sauv"); if (areaOf(info) === pl.kind && info.motif !== 19 && info.motif !== 18) break; } info.radio = info.scan = false;
-      const p = patient(info, { st: "in", grav: info.grav, seen: true, examined: true, ideDone: true, c0: clock - 40 - 60 * rnd(), stable: true, reg: true }); p.arr0 = p.c0; p.place = pl; pl.who = p; p.at = pl.pat; if (p.sg.iao?.includes("sling")) { p.care.push("sling"); }
+      const p = patient(info, { st: "in", grav: info.grav, seen: true, examined: true, ideDone: true, c0: clock - 40 - 60 * rnd(), stable: true, reg: true }); p.arr0 = p.c0; measure(p); if (p.vit.pain >= 4) give(p, "pain", "Paracétamol 1 g"); if (info.grav > 1) firstCare(p); p.place = pl; pl.who = p; p.at = pl.pat; if (p.sg.iao?.includes("sling")) { p.care.push("sling"); }
       if (pl.kind === "cc") { [p.x, p.y] = pl.sit; p.h = p.face = S; p.sitting = true; p.seatZ = 5.6; p.pose = "sit"; } else { p.gown = info.grav > 1; p.cover = true; p.drip = info.grav > 1; p.monitor = true; ride(pl.cartOf, p); } p.inBed = true; if (info.bio) p.labAt = clock + 50 * rnd(); run(bedLife(p));
     });
-    nextArrival = t + 3; nextAmb = t + 14; nextCar = 4; nextWalker = 2;
+    nextArrival = clock + 1; nextAmb = clock + 5; nextCar = 4; nextWalker = 2;
   };
 
   /* ---------- Le temps ---------- */
+  let liveT = 0;
   const tick = (dt) => {
     const c0 = clock; t += dt; clock += dt * MIN; events(); releaseBeds();
-    if (t > nextArrival) { run(walkIn()); nextArrival = t + expo(P.LAMBDA[hourOf(clock)] * mult(clock) / 60 * MIN * (1 - P.AMB)); }
-    if (t > nextAmb) { ambQ.push({ t: clock, info: trace(rnd, true) }); nextAmb = t + expo(P.LAMBDA[hourOf(clock)] * mult(clock) / 60 * MIN * P.AMB); }
+    const lam = P.LAMBDA[hourOf(clock)] * P.WEEK[dayOf(clock)] * mult(clock) / 60;
+    if (clock > nextArrival) { run(walkIn()); nextArrival = clock + Math.min(90, expo(lam * (1 - P.AMB))); }
+    if (clock > nextAmb) { ambQ.push({ t: clock, info: trace(rnd, true) }); nextAmb = clock + Math.min(240, expo(lam * P.AMB)); }
     if (ambQ.length && ambQ[0].t <= clock && vehs.filter((v) => v.model !== "car" && !v.through).length < 4) run(rescue(ambQ.shift()));
     if (t > nextCar) { if (vehs.length < 5) run(carBy()); nextCar = t + 7 + 14 * rnd(); } if (t > nextWalker) { run(passer()); nextWalker = t + 9 + 16 * rnd(); }
-    staffing(); callPlaces(); for (const p of folk) if (p.pt && p.inBed && !p.done) check(p);
+    staffing(); callPlaces();
+    // Le corps de chacun suit son cours ; certains s'aggravent en attendant, d'autres au contraire vont mieux.
+    if ((liveT += clock - c0) > .5) { for (const p of folk) if (p.pt) { live(p.vit, liveT); if (p.vit.worse < .4 && !p.seen && p.grav && p.info.worsen < clock - p.c0) { p.vit.worse = .4; if (p.st === "wait" && !p.place) { p.sick = true; ds.late++; } } if (p.monitor && (p.inBed || p.away)) measure(p); } liveT = 0; } for (const p of folk) if (p.pt && p.inBed && !p.done) check(p);
     for (const k of tasks) stepTask(k); for (let i = tasks.length - 1; i >= 0; i--) if (tasks[i].done) tasks.splice(i, 1);
     for (const G of carts) stepCart(G, dt); for (const v of vehs) stepVeh(v, dt);
     for (const a of folk) {
@@ -612,13 +642,13 @@ export const createSim = ({ toast = () => {}, sched: sched0 } = {}) => {
   const snapshot = () => {
     const init = { tri: [], wait: [], placed: [], uhcd: [], uhcdOut: [], docs: [], ides: [], iaos: [], brs: [], aval }, rem = (v) => Math.max(1, v - clock);
     for (const a of folk) {
-      if (["doc", "ide", "br"].includes(a.role) && a.busy && a.jobEnd) init[a.role + "s"].push(rem(a.jobEnd)); if (a.role === "iao" && a.busy) init.iaos.push(4);
+      if (["doc", "ide", "br"].includes(a.role) && a.busy && a.jobEnd) init[a.role + "s"].push(rem(a.jobEnd)); if (a.role === "iao" && a.busy) init.iaos.push(6);
       if (!a.pt || a.st === "out" || a.st === "psa" || a.st === "getup" || a.st === "ride") continue; const p = { t: a.c0, ...a.info };
       if (["q", "triQ", "tri", "amb", "hand"].includes(a.st) && !a.place) { (a.st === "amb" || a.st === "hand" ? init.wait : init.tri).push(p); continue; } if (!a.place) { init.wait.push(p); continue; }
       if (a.place.kind === "uhcd") { if (a.brOn) init.uhcdOut.push(10); else init.uhcd.push(p); continue; }
       const s = { ...p, area: a.place.kind, examined: !!a.examined, ideDone: !!a.ideDone, img: a.img.slice().map((k) => (k === "radio" && a.info.grav <= 2 ? "radioW" : k)), synDone: !!a.synDone, careDone: !!a.careDone };
       if (!a.inBed && !a.away) s.walkIn = 5; else if (a.done) { if (a.careQ || a.careOn) s.careIn = a.careOn ? 8 : CARE[a.info.motif][0] + 8; else if (a.waitAval) s.waitAval = true; else s.gone = 12; if (a.uhcdTo) init.uhcd.push(p); }
-      else { if (a.docOn) { if (a.examined) s.synIn = rem(a.docEnd || clock + 8); else s.examIn = rem(a.docEnd || clock + 12); } if (a.ideOn && !a.ideDone) s.ideIn = rem(a.ideEnd || clock + 8); if (a.labAt != null) s.labIn = a.labAt - clock; if (a.imgOn) s.imgIn = rem(a.imgEnd || clock + 15); }
+      else { if (a.docOn) { if (a.examined) s.synIn = rem(a.docEnd || clock + 8); else s.examIn = rem(a.docEnd || clock + 12); } if (a.ideOn && !a.ideDone) s.ideIn = rem(a.ideEnd || clock + 8); if (a.labAt != null) s.labIn = a.labAt - clock; if (a.readAt > clock) s.readIn = a.readAt - clock; if (a.avisAt != null) { if (a.avisAt > clock) s.avisIn = a.avisAt - clock; else s.avisDone = true; } if (a.bedAt != null) s.found = true; if (a.imgOn) s.imgIn = rem(a.imgEnd || clock + 15); }
       init.placed.push(s);
     }
     if (L.imaging.scan.busy) init.scan = 10; if (L.imaging.radio.busy) init.radio = 8; return init;
@@ -627,7 +657,7 @@ export const createSim = ({ toast = () => {}, sched: sched0 } = {}) => {
   populate();
   return {
     folk, carts, vehs, props, meter, tick, snapshot, who, fmt, hm, serveAval, newDay: () => { const d = ds; ds = newDay(); return d; },
-    get t() { return t; }, get clock() { return clock; }, get sched() { return sched; }, set sched(v) { sched = v; }, get waitAvg() { return waitAvg; }, get aval() { return aval; }, get avalQ() { return avalQ; }, get log() { return log; }, get ds() { return ds; }, get evs() { return evs; }, get calling() { return calling && t < calling.until ? calling.text : null; },
+    get t() { return t; }, get clock() { return clock; }, get day() { return dayOf(clock); }, get rate() { return MIN; }, set rate(v) { MIN = v; }, get sched() { return sched; }, set sched(v) { sched = v; }, get waitAvg() { return waitAvg; }, get aval() { return aval; }, get avalQ() { return avalQ; }, get log() { return log; }, get ds() { return ds; }, get evs() { return evs; }, get calling() { return calling && t < calling.until ? calling.text : null; },
     set onEvent(f) { onEvent = f; }, tasks, run, rescue, walkIn,
     known: () => ({ mult: (tt) => mult(tt, true), batch: evs.filter((e) => e.kind === "avp" && e.said && !e.sent).map((e) => ({ t: e.t, n: e.n, seed: e.seed })) }),
   };

@@ -3,75 +3,23 @@
 // possible, sur les mêmes patients tirés au sort, et garde celui qui fait gagner le plus pour son coût.
 // Toutes les durées sont en minutes d'horloge.
 
-export const P = {
-  CC: 2, BOX: 6, SAUV: 2, UHCD: 3,   // salles de consultation (circuit court), box, déchocage, lits d'UHCD
-  TRI: 14,             // tri à l'accueil, par l'infirmière d'accueil (IOA)
-  // Les trajets sont ceux mesurés dans la simulation (node art/essai.mjs).
-  WALK: 21,            // de la salle d'attente au box
-  CCWALK: 23,          // de la salle d'attente à la consultation
-  DOCWALK: 5,          // le médecin rejoint le patient
-  IDEWALK: 5,          // l'infirmière rejoint le box
-  EXAM: [0, 11, 16, 20, 26],          // premier examen médical, par gravité
-  INST: 9, ECG: 3,     // installation, constantes, prise de sang ; l'ECG en plus
-  LAB: 55,             // délai du laboratoire
-  SYN: 7,              // le médecin revient avec les résultats et décide
-  RADIO: 7, RADIO_WALK: 22, RADIO_TRIP: 25,
-  SCAN: 12, SCAN_TRIP: 23,
-  HOSP_TRIP: 28, AWAY: 12, UHCD_TRIP: 18,
-  OUT: 2,
-  AMB: .27,            // part des arrivées en ambulance (DREES, enquête Urgences 2023)
-  TARGET: [0, 120, 60, 20, 5],        // délai visé avant le médecin, par gravité
-  PSA: 240,            // ce que coûte, en minutes, un patient parti sans soins
-  COST: { doc: 100, ide: 45, iao: 50, br: 35, uhcd: 110 }, // euros de l'heure
-  MIN_STAFF: { doc: 1, ide: 1, iao: 1, br: 1, uhcd: 0 },
-  MAX_STAFF: { doc: 6, ide: 6, iao: 2, br: 4, uhcd: 1 },
-  // Arrivées par heure, de 0 h à 23 h : creux la nuit, pic en fin de journée.
-  LAMBDA: [1.5, 1.2, 1, .9, .8, .9, 1.2, 1.8, 2.6, 3.2, 3.6, 3.7, 3.5, 3.2, 3.2, 3.3, 3.5, 3.8, 4, 4, 3.6, 3.1, 2.5, 1.9],
-  // Les lits que les services libèrent, heure par heure : les sorties se font l'après-midi, presque rien la nuit.
-  AVAL: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 0, 1, 0, 0, 0],
-};
+import { P, MOTIFS, AVP, CARE, dayOf } from "./data.js";
+export { P, MOTIFS, AVP, CARE };
 
-// Les motifs de venue : [nom, poids à pied, poids en ambulance, gravités 1..4, âges, bio, ECG, radio, scanner, hospitalisation]
-export const MOTIFS = [
-  ["Entorse de la cheville", 10, 0, [.85, .15, 0, 0], [12, 60], 0, 0, .75, 0, .01],
-  ["Plaie à suturer", 9, .5, [.7, .3, 0, 0], [4, 85], 0, 0, .1, 0, .02],
-  ["Douleur abdominale", 10, 3, [.1, .6, .3, 0], [15, 88], .9, .2, 0, .35, .25],
-  ["Douleur thoracique", 6, 4, [0, .3, .6, .1], [30, 92], 1, 1, .6, .1, .35],
-  ["Chute de personne âgée", 2, 8, [0, .5, .45, .05], [75, 98], .8, .7, .8, .35, .5],
-  ["Fièvre", 7, 2, [.3, .55, .15, 0], [1, 90], .8, .1, .5, 0, .2],
-  ["Malaise", 4, 5, [.05, .55, .38, .02], [18, 92], .8, 1, 0, .1, .25],
-  ["Essoufflement", 4, 5, [0, .35, .55, .1], [40, 96], 1, 1, .9, .15, .55],
-  ["Traumatisme crânien", 4, 3, [.3, .45, .22, .03], [2, 95], .2, 0, 0, .6, .15],
-  ["Fracture du poignet", 5, .5, [.3, .65, .05, 0], [6, 92], .2, 0, 1, 0, .1],
-  ["Colique néphrétique", 3, 1, [0, .4, .6, 0], [25, 65], 1, 0, 0, .5, .1],
-  ["Céphalées", 4, 1, [.4, .45, .13, .02], [15, 80], .3, 0, 0, .35, .1],
-  ["Angine", 6, 0, [.95, .05, 0, 0], [3, 50], 0, 0, 0, 0, .01],
-  ["Intoxication", 1.5, 3, [0, .4, .5, .1], [15, 60], 1, .8, 0, .1, .35],
-  ["AVC suspecté", .5, 2.5, [0, 0, .3, .7], [50, 95], 1, 1, 0, 1, .9],
-  ["Détresse vitale", 0, 1, [0, 0, 0, 1], [30, 90], 1, 1, .5, .4, .95],
-  ["Lombalgie", 5, 1, [.75, .25, 0, 0], [25, 75], 0, 0, .1, 0, .03],
-  ["Brûlure", 1.5, .3, [.55, .4, .05, 0], [2, 70], 0, 0, 0, 0, .05],
-  ["Fracture de la cheville", 5, 1.5, [0, .8, .2, 0], [14, 80], 0, 0, 1, 0, .12],
-  ["Accident de la route", 0, 0, [0, .3, .45, .25], [16, 80], 1, .3, .8, .7, .5],
-];
-export const AVP = MOTIFS.length - 1;
-
-// Le soin qui suit la décision du médecin : [minutes, où, ce qu'on fait]. platre : dans la salle des plâtres.
-export const CARE = [
-  [9, "box", "Pose d'une attelle"], [18, "box", "Points de suture"], [6, "box", "Antalgique"], [5, "box", "Traitement"], [9, "box", "Pansements"], [5, "box", "Paracétamol"], [4, "box", "Resucrage"],
-  [10, "box", "Aérosol"], [16, "box", "Points de suture"], [22, "platre", "Pose du plâtre"], [7, "box", "Antalgique"], [5, "box", "Antalgique"], [3, "box", "Ordonnance"], [6, "box", "Perfusion"], [5, "box", "Traitement"],
-  [8, "box", "Traitement"], [6, "box", "Injection"], [15, "box", "Pansement de brûlure"], [24, "platre", "Pose du plâtre"], [12, "box", "Pansements"],
-];
-
-// L'équipe d'un service ordinaire : un médecin de moins dès 18 h, quand les arrivées culminent ; l'UHCD fermée.
+// L'équipe d'un service de cette taille : douze heures de garde, relève à 7 h et 19 h pour les soignants, à 8 h et 20 h pour
+// les médecins. Un deuxième médecin en journée et en soirée, l'UHCD fermée. [H]
 export const SCHED = () => ({
-  doc: Array.from({ length: 24 }, (_, h) => (h >= 8 && h < 18 ? 3 : 2)),
-  ide: Array.from({ length: 24 }, (_, h) => (h >= 10 ? 3 : 2)),
-  iao: Array.from({ length: 24 }, (_, h) => (h >= 11 && h < 21 ? 2 : 1)),
-  br: Array(24).fill(2),
+  doc: Array.from({ length: 24 }, (_, h) => (h >= 9 && h < 23 ? 2 : 1)),
+  ide: Array.from({ length: 24 }, (_, h) => (h >= 10 && h < 22 ? 2 : 1)),
+  iao: Array(24).fill(1),
+  br: Array.from({ length: 24 }, (_, h) => (h >= 8 && h < 20 ? 2 : 1)),
   uhcd: Array(24).fill(0),
 });
 
+// Il y a des jours avec et des jours sans : d'un jour à l'autre, les étages libèrent de 40 % de lits en moins à 40 % en plus. [H]
+export const bedTension = (t) => 1 + .4 * Math.sin(Math.floor(t / 1440) * 2.399);
+// Combien de lits l'heure qui commence à h (en minutes) libère : la moyenne, arrondie au hasard mais toujours pareil pour une heure donnée.
+export const bedsAt = (h) => Math.floor(P.AVAL[hourOf(h)] * P.WEEK_BEDS[dayOf(h)] * bedTension(h) + (Math.sin(h * 12.9898) * 43758.5453 % 1 + 1) % 1);
 export const ROLES = ["doc", "ide", "iao", "br", "uhcd"];
 export const hourOf = (t) => ((Math.floor(t / 60) % 24) + 24) % 24;
 
@@ -87,25 +35,30 @@ const W_WALK = MOTIFS.map((m) => m[1]), W_AMB = MOTIFS.map((m) => m[2]);
 const LETTERS = "ABCDEFGHJKLMNPRSTV";
 
 // Le patient, tiré au sort une fois pour toutes : il est le même dans chaque scénario.
-// Toujours treize tirages, dans le même ordre, pour que les scénarios restent alignés.
+// Toujours vingt tirages, dans le même ordre, pour que les scénarios restent alignés.
+// Les durées suivent une loi log-normale : beaucoup de gestes courts, quelques-uns très longs.
+const z = (u) => Math.log(Math.max(.004, Math.min(.996, u)) / (1 - Math.max(.004, Math.min(.996, u)))) / 1.702, logn = (u, sd) => Math.exp(sd * z(u));
+const ageOf = ([a, m, b], u) => a + (b - a) * u ** (Math.log((m - a) / (b - a)) / Math.log(.5));
 export const draw = (r, amb, motif = -1) => {
-  const u = Array.from({ length: 13 }, r);
+  const u = Array.from({ length: 20 }, r);
   const mi = motif >= 0 ? motif : choose(u[0], amb ? W_AMB : W_WALK), m = MOTIFS[mi];
-  const grav = choose(u[1], m[3]) + 1;
-  const age = Math.round(m[4][0] + (m[4][1] - m[4][0]) * u[2]);
+  const grav = choose(u[1], m[3]) + 1, age = Math.round(ageOf(m[4], u[2])), old = age > 75 ? 1.25 : age < 15 ? .45 : 1, k = [0, .6, 1.12, 1.3, 1.5][grav];
   const p = {
     amb, motif: mi, grav, age, f: u[3] < .5, ini: LETTERS[Math.floor(u[4] * LETTERS.length)],
-    bio: grav > 1 && u[5] < m[5], ecg: grav > 1 && u[6] < m[6], radio: u[7] < m[7], scan: grav > 1 && u[8] < m[8],
-    hosp: grav > 1 && u[9] < m[9] + (grav === 4 ? .3 : grav === 3 ? .1 : 0),
-    fe: .7 + .6 * u[10], fr: .7 + .6 * u[11],
+    bio: u[5] < m[5] * old * k * 1.06, ecg: u[6] < m[6] * old, radio: u[7] < m[7] * (grav > 1 ? 1.05 : .9), scan: u[8] < m[8] * old * k * 1.17, avis: u[13] < m[9] * k,
+    hosp: u[9] < m[10] * (age > 75 ? 1.3 : age < 15 ? .5 : 1) * [0, .72, 1.36, 1.06, 2.4][grav],
+    fe: logn(u[10], .35), fr: logn(u[11], .35), uTri: u[14],
     // Combien de temps il attendra avant de repartir sans avoir vu de médecin.
-    patience: amb || grav > 2 ? Infinity : grav === 1 ? 90 + 150 * u[12] : 180 + 180 * u[12],
+    patience: amb || grav > 2 ? Infinity : (grav === 1 ? 185 : 330) * logn(u[12], .55),
+    // Un cas léger peut être réorienté vers la médecine de ville dès le tri ; un autre s'aggrave en attendant.
+    reo: !amb && grav === 1 && u[15] < P.REO, worsen: grav > 1 && grav < 4 && u[16] < .05 ? 25 + 150 * u[17] : Infinity,
   };
   if (grav === 1 && motif < 0 && amb) p.grav = 2;
   return p;
 };
 export const tests = (p) => p.bio || p.radio || p.scan;
-export const areaOf = (p) => (p.grav === 4 ? "sauv" : p.grav === 1 ? "cc" : "box");
+// Le circuit court : les cas légers sans prise de sang, sans scanner, qui rentreront chez eux.
+export const areaOf = (p) => (p.grav === 4 ? "sauv" : p.grav === 1 && !p.bio && !p.scan && !p.hosp ? "cc" : "box");
 
 /**
  * Les arrivées entre t0 et t1 : un processus de Poisson dont le débit suit l'heure.
@@ -117,7 +70,7 @@ export const arrivals = (seed, t0, t1, mult = null) => {
   for (;;) {
     t -= Math.log(1 - r()) / top;
     if (t >= t1) return out;
-    const lam = P.LAMBDA[hourOf(t)] * (mult ? mult(t) : 1) / 60;
+    const lam = P.LAMBDA[hourOf(t)] * P.WEEK[dayOf(t)] * (mult ? mult(t) : 1) / 60;
     const keep = r() * top < lam, amb = r() < P.AMB;
     const p = draw(r, amb);
     if (keep) out.push({ t, ...p });
@@ -165,11 +118,12 @@ export const run = (arr, sched, init, t0, tEnd, probe = null) => {
   const triQ = [], wQ = { cc: [], box: [], sauv: [] }, docQ = [], ideQ = [], brQ = [], avalQ = [], seen = [];
 
   const enter = (p) => {
-    const a = areaOf(p);
+    let a = areaOf(p);
     wQ[a].push(p);
+    if (p.worsen < Infinity) at(p.t + p.worsen, () => { const i = wQ[a].indexOf(p); if (i < 0) return; wQ[a].splice(i, 1); p.grav++; p.patience = Infinity; a = areaOf(p); wQ[a].push(p); });
     if (p.patience < Infinity) at(p.t + p.patience, () => {
       const i = wQ[a].indexOf(p);
-      if (i < 0) return;
+      if (i < 0 || p.patience === Infinity) return;
       wQ[a].splice(i, 1); p.psa = true; p.wait = p.patience; seen.push(p);
     });
   };
@@ -185,21 +139,24 @@ export const run = (arr, sched, init, t0, tEnd, probe = null) => {
   const check = (p) => {
     if (p.done || !p.examined || p.img.length || p.imgOn || !p.ideDone || p.synOn) return;
     if (p.bio && !(p.labAt <= now)) return;
-    if (p.synDone || !tests(p)) return dispose(p);
+    if (p.readAt > now) return;
+    if (p.synDone || !tests(p)) { if (p.avis && !p.avisDone) { if (!p.avisOn) { p.avisOn = true; at(now + P.AVIS * p.fr, () => { p.avisDone = true; check(p); }); } return; } return dispose(p); }
     if (!p.synQ) { p.synQ = true; docQ.push({ p, k: "syn" }); }
   };
   // Le soin (plâtre, points, antalgique...) : une infirmière, avant de partir ou de monter.
   const dispose = (p) => {
     p.done = true;
     if (!p.careDone && !p.hosp) { ideQ.push({ p, k: "care" }); return; }
-    if (!p.hosp) { at(now + P.OUT, () => { free[p.area]++; }); return; }
+    if (!p.hosp) { at(now + P.OUT, () => { free[p.area]++; p.outAt = now; }); return; }
+    p.decAt ??= now;
+    if (!p.found) { at(now + P.FIND * p.fr, () => { p.found = true; dispose(p); }); return; }
     if (p.area === "sauv" || p.grav === 4) brQ.push({ r: now, p, k: "rea" });
     else if (aval > 0) { aval--; brQ.push({ r: now, p, k: "hosp" }); }
     else if (uhcdIn < uhcdCap()) { uhcdIn++; brQ.push({ r: now, p, k: "uhcd" }); }
     else { p.where = "box"; avalQ.push(p); }
   };
   const release = () => {
-    aval++;
+    aval = Math.min(P.AVAL_MAX, aval + 1);
     // Un lit d'étage se libère : il va au plus ancien qui l'attend, à l'UHCD ou au box.
     while (aval > 0 && avalQ.length) { const p = avalQ.shift(); aval--; brQ.push({ r: now, p, k: p.where === "uhcd" ? "hospU" : "hosp" }); }
   };
@@ -209,8 +166,8 @@ export const run = (arr, sched, init, t0, tEnd, probe = null) => {
     for (let moved = true; moved;) {
       moved = false;
       while (triQ.length && busy.iao < cap("iao")) {
-        const p = triQ.shift(); busy.iao++; moved = true;
-        at(now + P.TRI, () => { busy.iao--; enter(p); });
+        const i = triQ.findIndex((q) => q.amb), p = triQ.splice(Math.max(0, i), 1)[0]; busy.iao++; moved = true; p.triAt = now;
+        at(now + (p.amb ? P.TRI_AMB : P.TRI) * Math.sqrt(p.fe), () => { busy.iao--; p.trieAt = now; if (p.reo) { p.reoriented = true; p.outAt = now; seen.push(p); } else enter(p); });
       }
       // Les places : le déchocage d'abord ; un rouge sans place au déchocage prend un box ; un vert prend un box vide
       // si personne d'autre n'en attend.
@@ -220,7 +177,7 @@ export const run = (arr, sched, init, t0, tEnd, probe = null) => {
       while (docQ.length && busy.doc < cap("doc")) {
         const j = pickBy(docQ, docKey), p = j.p; busy.doc++; moved = true;
         if (j.k === "exam") {
-          p.wait = now + P.DOCWALK - p.t; seen.push(p);
+          p.wait = now + P.DOCWALK - p.t; p.careAt ??= now + P.DOCWALK; seen.push(p);
           at(now + P.DOCWALK + P.EXAM[p.grav] * p.fe, () => {
             busy.doc--; p.examined = true;
             p.img = [];
@@ -234,7 +191,7 @@ export const run = (arr, sched, init, t0, tEnd, probe = null) => {
         }
       }
       while (ideQ.length && busy.ide < cap("ide")) {
-        const { p, k } = pickBy(ideQ, (j) => (j.p.area === "sauv" ? 0 : j.k === "care" ? 5.5 - j.p.grav : 5 - j.p.grav)); busy.ide++; moved = true;
+        const { p, k } = pickBy(ideQ, (j) => (j.p.area === "sauv" ? 0 : j.k === "care" ? 5.5 - j.p.grav : 5 - j.p.grav)); busy.ide++; moved = true; p.careAt ??= now + P.IDEWALK;
         if (k === "care") { at(now + P.IDEWALK + CARE[p.motif][0], () => { busy.ide--; p.careDone = true; dispose(p); }); continue; }
         at(now + P.IDEWALK + P.INST + (p.ecg ? P.ECG : 0), () => {
           busy.ide--; p.ideDone = true;
@@ -251,9 +208,9 @@ export const run = (arr, sched, init, t0, tEnd, probe = null) => {
         const j = pickBy(brQ, gravKey, (j) => (needs(j.k) !== "br" || busy.br < cap("br")) && !((j.k === "scan" && scanBusy) || ((j.k === "radio" || j.k === "radioW") && radioBusy)));
         if (!j) break;
         moved = true;
-        const p = j.p;
+        const p = j.p; if (/^hosp|rea|uhcd/.test(j.k)) p.bedAt ??= now;
         if (needs(j.k) === "br") busy.br++;
-        const back = (dur) => at(now + dur, () => { p.imgOn = false; p.img.shift(); imaging(p); check(p); });
+        const back = (dur) => at(now + dur, () => { p.imgOn = false; const k = p.img.shift(); p.readAt = Math.max(p.readAt || 0, now + P.READ[k] * p.fr); at(p.readAt, () => check(p)); imaging(p); check(p); });
         if (j.k === "scan") {
           scanBusy = true; p.imgOn = true;
           at(now + P.SCAN_TRIP / 2 + P.SCAN, () => { scanBusy = false; });
@@ -273,11 +230,11 @@ export const run = (arr, sched, init, t0, tEnd, probe = null) => {
           at(now + P.UHCD_TRIP * .35, () => { free[area]++; p.where = "uhcd"; avalQ.push(p); });
           at(now + P.UHCD_TRIP, () => { busy.br--; });
         } else if (j.k === "hospU") {
-          at(now + P.HOSP_TRIP * .35, () => { uhcdIn--; });
+          at(now + P.HOSP_TRIP * .5, () => { uhcdIn--; p.outAt = now; });
           at(now + P.HOSP_TRIP + P.AWAY, () => { busy.br--; });
         } else { // hosp, rea : du box (ou du déchocage) à l'ascenseur
           const area = p.area;
-          at(now + P.HOSP_TRIP * .35, () => { free[area]++; });
+          at(now + P.HOSP_TRIP * .5, () => { free[area]++; p.outAt = now; });
           at(now + P.HOSP_TRIP + P.AWAY, () => { busy.br--; });
         }
       }
@@ -292,6 +249,8 @@ export const run = (arr, sched, init, t0, tEnd, probe = null) => {
     const p = { ...s, placed: true, img: (s.img || []).slice() };
     free[p.area]--;
     if (s.gone != null) { at(abs(s.gone), () => { free[p.area]++; }); continue; } // déjà parti, le lit se libère bientôt
+    if (s.readIn != null) { p.readAt = abs(s.readIn); at(p.readAt, () => check(p)); }
+    if (s.avisIn != null) { p.avisOn = true; at(abs(s.avisIn), () => { p.avisDone = true; check(p); }); }
     if (s.labIn != null) { p.labAt = abs(s.labIn); at(p.labAt, () => check(p)); }
     if (s.walkIn != null) { at(abs(s.walkIn), () => arrive(p)); continue; }
     if (s.examIn != null) at(abs(s.examIn), () => { p.examined = true; imaging(p); check(p); });
@@ -311,10 +270,10 @@ export const run = (arr, sched, init, t0, tEnd, probe = null) => {
   if (init.scan != null) { scanBusy = true; at(abs(init.scan), () => { scanBusy = false; }); }
   if (init.radio != null) { radioBusy = true; at(abs(init.radio), () => { radioBusy = false; }); }
   avalQ.sort((a, b) => a.t - b.t);
-  for (const p of arr) at(p.t, () => { const q = { ...p }; if (q.amb) enter(q); else triQ.push(q); });
+  for (const p of arr) at(p.t, () => { const q = { ...p }; if (q.grav === 4) { q.triAt = q.trieAt = p.t; enter(q); } else at(now + P.CALL * q.fr, () => triQ.push(q)); });
   for (let h = Math.ceil(t0 / 60) * 60; h < tEnd; h += 60) {
-    const k = P.AVAL[hourOf(h)];
-    for (let i = 0; i < k; i++) at(h + (i + .5) * 60 / k, release);
+    const n0 = bedsAt(h);
+    for (let i = 0; i < n0; i++) at(h + (i + .5) * 60 / n0, release);
     at(h, () => {});
   }
   if (probe) for (let m = Math.ceil(t0 / 10) * 10; m < tEnd; m += 10) at(m, () => probe({ now, busy: { ...busy }, free: { ...free }, wP: triQ.length + wQ.cc.length + wQ.box.length + wQ.sauv.length, wD: docQ.filter((j) => j.k === "exam").length, wS: docQ.filter((j) => j.k === "syn").length, wI: ideQ.length, wB: brQ.length, av: avalQ.length }));
@@ -333,7 +292,7 @@ export const run = (arr, sched, init, t0, tEnd, probe = null) => {
 };
 
 // Ce que coûte un patient dans le score : son attente avant le médecin, ou une lourde pénalité s'il est parti.
-export const cost = (p) => (p.psa ? P.PSA : p.wait);
+export const cost = (p) => (p.psa ? P.PSA : p.reoriented ? 0 : p.wait);
 
 /**
  * Le conseil : chaque renfort ou retrait d'une personne (ou l'ouverture de l'UHCD) sur une plage horaire,
