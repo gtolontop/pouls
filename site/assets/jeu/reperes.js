@@ -1,9 +1,10 @@
 // Ce que l'on dessine par-dessus la scène : les bulles des tâches, les noms des salles, ce que les gens disent, les trajets.
 import { trace, METIER, GRAV } from "./icones.js";
 import { FL, floorZ } from "./hopital.js";
-import { LIMITE } from "./moteur.js";
+import { LIMITE, gravVue } from "./moteur.js";
 
-const PI = Math.PI, sin = Math.sin, INK = "#0A1628", ease = (u) => 1 - (1 - Math.min(1, u)) ** 3;
+// Avant le tri, personne ne connaît la gravité : la pastille est grise.
+const GRIS = "#9AA5B1", PI = Math.PI, sin = Math.sin, INK = "#0A1628", ease = (u) => 1 - (1 - Math.min(1, u)) ** 3;
 /** Où flotte la bulle d'une tâche, dans le monde. */
 export const anchor = (vue, T) => { if (T.p) { const a = vue.actorOf(T.p); return a && a.tx != null ? [a.body.hx ?? a.x, a.body.hy ?? a.y, a.body.hz ?? 14] : null; } if (T.spill) return [T.spill.x, T.spill.y, FL + 3]; const q = T.place, [x, y] = q.bed || q.sit; return [x, y, FL + 11]; };
 
@@ -21,7 +22,7 @@ export const createReperes = (g2) => {
   const draw = (v) => {
     ({ W, H } = v); const { S, vue, k, toScreen, sel, hov, jeu } = v; t = performance.now() / 1000; tv = vue.t; hits.length = 0; g2.setTransform(v.d, 0, 0, v.d, 0, 0); g2.clearRect(0, 0, W, H); if (!vue.built) return; g2.lineJoin = "round"; g2.textAlign = "center"; g2.textBaseline = "middle"; const selS = sel?.staff ? sel : null, selT = sel?.sig ? sel : null, selP = sel?.pt ? sel : null;
     // Les enseignes : au-dessus du mur du fond, discrètes.
-    const fs = Math.max(8.5, Math.min(12.5, 5 + k * 1.5)); if (k > 1.55) { g2.font = `700 ${fs}px "Space Grotesk",sans-serif`; try { g2.letterSpacing = ".04em"; } catch {} for (const l of S.H.labels) { const [x, y] = toScreen(l.x, l.y, FL + 10); if (x < -80 || x > W + 80 || y < -12 || y > H + 12 || (jeu === true && (y > H - v.pad[2] || y < v.pad[0] - 6))) continue; const s = l.text, w = g2.measureText(s).width + 12; l.a = (l.a ?? 1) + ((bulles.some((b) => Math.abs(b.x - x) < b.w + w / 2 - 2 && Math.abs(b.y - y) < b.h + fs * .8 - 1) ? 0 : 1) - (l.a ?? 1)) * .2; if (l.a < .04) continue; g2.globalAlpha = l.a; const dn = S.down[l.mod.id] > S.now; g2.fillStyle = dn ? "#EF4444" : l.col; pill(x - w / 2, y - fs * .8, w, fs * 1.6, 3); g2.fill(); g2.fillStyle = "#fff"; g2.fillText(dn ? s + " en panne" : s, x, y + .5); } g2.globalAlpha = 1; try { g2.letterSpacing = "0px"; } catch {} } bulles = []; dite = [];
+    const fs = Math.max(8.5, Math.min(12.5, 5 + k * 1.5)); if (k > 1.55) { g2.font = `700 ${fs}px "Space Grotesk",sans-serif`; try { g2.letterSpacing = ".04em"; } catch {} for (const l of S.H.labels) { const [x, y] = toScreen(l.x, l.y, FL + 10); if (x < -80 || x > W + 80 || y < -12 || y > H + 12 || (jeu === true && (y > H - v.pad[2] || y < v.pad[0] - 6))) continue; const s = l.text, w = g2.measureText(s).width + 12; l.a = (l.a ?? 1) + ((bulles.some((b) => Math.abs(b.x - x) < b.w + w / 2 - 2 && Math.abs(b.y - y) < b.h + fs * .8 - 1) ? 0 : 1) - (l.a ?? 1)) * .2; if (l.a < .04) continue; g2.globalAlpha = l.a; const dn = S.down[l.mod.id] > S.now; g2.fillStyle = dn ? "#EF4444" : l.col; pill(x - w / 2, y - fs * .8, w, fs * 1.6, 3); g2.fill(); g2.fillStyle = "#fff"; g2.fillText(dn ? s + (/^urg/.test(l.mod.sorte) ? " : on aère" : " en panne") : s, x, y + .5); } g2.globalAlpha = 1; try { g2.letterSpacing = "0px"; } catch {} } bulles = []; dite = [];
     // Le trajet de celui que l'on a choisi, et un anneau à ses pieds.
     const ring = (a, col) => { if (!a) return; const [x, y] = toScreen(a.x, a.y, floorZ(a.x, a.y)); g2.strokeStyle = col; g2.lineWidth = 2.5; g2.beginPath(); g2.ellipse(x, y, 4.8 * k, 2.8 * k, 0, 0, 7); g2.stroke(); };
     if (selS) { const m = selS.mv || selS.pushing?.mv, a = vue.actorOf(selS); if (m?.path && a) { const P = m.path, d0 = P.len * Math.min(1, (S.now - m.t0) / (m.t1 - m.t0 || 1)); g2.strokeStyle = METIER[selS.role].c; g2.lineWidth = 3; g2.lineCap = "round"; g2.setLineDash([1, 8]); g2.lineDashOffset = -t * 22; g2.beginPath(); g2.moveTo(...toScreen(a.x, a.y, FL)); for (let i = 0; i < P.p.length; i++) if (P.c[i] > d0) g2.lineTo(...toScreen(P.p[i][0], P.p[i][1], FL)); g2.stroke(); g2.setLineDash([]); } }
@@ -33,27 +34,27 @@ export const createReperes = (g2) => {
     for (const a of list) {
       const b = a.body; if (b.hx == null) continue; const [x, y] = toScreen(b.hx, b.hy, b.hz), p = a.p;
       if (a.sleeping && k > 1.7) { g2.font = `700 ${7 + k * 1.3}px "Space Grotesk",sans-serif`; g2.fillStyle = "#5B7FD6"; g2.strokeStyle = "#fff"; g2.lineWidth = 3; for (let i = 0; i < 3; i++) { const u = (tv * .4 + i / 3 + a.seed) % 1; g2.globalAlpha = sin(PI * u) * .9; const X = x + 5 + 9 * u, Y = y - 2 - 20 * u; g2.strokeText("z", X, Y); g2.fillText("z", X, Y); } g2.globalAlpha = 1; }
-      if (p && p.on_ && p.grav && !busy.has(p) && !p.done) { const r = Math.max(2.6, Math.min(5.5, 1.1 * k)), f = p.act ? .55 : 1; g2.globalAlpha = a.al * f; g2.fillStyle = GRAV[p.grav]; g2.strokeStyle = "#fff"; g2.lineWidth = 1.6; g2.beginPath(); g2.arc(x, y - r - 4, r, 0, 7); g2.stroke(); g2.fill(); g2.globalAlpha = 1; }
+      if (p && p.on_ && p.grav && !busy.has(p) && !p.done) { const r = Math.max(2.6, Math.min(5.5, 1.1 * k)), f = p.act ? .55 : 1; g2.globalAlpha = a.al * f; g2.fillStyle = GRAV[gravVue(p)] || GRIS; g2.strokeStyle = "#fff"; g2.lineWidth = 1.6; g2.beginPath(); g2.arc(x, y - r - 4, r, 0, 7); g2.stroke(); g2.fill(); g2.globalAlpha = 1; }
       if (a.bubble && (k > 1.9 || a.bubble.kind)) dits.push([a, x, y - (busy.has(p) ? 8 + 3.1 * Math.max(11, Math.min(19, 7 + k * 3)) : 6)]);
     }
     // Les tâches.
     const lot = []; if (jeu !== "nu") for (const T of S.open) {
-      if (S.garde.seul.includes(T.role) && jeu && T.state !== "doing") continue; const q = anchor(vue, T); if (!q) continue; const mates = T.p ? busy.get(T.p) : [T], n = mates.length, i = mates.indexOf(T), M = METIER[T.role], doing = T.state === "doing", took = !!T.by, vital = T.p?.grav === 4 || T.hurry, R0 = Math.max(11, Math.min(19, 7 + k * 3)) * (jeu ? 1 : .8), hot = T === hov || T === sel, r = R0 * (doing ? .62 : took ? .78 : 1) * (hot ? 1.14 : 1); T.v0 ??= t; const inn = ease((t - T.v0) / .35);
-      let [x, y] = toScreen(...q); x += (i - (n - 1) / 2) * R0 * 1.9; y -= r * 1.6 + 5; lot.push({ T, x, y, r, R0, M, doing, took, vital, hot, inn, rang: hot ? 9 : vital ? 5 : took || doing ? 0 : 2 });
+      if (S.garde.seul.includes(T.role) && jeu && T.state !== "doing") continue; const q = anchor(vue, T); if (!q) continue; const mates = T.p ? busy.get(T.p) : [T], n = mates.length, i = mates.indexOf(T), M = METIER[T.role], doing = T.state === "doing", took = !!T.by, grav = T.p ? gravVue(T.p) : 0, vital = grav === 4 || T.hurry, R0 = Math.max(11, Math.min(19, 7 + k * 3)) * (jeu ? 1 : .8), hot = T === hov || T === sel, r = R0 * (doing ? .62 : took ? .78 : 1) * (hot ? 1.14 : 1); T.v0 ??= t; const inn = ease((t - T.v0) / .35);
+      let [x, y] = toScreen(...q); x += (i - (n - 1) / 2) * R0 * 1.9; y -= r * 1.6 + 5; lot.push({ T, grav, x, y, r, R0, M, doing, took, vital, hot, inn, rang: hot ? 9 : vital ? 5 : took || doing ? 0 : 2 });
     }
     // Deux bulles ne se recouvrent pas : la moins pressante se pousse.
     for (let e = 0; e < 5; e++) for (let i = 0; i < lot.length; i++) for (let j = i + 1; j < lot.length; j++) { const a = lot[i], b = lot[j], dx = b.x - a.x || .5, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, m = (a.r + b.r) * 1.04; if (d >= m) continue; const w = a.rang > b.rang ? 0 : a.rang < b.rang ? 1 : .5, s = m - d; a.x -= dx / d * s * w; a.y -= dy / d * s * w; b.x += dx / d * s * (1 - w); b.y += dy / d * s * (1 - w); }
-    for (const { T, x: x0, y: y0, r, R0, M, doing, took, vital, hot, inn } of lot.sort((a, b) => a.rang - b.rang)) {
+    for (const { T, grav, x: x0, y: y0, r, R0, M, doing, took, vital, hot, inn } of lot.sort((a, b) => a.rang - b.rang)) {
       let x = x0, y = y0; if (!took && !doing) y -= 1.6 * Math.abs(sin(t * 2.4 + T.id)) * (vital ? 2.4 : 1);
       // Hors de l'écran : la bulle se range au bord, avec une flèche.
       const pd = v.pad, out = jeu && !took && (x < pd[3] || x > W - pd[1] || y < pd[0] || y > H - pd[2]); let ang = 0; if (out) { const X = Math.max(pd[3] + r + 6, Math.min(W - pd[1] - r - 6, x)), Y = Math.max(pd[0] + r + 6, Math.min(H - pd[2] - r - 6, y)); ang = Math.atan2(y - Y, x - X); x = X; y = Y; } else if (x < -40 || x > W + 40 || y < -40 || y > H + 40) continue;
-      const dim = (selS && T.role !== selS.role) || (selT && selT !== T) || (selS && took) ? .42 : v.cible && v.cible !== T ? .25 : 1, wait = S.now - T.t0, lim = LIMITE[T.p?.grav] || 30; g2.globalAlpha = dim * inn; g2.save(); g2.translate(x, y); g2.scale(.6 + .4 * inn, .6 + .4 * inn);
+      const dim = (selS && T.role !== selS.role) || (selT && selT !== T) || (selS && took) ? .42 : v.cible && v.cible !== T ? .25 : 1, wait = S.now - T.t0, lim = LIMITE[grav] || 30; g2.globalAlpha = dim * inn; g2.save(); g2.translate(x, y); g2.scale(.6 + .4 * inn, .6 + .4 * inn);
       if (v.cible === T && !out && !took) for (const z of [0, .5]) { const u = (t * .8 + z) % 1; g2.globalAlpha = 1 - u; g2.strokeStyle = "#22D3EE"; g2.lineWidth = 4; g2.beginPath(); g2.arc(0, 0, r * (1.1 + 1.3 * u), 0, 7); g2.stroke(); g2.globalAlpha = dim * inn; }
       if (vital && !doing) { const u = (t * 1.3) % 1; g2.fillStyle = `rgba(239,68,68,${.35 * (1 - u)})`; g2.beginPath(); g2.arc(0, 0, r * (1 + .9 * u), 0, 7); g2.fill(); }
       const full = !took && !doing; g2.fillStyle = full ? M.c : "#fff"; g2.strokeStyle = full ? "#fff" : M.c; g2.lineWidth = full ? 2.5 : 1.6; if (out) { g2.beginPath(); g2.arc(0, 0, r, 0, 7); g2.moveTo(Math.cos(ang) * (r + 7), Math.sin(ang) * (r + 7)); g2.lineTo(Math.cos(ang + .5) * (r + 1), Math.sin(ang + .5) * (r + 1)); g2.lineTo(Math.cos(ang - .5) * (r + 1), Math.sin(ang - .5) * (r + 1)); g2.closePath(); } else drop(0, 0, r); if (full) { g2.stroke(); g2.fill(); } else { g2.fill(); g2.stroke(); }
       if (full && jeu) { const f = Math.min(1, wait / lim); g2.strokeStyle = f > .75 ? "#EF4444" : f > .45 ? "#FB923C" : M.t === "#fff" ? "rgba(255,255,255,.85)" : "rgba(10,22,40,.7)"; g2.lineWidth = 2.4; g2.beginPath(); g2.arc(0, 0, r - 2.6, -PI / 2, -PI / 2 + 2 * PI * f); g2.stroke(); }
       if (doing) { const f = Math.min(1, (S.now - T.t1) / (T.dur || T.est || 1)); g2.strokeStyle = M.c; g2.lineWidth = 2.6; g2.beginPath(); g2.arc(0, 0, r + 2.6, -PI / 2, -PI / 2 + 2 * PI * f); g2.stroke(); }
-      icon(T.kind, 0, 0, r * 1.12, full ? M.t : M.c === "#FFCB47" ? "#B88700" : M.c, 2.3); if (T.p && T.p.grav > 1 && full) { g2.fillStyle = GRAV[T.p.grav]; g2.strokeStyle = "#fff"; g2.lineWidth = 1.5; g2.beginPath(); g2.arc(r * .76, -r * .76, r * .3, 0, 7); g2.stroke(); g2.fill(); }
+      icon(T.kind, 0, 0, r * 1.12, full ? M.t : M.c === "#FFCB47" ? "#B88700" : M.c, 2.3); if (T.p && (grav > 1 || !grav) && full) { g2.fillStyle = GRAV[grav] || GRIS; g2.strokeStyle = "#fff"; g2.lineWidth = 1.5; g2.beginPath(); g2.arc(r * .76, -r * .76, r * .3, 0, 7); g2.stroke(); g2.fill(); }
       g2.restore(); g2.globalAlpha = 1; bulles.push({ x, y, w: r, h: r }); hits.push({ T, x, y, r: Math.max(r + 5, 15) });
     }
     for (const [a, x, y] of dits) speech(a, x, y, k);

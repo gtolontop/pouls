@@ -1,27 +1,30 @@
 // Le modèle réduit de Pouls : l'hôpital tel qu'on le connaît maintenant, déroulé quelques dizaines de minutes en avance.
 //
 // On y met ce que l'écran montre (tâches ouvertes, trajets, box, salles, patients présents), des durées moyennes, et le parcours
-// probable de chacun. Aucune arrivée n'y est inventée. Une fois le geste choisi, la suite est jouée par une règle simple et
-// rapide (la même valeur que dans pouls.js) ; le coût est l'attente de chacun, plus une lourde peine par urgence prise trop tard.
+// probable de chacun, y compris de ceux que l'on voit arriver de la rue. Aucune arrivée n'y est inventée. Une fois le geste choisi,
+// la suite est jouée par une règle simple et rapide (la même valeur que dans pouls.js) ; le coût est l'attente de chacun, qui compte
+// de moins en moins à mesure que l'on regarde loin (tau), plus une lourde peine par urgence prise trop tard.
 //
 // Tout tient dans des tableaux de nombres, alloués une fois : un déroulé prend quelques centièmes de milliseconde.
 import { CARE, MOTIFS } from "../hero/data.js";
-import { POIDS, LIMITE, POSE, LECTURE } from "./moteur.js";
+import { POIDS, LIMITE, POSE, LECTURE, AVISM, aPied, soignant } from "./moteur.js";
 import { rng } from "./hopital.js";
-import { poidsDe, presse, reste, pret } from "./pouls.js";
+import { poidsDe, presse, reste, pret, gravDe } from "./pouls.js";
 
 const NP = 128, NO = 640, NS = 32, NL = 256, ROLE = { doc: 0, ide: 1, br: 2, ash: 3 };
 const BOX = 0, SAUV = 1, SCAN = 2, IRM = 3, RADIO = 4, LIT = 5, REA = 6, RIEN = 9999, SALLE = { scan: SCAN, irm: IRM, radio: RADIO };
-// Le parcours d'un patient, en instructions : faire (une tâche), faire deux choses, attendre, lire les résultats, demander une place, la rendre.
-const FAIRE = 1, DEUX = 2, PAUSE = 3, LIRE = 4, PLACE = 5, REND = 6, FIN = 0;
+// Le parcours d'un patient, en instructions : faire (une tâche), faire deux choses, attendre, lire les résultats, demander une place, la rendre, quitter la radio à pied.
+const FAIRE = 1, DEUX = 2, PAUSE = 3, LIRE = 4, PLACE = 5, REND = 6, SORT = 7, FIN = 0;
 const f64 = (n) => new Float64Array(n), i32 = (n) => new Int32Array(n);
 // Ce qui ne change pas pendant un déroulé.
-const prog = i32(4096), poids = f64(NP), gravite = i32(NP), limite = f64(NP), oRole = i32(NO), oDur = f64(NO), oA = i32(NO), oB = i32(NO), oP = i32(NO), oW = f64(NO), oMate = i32(NO), oVu = i32(NO), oQueue = f64(NO), oBx = f64(NO), oLab = f64(NO), oLu = f64(NO), oDeb = i32(NO), oFin = i32(NO), oBut = f64(NO), oPret = f64(NO), oCle = i32(NO), oVite = i32(NO), sRole = i32(NS);
+const prog = i32(4096), poids = f64(NP), gravite = i32(NP), limite = f64(NP), oRole = i32(NO), oDur = f64(NO), oA = i32(NO), oB = i32(NO), oP = i32(NO), oW = f64(NO), oMate = i32(NO), oVu = i32(NO), oQueue = f64(NO), oBx = f64(NO), oLab = f64(NO), oLu = f64(NO), oDeb = i32(NO), oFin = i32(NO), oBut = f64(NO), oPret = f64(NO), oCle = i32(NO), oVite = i32(NO), oTri = i32(NO), sRole = i32(NS);
 // Ce qui change : l'état de départ (a), et sa copie de travail (b).
 const etat = () => ({ pc: i32(NP), pend: i32(NP), opn: i32(NP), act: i32(NP), need: i32(NP), qT: f64(NP), cur: f64(NP), lab: f64(NP), lu: f64(NP), vu: i32(NP), box: i32(NP), st: i32(NO), oT: f64(NO), arr: i32(NO), par: i32(NO), libre: i32(NS), ou: i32(NS), suite: i32(NS), dispo: i32(8), ol: [i32(256), i32(256), i32(256), i32(256)], on: i32(4), ht: f64(1024), hk: i32(1024), x: { hn: 0, rate: 0, fb: 0, fl: 0 } }), a = etat(), b = etat();
 // Les gestes ne durent jamais pile leur moyenne. On déroule donc la suite plusieurs fois, avec des durées tirées autour d'elle : un envoi
 // qui n'est bon que si tout tombe juste ne vaut rien. Ces tirages sont les nôtres, fixes, sans rapport avec ceux de la garde.
 const ALEA = (() => { const l = new Float64Array(4096), r = rng(20260); for (let i = 0; i < 4096; i++) l[i] = Math.exp(.32 * Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r()) - .05); return l; })();
+// Deux postes de tri : quand chacun sera libre (de travail, puis au départ). APPEL : le suivant s'assoit.
+const poste = f64(2), poste0 = f64(2), APPEL = 1;
 const L = new Float32Array(NL * NL), lieux = []; let stamp = 0;
 const copier = (np, no, ns) => {
   for (let i = 0; i < np; i++) { b.pc[i] = a.pc[i]; b.pend[i] = a.pend[i]; b.opn[i] = a.opn[i]; b.act[i] = a.act[i]; b.need[i] = a.need[i]; b.qT[i] = a.qT[i]; b.cur[i] = a.cur[i]; b.lab[i] = a.lab[i]; b.lu[i] = a.lu[i]; b.vu[i] = a.vu[i]; b.box[i] = a.box[i]; }
@@ -36,7 +39,7 @@ export const prevoir = (S, k, roles) => {
   const lieu = (l) => { if (l.li_ === stamp) return l.lj_; l.li_ = stamp; l.lj_ = nl; lieux[nl] = l; return nl++; }, D = (i, j) => { let d = L[i * NL + j]; if (d < 0) d = L[i * NL + j] = L[j * NL + i] = H.length(lieux[i], lieux[j]); return d; };
   const quand = (t, ev) => { const { ht, hk, x } = e; let i = x.hn++; while (i > 0) { const j = (i - 1) >> 1; if (ht[j] <= t) break; ht[i] = ht[j]; hk[i] = hk[j]; i = j; } ht[i] = t; hk[i] = ev; };
   const tire = () => { const { ht, hk, x } = e, ev = hk[0], n = --x.hn, t = ht[n], q = hk[n]; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && ht[c + 1] < ht[c]) c++; if (ht[c] >= t) break; ht[i] = ht[c]; hk[i] = hk[c]; i = c; } ht[i] = t; hk[i] = q; return ev; };
-  let t = 0, cout = 0, tir = 0;
+  let t = 0, cout = 0, df = 1, tir = 0;
   const maj = (p) => { const w = e.act[p] === 0 && (e.opn[p] > 0 || e.need[p] >= 0) ? poids[p] : 0; e.x.rate += w - e.cur[p]; e.cur[p] = w; };
   const ouvre = (o) => { e.st[o] = 1; e.oT[o] = t; const r = oRole[o]; e.ol[r][e.on[r]++] = o; const p = oP[o]; if (p >= 0) { e.opn[p]++; maj(p); } };
   // Les places : au plus grave, puis au plus ancien, comme dans le moteur.
@@ -51,6 +54,7 @@ export const prevoir = (S, k, roles) => {
         case LIRE: { e.pc[p] = i + 1; const f = Math.max(e.lab[p], e.lu[p]); if (f > t) { quand(f, 2048 + p); return; } break; }
         case PLACE: { const r = prog[i + 1]; e.pc[p] = i + 2; if (!prend(p, r)) { e.need[p] = r; e.qT[p] = t; if (r === BOX) e.x.fb += POIDS[gravite[p]]; else if (r === LIT) e.x.fl += POIDS[gravite[p]]; maj(p); return; } break; }
         case REND: { const o = prog[i + 1]; e.pc[p] = i + 2; oFin[o] = 1 + e.box[p]; ouvre(o); break; }
+        case SORT: e.pc[p] = i + 1; e.lu[p] = t + LECTURE.radio; e.dispo[RADIO]++; servir(RADIO); break;
         default: return;
       }
     }
@@ -62,70 +66,76 @@ export const prevoir = (S, k, roles) => {
   const debute = (o) => { const p = oP[o]; e.st[o] = 3; if (p >= 0) { e.opn[p]--; e.act[p]++; maj(p); if (oVu[o] && !e.vu[p]) { e.vu[p] = 1; if (t > limite[p]) cout += k.pen + t - limite[p]; } } if (oBut[o] < t) cout += k.pen; if (oDeb[o]) { const r = oDeb[o] - 1; e.dispo[r]++; servir(r); } quand(t + (tir ? oDur[o] * ALEA[(tir * 977 + o * 31) & 4095] : oDur[o]), 1024 + o); };
   const libere = (s) => { const o = e.suite[s]; if (o >= 0) { e.suite[s] = oCle[o]; part(s, o); } else e.libre[s] = 1; };
   const evenement = (ev) => {
-    if (ev === RIEN) return; if (ev < 1024) { e.arr[ev] = 1; const m = oMate[ev]; if (m >= 0 && e.st[m] < 3) { if (!e.arr[m]) return; debute(m); } if (e.st[ev] < 3) debute(ev); }
+    if (ev === RIEN) return; if (ev < 1024) { if (oTri[ev] && e.st[ev] < 3) { const w = poste[0] <= poste[1] ? 0 : 1; if (poste[w] > t + 1e-6) { quand(poste[w], ev); return; } poste[w] = t + oDur[ev] + APPEL; } e.arr[ev] = 1; const m = oMate[ev]; if (m >= 0 && e.st[m] < 3) { if (!e.arr[m]) return; debute(m); } if (e.st[ev] < 3) debute(ev); }
     else if (ev < 2048) { const o = ev - 1024, p = oP[o], s = e.par[o]; e.st[o] = 4; if (s >= 0) { e.ou[s] = oB[o]; libere(s); } if (oFin[o]) { const r = oFin[o] - 1; e.dispo[r]++; servir(r); } if (p >= 0) { e.act[p]--; if (oLab[o]) e.lab[p] = t + oLab[o]; if (oLu[o]) e.lu[p] = t + oLu[o]; maj(p); if (--e.pend[p] === 0) avance(p); } }
     else if (ev < 3072) { const p = ev - 2048; if (e.act[p] > 0 && e.pend[p] === 0) { e.act[p] = 0; maj(p); } avance(p); }
     else if (ev < 3584) libere(ev - 3072); else { const r = ev - 3584; e.dispo[r]++; servir(r); }
   };
   const repartir = (r) => {
     const l = e.ol[r]; for (;;) {
-      if (!e.on[r]) return; let bv = 0, bo = -1, bs = -1; for (let s = 0; s < ns; s++) if (sRole[s] === r && e.libre[s]) { const u = e.ou[s]; for (let i = 0; i < e.on[r]; i++) { const o = l[i], m = oMate[o]; let w = oW[o]; const p = oP[o]; if (p >= 0 && e.act[p] > 0) w *= k.deja; if (m >= 0) { if (e.arr[m]) w *= k.mate; else if (e.st[m] === 1 && !oVite[o]) { let ok = false; for (let z = 0; z < ns; z++) if (sRole[z] === oRole[m] && e.libre[z]) { ok = true; break; } if (!ok) continue; } } if (oBx[o]) w += k.box * e.x.fb * oBx[o]; if (oP[o] < 0 && oFin[o]) w *= .5 + (oFin[o] - 1 === LIT ? e.x.fl : e.x.fb); w *= 1 + k.age * (t - e.oT[o]); const d = L[u * NL + oA[o]], v = w / (k.c0 + (d < 0 ? D(u, oA[o]) : d) / (oVite[o] ? RUN : V[r]) + k.dur * oDur[o]) ** k.spt; if (v > bv) { bv = v; bo = o; bs = s; } } }
+      if (!e.on[r]) return; let bv = 0, bo = -1, bs = -1; for (let s = 0; s < ns; s++) if (sRole[s] === r && e.libre[s]) { const u = e.ou[s]; for (let i = 0; i < e.on[r]; i++) { const o = l[i], m = oMate[o]; let w = oW[o]; const p = oP[o]; if (p >= 0 && e.act[p] > 0) w *= k.deja; if (m >= 0) { if (e.arr[m]) w *= k.mate; else if (e.st[m] === 1 && !oVite[o]) { let ok = false; for (let z = 0; z < ns; z++) if (sRole[z] === oRole[m] && e.libre[z]) { ok = true; break; } if (!ok) continue; } } if (oBx[o]) w += k.box * e.x.fb * oBx[o]; if (oP[o] < 0 && oFin[o]) w *= .5 + (oFin[o] - 1 === LIT ? e.x.fl : e.x.fb); w *= 1 + k.age * (t - e.oT[o]); const d = L[u * NL + oA[o]], dt = (d < 0 ? D(u, oA[o]) : d) / (oVite[o] ? RUN : V[r]), v = w / (k.c0 + (oPret[o] - t > dt ? oPret[o] - t : dt) + k.dur * oDur[o]) ** k.spt; if (v > bv) { bv = v; bo = o; bs = s; } } }
       if (bo < 0) return; envoie(bs, bo);
     }
   };
-  /** Déroule la suite. o, s : l'envoi imposé ; tait : ce métier passe son tour, jusqu'au prochain événement ; quitte : la tâche que s abandonne en chemin. */
-  const derouler = (s, o, tait, quitte = -1) => { let v = 0; for (tir = 0; tir < k.tirages; tir++) v += une(s, o, tait, quitte); tir = 0; return v / k.tirages; };
-  const une = (s, o, tait, quitte) => {
-    copier(np, no, ns); e = b; t = 0; cout = 0; if (quitte >= 0) rend_(quitte); if (o >= 0) envoie(s, o); for (let r = 0; r < 4; r++) if (r !== tait) repartir(r); const { ht, x } = e;
-    while (x.hn && ht[0] < HZ) { const u = ht[0]; cout += x.rate * (u - t); t = u; do evenement(tire()); while (x.hn && ht[0] <= t + 1e-6); for (let r = 0; r < 4; r++) if (e.on[r]) repartir(r); }
-    cout += x.rate * (HZ - t); for (let p = 0; p < np; p++) if (!e.vu[p] && limite[p] < HZ) cout += k.pen + HZ - Math.max(0, limite[p]); e = a; t = 0; return cout;
+  /** Déroule la suite. o, s : l'envoi imposé ; tait : ce métier passe son tour, jusqu'au prochain événement ; quitte : la tâche que s abandonne en chemin ; s2, o2 : l'autre moitié d'un échange. */
+  const derouler = (s, o, tait, quitte = -1, s2 = -1, o2 = -1) => { let v = 0; for (tir = 0; tir < k.tirages; tir++) v += une(s, o, tait, quitte, s2, o2); tir = 0; return v / k.tirages; };
+  const une = (s, o, tait, quitte, s2, o2) => {
+    copier(np, no, ns); e = b; t = 0; cout = 0; df = 1; poste[0] = poste0[0]; poste[1] = poste0[1]; if (quitte >= 0) rend_(quitte); if (o2 >= 0) { rend_(o2); envoie(s2, o2); } if (o >= 0) envoie(s, o); for (let r = 0; r < 4; r++) if (r !== tait) repartir(r); const { ht, x } = e;
+    while (x.hn && ht[0] < HZ) { const u = ht[0]; const f = Math.exp(-u / k.tau); cout += x.rate * k.tau * (df - f); df = f; t = u; do evenement(tire()); while (x.hn && ht[0] <= t + 1e-6); for (let r = 0; r < 4; r++) if (e.on[r]) repartir(r); }
+    cout += x.rate * k.tau * (df - Math.exp(-HZ / k.tau)); for (let p = 0; p < np; p++) if (!e.vu[p] && limite[p] < HZ) cout += k.pen + HZ - Math.max(0, limite[p]); e = a; t = 0; return cout;
   };
 
   /* ---------- La photographie ---------- */
-  const tache = (role, p, dur, la, lb, o = {}) => { const i = no++; oRole[i] = ROLE[role]; oP[i] = p; oDur[i] = dur; oA[i] = la; oB[i] = lb; oMate[i] = o.mate ?? -1; oVu[i] = o.vu ? 1 : 0; oQueue[i] = o.queue || 0; oBx[i] = o.bx || 0; oLab[i] = o.lab || 0; oLu[i] = o.lu || 0; oDeb[i] = o.deb || 0; oFin[i] = o.fin || 0; oBut[i] = o.but ?? 1e9; oPret[i] = o.pret || 0; oCle[i] = -1; oVite[i] = o.vite ? 1 : 0; oW[i] = o.w ?? POIDS[gravite[p]] * poidsDe(o.kind, k, gravite[p], o.avis); a.st[i] = 0; a.oT[i] = 0; a.arr[i] = 0; a.par[i] = -1; return i; };
+  const tache = (role, p, dur, la, lb, o = {}) => { const i = no++; oRole[i] = ROLE[role]; oP[i] = p; oDur[i] = dur; oA[i] = la; oB[i] = lb; oMate[i] = o.mate ?? -1; oVu[i] = o.vu ? 1 : 0; oQueue[i] = o.queue || 0; oBx[i] = o.bx || 0; oLab[i] = o.lab || 0; oLu[i] = o.lu || 0; oDeb[i] = o.deb || 0; oFin[i] = o.fin || 0; oBut[i] = o.but ?? 1e9; oPret[i] = o.pret || 0; oCle[i] = -1; oVite[i] = o.vite ? 1 : 0; oTri[i] = o.kind === "tri" ? 1 : 0; oW[i] = o.w ?? POIDS[gravite[p]] * poidsDe(o.kind, k, gravite[p], o.avis); a.st[i] = 0; a.oT[i] = 0; a.arr[i] = 0; a.par[i] = -1; return i; };
   const dit = (...l) => { for (const v of l) prog[ip++] = v; }, kindOf = (q) => H.places.find((z) => z.kind === q);
   a.on.fill(0); a.dispo.fill(0); a.x.hn = 0; a.x.rate = a.x.fb = a.x.fl = 0; const boxe = kindOf("box") || H.places[0], litDe = (w) => H.places.find((z) => z.ward === w) || kindOf("lit");
-  for (const q of H.places) { if (q.who || q.dirty || (!q.fixed && !q.cartOf && (q.kind === "box" || q.kind === "sauv"))) continue; const r = q.kind === "box" ? BOX : q.kind === "sauv" ? SAUV : q.kind === "lit" ? (q.ward === "rea" ? REA : q.ward === "mater" || q.ward === "pedia" || S.plein ? -1 : LIT) : SALLE[q.kind] ?? -1; if (r < 0) continue; if (SALLE[q.kind] != null && S.enPanne(q.mod.id)) quand(Math.max(4, 20 - (NOW - (S.depuis[q.mod.id] ?? NOW))), 3584 + r); else a.dispo[r]++; }
+  for (const q of H.places) { const ferme = S.enPanne(q.mod.id); if ((ferme && SALLE[q.kind] == null) || q.who || q.dirty || (!q.fixed && !q.cartOf && (q.kind === "box" || q.kind === "sauv"))) continue; const r = q.kind === "box" ? BOX : q.kind === "sauv" ? SAUV : q.kind === "lit" ? (q.ward === "rea" ? REA : q.ward === "mater" || q.ward === "pedia" || S.plein ? -1 : LIT) : SALLE[q.kind] ?? -1; if (r < 0) continue; if (SALLE[q.kind] != null && ferme) quand(Math.max(4, 20 - (NOW - (S.depuis[q.mod.id] ?? NOW))), 3584 + r); else a.dispo[r]++; }
   if (S.plein) { const f = Math.max(4, 22 - (NOW - S.depuis.lits)); quand(f, 3584 + LIT); quand(f, 3584 + LIT); }
+  // Celui qui marche de la rue vers l'accueil : on le voit venir, il n'a pas encore de tâche.
+  const vient = (p) => !p.known && !p.on_ && !p.end && !p.gone_ && p.mv;
   const ops = new Map(), qui = new Map();
   for (const p of S.pts) {
-    if (p.gone || (!p.open && !(p.on_ && !p.old)) || np === NP) continue; const g = p.grav || 1, i = np++; qui.set(p, i); gravite[i] = g; poids[i] = 1 + k.grav * (POIDS[g] - 1); a.pend[i] = 0; a.opn[i] = p.open; a.act[i] = p.act; a.need[i] = -1; a.qT[i] = 0; a.cur[i] = 0; a.lab[i] = p.lab && !p.lab.on ? Math.max(1, p.labT + 13 - NOW) : -1; a.lu[i] = p.luT ? Math.max(0, p.luT - NOW) : -1; a.box[i] = p.place?.kind === "sauv" ? SAUV : BOX;
-    a.vu[i] = p.seen || p.old || !LIMITE[g] ? 1 : 0; limite[i] = a.vu[i] ? 1e9 : (p.gT ?? p.c0) + LIMITE[g] - NOW; if (!a.vu[i] && limite[i] < 0) limite[i] = p.late ? 1e9 : 1;
+    if (p.gone || (!p.open && !(p.on_ && !p.old) && !vient(p)) || np === NP) continue; const g = gravDe(p) || 1, i = np++; qui.set(p, i); gravite[i] = g; poids[i] = 1 + k.grav * (POIDS[g] - 1); a.pend[i] = 0; a.opn[i] = p.open; a.act[i] = p.act; a.need[i] = -1; a.qT[i] = 0; a.cur[i] = 0; a.lab[i] = p.lab && !p.lab.on ? Math.max(1, p.labT + 13 - NOW) : -1; a.lu[i] = p.luT ? Math.max(0, p.luT - NOW) : -1; a.box[i] = p.place?.kind === "sauv" ? SAUV : BOX;
+    a.vu[i] = p.seen || p.old || !LIMITE[g] ? 1 : 0; limite[i] = a.vu[i] ? 1e9 : (p.gT ?? (p.on_ ? p.c0 : NOW + 3)) + LIMITE[g] - NOW; if (!a.vu[i] && limite[i] < 0) limite[i] = p.late ? 1e9 : 1;
   }
   const but = (T) => (T.colere ? T.t0 + 10 - NOW : T.kind === "arret" ? T.t0 + 6 - NOW : 1e9);
   for (const T of S.open) {
-    const p = T.p ? qui.get(T.p) : -1; if (p === undefined || no > NO - 300) continue; const q = T.place, la = lieu(S.target(T)), lb = T.role === "br" ? lieu(T.dest.side || T.dest.pat) : la, enB = T.p && q && (q.kind === "box" || q.kind === "sauv"), cl = T.kind === "clean", o = tache(T.role, p, T.est, la, lb, { kind: T.kind, vite: T.hurry, vu: T.sees, bx: enB ? 1 / reste(T.p, T) : 0, but: but(T), lab: T.kind === "bilan" ? 13 : 0, queue: T.pool ? 3 : 0, pret: pret(S, T), fin: cl ? 1 + (q.kind === "sauv" ? SAUV : q.kind === "box" ? BOX : q.ward ? (q.ward === "rea" ? REA : LIT) : LIT) : 0, avis: T.p?.old, w: cl ? (q.ward ? k.lits : k.clean) : T.kind === "spill" ? k.spill : T.p ? POIDS[T.p.grav] * poidsDe(T.kind, k, T.p.grav, T.p.old) * presse(T.p, T, NOW, k) : undefined });
+    const p = T.p ? qui.get(T.p) : -1; if (p === undefined || no > NO - 300) continue; const q = T.place, la = lieu(S.target(T)), lb = T.role === "br" ? lieu(T.dest.side || T.dest.pat) : la, enB = T.p && q && (q.kind === "box" || q.kind === "sauv"), cl = T.kind === "clean", o = tache(T.role, p, T.est, la, lb, { kind: T.kind, vite: T.hurry, vu: T.sees, bx: enB ? 1 / reste(T.p, T) : 0, but: but(T), lab: T.kind === "bilan" ? 13 : 0, queue: T.pool ? 3 : 0, pret: pret(S, T), fin: cl ? 1 + (q.kind === "sauv" ? SAUV : q.kind === "box" ? BOX : q.ward ? (q.ward === "rea" ? REA : LIT) : LIT) : 0, avis: T.p?.old, w: cl ? (q.ward ? k.lits : k.clean) : T.kind === "spill" ? k.spill : T.p ? POIDS[gravDe(T.p)] * poidsDe(T.kind, k, gravDe(T.p), T.p.old) * presse(T.p, T, NOW, k) : undefined });
     if (T.kind === "back" && T.place.mod && SALLE[T.place.kind] != null) { oDeb[o] = 1 + SALLE[T.place.kind]; oLu[o] = LECTURE[T.place.kind]; } if (T.kind === "bilan" && !(T.p.vu ? T.p.info.bio : probable(T.p).bio)) oLab[o] = 0;
     ops.set(T, o); a.oT[o] = T.t0 - NOW; if (p >= 0) a.pend[p]++;
   }
   for (const T of S.open) if (T.mate && ops.has(T.mate) && ops.has(T)) oMate[ops.get(T)] = ops.get(T.mate);
   // Le parcours probable de chacun, à partir de là où il en est.
-  function probable(p) { const m = p.known && MOTIFS[p.info.motif], g = p.grav || 1, x = [0, .6, 1.12, 1.3, 1.5][g]; return m ? { bio: m[5] * x > .5, radio: m[7] > .5, scan: m[8] * x > .5, hosp: m[10] * [0, .72, 1.36, 1.06, 2.4][g] > .5 } : { bio: g > 1, radio: false, scan: false, hosp: g > 3 }; }
+  function probable(p) { const m = p.known && MOTIFS[p.info.motif], g = gravDe(p) || 1, x = [0, .6, 1.12, 1.3, 1.5][g]; return m ? { bio: m[5] * x > .5, radio: m[7] > .5, scan: m[8] * x > .5, avis: m[9] * x > .5, hosp: g > 3 || m[10] * [0, .72, 1.36, 1.06, 2.4][g] > .5 } : { bio: g > 1, radio: false, scan: false, hosp: g > 3 }; }
   for (const [p, i] of qui) {
     const q = p.place, M = probable(p), known = p.vu, inf = p.info, B = q && (q.kind === "box" || q.kind === "sauv") ? q : boxe, bd = lieu(B.doc), bi = lieu(B.ide), bp = lieu(B.pat), bs = lieu(B.side), l = S.open.filter((T) => T.p === p), a_ = (kind) => l.some((T) => T.kind === kind), file = S.needs.find((n) => n.p === p), nd = file && file.kind; a.pc[i] = ip;
-    const examine = () => { if (p.grav === 4) { const x = tache("doc", i, 13, bd, bd, { kind: "rea", vite: 1, vu: 1 }), y = tache("ide", i, 13, bi, bi, { kind: "rea", vite: 1, vu: 1, lab: M.bio ? 11 : 0, mate: x }); oMate[x] = y; dit(DEUX, x, y); } else dit(DEUX, tache("ide", i, 6 * lent, bi, bi, { kind: "bilan", lab: M.bio ? 13 : 0, bx: .22 }), tache("doc", i, [7, 7, 10, 13][Math.min(3, p.grav)] * lent, bd, bd, { kind: "exam", vu: 1, bx: .22 })); };
-    const image = (s, deja) => { const z = kindOf(s); if (!z) return; const u = lieu(z.side), d = D(bs, u) / CART + 1, r = SALLE[s]; if (deja < 1) dit(PLACE, r); if (deja < 2) dit(FAIRE, tache("br", i, d, bp, u, { kind: "move", bx: .28 })); if (deja < 3) dit(PAUSE, POSE[s] * 100); dit(FAIRE, tache("br", i, d, u, bs, { kind: "back", deb: 1 + r, lu: LECTURE[s], bx: .28 })); };
-    const images = (l) => { for (const s of l) image(s, 0); }, conclure = () => { dit(LIRE); if (known ? inf.bio || inf.radio || inf.scan : M.bio || M.radio || M.scan) dit(FAIRE, tache("doc", i, 4 * lent, bd, bd, { kind: "syn", bx: .45 })); };
+    const examine = () => { if (gravDe(p) === 4) { const x = tache("doc", i, 13, bd, bd, { kind: "rea", vite: 1, vu: 1 }), y = tache("ide", i, 13, bi, bi, { kind: "rea", vite: 1, vu: 1, lab: M.bio ? 11 : 0, mate: x }); oMate[x] = y; dit(DEUX, x, y); } else dit(DEUX, tache("ide", i, 6 * lent, bi, bi, { kind: "bilan", lab: M.bio ? 13 : 0, bx: .22 }), tache("doc", i, [7, 7, 10, 13][Math.min(3, gravDe(p))] * lent, bd, bd, { kind: "exam", vu: 1, bx: .22 })); };
+    const image = (s, deja) => { const z = kindOf(s); if (!z) return; if (p.known && aPied(p, s)) { const m = Math.round(100 * D(bp, lieu(z.pat)) / S.V.pt); if (deja < 1) dit(PLACE, RADIO); if (deja < 2) dit(PAUSE, m); if (deja < 3) dit(PAUSE, POSE[s] * 100); dit(SORT, PAUSE, m); return; } const u = lieu(z.side), d = D(bs, u) / CART + 1, r = SALLE[s]; if (deja < 1) dit(PLACE, r); if (deja < 2) dit(FAIRE, tache("br", i, d, bp, u, { kind: "move", bx: .28 })); if (deja < 3) dit(PAUSE, POSE[s] * 100); dit(FAIRE, tache("br", i, d, u, bs, { kind: "back", deb: 1 + r, lu: LECTURE[s], bx: .28 })); };
+    const images = (l) => { for (const s of l) image(s, 0); }, conclure = () => { dit(LIRE); if (known ? inf.bio || inf.radio || inf.scan : M.bio || M.radio || M.scan) dit(FAIRE, tache("doc", i, 4 * lent, bd, bd, { kind: "syn", bx: .45 })); if (M.avis) dit(PAUSE, AVISM * 100); };
     const rend = () => dit(REND, tache("ash", -1, 2.5, lieu(B.foot || B.pat), bp, { w: k.clean, fin: 1 })), monter = (deja) => { const z = litDe(p.su && inf.ward !== "rea" ? inf.ward : "med"); if (!z) return; const u = lieu(z.side || z.pat); if (deja < 1) dit(PLACE, LIT); if (deja < 2) dit(FAIRE, tache("br", i, D(bs, u) / CART + 3, bp, u, { kind: "move", bx: 1 })); rend(); dit(FAIRE, tache("ide", i, 4, lieu(z.ide), lieu(z.ide), { kind: "lit" })); };
-    const issue = () => { if (p.su ? inf.hosp : M.hosp) monter(0); else { const c = p.known ? CARE[inf.motif][0] : 5; if (c > 3) dit(FAIRE, tache("ide", i, p.known ? Math.min(13, c * .75) : 5, bi, bi, { kind: "soin", bx: 1 })); dit(PAUSE, 120); rend(); } }, prevues = () => (known ? p.reste || [] : [M.radio && "radio", M.scan && "scan"].filter(Boolean)), suite = () => { images(prevues()); conclure(); issue(); };
-    let direct = false;
+    const hosp = p.su ? inf.hosp || p.grav === 4 : M.hosp, issue = () => { if (hosp) { if (gravDe(p) < 4 && !p.traite) dit(FAIRE, tache("ide", i, 4, bi, bi, { kind: "soin", bx: .5 })); monter(0); } else { const c = p.known ? CARE[inf.motif][0] : 5; const qui_ = p.known ? soignant(inf.motif) : "ide", l_ = qui_ === "doc" ? bd : bi; if (c > 3) dit(FAIRE, tache(qui_, i, p.known ? Math.min(13, c * .75) : 5, l_, l_, { kind: "soin", bx: 1 })); dit(PAUSE, 120); rend(); } }, prevues = () => (known ? p.reste || [] : [M.radio && "radio", M.scan && "scan"].filter(Boolean)), suite = () => { images(prevues()); conclure(); issue(); };
+    let direct = false; const hall = p.mv ? p.mv.to : p.at, versBox = () => Math.round(100 * Math.min(8, .3 + D(lieu(hall), bp) / S.V.pt));
     if (p.old || p.belly || p.baby != null || q?.kind === "consult") { if (a_("lit") && p.belly) { dit(PAUSE, 1400); const z = q || B, x = tache("doc", i, 12, lieu(z.doc), lieu(z.doc), { kind: "nais", vite: 1, vu: 1 }), y = tache("ide", i, 12, lieu(z.ide), lieu(z.ide), { kind: "nais", vite: 1, vu: 1, mate: x }); oMate[x] = y; dit(DEUX, x, y); } }
     else if (q?.kind === "dialyse" || q?.kind === "onco") { }
-    else if (a_("tri")) { dit(PLACE, BOX, PAUSE, 150); examine(); suite(); }
-    else if (nd === "box") { if (l.every((T) => T.kind !== "rea")) { dit(PAUSE, 150); if (!p.stable) examine(); } suite(); }
+    else if (a_("tri")) { dit(PLACE, BOX, PAUSE, versBox()); examine(); suite(); }
+    else if (nd === "box") { if (l.every((T) => T.kind !== "rea")) { dit(PAUSE, versBox()); if (!p.stable) examine(); } suite(); }
+    else if (p.pied === 1 || p.pied === 3) { if (p.pied === 1) image("radio", 2); images((p.reste || []).slice(1)); conclure(); issue(); quand(Math.max(.1, (p.mv?.t1 ?? NOW) - NOW), 2048 + i); direct = true; }
+    else if (p.avisT != null && !p.su) { issue(); quand(Math.max(.5, p.avisT + AVISM - NOW), 2048 + i); direct = true; }
     else if (a_("bilan") || a_("exam") || a_("rea")) suite();
     else if (nd && SALLE[nd] != null) { image(nd, 1); images((p.reste || []).slice(1)); conclure(); issue(); }
     else if (a_("move") && l.find((T) => T.kind === "move").img) { image(p.reste?.[0] || "scan", 2); images((p.reste || []).slice(1)); conclure(); issue(); }
     else if (p.scanM && p.act) { a.act[i] = 1; quand(Math.max(.1, p.scanT + p.scanM - NOW), 2048 + i); image(p.reste?.[0] || "scan", 3); images((p.reste || []).slice(1)); conclure(); issue(); direct = true; }
     else if (a_("back")) { images((p.reste || []).slice(1)); conclure(); issue(); }
-    else if (a_("syn")) issue();
-    else if (a_("soin")) { dit(PAUSE, 120); rend(); }
+    else if (a_("syn")) { if (M.avis) dit(PAUSE, AVISM * 100); issue(); }
+    else if (a_("soin")) { if (hosp) monter(0); else { dit(PAUSE, 120); rend(); } }
     else if (nd === "lit") monter(1);
     else if (a_("move")) { const T = l.find((T) => T.kind === "move"); if (T.dest.kind === "lit") monter(2); else if (B === q) rend(); }
-    else if (!l.length && B === q && !p.su && p.on_) { if (!p.vu && !p.acts && !p.seen) { examine(); suite(); } else suite(); if (!p.acts) { quand(p.moving ? 1 : .05, 2048 + i); direct = true; } }
-    else if (!l.length && !q && !nd && p.on_) { if (!p.known) dit(FAIRE, tache("ide", i, 4 * lent, lieu(H.of("tri")[0].ide), lieu(H.of("tri")[0].ide), { kind: "tri" })); dit(PLACE, BOX, PAUSE, 150); examine(); suite(); quand(p.known ? .6 : 1, 2048 + i); direct = true; }
+    else if (!l.length && B === q && !p.su && p.on_) { if (!p.vu && !p.acts && !p.seen) { examine(); suite(); } else suite(); if (!p.acts) { quand(p.moving && (p.cart?.mv || p.mv) ? Math.max(.1, (p.cart?.mv || p.mv).t1 - NOW) + .5 : p.moving ? 1 : .05, 2048 + i); direct = true; } }
+    else if (vient(p)) { dit(FAIRE, tache("ide", i, 4 * lent, lieu(H.of("tri")[0].ide), lieu(H.of("tri")[0].ide), { kind: "tri" }), PLACE, BOX, PAUSE, versBox()); examine(); suite(); quand(Math.max(.1, p.mv.t1 - NOW) + 1, 2048 + i); direct = true; }
+    else if (!l.length && !q && !nd && p.on_) { if (!p.known) dit(FAIRE, tache("ide", i, 4 * lent, lieu(H.of("tri")[0].ide), lieu(H.of("tri")[0].ide), { kind: "tri" })); dit(PLACE, BOX, PAUSE, versBox()); examine(); suite(); quand(p.known ? .6 : 1, 2048 + i); direct = true; }
     dit(FIN); if (nd) { const r = nd === "box" ? BOX : nd === "lit" ? (p.su && inf.ward === "rea" ? REA : LIT) : SALLE[nd] ?? 7; a.need[i] = r; a.qT[i] = file.t - NOW; if (r === BOX) a.x.fb += POIDS[gravite[i]]; else if (r === LIT) a.x.fl += POIDS[gravite[i]]; } if (!direct && !p.scanM) a.act[i] = Math.min(p.act, l.filter((T) => T.state === "doing").length + (p.act && !l.length ? 1 : 0)); maj(i);
   }
+  { let w = 0; poste0[0] = poste0[1] = 0; for (const T of S.open) if (T.kind === "tri" && T.state === "doing" && w < 2) poste0[w++] = Math.max(.3, T.t1 + T.est - NOW) + APPEL; }
   // L'équipe : qui est libre, qui le sera, et ce que chacun a déjà en main.
   for (const s of S.staff) {
     const i = ns++; s.i_ = i; sRole[i] = ROLE[s.role]; a.libre[i] = 0; a.suite[i] = -1; const loc = S.pos(s); a.ou[i] = lieu(loc); if (s.off || s.part) continue; if (S.freeOf(s)) { a.libre[i] = 1; continue; }
@@ -142,7 +152,7 @@ export const prevoir = (S, k, roles) => {
       if (k.tient && !c[0].q.hurry) { const v = derouler(-1, -1, r) + k.marge * 2; if (v < mc) return null; } return m;
     },
     /** Celui-ci est en chemin : vaut-il mieux le détourner vers une autre tâche ? l : [{ s, q, z }], z s'il laisse sa tâche à un autre. */
-    detour: (l) => { let m = null, mc = derouler(-1, -1, -1) - k.vire; for (const x of l) { const o = ops.get(x.q), c = ops.get(x.s.cur); if (o === undefined || c === undefined) continue; const v = derouler((x.z || x.s).i_, o, -1, c); if (v < mc) { mc = v; m = x; } } return m; },
+    detour: (l) => { let m = null, mc = derouler(-1, -1, -1) - k.vire; for (const x of l) { const o = ops.get(x.q), c = ops.get(x.s.cur); if (o === undefined || c === undefined) continue; const v = x.q2 ? derouler(x.z.i_, o, -1, c, x.s.i_, ops.get(x.q2)) : derouler((x.z || x.s).i_, o, -1, c); if (v < mc) { mc = v; m = x; } } return m; },
     /** L'envoi est fait : la suite en tient compte. */
     envoye: (x) => { envoie(x.s.i_, ops.get(x.q)); },
   };

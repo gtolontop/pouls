@@ -8,28 +8,30 @@
 //   2. Pour chaque envoi possible parmi les meilleurs, et pour « attendre un peu », il déroule la suite probable dans un modèle
 //      réduit de l'hôpital (prevoir.js), avec des durées moyennes, et compte l'attente et les retards que cela donne.
 //   3. Il garde le meilleur envoi, puis recommence pour le soignant libre suivant, en tenant compte du précédent. Il peut aussi
-//      détourner quelqu'un en chemin, et n'envoie personne attendre un collègue, une ambulance ou un poste de tri occupé.
-import { POIDS, LIMITE } from "./moteur.js";
+//      détourner quelqu'un en chemin, ou échanger deux trajets ; et n'envoie personne attendre un collègue, une ambulance ou un poste de tri occupé.
+import { POIDS, LIMITE, gravVue } from "./moteur.js";
 import { prevoir } from "./prevoir.js";
 
 // Réglé par art/reglage.mjs sur des gardes que art/jeu.mjs ne regarde pas.
-export const K = { age: 0.0145, dur: 0.201, c0: 0.877, back: 1.36, clean: 24.3, syn: 1.1, exam: 0.221, tri: 0.203, bed: 0.264, bell: 0.84, spill: 0.083, ship: 0.385, mate: 6.84, box: 0.529, soin: 8.58, bilan: 0.25, spt: 2.28, rea: 7.26, tot: 2.72, hz: 18, deja: 0.951, plug: 1.05, unplug: 1.22, consult: 1.52, kine: 0.956, avis: 0.953, lits: 3.92, presse: 0.404, grave: 1.08, grav: 0.3, pen: 60, essais: 5, marge: 0.243, tient: 1, tirages: 12, vire: 0.5, seuil: 0.6, relais: 0.478, duo: 1.5, poste: 1 };
+export const K = { age: 0.0145, dur: 0.201, c0: 0.877, back: 1.36, clean: 24.3, syn: 1.1, exam: 0.221, tri: 0.203, bed: 0.264, bell: 1, spill: 0.083, ship: 0.385, mate: 6.84, box: 0.4, soin: 8.58, bilan: 0.25, spt: 2.6, rea: 5, tot: 2, hz: 20, tau: 13, deja: 0.951, plug: 1.05, unplug: 1.22, consult: 1.52, kine: 0.956, avis: 0.953, lits: 3.92, presse: 0.404, grave: 1.08, grav: 0.15, pen: 60, essais: 5, marge: 0.243, tient: 1, tirages: 5, vire: 0.15, vmax: 5, dn: 20, seuil: 0.2, relais: 0.478, troc: 0.5, duo: 0.8, poste: 1 };
 const kindK = { back: "back", syn: "syn", exam: "exam", tri: "tri", lit: "bed", bell: "bell", unplug: "unplug", plug: "plug", consult: "consult", kine: "kine", move: "ship", soin: "soin", bilan: "bilan", rea: "rea", arret: "rea", nais: "rea" };
 /** Le poids d'un geste, à gravité égale : ce qu'il débloque. avis : dans les étages. */
 export const poidsDe = (kind, k, g = 1, avis = false) => (avis && kind === "exam" ? k.avis : k[kindK[kind]] || 1) * (kind === "exam" && g === 3 ? k.grave : 1);
 /** Plus l'on approche du délai où son état s'aggrave, plus il presse de le voir. */
-export const presse = (p, T, now, k) => { const l = !p.seen && !p.old && LIMITE[p.grav] && p.c0 != null ? (now - (p.gT ?? p.c0)) / LIMITE[p.grav] : 0; return 1 + k.presse * Math.min(1.5, Math.max(0, l)); };
+export const presse = (p, T, now, k) => { const l = !p.seen && !p.old && LIMITE[gravDe(p)] && p.c0 != null ? (now - (p.gT ?? p.c0)) / LIMITE[gravDe(p)] : 0; return 1 + k.presse * Math.min(1.5, Math.max(0, l)); };
+/** La gravité que l'on connaît (gravVue, dans moteur.js). Avant le tri, Pouls suppose un cas courant. */
+export const gravDe = (p) => gravVue(p) || 2;
 const enBox = (q) => q && (q.kind === "box" || q.kind === "sauv");
 /** Ce qu'il reste à faire à un patient avant que son box se libère, d'après ce que l'on sait de lui : finir ceux qui sont près de la sortie vide la salle d'attente. */
 export const reste = (p, T) => { const i = p.info; if (T.kind === "soin" || T.final) return 1; if (T.kind === "syn") return 2.2; if (!p.vu) return 4.5; return 3 + (i.bio && !p.lab?.on ? 1 : 0) + 1.5 * (p.reste?.length || 0); };
 
 export const valeur = (S, T, k = K) => {
   const wait = S.now - T.t0; let w;
-  if (T.kind === "clean") { const q = S.needs.filter((n) => (n.kind === "box" && enBox(T.place)) || (n.kind === "lit" && T.place.ward)); w = (T.place.ward ? k.lits : k.clean) * (.5 + q.reduce((a, n) => a + POIDS[n.p.grav], 0)); }
+  if (T.kind === "clean") { const q = S.needs.filter((n) => (n.kind === "box" && enBox(T.place)) || (n.kind === "lit" && T.place.ward)); w = (T.place.ward ? k.lits : k.clean) * (.5 + q.reduce((a, n) => a + POIDS[gravDe(n.p)], 0)); }
   else if (T.kind === "spill") w = k.spill;
-  else w = POIDS[T.p.grav] * poidsDe(T.kind, k, T.p.grav, T.p.old) * presse(T.p, T, S.now, k) * (T.p.act ? k.deja : 1);
+  else w = POIDS[gravDe(T.p)] * poidsDe(T.kind, k, gravDe(T.p), T.p.old) * presse(T.p, T, S.now, k) * (T.p.act ? k.deja : 1);
   if (T.mate && T.mate.state === "wait") w *= k.mate;
-  if (T.p && enBox(T.place)) { const f = S.needs.reduce((a, n) => a + (n.kind === "box" ? POIDS[n.p.grav] : 0), 0); w += k.box * f / reste(T.p, T); }
+  if (T.p && enBox(T.place)) { const f = S.needs.reduce((a, n) => a + (n.kind === "box" ? POIDS[gravDe(n.p)] : 0), 0); w += k.box * f / reste(T.p, T); }
   return w * (1 + k.age * wait);
 };
 
@@ -38,7 +40,8 @@ const posteLibre = (S, d) => { const l = S.open.filter((q) => q.kind === "tri" &
 /** Dans combien de minutes le geste pourra commencer : au tri, il faut que le poste se libère et que le patient ait marché jusqu'à la chaise. */
 export const pret = (S, T) => {
   if (T.pretT) return Math.max(0, T.pretT - S.now); if (T.kind !== "tri") return 0; const p = T.p, l = S.H.of("tri"), v = S.V.pt * .9; if (p.tq) return p.mv ? Math.max(0, p.mv.t1 - S.now) : 0;
-  let m = 99; for (const q of l) { const o = q.who?.triT, r = !q.who || (o && o.state === "open") ? 0 : o && o.state === "doing" ? Math.max(0, o.t1 + o.est - S.now) : 5; m = Math.min(m, r + S.H.length(S.pos(p), q.pat) / v); } return m;
+  // Il finit d'abord d'aller s'asseoir ; puis on l'appelle, et il marche jusqu'au poste.
+  const reste = p.mv ? Math.max(0, p.mv.t1 - S.now) : 0; let m = 99; for (const q of l) { const o = q.who?.triT, r = !q.who || (o && o.state === "open") ? 0 : o && o.state === "doing" ? Math.max(0, o.t1 + o.est - S.now) : 5; m = Math.min(m, Math.max(reste, r) + S.H.length(p.at, q.pat) / v + .3); } return m;
 };
 const ROLES = ["doc", "ide", "br", "ash"];
 /** Une urgence vitale détourne celui qui n'a pas encore commencé autre chose, ou fait laisser un soin qui peut attendre. */
@@ -55,11 +58,15 @@ const vitales = (S, roles, k) => {
   }
   return tenues;
 };
-// Quelqu'un marche vers une tâche, et une autre vient de s'ouvrir, plus pressée ou à deux pas de lui : on peut le détourner, deux fois au plus par tâche.
+// Quelqu'un marche vers une tâche, et une autre vient de s'ouvrir, plus pressée ou à deux pas de lui : on peut le détourner, laisser sa tâche à un collègue plus près, ou échanger les leurs.
+const enRoute = (S, s, k, roles) => { const c = s.cur; return !!c && c.state === "go" && !c.hurry && !c.pool && (c.vire || 0) < k.vmax && !s.pushing && !s.queue.length && !!s.mv && s.mv.t1 - S.now >= .5 && (!roles || roles.includes(s.role)) && (c.kind !== "clean" || !!c.place.cartOf); };
 const detours = (S, k, roles) => {
-  const l = []; for (const s of S.staff) { const c = s.cur; if (!c || c.state !== "go" || c.hurry || c.mate || c.pool || c.kind === "tri" || (c.vire || 0) >= 2 || s.pushing || s.queue.length || !s.mv || s.mv.t1 - S.now < .5 || (roles && !roles.includes(s.role)) || (c.kind === "clean" && !c.place.cartOf)) continue; const v = valeur(S, c, k) / (k.c0 + s.mv.t1 - S.now + k.dur * c.est) ** k.spt, ici = S.pos(s); for (const q of S.open) if (q.role === s.role && q.state === "open" && !q.by && !q.mate) { const u = valeur(S, q, k) / (k.c0 + S.travel(ici, q) + k.dur * q.est) ** k.spt; if (u > v * k.seuil) l.push({ s, q, u: u / v }); } }
-  for (const s of S.staff) { const c = s.cur; if (!c || c.state !== "go" || c.hurry || c.mate || c.pool || c.kind === "tri" || (c.vire || 0) >= 2 || s.pushing || s.queue.length || !s.mv || s.mv.t1 - S.now < 1 || (roles && !roles.includes(s.role)) || (c.kind === "clean" && !c.place.cartOf)) continue; for (const z of S.staff) if (z.role === s.role && S.freeOf(z)) { const d = S.travel(S.pos(z), c); if (d < s.mv.t1 - S.now - k.relais) l.push({ s, z, q: c, u: 9 }); } }
-  if (!l.length) return; l.sort((a, b) => b.u - a.u); const b = prevoir(S, k, roles).detour(l.slice(0, 6)); if (b) { b.s.cur.vire = (b.s.cur.vire || 0) + 1; S.drop(b.s.cur, { by: "pouls" }); S.assign(b.q, b.z || b.s, { by: "pouls" }); }
+  const l = [], r = S.staff.filter((s) => enRoute(S, s, k, roles)); if (!r.length) return; const note = (T, d) => valeur(S, T, k) / (k.c0 + d + k.dur * T.est) ** k.spt;
+  for (const s of r) { const c = s.cur, v = note(c, s.mv.t1 - S.now), ici = S.pos(s); for (const q of S.open) if (q.role === s.role && q.state === "open" && !q.by && !q.mate) { const u = note(q, Math.max(S.travel(ici, q), q.kind === "tri" ? pret(S, q) : 0)); if (u > v * k.seuil && (q.kind !== "tri" || posteLibre(S, k.poste))) l.push({ s, q, u: u / v }); } }
+  for (const s of r) if (s.mv.t1 - S.now >= 1) for (const z of S.staff) if (z.role === s.role && S.freeOf(z)) { const d = S.travel(S.pos(z), s.cur); if (d < s.mv.t1 - S.now - k.relais) l.push({ s, z, q: s.cur, u: 9 }); }
+  for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) { const s = r[i], z = r[j]; if (s.role !== z.role || s.cur.mate || z.cur.mate) continue; const d = s.mv.t1 + z.mv.t1 - 2 * S.now - S.travel(S.pos(s), z.cur) - S.travel(S.pos(z), s.cur); if (d > k.troc) l.push({ s, z, q: s.cur, q2: z.cur, u: 10 + d }); }
+  if (!l.length) return; l.sort((a, b) => b.u - a.u); const b = prevoir(S, k, roles).detour(l.slice(0, k.dn)); if (!b) return; const vire = (s) => { s.cur.vire = (s.cur.vire || 0) + 1; S.drop(s.cur, { by: "pouls" }); };
+  vire(b.s); if (b.q2) { vire(b.z); S.assign(b.q2, b.s, { by: "pouls" }); } S.assign(b.q, b.z || b.s, { by: "pouls" });
 };
 /** Pouls. roles : les métiers qu'il dirige ; null : tous. */
 export const pouls = (roles = null, k = K) => (S) => {
@@ -79,5 +86,5 @@ export const pouls = (roles = null, k = K) => (S) => {
   }
   if (k.vire && k.essais) detours(S, k, roles);
 };
-/** Premier arrivé, premier servi : la tâche la plus ancienne, au soignant libre le plus proche. Les urgences vitales passent devant. */
-export const file = (S) => { for (;;) { let best = null; for (const T of S.open) if (T.state === "open" && !T.by) { const f = S.staff.filter((s) => s.role === T.role && S.freeOf(s)); if (!f.length) continue; const a = (T.p?.grav === 4 ? -1e4 : 0) + T.t0; if (!best || a < best.a) best = { a, T, f }; } if (!best) return; best.f.sort((a, b) => S.travel(a.at, best.T) - S.travel(b.at, best.T)); S.assign(best.T, best.f[0], { by: "file" }); } };
+/** Premier arrivé, premier servi : la tâche la plus ancienne, au soignant libre le plus proche. Les urgences vitales passent devant, dès qu'on les connaît. */
+export const file = (S) => { for (;;) { let best = null; for (const T of S.open) if (T.state === "open" && !T.by) { const f = S.staff.filter((s) => s.role === T.role && S.freeOf(s)); if (!f.length) continue; const a = (T.p && gravVue(T.p) === 4 ? -1e4 : 0) + T.t0; if (!best || a < best.a) best = { a, T, f }; } if (!best) return; best.f.sort((a, b) => S.travel(a.at, best.T) - S.travel(b.at, best.T)); S.assign(best.T, best.f[0], { by: "file" }); } };

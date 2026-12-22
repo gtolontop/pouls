@@ -3,7 +3,7 @@
 // possible, sur les mêmes patients tirés au sort, et garde celui qui fait gagner le plus pour son coût.
 // Toutes les durées sont en minutes d'horloge.
 
-import { P, MOTIFS, AVP, CARE, dayOf } from "./data.js";
+import { P, MOTIFS, AVP, CARE, SEXE, dayOf } from "./data.js";
 export { P, MOTIFS, AVP, CARE };
 
 // L'équipe d'un service de cette taille : douze heures de garde, relève à 7 h et 19 h pour les soignants, à 8 h et 20 h pour
@@ -44,7 +44,7 @@ export const draw = (r, amb, motif = -1) => {
   const mi = motif >= 0 ? motif : choose(u[0], amb ? W_AMB : W_WALK), m = MOTIFS[mi];
   const grav = choose(u[1], m[3]) + 1, age = Math.round(ageOf(m[4], u[2])), old = age > 75 ? 1.25 : age < 15 ? .45 : 1, k = [0, .6, 1.12, 1.3, 1.5][grav];
   const p = {
-    amb, motif: mi, grav, age, f: u[3] < .5, ini: LETTERS[Math.floor(u[4] * LETTERS.length)],
+    amb, motif: mi, grav, age, f: SEXE[mi] != null ? !!SEXE[mi] : u[3] < .5, ini: LETTERS[Math.floor(u[4] * LETTERS.length)],
     bio: u[5] < m[5] * old * k * 1.06, ecg: u[6] < m[6] * old, radio: u[7] < m[7] * (grav > 1 ? 1.05 : .9), scan: u[8] < m[8] * old * k * 1.17, avis: u[13] < m[9] * k,
     hosp: u[9] < m[10] * (age > 75 ? 1.3 : age < 15 ? .5 : 1) * [0, .72, 1.36, 1.06, 2.4][grav],
     fe: logn(u[10], .35), fr: logn(u[11], .35), uTri: u[14],

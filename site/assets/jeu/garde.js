@@ -2,9 +2,10 @@
 // qui arrive, quand, avec quoi ; l'équipe ; et les incidents, qui se combinent et s'enchaînent.
 // Tout est tiré d'avance : le joueur et Pouls reçoivent exactement les mêmes patients, aux mêmes minutes. Pouls n'a pas accès à ce fichier.
 import { draw } from "../hero/engine.js";
-import { MOTIFS, TRAUMA } from "../hero/data.js";
+import { MOTIFS, TRAUMA, P } from "../hero/data.js";
 import { rng } from "./hopital.js";
-import { NOMS_FAMILLE, PRENOMS_ENFANTS, PRENOMS_EQUIPE, SCENARIOS } from "./textes.js";
+import { contexte, appliquerContexte, adulteDe } from "./contexte.js";
+import { NOMS_FAMILLE, PRENOMS_ENFANTS, PRENOMS_EQUIPE, SCENARIOS, DEMANDES } from "./textes.js";
 
 export const DUREE = 180;
 // Le site ne propose qu'« express » (et « guide », la toute première garde : un seul patient d'abord, le temps d'apprendre) ; les autres servent aux essais et aux anciens liens.
@@ -21,24 +22,26 @@ export const NIVEAUX = {
 export const AFFLUENCES = { calme: { poids: .17, k: .72, inc: 1 }, soutenue: { poids: .31, k: 1.05, inc: 2 }, chargee: { poids: .3, k: 1.32, inc: 3 }, debordee: { poids: .22, k: 1.5, inc: 4 } };
 // Un petit hôpital a moins de monde, et moins de bras ; un grand, l'inverse.
 export const TAILLES = { petit: { poids: .3, ed: .6, doc: -1, ide: -1, br: -1, ash: 0, bell: .6 }, moyen: { poids: .4, ed: 1, doc: 0, ide: 0, br: 0, ash: 0, bell: 1 }, grand: { poids: .3, ed: 1.5, doc: 1, ide: 2, br: 1, ash: 1, bell: 1.5 } };
-export const WARD = [, , "chir", "cardio", "geria", "med", "cardio", "med", "chir", "chir", "chir", "med", "med", "med", "rea", "rea", "med", "chir", "chir", "chir", "med", "psy", "geria", "med", "med", "cardio"];
+export const WARD = [, , "chir", "cardio", "geria", "med", "cardio", "med", "chir", "chir", "chir", "med", "med", "med", "rea", "rea", "med", "chir", "chir", "chir", "med", "psy", "geria", "med", "med", "cardio", "med", "med", "med", "chir", "chir", "chir", "pedia", "chir", "cardio", "rea", "med", "med", "pedia", "chir", "chir", "chir", "med", "cardio", "med", "mater", "chir", "chir", "med", "chir"];
 
 export const tirer = (seed, niveau = "normal", force = null) => {
   const r = rng(seed * 31 + 7), N = NIVEAUX[niveau], D = N.duree || DUREE, guide = niveau === "guide", evs = [], pick = (a) => a[Math.floor(r() * a.length)], entre = (a, b) => a + (b - a) * r();
   const parmi = (o) => { let u = r() * Object.values(o).reduce((a, q) => a + q.poids, 0); for (const k in o) if ((u -= o[k].poids) < 0) return k; return Object.keys(o)[0]; };
   const t0 = parmi(TAILLES), a0 = parmi(AFFLUENCES), keys = Object.keys(SCENARIOS), s0 = keys[Math.floor(r() * keys.length)], taille = guide ? "moyen" : t0, affluence = N.aff || a0, sc = force || (guide ? "ordinaire" : s0), C = SCENARIOS[sc], T = TAILLES[taille], A = AFFLUENCES[affluence];
-  const start = pick(C.heures || [8, 9, 10, 11, 13, 14, 15, 17, 18, 20, 23, 2, 5]) * 60, melange = (l) => { l = [...l]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; }, names = melange(NOMS_FAMILLE), kids = melange(PRENOMS_ENFANTS); let nn = 0, nk = 0;
-  const who = (i) => { i.nom = i.age < 15 ? kids[nk++ % kids.length][i.f ? 1 : 0] : `${i.f ? "Mme" : "M."} ${names[nn++ % names.length]}`; i.seed = r() * 1000; i.surg = i.hosp && ([2, 9, 18, 19, 4].includes(i.motif) ? r() < .6 : false); i.ward = i.age < 15 ? "pedia" : i.grav === 4 ? "rea" : WARD[i.motif] || "med"; i.irm = i.scan && [11, 14, 16].includes(i.motif) && r() < .7; i.dit = r(); return i; };
-  /** Un patient des urgences. grav : au moins cette gravité ; ages : entre ces deux âges. */
-  const ed = (amb, m = -1, { grav = 0, ages = null } = {}) => { for (let e = 0; ; e++) { const i = draw(r, amb, m); if (C.age && r() < .5 && i.age < C.age && e < 30) continue; if (grav && i.grav < grav) { i.grav = grav; i.reo = false; if (grav > 2) i.patience = Infinity; } if (ages) i.age = Math.round(entre(...ages)); return who(i); } };
+  const start = pick(C.heures || [8, 9, 10, 11, 13, 14, 15, 17, 18, 20, 23, 2, 5]) * 60, nuit = start >= 1260 || start < 420, melange = (l) => { l = [...l]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; }, names = melange(NOMS_FAMILLE), kids = melange(PRENOMS_ENFANTS); let nn = 0, nk = 0;
+  const who = (i, { burst = false, ecole = false, simple = guide } = {}) => { i.nom = i.age < 15 ? kids[nk++ % kids.length][i.f ? 1 : 0] : `${i.f ? "Mme" : "M."} ${names[nn++ % names.length]}`; i.seed = r() * 1000; const ad = adulteDe(i, ecole); if (ad) i.adulte = ad; if (i.age < 2) i.porte = true; if (i.patience != null && !simple) appliquerContexte(i, contexte(i, i.amb, burst), nuit); i.surg = i.hosp && ([2, 9, 18, 19, 4, 29, 31, 33, 45, 47].includes(i.motif) ? r() < .6 : false); i.ward = i.age < 15 ? "pedia" : i.grav === 4 ? "rea" : WARD[i.motif] || "med"; i.irm = i.scan && [11, 14, 16, 48].includes(i.motif) && r() < .7; i.dit = r(); return i; };
+  /** Un patient des urgences. grav : au moins cette gravité ; ages : entre ces deux âges ; burst : une arrivée groupée. */
+  const ed = (amb, m = -1, { grav = 0, ages = null, ...o } = {}) => { for (let e = 0; ; e++) { const i = draw(r, amb, m); if (C.age && r() < .5 && i.age < C.age && e < 30) continue; if (grav && i.grav < grav) { i.grav = grav; i.reo = false; if (grav > 2) i.patience = Infinity; if (grav > 3) i.hosp = i.bio = i.ecg = true; } if (ages) i.age = Math.round(entre(...ages)); return who(i, o); } };
   // Un patient sur six s'aggrave s'il attend trop ; un cas léger sur sept perd patience, et il faut lui parler.
   const suites = (i) => { const a = r(), b = r(), c = r(); if (guide) return i; if (i.grav > 1 && i.grav < 4 && a < .17) i.agg = 9 + 26 * b; else if (i.grav < 3 && a > .84 && i.age > 15) i.col = 14 + 22 * c; if ([8, 14, 19, 2, 3].includes(i.motif) && i.hosp && b < (taille === "petit" ? .55 : .14)) i.transf = 9 + 12 * c; return i; };
   const arrive = (t, amb, i, o = {}) => evs.push({ t, k: amb ? "amb" : "walk", i: suites(i), ...o });
 
   /* ---------- Ceux qui viennent d'eux-mêmes ---------- */
+  // Une urgence à onze heures ne ressemble pas à une urgence à trois heures : l'affluence suit l'heure (P.HOURS), en adouci pour que la nuit reste jouable.
+  const FH = guide ? 1 : Math.max(.6, Math.min(1.1, Math.sqrt(P.HOURS[start / 60] / 4.17)));
   // La relève, puis le reste, qui s'étale ou se presse selon les gardes : au début, au milieu, à la fin, en deux vagues.
   const deja = taille === "petit" ? N.deja.slice(0, 2) : taille === "grand" ? [...N.deja, ...N.deja.slice(0, 2)] : N.deja, h = D / 60, forme = pick([(u) => u, (u) => u ** 1.6, (u) => u ** .62, (u) => (u < .5 ? 2 * u * u : 1 - 2 * (1 - u) ** 2), (u) => .5 + Math.sign(u - .5) * (.12 + .38 * Math.abs(2 * u - 1))]);
-  const n = Math.max(2, Math.round(N.ed * T.ed * A.k * (C.more || 1) * entre(.9, 1.1)) - (C.vague ? Math.round(C.vague.n * .5) : 0) - Math.floor(deja.length / 2)), q = Math.min(n, Math.max(1, Math.round(N.la * T.ed)));
+  const n = Math.max(2, Math.round(N.ed * T.ed * A.k * FH * (C.more || 1) * entre(.9, 1.1)) - (C.vague ? Math.round(C.vague.n * .5) : 0) - Math.floor(deja.length / 2)), q = Math.min(n, Math.max(1, Math.round(N.la * T.ed)));
   for (let k = 0; k < n; k++) { const t = k < q ? .2 + k * 1.6 + (k ? r() : 0) : q * 2 + 2 + forme((k - q + r()) / Math.max(1, n - q)) * (D * .84 - q * 2), amb = r() < N.amb && k >= q; arrive(t, amb, ed(amb, C.motifs && r() < .55 ? pick(C.motifs) : -1)); }
   // Parmi ceux qui sont déjà en box, l'un attend parfois un service qui n'existe pas ici : il partira vers un autre hôpital.
   for (const [k, st] of deja.entries()) { const part = st && r() < (taille === "petit" ? .4 : .1), i = ed(false, part ? pick([2, 3, 8]) : -1); i.grav = Math.min(3, Math.max(part ? 2 : 1, i.grav)); if (st === 1 && !i.scan) i.radio = 1; if (st === 2) i.bio = 1; if (part) { i.hosp = true; i.transf = 8 + 10 * r(); } evs.push({ t: .05 + k * .15, k: "deja", st, i }); }
@@ -50,14 +53,14 @@ export const tirer = (seed, niveau = "normal", force = null) => {
   for (let j = 0; j < (C.births ?? (r() < .1 + .15 * h ? 1 : 0)); j++) evs.push({ t: 5 + j * 9 * Math.sqrt(h) + entre(0, D * .4), k: "birth", i: who({ age: 21 + Math.round(18 * r()), f: true, grav: 2, motif: 2, fe: 1, fr: 1 }) });
   { const m = Math.round(N.bell * T.bell); for (let j = 0; j < m; j++) evs.push({ t: j ? 4 + (j + r()) * (D - 14) / m : 1.2, k: "bell", u: r(), v: r() }); }
   for (let j = 0; j < Math.round(((C.spills || 0) + 1) * Math.sqrt(h) * .8); j++) evs.push({ t: entre(5, D * .85), k: "spill", u: r(), v: r(), what: C.spills ? "boue" : pick(["café", "eau", "boue"]) });
-  for (let j = 0; j < 2 * sup; j++) evs.push({ t: entre(4, D * .9), k: "sortie", u: r() }); if (jour && r() < .5) evs.push({ t: entre(8, D * .55), k: "kine", u: r() });
+  if (start >= 540 && start < 1260) for (let j = 0; j < 2 * sup; j++) evs.push({ t: entre(4, D * .9), k: "sortie", u: r() }); if (jour && r() < .5) evs.push({ t: entre(8, D * .55), k: "kine", u: r() });
 
   /* ---------- Les incidents ----------
      Une vague arrive d'un coup ; un incident en appelle souvent un autre. Chacun est tiré une fois, sauf l'arrêt cardiaque. */
   // Une vague : n patients, à pied ou en ambulance, avec les mêmes motifs. Le SAMU prévient cinq minutes avant quand elle vient par la route.
-  const vague = (t, { n: m, motifs, amb = true, pas = 1.5, cle, ...o }) => { m = Math.max(2, Math.round(m * (.6 + .4 * T.ed))); evs.push({ t: Math.max(.3, t - (amb ? 5 : 0)), k: "alerte", cle, n: m }); for (let k = 0; k < m; k++) arrive(t + k * pas, amb, ed(amb, pick(motifs), o), { burst: amb }); };
+  const vague = (t, { n: m, motifs, amb = true, pas = 1.5, cle, ...o }) => { m = Math.max(2, Math.round(m * (.6 + .4 * T.ed))); evs.push({ t: Math.max(.3, t - (amb ? 5 : 0)), k: "alerte", cle, n: m }); for (let k = 0; k < m; k++) arrive(t + k * pas, amb, ed(amb, pick(motifs), { ...o, burst: amb, ecole: cle === "ecole_" }), { burst: amb }); };
   const grave = (t, m, grav) => arrive(t, true, ed(true, m, { grav })), arret = (t) => evs.push({ t, k: "arret", u: r() }), panne = (t, mod, m) => evs.push({ t, k: "panne", mod, m: m * entre(.7, 1.3) }), part = (t, role, cause, m) => evs.push({ t, k: "absence", role, cause, u: r(), m: m * entre(.8, 1.25) }), etage = (t, k) => evs.push({ t, k, u: r(), v: r() });
-  const gros = taille !== "petit", VAGUES = [{ cle: "car", n: 4, motifs: [19] }, { cle: "incendie", n: 4, motifs: [7, 17, 13] }, { cle: "monoxyde", n: 4, motifs: [11, 6, 13], pas: 1.2 }, { cle: "cantine", n: 5, motifs: [20], amb: false, pas: 1.1 }, { cle: "bagarre", n: 4, motifs: [1, 8, 9], amb: false, ages: [18, 40] }, { cle: "ecole_", n: 5, motifs: [0, 9, 8, 1], amb: false, ages: [7, 12] }, { cle: "chantier", n: 3, motifs: [18, 8, 1], ages: [22, 58] }, { cle: "carambolage", n: 5, motifs: [19, 8], pas: 2 }];
+  const gros = taille !== "petit", VAGUES = [{ cle: "car", n: 4, motifs: [19] }, { cle: "incendie", n: 4, motifs: [36, 36, 17] }, { cle: "monoxyde", n: 4, motifs: [36], pas: 1.2 }, { cle: "cantine", n: 5, motifs: [20], amb: false, pas: 1.1, h: [12, 22] }, { cle: "bagarre", n: 4, motifs: [1, 8, 9], amb: false, ages: [18, 40], h: [17, 24] }, { cle: "ecole_", n: 5, motifs: [0, 9, 8, 1], amb: false, ages: [7, 12], h: [9, 18] }, { cle: "chantier", n: 3, motifs: [18, 8, 1], ages: [22, 58], h: [7, 19] }, { cle: "carambolage", n: 5, motifs: [19, 8], pas: 2 }].filter((q) => !q.h || (start / 60 >= q.h[0] && start / 60 < q.h[1]));
   // [poids, affluence minimale, ce qui arrive]
   const rang = Object.keys(AFFLUENCES).indexOf(affluence), PAQUET = [
     [3, 1, (t) => { grave(t, 14, 3); grave(t + entre(2, 4), 3, 4); if (rang > 1) grave(t + entre(5, 8), pick([15, 7]), 4); }],            // des cas graves, coup sur coup
@@ -74,18 +77,38 @@ export const tirer = (seed, niveau = "normal", force = null) => {
     [1, 0, (t) => { for (let k = 0; k < 3; k++) evs.push({ t: t + k * .4, k: "spill", u: r(), v: r(), what: "eau", fuite: !k }); }],
     [3, 0, (t) => arret(t)], [2, 2, (t) => { arret(t); arret(t + entre(6, 14)); }], [3, 1, (t) => vague(t, pick(VAGUES))], [2, 0, (t) => { const m = pick([5, 7, 20]); for (let k = 0; k < 3; k++) arrive(t + k * 2, false, ed(false, m, { ages: [1, 9] })); }],
   ].filter((z) => z[0] && z[1] <= rang);
+  // Des suites plus longues, chacune une petite histoire. [poids, affluence minimale (0 à 3), condition, ce qui arrive à partir de la minute t]
+  const H0 = start / 60, heure = (a, b) => (a < b ? H0 >= a && H0 < b : H0 >= a || H0 < b), dire = (t, cle, n) => evs.push({ t, k: "alerte", cle, n }), sonne = (t, nom) => evs.push({ t, k: "bell", u: r(), v: (DEMANDES.findIndex((q) => q[0] === nom) + .5) / DEMANDES.length });
+  const SUITES = {
+    detecteur: [2, 1, true, (t) => { for (let k = 0; k < 2; k++) arrive(t + k * .6, false, ed(false, 36, { ages: [28, 55] })); dire(t + 3, "detecteur"); arrive(t + 6, true, ed(true, 36, { grav: 3 })); arrive(t + 7.5, true, ed(true, 36, { grav: 2, ages: [5, 14] })); }],
+    produit: [1.5, 0, gros, (t) => { dire(t, "produit"); evs.push({ t: t + .2, k: "spill", u: r(), v: r(), what: "eau" }); panne(t + .5, "urgB", 10); arrive(t + 2, false, ed(false, 41, { ages: [22, 60] })); part(t + 1, "ide", "douche", 8); }],
+    convulse: [2, 0, true, (t) => { dire(t, "convulse"); arrive(t + .5, true, ed(true, 27, { grav: 3 })); etage(t + 5, "famille"); }],
+    visiteur: [2, 0, heure(11, 20), (t) => { etage(t, "famille"); dire(t + 4, "visiteur"); arrive(t + 4.5, false, ed(false, 6, { grav: 2, ages: [45, 80] })); }],
+    oxygene: [1.5, 1, true, (t) => { dire(t, "oxygene"); for (let k = 0; k < 3; k++) sonne(t + .5 + k * .5, "Vérifier l'oxygène"); arrive(t + 6, true, ed(true, 26, { grav: 3 })); }],
+    retourSmur: [2, 1, gros, (t) => { part(t, "doc", "smur", 16); dire(t + 11, "retourSmur"); grave(t + 17, pick([3, 19, 15]), 4); }],
+    fluidifie: [2, 0, true, (t) => { panne(t, "scan", 16); const i = ed(true, 8, { grav: 3, ages: [76, 92] }); i.scan = i.bio = true; if (i.ctx) { i.ctx.a.anticoag = true; i.ctx.a.aspirine = false; } dire(t + 3, "fluidifie"); arrive(t + 4, true, i); }],
+    errance: [2, 0, heure(17, 8), (t) => { etage(t, "fugue"); etage(t + 7, "chute"); sonne(t + 9, "Rassurer un patient"); }],
+    homonymes: [1.5, 0, true, (t) => { panne(t, "info", 14); dire(t + 4, "homonymes"); etage(t + 4.5, "avis"); etage(t + 7, "avis"); }],
+    contagion: [1.5, 1, gros, (t) => { for (let k = 0; k < 3; k++) arrive(t + k * 1.8, false, ed(false, 20)); part(t + 13, "ide", "malaise", 18); dire(t + 18, "contagion"); }],
+    climatisation: [1.5, 0, heure(11, 19) && ["canicule", "concert", "vacances", "baignade"].includes(sc), (t) => { dire(t, "climatisation"); panne(t + 2, "labo", 14); sonne(t + 3, "Contrôler la tension"); sonne(t + 5, "Contrôler la tension"); part(t + 8, "br", "malaise", 10); }],
+    alarme: [1.5, 0, heure(9, 18), (t) => { dire(t, "alarme"); panne(t + .3, "asc", 7); sonne(t + 1, "Rassurer un patient"); sonne(t + 2, "Rassurer un patient"); etage(t + 3, "famille"); }],
+    parking: [1, 0, true, (t) => { dire(t, "parking"); evs.push({ t: t + .4, k: "birth", i: who({ age: 22 + Math.round(16 * r()), f: true, grav: 3, motif: 45, fe: 1, fr: 1 }) }, { t: t + 4, k: "renfort", role: "ide" }); }],
+    celluleLits: [2, 1, true, (t) => { evs.push({ t, k: "lits", m: 17 }); dire(t + 9, "celluleLits"); if (heure(9, 20)) for (let k = 0; k < 3; k++) evs.push({ t: t + 13 + k * 2, k: "sortie", u: r() }); }],
+    fausseAlerte: [1.5, 0, true, (t) => { dire(t, "carambolage", 6); arrive(t + 6, true, ed(true, 19)); arrive(t + 9, true, ed(true, 19)); dire(t + 11, "fausseAlerte"); }],
+  };
+  for (const k in SUITES) { const [p0, rg, si, f] = SUITES[k]; if (si && rg <= rang) PAQUET.push([p0, rg, f]); }
   if (!guide) {
     const m = Math.round((N.inc ?? A.inc) * (taille === "petit" ? .8 : 1)), larg = (D * .78 - 6) / Math.max(1, m); for (let k = 0; k < m && PAQUET.length; k++) { let u = r() * PAQUET.reduce((a, z) => a + z[0], 0), j = 0; while (j < PAQUET.length - 1 && (u -= PAQUET[j][0]) > 0) j++; PAQUET.splice(j, 1)[0][2](6 + (k + r()) * larg); }
     if (C.vague) vague(D * entre(.14, .3), C.vague); if (C.panne) panne(D * entre(.08, .3), C.panne, 26); if (C.coupure) evs.push({ t: D * entre(.2, .5), k: "coupure", m: entre(4, 7) }); if (C.lits) evs.push({ t: D * entre(.05, .15), k: "lits", m: entre(28, 40) }); if (C.smur && gros) part(D * entre(.08, .2), "doc", "smur", 28); if (C.graves) for (let k = 0; k < C.graves; k++) grave(D * entre(.1, .7), pick([3, 14, 7, 15]), 3 + (r() < .4));
     if (C.etage) for (let k = 0; k < C.etage; k++) etage(D * (k + r()) / C.etage * .85 + 2, pick(["famille", "chute", "avis", "fugue"]));
   }
   // La toute première garde : un seul patient, choisi pour montrer les gestes ; les autres attendent qu'on ait appris.
-  if (N.seule) { for (const e of evs) if (e.t < N.seule) e.t = N.seule + e.t * .5; const i = who({ ...draw(r, false, 9), grav: 2, age: 34, bio: false, ecg: false, radio: true, scan: false, hosp: false, reo: false, fe: 1, fr: 1, patience: Infinity }); evs.push({ t: .2, k: "walk", i }); }
+  if (N.seule) { for (const e of evs) if (e.t < N.seule) e.t = N.seule + e.t * .5; const i = who({ ...draw(r, false, 9), grav: 2, age: 34, bio: false, ecg: false, radio: true, scan: false, hosp: false, reo: false, avis: false, uTri: .9, fe: 1, fr: 1, patience: Infinity }); evs.push({ t: .2, k: "walk", i }); }
   for (let k = evs.length - 1; k >= 0; k--) if (evs[k].t > D - 2) evs.splice(k, 1); evs.sort((a, b) => a.t - b.t);
 
   /* ---------- L'équipe, et ceux qui sont déjà dans les étages ---------- */
   const staff = [], noms = Object.fromEntries(Object.entries(PRENOMS_EQUIPE).map(([k, l]) => [k, melange(l)])), un = (role) => { const [nom, f] = noms[role].shift(); return { role, nom, f: !!f, seed: 3 + staff.length * 17.3 + (seed % 97) }; };
-  for (const role of ["doc", "ide", "br", "ash"]) for (let k = 0, m = Math.max(role === "ide" ? 2 : 1, N[role] + T[role] - (C.minus?.[role] && (taille !== "petit") ? C.minus[role] : 0)); k < m; k++) staff.push(un(role));
+  for (const role of ["doc", "ide", "br", "ash"]) for (let k = 0, m = Math.max(role === "ide" ? 2 : 1, N[role] + T[role] - (nuit && !guide && role === "ide" && taille !== "petit" ? 1 : 0) - (C.minus?.[role] && (taille !== "petit") ? C.minus[role] : 0)); k < m; k++) staff.push(un(role));
   for (const e of evs) if (e.k === "renfort") { e.qui = un(e.role); e.qui.seed += 331; }
   const inn = Array.from({ length: 60 }, (_, k) => ({ u: r(), i: who({ age: 25 + Math.round(65 * r()), f: r() < .5, grav: r() < .8 ? 1 : 2, motif: pick([5, 7, 4, 22, 24, 6]), fe: 1, fr: 1 }) }));
   return { seed, niveau, taille, affluence, duree: D, scenario: sc, start, evs, staff, inn, seul: N.seul };

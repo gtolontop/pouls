@@ -7,7 +7,7 @@ import { build, layout } from "../site/assets/jeu/hopital.js";
 import { tirer } from "../site/assets/jeu/garde.js";
 import { createSim } from "../site/assets/jeu/moteur.js";
 import { pouls, file, K } from "../site/assets/jeu/pouls.js";
-const MIX = [["express", 150, .7, 50000], ["normal", 22, .2, 51000], ["dur", 8, .1, 52000]], FIXE = ["essais", "tirages", "pen", "seuil"];
+const MIX = [["express", 150, .7, 50000], ["normal", 22, .2, 51000], ["dur", 8, .1, 52000]], FIXE = ["essais", "tirages", "pen", "seuil", "dn", "vmax"];
 if (!isMainThread) {
   const set = [], jouer = (g, H, f) => { const S = createSim(g, H); S.policy = f; S.advance(g.duree); return S.score(); }, somme = (f) => { const R = {}; for (const [g, H, niv] of set) { const q = jouer(g, H, f), b = (R[niv] ??= { w: 0, ww: 0, l: 0, x: 0 }); b.w += q.wait; b.ww += q.ww; b.l += q.late; b.x += q.worse + q.psa; } return R; };
   for (const [niv, n, , s0] of MIX) for (let i = 0; i < n; i++) { const g = tirer(s0 + i, niv); set.push([g, build(g.seed, layout(g.seed, g.taille)), niv]); }
