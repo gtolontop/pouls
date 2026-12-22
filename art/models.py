@@ -357,8 +357,26 @@ model("backpack"); tube([(0, .2, .6), (0, .21, .82)], [(.12, .075), (.11, .07)],
 model("blanket")                                                     # le drap sur un patient couché : sur les jambes et le ventre
 loft([(.12, .15, .1), (.2, .165, .118), (.34, .182, .135), (.5, .198, .158), (.64, .2, .165), (.68, .19, .155)], lambda p: (B["hips"], (B["shinL"] if p.x > 0 else B["shinR"]) if p.z < .24 else (B["thighL"] if p.x > 0 else B["thighR"]), ss(.46, .34, p.z)) if p.z < .5 else (B["hips"], B["chest"], ss(.5, .66, p.z)), "cloth", u=18, a0=math.radians(-100), a1=math.radians(100), thick=-.018)
 
+def couette(j0, j1, nx=26, ny=34):
+    """La couette d'un lit : elle épouse le corps, plisse, et retombe sur les côtés. De j0 à j1 rangées (0 : le haut, replié)."""
+    bm = bmesh.new(); V = []
+    for j in range(j0, j1 + 1):
+        v = j / ny; y = .15 - 1.03 * v; row_ = []
+        for i in range(nx + 1):
+            u = i / nx * 2 - 1; x = .47 * u; b = .47 * (1 - .36 * ss(.1, .5, v)) + .05 * math.exp(-((v - .8) / .08) ** 2); w = .3 - .07 * ss(.1, .6, v)
+            z = .575 + b * math.exp(-(x / w) ** 4) * (1 - .9 * ss(.86, 1, v)) + .009 * math.sin(9 * v + 5 * u) * (1 - abs(u)) + .007 * math.sin(21 * v - 11 * u + 1.3)
+            d = max(0, abs(u) - .86) / .14; z -= .2 * d * d + (.02 * math.sin(26 * v) * d); x -= math.copysign(.012 * d * d, x); z += .028 * ss(.2, .0, v) * (1 - d) - .05 * ss(.965, 1, v)
+            row_.append(bm.verts.new((x, y, z)))
+        V.append(row_)
+    for a, b in zip(V, V[1:]):
+        for i in range(nx): bm.faces.new((a[i], b[i], b[i + 1], a[i + 1]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if sum(q.normal.z for q in bm.faces) < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    return bm
+model("duvet"); put(couette(6, 34), 0, "prop"); put(couette(0, 6), 0, "cloth")
 SKEL = {"bones": BONES, "piv": PIV}
 RIG = {}
+RIG["duvet"] = [[0, 0, 0]]
 def rig(name, **piv): RIG[name] = [list(p) for p in piv.values()]
 
 # ---------------------------------------------------------------- ce qui roule. L'avant est vers -Y.
@@ -510,6 +528,32 @@ for k in range(3): a = 2 * pi * k / 3; box((0, math.cos(a) * .4, math.sin(a) * .
 RIG["gantry"] = [[0, 0, 0]]
 model("tubehead"); box((0, 0, 0), (.42, .34, .3), 0, "#F7FAFC", bevel=.07, seg=3); box((0, 0, -.17), (.24, .24, .08), 0, "#39434E", bevel=.02); box((0, 0, -.215), (.16, .16, .01), 0, "#FFF3B0", GLOW, 0); RIG["tubehead"] = [[0, 0, 0]]  # le tube de la radio
 model("balloon"); ball((0, 0, 1.55), (.15, .15, .18), 1, "prop", GLOSS, u=16, v=11); tube([(0, 0, .7), (.02, 0, 1.0), (0, 0, 1.37)], .004, 1, "#8FA0B1", NOINK, u=4); RIG["balloon"] = [[0, 0, 0], [0, 0, .7]]
+
+# ---------------------------------------------------------------- le jeu : ce que l'on tient à deux mains, ce que l'on nettoie, les nouveau-nés
+model("mopstick")                                                    # le balai plat, debout : os 0 le manche (le pied en 0, 0, 0), os 1 la semelle, qui reste à plat
+tube([(0, 0, .04), (0, 0, 1.32)], .0135, 0, "#E9B44C", u=8); cyl((0, 0, 1.33), .019, .07, 0, "#2B3A4E", u=10); ball((0, 0, .05), .03, 0, "#2B3A4E", u=8, v=6)
+box((0, 0, .035), (.4, .13, .028), 1, "#3D6FD6", bevel=.012); box((0, 0, .013), (.44, .17, .026), 1, "#EAF6FB", bevel=.012)
+for k in range(9): box((-.2 + .05 * k, .09 * (1 if k % 2 else -1), .012), (.035, .03, .02), 1, "#CFE6F0", NOINK, .008)
+RIG["mopstick"] = [[0, 0, 0], [0, 0, .04]]
+def splash(seed, k=1.0, n=40):
+    bm = bmesh.new(); c = bm.verts.new((0, 0, .004)); R = [bm.verts.new((math.cos(2 * pi * i / n) * r_, math.sin(2 * pi * i / n) * r_, .004)) for i in range(n) for r_ in [k * (1 + .16 * math.sin(3 * 2 * pi * i / n + seed) + .1 * math.sin(5 * 2 * pi * i / n + seed * 2.3) + .06 * math.sin(9 * 2 * pi * i / n + seed * .7))]]
+    for i in range(n): bm.faces.new((c, R[i], R[(i + 1) % n]))
+    return bm
+for j in range(3):                                                   # une flaque d'un mètre de rayon, étirée par le jeu
+    model(f"puddle{j}"); put(splash(j * 2.1 + .4), 0, "prop", NOINK, smooth=False)
+    for i in range(5): a = i * 1.7 + j; bm = splash(i + j, .07 + .05 * (i % 3), 12); xf(bm, (math.cos(a) * 1.35, math.sin(a) * 1.3, 0)); put(bm, 0, "prop", NOINK, smooth=False)
+    RIG[f"puddle{j}"] = [[0, 0, 0]]
+model("baby")                                                        # un nouveau-né emmailloté : la tête vers +Y
+tube([(0, -.2, .07), (0, -.05, .085), (0, .08, .08)], [(.05, .045), (.085, .07), (.075, .065)], 0, "cloth", u=14); ball((0, .15, .09), .075, 1, "skin", u=16, v=11); ball((0, .185, .105), (.074, .062, .068), 1, "accent", u=14, v=9)
+for s in (1, -1): ball((s * .026, .13, .16), (.011, .006, .004), 1, INK, NOINK, u=8, v=5)
+ball((0, .1, .155), (.012, .008, .006), 1, "#D9817A", NOINK, u=8, v=5); RIG["baby"] = [[0, 0, 0], [0, .1, .08]]
+model("scalpel"); tube([(-SX, -.05, SHO - HAND - .02), (-SX, -.13, SHO - HAND - .03)], .006, fore("R"), "#DCE6EE", GLOSS, u=6)
+model("belly"); ball((0, -.1, .6), (.15, .14, .14), lambda p: (B["hips"], B["chest"], .5), "top", u=18, v=12)      # une future maman
+model("scrubcap"); scalp(1.075, .045, .012, .09, "#2B8F8A"); ring((0, .008, HC + .105), .222, .018, B["head"], "#57B8AE", u=28, v=6, rot=(math.radians(-12), 0, 0))
+model("apron")                                                       # la casaque verte du bloc
+loft([(.905, .09, .082), (.865, .139, .112), (.81, .171, .132), (.7, .18, .152), (.56, .186, .158), (.46, .196, .168), (.36, .212, .182), (.29, .218, .188)], lambda p: (B["hips"], B["chest"], ss(.5, .66, p.z)) if p.z > .47 else (B["hips"], B["thighL"] if p.x > 0 else B["thighR"], .6 * ss(.47, .3, p.z) * min(1, abs(p.x) / .1)), "#3FA79B", u=22, thick=-.012); sleeve("#3FA79B", True, .06, .003)
+model("gloves")
+for n, s in SIDES: ball((s * SX, 0, SHO - HAND), (.05, .054, .06), B["fore" + n], "#BFE3F2", u=12, v=8); ball((s * (SX - .034), -.032, SHO - HAND + .018), (.021, .023, .031), B["fore" + n], "#BFE3F2", u=8, v=6)
 
 # ---------------------------------------------------------------- l'export
 def rgb(h): h = h.lstrip("#"); return [int(h[i:i + 2], 16) for i in (0, 2, 4)]

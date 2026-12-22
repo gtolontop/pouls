@@ -1,0 +1,181 @@
+// La partie : d'abord Pouls tient l'hôpital, en vitrine ; puis c'est à vous, sur une garde tirée au sort ; à la fin, le bilan
+// et la même garde rejouée par Pouls. Ce fichier tient la caméra, les gestes, les panneaux et l'enchaînement des écrans.
+import { createGL } from "../hero/gl.js";
+import { createVue, label } from "./vue.js";
+import { createReperes, anchor } from "./reperes.js";
+import { tirer, SCENARIOS, NIVEAUX, DUREE } from "./garde.js";
+import { build, FRAME, X1, Y1, FL, floorZ } from "./hopital.js";
+import { createSim, NOMS } from "./moteur.js";
+import { pouls } from "./pouls.js";
+import { METIER, GRAV, svg } from "./icones.js";
+import { fantome, tranches, page, hm, min1 } from "./bilan.js";
+import { jouer, son, basculer } from "./son.js";
+import { MOTIFS, triLevel } from "../hero/data.js";
+
+const V = "?v=42", RATE = .36, C30 = Math.cos(Math.PI / 6), clampv = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (u) => u * u * (3 - 2 * u), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const mem = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("pouls-" + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem("pouls-" + k, JSON.stringify(v)); } catch {} } };
+const app = document.querySelector(".jeu"); if (app) start().catch((e) => { console.warn(e); app.classList.add("still"); });
+
+async function start() {
+  const $ = (s) => app.querySelector(s), scene = $(".scene"), cv = $("canvas.gl"), ov = $("canvas.ov"), gl = await createGL(cv, "/assets/art/", V, true); if (!gl) { app.classList.add("still"); return; }
+  const vue = createVue(gl), rep = createReperes(ov.getContext("2d")), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  app.insertAdjacentHTML("beforeend", `
+  <div class="tl pan"><div class="heure"><b>08:00</b><i><u></u></i></div><div class="vit"><button data-v="0" aria-label="Pause (espace)">${svg("pause")}</button><button data-v="1" class="on">×1</button><button data-v="2">×2</button><button data-v="4">×4</button></div></div>
+  <div class="tr pan"><div class="sc moi"><small>Attente, vous</small><b>0<span> min</span></b></div><div class="sc lui"><small>Pouls</small><b>0<span> min</span></b></div><div class="sc n"><small>Rentrés</small><b>0</b></div><div class="sc n pire"><small>Aggravés</small><b>0</b></div><button class="ic" data-a="son" aria-label="Son">${svg(son.on ? "son" : "muet")}</button><button class="ic" data-a="quitter" aria-label="Quitter la partie">${svg("x")}</button></div>
+  <div class="liste pan" aria-label="Tâches en attente"><h3>À faire <b></b></h3><ol></ol></div>
+  <div class="equipe pan" aria-label="Votre équipe"></div><div class="choix pan" role="dialog" aria-label="Qui envoyer ?"></div><div class="fiche pan" aria-live="polite"></div><div class="annonce" role="status"></div><div class="astuce pan" role="status"></div>
+  <div class="vitrine"><p><b>Pouls tient cet hôpital.</b> <span>Prenez sa place le temps d'une garde.</span></p><button class="b1" data-a="jouer">Jouer</button><button data-a="autre" aria-label="Un autre hôpital">${svg("des")}</button></div>
+  <div class="voile"><div class="carte"></div></div>`);
+  const E = { heure: $(".heure b"), fil: $(".heure u"), moi: $(".moi b"), lui: $(".lui b"), sor: $(".tr .n b"), pire: $(".pire b"), liste: $(".liste ol"), nb: $(".liste h3 b"), eq: $(".equipe"), choix: $(".choix"), fiche: $(".fiche"), ann: $(".annonce"), ast: $(".astuce"), voile: $(".voile"), carte: $(".carte") };
+
+  let S = null, H = null, garde = null, etat = "vitrine", vitesse = 1, sel = null, hov = null, fant = null, W = 0, Hh = 0, courbe = [], ordres = 0, chips = [], last = 0, visible = true, portraits = new Map(), revue = null, seedV = Math.floor(Math.random() * 9000) + 1;
+
+  /* ---------- La caméra ---------- */
+  const cam = { x: 0, y: 0, k: 2, user: false, to: null }, iso = (x, y, z = 0) => [(x - y) * C30, (x + y) / 2 - z];
+  const boxOf = ([a, b, c, d]) => { const l = [[a, b], [c, b], [a, d], [c, d]].map((q) => iso(...q)), u = l.map((q) => q[0]), v = l.map((q) => q[1]); return [Math.min(...u), Math.min(...v) - 12, Math.max(...u), Math.max(...v)]; }, ALL = boxOf(FRAME), LIM = boxOf([-60, -20, X1 + 20, Y1 + 20]);
+  let pad = [8, 8, 8, 8], kMin = 1; const jeuOn = () => etat === "jeu" || etat === "revoir";
+  const mid = () => [pad[3] + (W - pad[3] - pad[1]) / 2, pad[0] + (Hh - pad[0] - pad[2]) / 2], toScreen = (x, y, z = 0) => { const [u, v] = iso(x, y, z), [cx, cy] = mid(); return [cx + (u - cam.x) * cam.k, cy + (v - cam.y) * cam.k]; };
+  const fitK = () => Math.min((W - pad[1] - pad[3]) / (ALL[2] - ALL[0]), (Hh - pad[0] - pad[2]) / (ALL[3] - ALL[1])), clamp = () => { cam.k = clampv(cam.k, kMin, 14); cam.x = clampv(cam.x, LIM[0], LIM[2]); cam.y = clampv(cam.y, LIM[1], LIM[3]); };
+  const cadrer = (doux = false) => { const k = Math.max(fitK(), W < 760 ? 1.9 : 1), q = W < 760 ? iso(110, 100) : [(ALL[0] + ALL[2]) / 2, (ALL[1] + ALL[3]) / 2]; cam.user = false; if (doux) cam.to = { x: q[0], y: q[1], k }; else { [cam.x, cam.y] = q; cam.k = k; cam.to = null; } };
+  const aller = (x, y, k = cam.k) => { const [u, v] = iso(x, y, 6); cam.to = { x: u, y: v, k }; };
+  const FIN = [2, 1.5, 1]; let fin = 0, lent = 0, nb = 0; const pace = (ms) => { if (ms > 250) return; lent += ms; if (++nb < 90) return; if (lent / nb > 24 && fin < 2) gl.pr = FIN[++fin]; lent = nb = 0; };
+  const mesurer = () => {
+    const r = scene.getBoundingClientRect(); if (r.width < 60 || r.height < 60) return; W = Math.round(r.width); Hh = Math.round(r.height); const mob = W < 760, on = etat === "jeu"; pad = on ? (mob ? [64, 6, 104, 6] : [66, W > 1080 ? 262 : 10, 96, 10]) : etat === "vitrine" ? (mob ? [10, 6, 74, 6] : [8, 8, 8, 8]) : etat === "intro" ? (mob ? [6, 6, 380, 6] : [20, 14, 20, W > 1000 ? 470 : 14]) : [66, 10, 20, 10];
+    kMin = Math.max(.5, fitK() * .85); const d = Math.min(2, devicePixelRatio || 1); ov.width = W * d; ov.height = Hh * d; if (!cam.user && etat !== "vitrine") cadrer(); clamp();
+  };
+  new ResizeObserver(mesurer).observe(scene);
+  const vis = (x, y, m = 30) => { const [a, b] = toScreen(x, y, 6), p = m * cam.k; return a > -p && a < W + p && b > -p && b < Hh + p * 1.4; };
+  const NUIT = [[0, .66, .72, .98], [5, .68, .74, .98], [7, 1, .93, .88], [9, 1, 1, 1], [17.5, 1, 1, 1], [19.5, 1, .9, .84], [21.5, .74, .76, .98], [24, .66, .72, .98]];
+  const jour = () => { const h = (((garde.start + S.now) / 60) % 24 + 24) % 24; for (let i = 1; i < NUIT.length; i++) if (h <= NUIT[i][0]) { const a = NUIT[i - 1], b = NUIT[i], u = (h - a[0]) / (b[0] - a[0]); return [1, 2, 3].map((j) => a[j] + (b[j] - a[j]) * u); } return [1, 1, 1]; };
+  // En vitrine, la caméra va voir ce qui se passe, d'un service à l'autre.
+  let plan_ = null, planT = 0; const cinema = (dt) => {
+    if (cam.user || calm) return; if ((planT -= dt) < 0) { const l = S.open.filter((T) => T.state === "doing" && T.p); const T = l[Math.floor(Math.random() * l.length)], a = T && vue.actorOf(T.p), large = plan_ == null || Math.random() < .22; plan_ = large || !a ? { x: (ALL[0] + ALL[2]) / 2, y: (ALL[1] + ALL[3]) / 2, k: Math.max(fitK() * 1.06, 1.5) } : { x: iso(a.x, a.y)[0], y: iso(a.x, a.y, 4)[1], k: clampv(Hh / 82, 3.4, 7) }; planT = large ? 7 : 9; }
+    const u = 1 - Math.exp(-dt * .75); cam.x += (plan_.x - cam.x) * u; cam.y += (plan_.y - cam.y) * u; cam.k *= (plan_.k / cam.k) ** u;
+  };
+
+  /* ---------- Une garde ---------- */
+  const evt = (k, o) => {
+    vue.on(k, o); if (etat !== "jeu" || !S) return; const p = o?.pt ? o : o?.p, n = p ? `<b>${esc(p.nom)}</b>` : "";
+    if (k === "task") jouer("pop"); if (k === "done" && o.by && !garde.seul.includes(o.role)) jouer("ok");
+    if (k === "amb") { annonce(`${n}, ${p.info.age} ans, arrive en ambulance : ${MOTIFS[p.info.motif][0].toLowerCase()}`, p.info.grav === 4 ? "rouge" : ""); jouer("amb"); } if (k === "arret") { annonce(`Arrêt cardiaque : ${n}, ${esc(p.bed.name.toLowerCase())}`, "rouge", p); jouer("alerte"); }
+    if (k === "worse") { annonce(`L'état de ${n} s'aggrave`, "orange", p); jouer("mal"); } if (k === "late") { annonce(`${n} : prise en charge trop tardive`, "rouge", p); jouer("mal"); } if (k === "psa") { annonce(`${n} est parti${p.info.f ? "e" : ""} sans être soigné${p.info.f ? "e" : ""}`, "orange", p); jouer("mal"); } if (k === "baby") { annonce(`Naissance en maternité : ${n} a accouché`, "vert", p); jouer("bebe"); }
+    if (k === "panne") annonce(o.on ? `<b>${esc(o.mod.name)}</b> en panne` : `<b>${esc(o.mod.name)}</b> réparé`, o.on ? "orange" : "vert");
+  };
+  const poser = (seed, niveau, { fresh = true, force = null } = {}) => { garde = tirer(seed, niveau, force); H = build(seed); S = null; const s = createSim(garde, H, { on: evt }); S = s; vue.load(s, { fresh: fresh && !calm }); sel = hov = null; portraits = new Map(); chips = []; courbe = [0]; return s; };
+  const vitrine = (fresh = true) => { etat = "vitrine"; app.dataset.etat = etat; seedV = (seedV * 7 + 13) % 9973; poser(seedV, "normal", { fresh: false }); vue.lively = false; S.policy = pouls(); S.advance(14 + 30 * Math.random()); vue.load(S, { fresh }); vue.lively = true; vitesse = 1; cam.user = false; cam.to = null; plan_ = null; planT = 0; mesurer(); cam.k = Math.max(fitK() * 1.06, 1.5); cam.x = (ALL[0] + ALL[2]) / 2; cam.y = (ALL[1] + ALL[3]) / 2; fermer(); };
+
+  /* ---------- Les écrans ---------- */
+  const carte = (html, cls = "") => { E.carte.className = "carte " + cls; E.carte.innerHTML = html; app.classList.add("voilee"); E.carte.scrollTop = 0; E.carte.querySelector(".b1")?.focus({ preventScroll: true }); }, fermer = () => { app.classList.remove("voilee"); choix(null); };
+  const plein = (on) => { app.classList.toggle("plein", on); document.documentElement.classList.toggle("jeu-plein", on); son.actif = on; mesurer(); };
+  let choisi = { seed: 1, niveau: mem.get("niveau", "calme"), force: null };
+  const intro = (seed = Math.floor(Math.random() * 8999) + 1, niveau = choisi.niveau, fresh = true) => {
+    etat = "intro"; app.dataset.etat = etat; choisi = { seed, niveau, force: null }; plein(true); poser(seed, niveau, { fresh }); fant = null; mesurer(); cadrer(); const C = SCENARIOS[garde.scenario], n = garde.evs.filter((e) => e.k === "walk" || e.k === "amb").length, eq = ["doc", "ide", "br", "ash"].map((r) => { const l = garde.staff.filter((s) => s.role === r).length; return `<span style="--m:${METIER[r].c}">${l} ${(l > 1 ? METIER[r].des : METIER[r].un).toLowerCase()}</span>`; }).join("");
+    carte(`<small>Votre garde, ${hm(garde.start)} – ${hm(garde.start + DUREE)}</small><h2>${C.nom}</h2><p>${C.texte}</p><div class="niv" role="group" aria-label="Affluence">${Object.entries(NIVEAUX).map(([k, v]) => `<button data-n="${k}" class="${k === niveau ? "on" : ""}">${v.nom}</button>`).join("")}</div><p class="eqp">${n} patients aux urgences. ${eq}</p>
+      <ul class="regle"><li>${svg("bell")}<span>Une bulle est une tâche qui attend quelqu'un.</span></li><li>${svg("move")}<span>Touchez-la, puis choisissez qui envoyer.</span></li><li>${svg("coche")}<span>À la fin, Pouls rejoue la même garde à votre place.</span></li></ul><footer><button class="b1" data-a="partir">Prendre la garde</button><button data-a="neuve">${svg("des")}Autre garde</button></footer>`, "intro");
+  };
+  const partir = () => {
+    fermer(); etat = "jeu"; app.dataset.etat = etat; mem.set("niveau", garde.niveau); if (garde.seul.length) S.policy = pouls(garde.seul); vitesse = 1; ordres = 0; courbe = [0]; tuto = mem.get("tuto", 0) ? 9 : 0; tutoT = 0; faireEquipe(); vit(1); mesurer(); cadrer(); jouer("debut"); const h2 = build(garde.seed); setTimeout(() => { fant = fantome(garde, h2); }, 900);
+    history.replaceState(null, "", `?garde=${garde.seed}-${garde.niveau}`);
+  };
+  const quitter = () => { plein(false); history.replaceState(null, "", location.pathname); vitrine(); };
+  let resultat = null; const attendre = () => new Promise((r) => setTimeout(r));
+  const finir = async () => {
+    etat = "bilan"; app.dataset.etat = etat; choix(null); jouer("fin"); const moi = S, vous = moi.score(); carte(`<header><small>Fin de garde</small><h2>Pouls rejoue votre garde</h2><p>Mêmes patients, mêmes minutes.</p></header><div class="jauge"><i></i></div>`, "calcul"); const j = E.carte.querySelector(".jauge i"); await attendre();
+    fant ||= fantome(garde, build(garde.seed)); const cmds = moi.cmds.filter((c) => c.by !== "pouls"), g = tranches(garde, build(garde.seed), cmds, garde.seul); let r = g.next(); while (!r.done) { j.style.width = r.value * 100 + "%"; await attendre(); r = g.next(); }
+    const lui = fant.S.score(), hist = mem.get("gardes", []).filter((q) => q.k !== garde.seed + garde.niveau); hist.push({ k: garde.seed + garde.niveau, d: Math.round((vous.wait - lui.wait) * 10) / 10 }); mem.set("gardes", hist.slice(-60)); await new Promise((q) => setTimeout(q, 500)); if (etat !== "bilan") return;
+    resultat = { garde, S: moi, F: fant, vous, lui, moments: r.value, stats: { n: hist.length, m: hist.reduce((a, q) => a + q.d, 0) / hist.length }, courbes: [courbe, fant.c] }; montrer();
+  };
+  const montrer = () => { etat = "bilan"; app.dataset.etat = etat; carte(page(resultat), "bilan"); };
+  const revoir = () => { const R = resultat; fermer(); revue = R; poser(R.garde.seed, R.garde.niveau); S.policy = pouls(); etat = "revoir"; app.dataset.etat = etat; vit(2); mesurer(); cadrer(); };
+
+  /* ---------- L'équipe et la liste ---------- */
+  const enCours = (s) => { if (!s.cur) return [s.home || !s.mv ? "libre" : "libre, revient", 1]; const T = s.cur; return [T.state === "go" ? label(T).replace(/^./, (c) => c.toUpperCase()) : T.state === "wait" ? "Attend un collègue" : label(T).replace(/^./, (c) => c.toUpperCase()), 0]; };
+  const faireEquipe = () => {
+    E.eq.replaceChildren(); chips = S.staff.filter((s) => !garde.seul.includes(s.role)).map((s, i) => { const b = document.createElement("button"); b.className = "chip"; b.style.setProperty("--m", METIER[s.role].c); b.innerHTML = `<canvas width="88" height="88"></canvas><span><b>${esc(s.nom)}</b><small></small></span><i class="av"><u></u></i><em></em>`; b.title = `${s.f && METIER[s.role].unf || METIER[s.role].un} · touche ${(i + 1) % 10}`; b.addEventListener("click", () => surEquipe(s)); E.eq.append(b); return { s, b, cv: b.querySelector("canvas"), st: b.querySelector("small"), av: b.querySelector("u"), q: b.querySelector("em"), k: "" }; });
+  };
+  const min_ = (v) => (v < .75 ? "tout de suite" : `${Math.max(1, Math.round(v))} min`), couleur = (T) => (T.p ? GRAV[T.p.grav] : "#CBD5E1");
+  const eta = (T, s) => { const a = S.freeOf(s) ? { t: 0, loc: S.pos(s) } : S.avail(s); return a.t + S.travel(a.loc, T); };
+  const tri = (a, b) => (b.p?.grav || (b.kind === "clean" ? 1.5 : .5)) - (a.p?.grav || (a.kind === "clean" ? 1.5 : .5)) || a.t0 - b.t0;
+  const rows = new Map(); let hudT = 0;
+  const hud = (dt) => {
+    const c = S.score(), put = (e, v) => { if (e.textContent !== v) e.textContent = v; }; put(E.heure, hm(garde.start + S.now)); E.fil.style.transform = `scaleX(${Math.min(1, S.now / DUREE)})`; const mn = (e, v) => { const s = min1(v); if (e.dataset.v !== s) { e.dataset.v = s; e.innerHTML = `${s}<span> min</span>`; } };
+    const F = etat === "revoir" ? null : fant; mn(E.moi, etat === "revoir" ? revue.courbes[0][Math.min(DUREE, Math.floor(S.now))] ?? c.wait : c.wait); mn(E.lui, etat === "revoir" ? c.wait : F ? F.c[Math.min(DUREE, Math.floor(S.now))] : 0); put(E.sor, String(c.out)); put(E.pire, String(c.worse + c.late)); E.pire.parentNode.classList.toggle("mal", c.worse + c.late > 0);
+    while (courbe.length <= Math.min(DUREE, Math.floor(S.now))) courbe.push(c.wait); if (etat !== "jeu") return;
+    for (const q of chips) { const { s } = q, [txt, lib] = enCours(s); put(q.st, txt); const T = s.cur, f = T?.state === "doing" ? clampv((S.now - T.t1) / (T.dur || T.est || 1), 0, 1) : T && s.mv ? clampv((S.now - s.mv.t0) / (s.mv.t1 - s.mv.t0 || 1), 0, 1) : 0, k = `${lib}${T?.state === "doing"}${sel === s}${sel?.sig && sel.role === s.role}${s.queue.length}`; q.av.style.transform = `scaleX(${f})`; if (k !== q.k) { q.k = k; q.b.className = `chip${lib ? " libre" : ""}${T?.state === "doing" ? " fait" : ""}${sel === s ? " sel" : ""}${sel?.sig && sel.role !== s.role ? " non" : ""}`; q.q.textContent = s.queue.length ? "+" + s.queue.length : ""; } }
+    const l = S.open.filter((T) => T.state === "open" && !T.by && !garde.seul.includes(T.role)).sort(tri), n = Hh > 640 ? Math.floor((Hh - 250) / 46) : 5; put(E.nb, l.length ? String(l.length) : ""); app.classList.toggle("rien", !l.length); const vu = new Set();
+    l.slice(0, n).forEach((T, i) => { vu.add(T.id); let r = rows.get(T.id); if (!r) { r = document.createElement("li"); r.innerHTML = `<button style="--m:${METIER[T.role].c};--t:${METIER[T.role].t}"><i>${svg(T.kind)}</i><span><b>${NOMS[T.kind]}</b><small>${esc(T.p ? T.p.nom + (T.place ? " · " + T.place.name : "") : T.place ? T.place.name : "Dans le couloir")}</small></span><time></time></button>`; r.firstChild.addEventListener("click", () => { const q = anchor(vue, T); choisir(T); if (q) { const [x, y] = toScreen(...q); if (x < pad[3] + 40 || x > W - pad[1] - 40 || y < pad[0] + 40 || y > Hh - pad[2] - 90) aller(q[0], q[1]); } }); r.firstChild.addEventListener("pointerenter", () => (hov = T)); r.firstChild.addEventListener("pointerleave", () => { if (hov === T) hov = null; }); rows.set(T.id, r); }
+      r.style.setProperty("--g", couleur(T)); const w = S.now - T.t0; put(r.querySelector("time"), w < 1 ? "" : `${Math.floor(w)} min`); r.classList.toggle("tard", w > (T.p?.grav >= 3 ? 6 : 14)); r.classList.toggle("on", sel === T); if (E.liste.children[i] !== r) E.liste.insertBefore(r, E.liste.children[i] || null); });
+    for (const [id, r] of rows) if (!vu.has(id)) { r.remove(); rows.delete(id); } if (sel?.sig && (sel.state === "done" || sel.state === "gone" || sel.state === "doing")) choisir(null); astuce(dt);
+  };
+  /** Qui envoyer : ceux du bon métier, le premier sur place en tête. */
+  const choix = (T) => {
+    if (!T || etat !== "jeu") { E.choix.classList.remove("on"); return; } const l = S.staff.filter((s) => s.role === T.role).map((s) => ({ s, t: eta(T, s) })).sort((a, b) => a.t - b.t);
+    E.choix.innerHTML = `<h3>${NOMS[T.kind]}<small>${esc(T.p ? T.p.nom : T.place ? T.place.name : "Dans le couloir")}${T.mate ? ` · il faut aussi ${T.mate.role === "doc" ? "un médecin" : "un infirmier"}` : ""}</small></h3>${T.by ? `<p>${esc(T.by.nom)} s'en occupe.</p>` : ""}`; for (const { s, t } of l) { const b = document.createElement("button"), c = document.createElement("canvas"); c.width = c.height = 88; const p = portraits.get(s.id); if (p) c.getContext("2d").drawImage(p, 0, 0); b.style.setProperty("--m", METIER[s.role].c); b.append(c); b.insertAdjacentHTML("beforeend", `<span><b>${esc(s.nom)}</b><small>${T.by === s ? "déjà prévu" : S.freeOf(s) ? "libre" : s.queue.length ? `${s.queue.length + 1} tâches avant` : "finit d'abord sa tâche"}</small></span><time>${min_(t)}</time>`); b.disabled = T.by === s; b.addEventListener("click", (e) => envoyer(T, s, e.shiftKey)); E.choix.append(b); }
+    if (T.by) { const b = document.createElement("button"); b.className = "rl"; b.textContent = "Remettre à faire"; b.addEventListener("click", () => { S.drop(T); jouer("tap"); choisir(null); }); E.choix.append(b); } E.choix.classList.add("on"); placer();
+  };
+  const placer = () => { if (!sel?.sig || !E.choix.classList.contains("on") || W < 760) return; const q = rep.where(sel); if (!q) return; const w = E.choix.offsetWidth, h = E.choix.offsetHeight, x = q.x + 26 + w > W - 8 ? q.x - 26 - w : q.x + 26, y = clampv(q.y - 30, pad[0], Math.max(pad[0], Hh - pad[2] - h - 6)); E.choix.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`; };
+  const choisir = (o) => { sel = o; choix(o?.sig ? o : null); if (o?.sig && tuto === 0) tuto = 1; };
+  const envoyer = (T, s, front = false) => {
+    if (!S.assign(T, s, { front })) { jouer("no"); return false; } ordres++; jouer("go"); const a = vue.actorOf(s); if (a) { a.hop = .35; if (s.queue.length && Math.random() < .5) vue.say(a, "Ensuite, d'accord", 1.6); else if (Math.random() < .5) vue.say(a, ["J'y vais", "Tout de suite", "C'est parti"][Math.floor(Math.random() * 3)], 1.4); } if (tuto === 1) tuto = 2, tutoT = 0; if (sel === T) choisir(null); return true;
+  };
+  const surEquipe = (s) => { if (etat !== "jeu") return; jouer("tap"); if (sel?.sig && sel.role === s.role) return envoyer(sel, s); if (sel === s) { const a = vue.actorOf(s); if (a) aller(a.x, a.y, Math.max(cam.k, 4.5)); return choisir(null); } choisir(s); };
+  const surTache = (T) => { if (etat !== "jeu") return; jouer("tap"); if (sel?.staff && sel.role === T.role && T.by !== sel) { envoyer(T, sel); if (tuto === 2) tuto = 3; return; } if (sel === T && !T.by) { const s = S.staff.filter((q) => q.role === T.role).sort((a, b) => eta(T, a) - eta(T, b))[0]; if (s) return envoyer(T, s); } if (T.state === "doing") return choisir(T.p || null); choisir(sel === T ? null : T); };
+
+  /* ---------- Ce que l'on annonce, ce que l'on explique ---------- */
+  const file = []; let annT = 0, dernier = null; const annonce = (html, cls = "", p = null) => { if (file.length > 2) file.shift(); file.push({ html, cls, p }); };
+  const annoncer = (dt) => { if ((annT -= dt) > 0) return; const q = file.shift(); if (!q) { E.ann.classList.remove("on"); return; } dernier = q; E.ann.innerHTML = q.html; E.ann.className = `annonce on ${q.cls}`; annT = 4.2; }; E.ann.addEventListener("click", () => { const a = dernier?.p && vue.actorOf(dernier.p); if (a) aller(a.x, a.y, Math.max(cam.k, 4)); });
+  let tuto = 0, tutoT = 0; const astuce = (dt) => {
+    tutoT += dt; let m = ""; const o = S.open.some((T) => T.state === "open" && !garde.seul.includes(T.role)); if (tuto === 0 && o) m = "Une bulle attend quelqu'un. <b>Touchez-la.</b>"; else if (tuto === 1 && sel?.sig) m = "<b>Choisissez qui y va.</b> Toucher la bulle une seconde fois envoie le plus rapide."; else if (tuto === 2 && tutoT > 7) { m = "Autre façon : <b>touchez un soignant, puis plusieurs bulles.</b> Il les enchaîne."; if (tutoT > 26) tuto = 3; } else if (tuto === 3) { tuto = 4; tutoT = 0; }
+    else if (tuto === 4) { const f = S.needs.some((n) => n.kind === "box"); if (f && tutoT > 12) { m = "<b>Plus de box libre.</b> Terminer un patient et désinfecter son box libère la salle d'attente."; if (tutoT > 24) { tuto = 9; mem.set("tuto", 1); } } else if (!f && tutoT > 12) tutoT = 11; } if (E.ast.dataset.m !== m) { E.ast.dataset.m = m; if (m) E.ast.innerHTML = m; E.ast.classList.toggle("on", !!m); }
+  };
+  const fiche = () => {
+    const p = sel?.pt ? sel : !sel?.sig && hov?.pt ? hov : null, s = sel?.staff ? sel : hov?.staff ? hov : null, autre = hov && !hov.pt && !hov.staff && !hov.sig ? hov : null; let h = "";
+    if (p && !p.gone) { const i = p.info, need = p.need === "box" && !p.place ? S.H.places.filter((q) => q.kind === "box" && q.dirty).length : 0; h = `<b>${esc(p.nom)}, ${i.age} an${i.age > 1 ? "s" : ""}</b>${p.known && !p.old && p.grav ? `<i style="--g:${GRAV[p.grav]}">Tri ${triLevel({ ...i, grav: p.grav })}</i>` : ""}<p>${p.old ? "Hospitalisé" + (i.f ? "e" : "") : p.belly || p.baby != null ? "Maternité" : p.known ? MOTIFS[i.motif][0] : "Motif à préciser au tri"}</p><small>${esc((p.acts && p.acts.by ? `${p.acts.by.nom} : ${label(p.acts)}` : p.doing || "attend").replace(/^./, (c) => c.toUpperCase()))}${need ? `, ${need} à désinfecter` : ""}${p.wait > 1 && !p.old ? `<br>${Math.round(p.wait)} min d'attente au total` : ""}</small>`; }
+    else if (s) { h = `<b>${esc(s.nom)}</b><p>${(s.f && METIER[s.role].unf) || METIER[s.role].un}</p><small>${enCours(s)[0].replace(/^./, (c) => c.toUpperCase())}</small>${s.queue.length ? `<ol>${s.queue.map((T) => `<li>${NOMS[T.kind]}${T.p ? ", " + esc(T.p.nom) : ""}</li>`).join("")}</ol>` : ""}`; }
+    else if (autre) h = `${autre.nom ? `<b>${esc(autre.nom)}</b>` : ""}<small>${esc((autre.doing || "").replace(/^./, (c) => c.toUpperCase()))}</small>`;
+    if (E.fiche.dataset.h !== h) { E.fiche.dataset.h = h; if (h) E.fiche.innerHTML = h; E.fiche.classList.toggle("on", !!h); }
+  };
+
+  /* ---------- Les gestes ---------- */
+  const doigts = new Map(), rel = (e) => { const r = scene.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }; let drag = null;
+  const zoom = (sx, sy, k) => { const [cx, cy] = mid(), wx = cam.x + (sx - cx) / cam.k, wy = cam.y + (sy - cy) / cam.k; cam.k = clampv(k, kMin, 14); cam.x = wx - (sx - cx) / cam.k; cam.y = wy - (sy - cy) / cam.k; cam.user = true; cam.to = null; clamp(); };
+  const quelqu = (sx, sy, m) => { let b = null, bd = m; for (const a of vue.all) { if (a.off || a.al < .4) continue; const q = a.body, [hx, hy] = toScreen(q.hx ?? a.x, q.hy ?? a.y, q.hz ?? 14), [x, y] = toScreen(a.x, a.y, FL), u = clampv(((sx - x) * (hx - x) + (sy - y) * (hy - y)) / ((hx - x) ** 2 + (hy - y) ** 2 || 1), 0, 1), d = Math.hypot(x + (hx - x) * u - sx, y + (hy - y) * u - sy); if (d < bd) { bd = d; b = a; } } return b && (b.s || b.p || b); };
+  const debut = (bouge = 0) => { const l = [...doigts.values()]; drag = { bouge, x: cam.x, y: cam.y, k: cam.k, p: l.map((q) => [...q]) }; if (l.length === 2) { drag.d = Math.hypot(l[0][0] - l[1][0], l[0][1] - l[1][1]); drag.m = [(l[0][0] + l[1][0]) / 2, (l[0][1] + l[1][1]) / 2]; drag.bouge = 99; } };
+  scene.addEventListener("pointerdown", (e) => { if (etat === "vitrine" && e.pointerType === "touch") return; scene.setPointerCapture(e.pointerId); doigts.set(e.pointerId, rel(e)); debut(); });
+  scene.addEventListener("pointermove", (e) => {
+    if (!doigts.has(e.pointerId)) { if (e.pointerType === "mouse") { const [x, y] = rel(e), q = jeuOn() || etat === "vitrine" ? rep.at(x, y) : null; hov = q ? q.T : quelqu(x, y, 13); scene.classList.toggle("vise", !!hov); } return; }
+    doigts.set(e.pointerId, rel(e)); const l = [...doigts.values()]; if (l.length === 1 && drag.p.length === 1) { const dx = l[0][0] - drag.p[0][0], dy = l[0][1] - drag.p[0][1]; drag.bouge = Math.max(drag.bouge, Math.hypot(dx, dy)); if (drag.bouge > 6) { cam.x = drag.x - dx / cam.k; cam.y = drag.y - dy / cam.k; cam.user = true; cam.to = null; clamp(); scene.classList.add("tire"); } }
+    else if (l.length === 2 && drag.d) { const d = Math.hypot(l[0][0] - l[1][0], l[0][1] - l[1][1]), m = [(l[0][0] + l[1][0]) / 2, (l[0][1] + l[1][1]) / 2], k = clampv(drag.k * d / drag.d, kMin, 14), [cx, cy] = mid(); cam.k = k; cam.x = drag.x + (drag.m[0] - cx) / drag.k - (m[0] - cx) / k; cam.y = drag.y + (drag.m[1] - cy) / drag.k - (m[1] - cy) / k; cam.user = true; cam.to = null; clamp(); }
+  });
+  const lache = (e) => {
+    if (!doigts.delete(e.pointerId)) return; if (doigts.size) return debut(99); scene.classList.remove("tire"); if (!drag || drag.bouge > 6 || e.type !== "pointerup") return; const [x, y] = rel(e), touch = e.pointerType !== "mouse", q = rep.at(x, y);
+    if (etat === "jeu" && q) return surTache(q.T); const w = quelqu(x, y, touch ? 26 : 14); if (!w) return choisir(null); if (w.staff && etat === "jeu") return garde.seul.includes(w.role) ? choisir(w) : surEquipe(w); if (w.staff || w.pt) { if (etat === "jeu" && w.pt) { const T = S.open.filter((o) => o.p === w && !o.by && o.state === "open").sort(tri)[0]; if (T) return surTache(T); } return choisir(sel === w ? null : w); } choisir(null);
+  };
+  scene.addEventListener("pointerup", lache); scene.addEventListener("pointercancel", lache); scene.addEventListener("pointerleave", () => { if (!doigts.size) hov = null; });
+  scene.addEventListener("wheel", (e) => { if (etat === "vitrine" && !e.ctrlKey) return; e.preventDefault(); zoom(...rel(e), cam.k * Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0014))); }, { passive: false }); scene.addEventListener("dblclick", (e) => { if (!rep.at(...rel(e))) zoom(...rel(e), cam.k * 1.6); });
+  const vit = (v) => { vitesse = v; for (const b of app.querySelectorAll(".vit button")) b.classList.toggle("on", +b.dataset.v === v); app.classList.toggle("arret", !v); }; let avant = 1; const pause = () => { if (vitesse) { avant = vitesse; vit(0); } else vit(avant || 1); jouer("tap"); };
+  const lien = async (b) => { const u = `${location.origin}${location.pathname}?garde=${garde.seed}-${garde.niveau}`; try { await navigator.clipboard.writeText(u); } catch {} const s = b.querySelector("span"); if (s) { s.textContent = "Lien copié"; setTimeout(() => (s.textContent = "Copier le lien"), 1800); } };
+  const FAIRE = { jouer: () => { son.actif = true; jouer("tap"); intro(); }, autre: () => vitrine(true), partir, neuve: () => { jouer("tap"); intro(undefined, garde.niveau); }, encore: () => intro(garde.seed, garde.niveau), revoir, quitter: () => (etat === "revoir" ? (revue = null, montrer()) : quitter()), son: (b) => { b.innerHTML = svg(basculer() ? "son" : "muet"); }, lien };
+  app.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.a) FAIRE[b.dataset.a]?.(b); else if (b.dataset.v) { vit(+b.dataset.v); jouer("tap"); } else if (b.dataset.n) { jouer("tap"); intro(garde.seed, b.dataset.n, false); } });
+  addEventListener("keydown", (e) => {
+    if (!app.classList.contains("plein") || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key; if (k === "Escape") { if (sel) choisir(null); else if (jeuOn() && vitesse) pause(); else if (etat === "bilan" || etat === "intro") quitter(); return; } if (!jeuOn()) return;
+    if (k === " ") { e.preventDefault(); if (document.activeElement?.tagName === "BUTTON") document.activeElement.blur(); return pause(); } if (/^[0-9]$/.test(k) && etat === "jeu") { const q = chips[(+k + 9) % 10]; if (q) surEquipe(q.s); return; }
+    if (k === "Tab" && etat === "jeu" && !e.target.closest?.(".pan")) { const l = S.open.filter((T) => T.state === "open" && !T.by && !garde.seul.includes(T.role)).sort(tri); if (l.length) { e.preventDefault(); choisir(l[(l.indexOf(sel) + (e.shiftKey ? l.length - 1 : 1)) % l.length]); } } if (k === "Enter" && sel?.sig && document.activeElement?.tagName !== "BUTTON") surTache(sel);
+    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k]; if (d) { e.preventDefault(); cam.x += d[0] * 60 / cam.k; cam.y += d[1] * 60 / cam.k; cam.user = true; cam.to = null; clamp(); } if (k === "+" || k === "=") zoom(...mid(), cam.k * 1.25); if (k === "-") zoom(...mid(), cam.k / 1.25);
+  });
+
+  /* ---------- Le temps ---------- */
+  // Le portrait de chacun, pris sur place : une image de la scène, cadrée sur le visage.
+  const photo = () => { if (!vue.built) return; const s = S.staff.find((q) => !portraits.has(q.id)); if (!s) return; const c = vue.portrait(s, 88); if (!c) return; portraits.set(s.id, c); const q = chips.find((z) => z.s === s); if (q) q.cv.getContext("2d").drawImage(c, 0, 0); };
+  const image = (now) => {
+    requestAnimationFrame(image); if (!visible || document.hidden || !W) { last = 0; return; } const d0 = last ? (now - last) / 1000 : 1 / 60; last = now; pace(d0 * 1000); const dt = Math.min(.05, d0); let d = dt * (etat === "vitrine" ? (calm ? 0 : 1) : vitesse);
+    if (etat === "bilan") d = 0; else if (etat === "intro") d = dt; if (etat !== "intro" && etat !== "bilan") S.advance(Math.min(DUREE + .01, S.now + d * (etat === "vitrine" ? .3 : RATE)));
+    if (S.now >= DUREE) { if (etat === "jeu") { finir(); d = 0; } else if (etat === "revoir") { revue = null; return montrer(); } else if (etat === "vitrine") return vitrine(); }
+    if (cam.to) { const u = 1 - Math.exp(-dt * 5); cam.x += (cam.to.x - cam.x) * u; cam.y += (cam.to.y - cam.y) * u; cam.k *= (cam.to.k / cam.k) ** u; if (Math.hypot(cam.to.x - cam.x, cam.to.y - cam.y) < .3) cam.to = null; clamp(); } if (etat === "vitrine") cinema(dt); if (etat === "jeu") photo();
+    const n = jour(), [cx, cy] = mid(); let q = d, first = true; do { vue.frame(Math.min(.05, q), { vis, night: n[0] < .92 ? 1 - n[0] + .3 : 0, rate: etat === "vitrine" ? .3 : RATE }); q -= .05; first = false; } while (q > .001 && !first && q < 1); gl.render([W, Hh], { k: cam.k, ox: cx - cam.x * cam.k, oy: cy - cam.y * cam.k }, n);
+    rep.draw({ W, H: Hh, d: ov.width / W, k: cam.k, S, vue, toScreen, sel, hov, jeu: etat === "jeu" ? true : etat === "intro" ? "nu" : false, pad }); if ((hudT -= dt) < 0) { hudT = .1; hud(.1); fiche(); } placer(); annoncer(dt);
+  };
+  new IntersectionObserver((l) => (visible = l[0].isIntersecting)).observe(app);
+  const g = new URLSearchParams(location.search).get("garde")?.match(/^(\d{1,5})-(calme|normal|dur)$/); vitrine(!g); if (g) intro(+g[1], g[2]); requestAnimationFrame(image); setTimeout(() => app.classList.add("pret"), 60);
+  if (new URLSearchParams(location.search).has("test")) window.__jeu = { get S() { return S; }, get etat() { return etat; }, cam, vue, rep, vit, envoyer, choisir, eta, aller, gl, avance: (m) => { S.advance(Math.min(DUREE, S.now + m)); }, get resultat() { return resultat; }, get garde() { return garde; } };
+}

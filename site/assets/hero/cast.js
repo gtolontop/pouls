@@ -30,7 +30,7 @@ export const lookOf = (seed, { role = null, age = 35, f = false } = {}) => {
   const kid = age < 14 && !role, old = age >= 72 && !role, st = role && STAFF[role], L = { kid, old, scale: kid ? .72 + .022 * age : old ? 1.12 : f ? 1.15 : 1.2, head: kid ? 1.16 : 1, wear: ["head", "hands", "torso"] };
   let hair = kid ? (f ? pick(["hairPigtails", "hairBob", "hairPony"], 1) : pick(["hairShort", "hairQuiff", "hairAfro"], 1)) : pick(f ? F_HAIR : M_HAIR, 1);
   if (old) hair = f ? pick(["hairBun", "hairBob", "hairShort"], 1) : pick(["hairBald", "hairSide", "hairBald"], 1);
-  const cap = st && (st.wear.includes("calot") || st.wear.includes("cap")); if (!cap) L.wear.push(hair); else if (f) L.wear.push("hairPony"); if (hair === "veil") L.veil = true;
+  const cap = st && (st.wear.includes("calot") || st.wear.includes("cap")); if (!cap) L.wear.push(hair); else L.wear.push("hairBuzz"); if (hair === "veil") L.veil = true;
   if (!f && !kid) { if (r(2) < .22) L.wear.push("beard"); else if (r(2) < (old ? .55 : .32)) L.wear.push("moustache"); }
   if ((r(3) < (old ? .6 : .18)) && !st?.wear.includes("glasses")) L.wear.push("glasses");
   const accent = pick(TOPS, 7);
@@ -55,4 +55,13 @@ export const dress = (L, { gown = false, add = [] } = {}) => {
   // Sous un bandage, pas de houppe qui dépasse.
   if (w.includes("bandHead")) for (let i = 0; i < w.length; i++) if (/^hair(Quiff|Afro|Bun|Side|Short)$/.test(w[i])) w[i] = "hairBuzz"; else if (w[i] === "calot" || w[i] === "cap") w[i] = "";
   return w.filter(Boolean).includes("castLeg") && w.includes("splint") ? w.filter((n) => n && n !== "splint") : w.filter(Boolean);
+};
+
+// Ce que l'on voit d'un motif : avant les soins, après. walk : sa démarche ; hold : ce qu'il se tient ; chair : il ne peut pas marcher.
+export const SIGNS = {
+  0: { walk: "limp", iao: ["ice"], after: ["splint", "crutches"], out: "crutch" }, 1: { hold: "hand", add: ["rag"], after: ["bandHand"] }, 2: { hold: "belly", hurt: 1 }, 3: { hold: "chest" }, 4: { add: ["bandHead"], after: ["bandHead", "bandKnee", "cane"] },
+  5: { add: [], iao: ["mask"], cough: 1 }, 6: { hold: "head" }, 7: { hold: "chest", chair: 1, iao: ["oxygen"], cough: 1 }, 8: { hold: "head", iao: ["bandHead"], after: ["bandHead"] }, 9: { hold: "arm", iao: ["sling"], after: ["castArm", "sling"], outHold: "sling" },
+  10: { hold: "belly", hurt: 1, pace: 1 }, 11: { hold: "head" }, 12: { add: ["scarf"], cough: 1 }, 13: { sleepy: 1 }, 14: { sleepy: 1 }, 15: { out_: 1 }, 16: { hold: "back" }, 17: { hold: "hand", add: ["rag"], after: ["bandHand"] },
+  18: { walk: "limp", chair: 1, iao: ["splint"], after: ["castLeg", "crutches"], out: "crutch" }, 19: { add: ["collar"], hurt: 1, after: ["bandHead", "castArm", "sling"], outHold: "sling" },
+  20: { hold: "belly", hurt: 1 }, 21: { pace: 1 }, 22: { chair: 1, sleepy: 1 }, 23: { hold: "chest", cough: 1 }, 24: { hold: "belly", pace: 1 }, 25: { hold: "chest" },
 };

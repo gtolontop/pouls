@@ -1,0 +1,219 @@
+/* Le jeu : la scène plein cadre, des panneaux blancs à angles droits, un seul accent. En vitrine dans la page, plein écran en partie. */
+.jeu{--in:10px;width:min(var(--wide),calc(100% - 2 * var(--gutter)));margin-inline:auto;position:relative;flex:1;min-height:0;margin-top:clamp(24px,5vh,56px);border:8px solid var(--ink);background:#B9E3A0;overflow:hidden;font-variant-numeric:tabular-nums}
+.jeu,.jeu *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.jeu.plein{position:fixed;inset:0;z-index:60;width:auto;margin:0;border:0;opacity:1;transform:none;animation:none}
+.jeu-plein,.jeu-plein body{overflow:hidden}
+.scene{position:absolute;inset:0;cursor:grab}
+.plein .scene{touch-action:none}
+.scene.tire{cursor:grabbing}.scene.vise{cursor:pointer}
+.scene canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .5s;pointer-events:none}
+.pret .scene canvas{opacity:1}
+.jeu.still{background:#B9E3A0 url(/assets/art/scene.webp) center/cover}
+.pan{position:absolute;z-index:2;background:#fff;box-shadow:0 0 0 1px rgba(10,22,40,.08),0 10px 24px -18px rgba(10,22,40,.5);touch-action:manipulation;transition:opacity .25s,transform .35s var(--ease)}
+.jeu button{border:0;background:none;color:var(--ink);font:500 14px/1 var(--font);cursor:pointer;transition:background .15s,color .15s}
+.jeu button:focus-visible{outline:2px solid var(--cyan-deep);outline-offset:-2px}
+.jeu svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.jeu .b1{display:inline-flex;align-items:center;justify-content:center;gap:9px;height:46px;padding:0 24px;background:var(--ink);color:#fff;font-weight:600}
+.jeu .b1:hover{background:var(--cyan);color:var(--ink)}
+
+/* En vitrine : une phrase, un bouton. */
+.vitrine{position:absolute;z-index:3;left:0;bottom:0;display:flex;align-items:center;background:#fff;height:56px;padding-left:20px;gap:20px}
+.vitrine p{font-size:15px;color:var(--text)}.vitrine b{color:var(--ink);font-weight:600}
+.vitrine .b1{height:56px;padding:0 32px;font-size:16px;background:var(--cyan);color:var(--ink)}
+.vitrine .b1:hover{background:var(--ink);color:#fff}
+.vitrine .b1+button{width:56px;height:56px;margin-left:-20px;display:grid;place-items:center;color:var(--mute)}
+.vitrine .b1+button:hover{color:var(--ink);background:#F3F7FA}
+.jeu:not([data-etat=vitrine]) .vitrine{display:none}
+[data-etat=vitrine] .tl,[data-etat=vitrine] .tr,.liste,.equipe,[data-etat=intro] .tl,[data-etat=intro] .tr,[data-etat=bilan] .tl,[data-etat=bilan] .tr{opacity:0;pointer-events:none;transform:translateY(-10px)}
+[data-etat=jeu] .liste,[data-etat=jeu] .equipe{opacity:1;pointer-events:auto;transform:none}
+
+/* En haut : l'heure et l'allure, puis le duel. */
+.tl{top:var(--in);left:var(--in);display:flex;height:48px}
+.heure{display:flex;flex-direction:column;justify-content:center;gap:6px;width:104px;padding:0 14px}
+.heure b{font:700 20px/1 var(--title);letter-spacing:-.01em}
+.heure i{display:block;height:3px;background:var(--soft)}
+.heure u{display:block;height:100%;background:var(--cyan-deep);transform-origin:0 50%;transform:scaleX(0)}
+.vit{display:flex}.vit button{min-width:44px;color:var(--mute);display:grid;place-items:center}
+.vit button:hover{background:#F3F7FA;color:var(--ink)}
+.vit button.on{background:var(--ink);color:#fff}
+.tr{top:var(--in);right:var(--in);display:flex;height:48px}
+.sc{display:flex;flex-direction:column;justify-content:center;gap:5px;padding:0 16px;min-width:74px}
+.sc small{font-size:12px;line-height:1;color:var(--mute);white-space:nowrap}
+.sc b{font:700 19px/1 var(--title);letter-spacing:-.01em;white-space:nowrap}
+.sc b span{font:500 12px/1 var(--font);letter-spacing:0;color:var(--mute)}
+.sc.moi{min-width:112px}
+.sc.lui b{color:var(--cyan-deep)}
+.sc.mal b{color:var(--alert)}
+.tr .ic{width:44px;display:grid;place-items:center;color:var(--mute)}
+.tr .ic:hover{color:var(--ink);background:#F3F7FA}
+[data-etat=revoir] .vit{display:flex}
+
+/* À faire : ce qui attend, le plus grave d'abord. */
+.liste{top:68px;right:var(--in);width:244px}
+.liste h3,.choix h3{display:flex;align-items:center;justify-content:space-between;height:38px;padding:0 14px;font:600 14px/1 var(--font)}
+.liste h3 b{font:700 15px/1 var(--title)}
+.liste ol{list-style:none}
+.rien .liste h3::after{content:"Tout est lancé";font-weight:400;font-size:13px;color:var(--mute)}
+.liste li{border-top:1px solid var(--soft);animation:vient .35s var(--ease)}
+@keyframes vient{from{opacity:0;transform:translateX(16px)}}
+.liste li button{display:flex;align-items:center;gap:10px;width:100%;height:45px;padding:0 12px 0 0;text-align:left}
+.liste li i{align-self:stretch;display:grid;place-items:center;width:40px;background:var(--m);color:var(--t);box-shadow:inset 4px 0 0 var(--g)}
+.liste li svg{width:17px;height:17px}
+.liste li span{flex:1;min-width:0;display:grid;gap:4px}
+.liste li b{font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.1}
+.liste li small{font-size:12px;line-height:1.1;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.liste time{font-size:12.5px;color:var(--mute)}
+.liste .tard time{color:var(--alert);font-weight:600}
+.liste li button:hover,.liste li.on button{background:#EEF9FC}
+
+/* L'équipe : un portrait, ce qu'il fait, où il en est. */
+.equipe{left:50%;bottom:var(--in);display:flex;transform:translate(-50%,20px)!important;max-width:calc(100% - 2 * var(--in));overflow-x:auto;scrollbar-width:none}
+[data-etat=jeu] .equipe{transform:translate(-50%,0)!important}
+.chip{position:relative;display:flex;align-items:center;gap:10px;width:152px;height:64px;padding:0 10px 0 0;text-align:left;flex:1 0 118px;min-width:0;border-left:1px solid var(--soft)!important}
+.chip:first-child{border:0!important}
+.chip canvas,.choix canvas{width:44px;height:64px;object-fit:cover;background:color-mix(in oklab,var(--m),#fff 78%);flex:none;border-bottom:3px solid var(--m)}
+.chip span{display:grid;gap:5px;min-width:0}
+.chip b{font-weight:600;font-size:14px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip small{font-size:12px;line-height:1.15;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.chip.libre small{color:var(--cyan-deep);font-weight:600}
+.chip .av{position:absolute;left:44px;right:0;bottom:0;height:3px;overflow:hidden}
+.chip .av u{display:block;height:100%;background:#C5D0DB;transform-origin:0 50%;transform:scaleX(0)}
+.chip.fait .av u{background:var(--m)}
+.chip em{position:absolute;top:0;right:0;font:700 12px/20px var(--title);min-width:20px;text-align:center;background:var(--ink);color:#fff}
+.chip em:empty{display:none}
+.chip:hover{background:#F3F7FA}
+.jeu .chip.sel{background:var(--ink);color:#fff}.chip.sel small{color:#A9BACB}
+.chip.non{opacity:.45}
+
+/* Qui envoyer. */
+.choix{top:0;left:0;width:232px;opacity:0;pointer-events:none;z-index:4;transition:opacity .15s}
+.choix.on{opacity:1;pointer-events:auto}
+.choix h3{height:auto;padding:11px 14px;display:grid;gap:5px;justify-content:start}
+.choix h3 small,.choix p{font:400 12.5px/1.3 var(--font);color:var(--mute)}
+.choix p{padding:0 14px 10px}
+.choix button{display:flex;align-items:center;gap:10px;width:100%;height:46px;padding-right:14px;text-align:left;border-top:1px solid var(--soft)}
+.choix canvas{width:38px;height:46px;border:0;border-left:3px solid var(--m)}
+.choix span{flex:1;display:grid;gap:4px;min-width:0}
+.choix b{font-weight:600;font-size:13.5px;line-height:1.1}
+.choix small{font-size:12px;line-height:1.1;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.choix time{font:600 13px/1 var(--font)}
+.choix button:hover:not(:disabled){background:#EEF9FC}
+.choix button:disabled{opacity:.45;cursor:default}
+.choix .rl{justify-content:center;padding:0;height:38px;color:var(--mute)}
+
+.fiche{top:68px;left:var(--in);max-width:250px;padding:12px 14px;opacity:0;pointer-events:none;transform:translateY(-6px)}
+.fiche.on{opacity:1;transform:none}
+[data-etat=vitrine] .fiche{top:var(--in)}
+[data-etat=intro] .fiche,[data-etat=bilan] .fiche{display:none}
+.fiche b{font:700 16px/1.2 var(--title);letter-spacing:-.01em}
+.fiche>i{margin-left:8px;font:600 12px/1 var(--font);padding-left:12px;position:relative;white-space:nowrap}
+.fiche>i::before{content:"";position:absolute;left:0;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:var(--g)}
+.fiche p{margin-top:3px;font-size:14px;line-height:1.35;color:var(--text)}
+.fiche small{display:block;margin-top:5px;font-size:13px;line-height:1.4;color:var(--mute)}
+.fiche ol{margin:6px 0 0 16px;font-size:13px;color:var(--text)}
+.annonce{position:absolute;z-index:3;top:var(--in);left:50%;transform:translate(-50%,-70px);display:flex;align-items:center;height:48px;padding:0 18px;background:var(--ink);color:#fff;font-size:14px;white-space:nowrap;transition:transform .4s var(--ease);cursor:pointer}
+.annonce.on{transform:translate(-50%,0)}
+.annonce b{font-weight:600;margin-right:.25em}
+.annonce.rouge{background:var(--alert)}.annonce.orange{background:#B45309}.annonce.vert{background:#15803D}
+.jeu:not([data-etat=jeu]) .annonce{display:none}
+.astuce{left:50%;bottom:92px;transform:translate(-50%,8px);padding:12px 18px;font-size:14.5px;line-height:1.35;color:var(--text);opacity:0;pointer-events:none;max-width:min(560px,calc(100% - 20px));border-bottom:3px solid var(--cyan)}
+.astuce b{color:var(--ink);font-weight:600}
+[data-etat=jeu] .astuce.on{opacity:1;transform:translate(-50%,0)}
+
+/* Les cartes : la garde qui commence, le bilan. */
+.voile{position:absolute;inset:0;z-index:5;display:grid;visibility:hidden;opacity:0;transition:opacity .35s,visibility .35s;pointer-events:none}
+.voilee .voile{visibility:visible;opacity:1}
+.carte{pointer-events:auto;background:#fff;overflow:auto;overscroll-behavior:contain}
+.carte h2{font:700 34px/1.05 var(--title);letter-spacing:-.03em;text-wrap:balance}
+.carte h2 em{font-style:normal;color:var(--cyan-deep)}
+.carte small{font-size:14px;color:var(--mute)}
+.carte p{color:var(--text)}
+.carte.intro{align-self:center;justify-self:start;width:min(440px,calc(100% - 20px));margin-left:clamp(10px,5vw,72px);max-height:calc(100% - 20px);padding:30px 32px 0}
+.intro h2{margin:8px 0 10px}
+.niv{display:flex;margin:22px 0 14px;box-shadow:inset 0 0 0 1px var(--line)}
+.jeu .niv button{flex:1;height:42px;color:var(--mute)}
+.jeu .niv button:hover{color:var(--ink)}
+.jeu .niv button.on{background:var(--ink);color:#fff}
+.eqp{font-size:14px;line-height:1.7}
+.eqp span{white-space:nowrap;margin-right:12px}
+.eqp span::before{content:"";display:inline-block;width:9px;height:9px;margin-right:6px;background:var(--m)}
+.regle{list-style:none;margin:18px 0 26px;padding-top:18px;border-top:1px solid var(--line);display:grid;gap:11px;font-size:14.5px;line-height:1.35;color:var(--text)}
+.regle li{display:flex;gap:12px;align-items:center}
+.regle svg{color:var(--cyan-deep)}
+.carte footer{display:flex;flex-wrap:wrap;gap:0;padding:0;margin:0;justify-content:flex-start}
+.carte footer button{display:inline-flex;align-items:center;justify-content:center;gap:9px;height:54px;padding:0 20px}
+.carte footer button:not(.b1):hover{background:#F3F7FA}
+.intro footer{margin:0 -32px!important;border-top:1px solid var(--line)}
+.intro footer .b1{flex:1}
+.carte.calcul{place-self:center;width:min(440px,calc(100% - 20px));padding:32px}
+.calcul h2{margin:8px 0}
+.jauge{height:4px;margin-top:22px;background:var(--soft)}.jauge i{display:block;height:100%;width:0;background:var(--cyan-deep);transition:width .1s linear}
+.carte.bilan{place-self:stretch;padding:clamp(24px,5vh,56px) max(20px,calc((100% - 1040px)/2)) 0}
+.bilan header h2{font-size:clamp(32px,4.6vw,60px);margin:10px 0 12px;max-width:16ch}
+.bilan header p{font-size:17px}
+.bilan section{margin-top:clamp(28px,5vh,48px)}
+.bilan h3{font:600 16px/1.2 var(--font);margin-bottom:16px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 20px;justify-content:space-between}
+.cols{display:grid;grid-template-columns:1.15fr 1fr;gap:0 56px}
+.grand{display:flex;gap:40px}
+.grand b{display:block;font:700 44px/1 var(--title);letter-spacing:-.03em}
+.grand b span{font-size:20px;letter-spacing:-.01em}
+.grand .p b{color:var(--cyan-deep)}
+.grand small{display:block;margin-top:6px}
+.courbe{width:100%!important;height:130px!important;margin-top:18px;overflow:visible;border-bottom:1px solid var(--line)}
+.courbe path{vector-effect:non-scaling-stroke}
+.courbe .aire{fill:rgba(34,211,238,.16);stroke:none}.courbe .v{stroke:var(--ink);stroke-width:2.5}.courbe .l{stroke:var(--cyan-deep);stroke-width:2.5}
+.bilan table{width:100%;border-collapse:collapse;font-size:15px}
+.bilan td,.bilan th{height:41px;border-top:1px solid var(--line);font-weight:400;text-align:left;color:var(--text)}
+.bilan thead td{height:auto;border:0;padding-bottom:8px;color:var(--mute);font-size:14px}
+.bilan td{text-align:right;width:76px;font:700 17px/1 var(--title);color:var(--ink)}
+.bilan thead td{font:400 14px/1 var(--font)}
+.bilan td.pas{color:var(--alert)}
+.moments{list-style:none}
+.moments li{display:grid;grid-template-columns:72px 1fr auto;gap:20px;align-items:baseline;padding:15px 0;border-top:1px solid var(--line)}
+.moments time{font:700 17px/1.3 var(--title)}
+.moments p{font-size:15.5px;line-height:1.45}
+.moments b{font:700 17px/1.3 var(--title);white-space:nowrap}
+.moments b small{font:400 13px/1 var(--font)}
+.leg{font-weight:400;font-size:13.5px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.leg i{width:14px;height:10px;margin-left:12px;--m:#1FA594}
+.agenda{position:relative}
+.cle{display:flex;gap:16px;font-size:13px!important;color:var(--mute)!important;position:absolute;left:0;top:0;width:110px;flex-direction:column;gap:0;line-height:1.3!important}
+.heures{display:flex;justify-content:space-between;margin-left:118px;font-size:12.5px;color:var(--mute);height:34px;align-items:flex-end;padding-bottom:4px}
+.qui{display:grid;grid-template-columns:118px 1fr;align-items:center;border-top:1px solid var(--line);height:44px}
+.qui b{font-weight:500;font-size:14px;box-shadow:inset 3px 0 0 var(--m);padding-left:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qui .l{position:relative;height:13px;background:#F3F7FA}
+.qui .l+.l{margin-top:3px}
+.qui i{position:absolute;top:0;bottom:0}
+.agenda i.act,.leg .act{background:var(--m)}
+.agenda i.walk,.leg .walk{background:color-mix(in oklab,var(--m),#fff 62%)}
+.agenda i.wait,.leg .wait{background:repeating-linear-gradient(135deg,#F59E8B 0 3px,#fff 3px 5px)}
+.note{margin:26px 0 20px;font-size:13.5px;color:var(--mute)!important;max-width:78ch}
+.bilan footer{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line)!important}
+
+@media (max-width:1080px){.liste{display:none}}
+@media (max-width:760px){
+  .jeu{--in:6px;margin-inline:0}
+  .vitrine{right:0;height:auto;padding:0;gap:0;flex-wrap:wrap}
+  .vitrine p{flex:1 0 100%;padding:12px 16px;font-size:14px}.vitrine p span{display:none}
+  .vitrine .b1{flex:1}.vitrine .b1+button{margin:0}
+  .heure{width:78px;padding:0 10px}.heure b{font-size:17px}
+  .vit button{min-width:32px;padding:0 4px;font-size:13px}.vit button[data-v="4"]{display:none}
+  .sc{padding:0 9px;min-width:0}.sc b{font-size:16px}.sc small{font-size:11px}.sc.n{display:none}.sc.moi{min-width:0}.sc.moi small{font-size:0}.sc.moi small::before{content:"Vous";font-size:11px}
+  .tr .ic{width:36px}
+  .tl,.tr{height:46px}
+  .annonce{top:58px;white-space:normal;height:auto;min-height:40px;padding:9px 14px;width:calc(100% - 12px);font-size:13.5px;transform:translate(-50%,-130px);display:block}
+  .fiche{top:58px;max-width:210px}
+  .equipe{left:var(--in);right:var(--in);max-width:none;transform:translateY(20px)!important}
+  [data-etat=jeu] .equipe{transform:none!important}
+  .chip{flex:0 0 116px;height:66px;gap:8px}.chip canvas{width:36px;height:66px}.chip .av{left:36px}
+  .choix{top:auto;left:var(--in);right:var(--in);bottom:80px;width:auto;transform:none!important}
+  .astuce{bottom:82px;width:calc(100% - 12px)}
+  .carte.intro{margin:0 auto;justify-self:center;align-self:end;margin-bottom:10px;padding:22px 20px 0}.intro footer{margin:0 -20px!important}
+  .carte h2{font-size:28px}.regle{margin:14px 0 18px;padding-top:14px}
+  .cols{grid-template-columns:1fr}
+  .moments li{grid-template-columns:1fr auto;gap:4px 12px}.moments p{grid-column:1/-1;order:3}
+  .heures{margin-left:84px}.qui{grid-template-columns:84px 1fr}.cle{width:84px;font-size:11.5px!important}
+  .bilan footer button{flex:1 0 50%;padding:0 8px;height:50px;font-size:13.5px}
+}
+@media (max-height:560px){.carte.intro{padding-top:18px}.regle{display:none}.liste ol{max-height:calc(100vh - 210px);overflow:hidden}}
+@media (prefers-reduced-motion:reduce){.pan,.annonce,.voile{transition:none}.liste li{animation:none}}

@@ -1,4 +1,4 @@
-// Le hero : la page autour du jeu (menu, titre), puis le jeu lui-même : il fait avancer la simulation (sim.js), dessine
+// Les urgences calibrées (/urgences/) : ce fichier fait avancer la simulation (sim.js), dessine
 // chacun là où il est (gl.js, anim.js), pose les repères par-dessus, et tient les panneaux et les conseils de Pouls.
 import { P, MOTIFS, SCHED, ROLES, hourOf, prepare } from "./engine.js";
 import { createSim, RATE } from "./sim.js";
@@ -7,23 +7,6 @@ import { createGL } from "./gl.js";
 import { G, setPivots, animate, writeBody, writeRigid, turnBone } from "./anim.js";
 import { rgb, dress } from "./cast.js";
 import * as L from "./plan.js";
-
-/* ---------- La page ---------- */
-const bar = document.querySelector(".bar"), mb = document.querySelector(".menu-btn");
-if (mb) {
-  mb.addEventListener("click", () => mb.setAttribute("aria-expanded", bar.classList.toggle("open")));
-  for (const a of bar.querySelectorAll(".drop a")) a.addEventListener("click", () => { bar.classList.remove("open"); mb.setAttribute("aria-expanded", false); });
-}
-// Titre et description : deux lignes chacun. La plus longue remplit exactement sa colonne, l'autre est élargie par
-// l'espacement des lettres, pas par des trous entre les mots.
-const fit = () => {
-  for (const box of document.querySelectorAll(".fit")) {
-    const lines = [...box.children]; lines.forEach((l) => (l.style.letterSpacing = "")); box.style.fontSize = "100px";
-    const width = () => lines.map((l) => l.getBoundingClientRect().width), W = box.clientWidth, w = Math.max(...width()); box.style.fontSize = (99.5 * W / w).toFixed(2) + "px";
-    const ws = width(); lines.forEach((l, i) => { const b = parseFloat(getComputedStyle(l).letterSpacing) || 0; l.style.letterSpacing = (b + (W * .995 - ws[i]) / l.textContent.length).toFixed(3) + "px"; });
-  }
-};
-fit(); addEventListener("resize", fit); document.fonts.ready.then(fit);
 
 const app = document.querySelector(".app");
 if (app) start().catch((e) => { console.warn(e); still(); });

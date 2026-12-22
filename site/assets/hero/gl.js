@@ -14,29 +14,30 @@ vec4 clip(vec3 g, float bias){ vec2 p = vec2((g.x - g.y) * C30, (g.x + g.y) * .5
 // Le décor (art/build.py). Les sols portent la lumière calculée par Cycles, vue de dessus ; le reste prend celle des personnages.
 const VS_SET = COMMON + `
 layout(location=0) in vec3 aP; layout(location=1) in vec2 aF; layout(location=2) in vec4 aN; layout(location=3) in vec4 aC; layout(location=4) in vec4 aD;
-uniform float uPx; uniform bool uInk; out vec3 vW; out vec3 vN; out vec4 vC; out vec3 vD; flat out vec2 vF;
-void main(){ vec3 g = aP / vec3(50., 50., 400.), n = normalize(aN.xyz); vW = g; vN = n; vC = aC; vD = aD.rgb; vF = vec2(aF.x, aN.w < 0. ? aN.w * 127. + 256. : aN.w * 127.);
+uniform float uPx; uniform bool uInk; uniform vec3 uOff; out vec3 vL; out vec3 vW; out vec3 vN; out vec4 vC; out vec3 vD; flat out vec2 vF;
+void main(){ vec3 g = aP / vec3(50., 50., 400.), n = normalize(aN.xyz); vL = g; g += uOff; vW = g; vN = n; vC = aC; vD = aD.rgb; vF = vec2(aF.x, aN.w < 0. ? aN.w * 127. + 256. : aN.w * 127.);
   if (uInk) { if (aF.y < .5) { gl_Position = vec4(2., 2., 2., 1.); return; }
     vec4 c = clip(g, -.03); vec2 q = vec2((n.x - n.y) * C30, n.z - (n.x + n.y) * .5); float l = length(q); gl_Position = c + vec4((l > .001 ? q / l : q) * uPx * (aF.y < 1.5 ? .5 : .85) / uView * 2., 0., 0.); }
   else gl_Position = clip(g, 0.); }`;
 const FS_SET = `#version 300 es
 precision highp float;
-in vec3 vW; in vec3 vN; in vec4 vC; in vec3 vD; flat in vec2 vF; uniform sampler2D uL; uniform vec4 uB; uniform bool uInk; uniform vec3 uNight; out vec4 o;
+in vec3 vL; in vec3 vW; in vec3 vN; in vec4 vC; in vec3 vD; flat in vec2 vF; uniform sampler2D uL; uniform vec4 uB; uniform vec4 uA; uniform vec4 uGap; uniform float uFade; uniform bool uInk; uniform vec3 uNight; out vec4 o;
 const vec3 L = vec3(-.314, .591, .743), H = vec3(.1586, .7019, .6944);
-vec3 light(vec2 p){ vec2 e = min(p - uB.xy, uB.zw - p); return mix(vec3(1.), texture(uL, (p - uB.xy) / (uB.zw - uB.xy)).rgb * 1.0851, smoothstep(0., 14., min(e.x, e.y))); }
+float gap(float x, vec2 g){ return smoothstep(g.x, g.x + 3., x) * (1. - smoothstep(g.y - 3., g.y, x)); }
+vec3 light(vec2 p){ if (uFade == 0.) p.y = min(p.y, mix(64.8, 53., max(gap(p.x, uGap.xy), gap(p.x, uGap.zw)))); vec2 e = min(p - uB.xy, uB.zw - p); return mix(vec3(1.), texture(uL, mix(uA.xy, uA.zw, clamp((p - uB.xy) / (uB.zw - uB.xy), .003, .997))).rgb * 1.0851, uFade > 0. ? smoothstep(0., uFade, min(e.x, e.y)) : 1.); }
 float line(float d, float w, float h){ return 1. - smoothstep(h, h + max(w, .001) * 1.2, abs(d)); }
 void main(){
   if (uInk) { o = vec4(mix(vC.rgb * .3, vec3(.12, .18, .32), .7) * mix(vec3(1.), uNight, .5), 1.); return; }
-  int f = int(vF.x + .5); vec3 c = vC.rgb, n = normalize(vN); vec2 p = vW.xy;
+  int f = int(vF.x + .5); vec3 c = vC.rgb, n = normalize(vN); vec2 p = vL.xy;
   if (f == 1) { o = vec4(c, 1.); return; }
   if (f >= 4) {                                     // les motifs des sols, lissés à toutes les distances
     float s = max(vF.y, 1.) / 10.; vec2 q = p / s, w = fwidth(q) + .001;
     if (f == 4) { vec2 i = 2. * (abs(fract((q - .5 * w) * .5) - .5) - abs(fract((q + .5 * w) * .5) - .5)) / w; c = mix(c, vD, .5 - .5 * i.x * i.y); }
     else { float r = floor(q.y), k = f == 5 ? 4. : 1., x = q.x / k + (f == 5 ? .5 * mod(r, 2.) : 0.), g = max(line(fract(q.y + .5) - .5, w.y, .02), line((fract(x + .5) - .5) * k, w.x, .02)); if (f == 5) c *= .97 + .06 * fract(sin(floor(x) * 12.9 + r * 78.2) * 43758.5); c = mix(c, vD, g * min(1., .06 / max(w.x, w.y) + .25)); }
   }
-  if (n.z > .7 && vW.z < 1.75) { o = vec4(min(c * light(p), 1.) * uNight, 1.); return; }
+  if (n.z > .7 && vL.z < 1.75) { o = vec4(min(c * light(p), 1.) * uNight, 1.); return; }
   float t = smoothstep(-.12, .55, dot(n, L)); c *= mix(vec3(.80, .82, .91), vec3(1.03, 1.01, .985), t);
-  if (n.z < .5) { float h = vW.z - (p.x > -1.5 ? 1.2 : 0.); c *= mix(mix(vec3(1.), light(p + n.xy * 1.6), .55), vec3(1.), smoothstep(0., 7., h)); }   // le pied des murs et des meubles prend l'ombre du sol
+  if (n.z < .5) { float h = vL.z - (vW.x > -1.5 ? 1.2 : 0.); c *= mix(mix(vec3(1.), light(p + n.xy * 1.6), .55), vec3(1.), smoothstep(0., 7., h)); }   // le pied des murs et des meubles prend l'ombre du sol
   if (f == 2) c += .22 * smoothstep(.93, .975, dot(n, normalize(H + vec3(.2, 0., .1))));
   o = vec4(min(c, 1.) * uNight, 1.) ; if (vC.a < .99) o = vec4(o.rgb * vC.a, vC.a);
 }`;
@@ -82,10 +83,10 @@ mat4x3 bone(int b){ vec4 r0 = T(b * 3), r1 = T(b * 3 + 1), r2 = T(b * 3 + 2); re
 mat4x3 skin(){ int a = int(aB.x + .5); mat4x3 m = bone(a); float w = aB.z / 255.; if (w > .004) m = m * (1. - w) + bone(int(aB.y + .5)) * w; return m; }`;
 const VS_M = COMMON + SKIN + `
 uniform float uPx; uniform bool uInk;
-out vec3 vN; out vec3 vC; flat out float vF; flat out float vA; flat out float vG;
+out vec3 vN; out vec3 vC; flat out float vF; flat out float vA; flat out float vG; flat out float vZ; flat out float vI;
 void main(){
   mat4x3 m = skin(); vec3 g = m * vec4(aP * .01, 1.); vN = normalize(mat3(m) * aN); int s = int(aC.a * 255. + .5);
-  vC = s == 255 ? aC.rgb : T(48 + s).rgb; vec4 p = T(56); vF = aF; vA = p.x; vG = 1.;
+  vC = s == 255 ? aC.rgb : T(48 + s).rgb; vec4 p = T(56); vF = aF; vA = p.x; vG = 1.; vI = step(1.5, p.w); vZ = 1. - (p.w - 2. * vI);
   int b = int(aB.x + .5); if (int(aF + .5) == 1) vG = b < 4 ? T(57)[b] : b < 8 ? T(58)[b - 4] : 1.;
   if (uInk) {
     if (int(aF + .5) == 3 || int(aF + .5) == 1) { gl_Position = vec4(2., 2., 2., 1.); return; }
@@ -95,17 +96,17 @@ void main(){
 }`;
 const FS_M = `#version 300 es
 precision highp float;
-in vec3 vN; in vec3 vC; flat in float vF; flat in float vA; flat in float vG; uniform bool uInk; uniform vec3 uNight; out vec4 o;
+in vec3 vN; in vec3 vC; flat in float vF; flat in float vA; flat in float vG; flat in float vZ; flat in float vI; uniform bool uInk; uniform vec3 uNight; out vec4 o;
 const vec3 L = vec3(-.314, .591, .743), H = vec3(.1586, .7019, .6944);
-void main(){
+void main(){ vec3 N_ = mix(uNight, vec3(1., .975, .93), vI * .78 * step(uNight.x, .995));
   float al = 1.; if (vA < .995) { ivec2 q = ivec2(gl_FragCoord.xy) & 3; int k = q.x ^ q.y; float b = float(((k & 1) << 3) | ((q.y & 1) << 2) | (k & 2) | ((q.y & 2) >> 1)); al = vA + (b / 15. - .5) * .24 * step(.02, vA); if (al <= .01) discard; }      // le fondu : la couverture du MSAA, plus fine qu'une trame
   int f = int(vF + .5);
-  if (uInk) { o = vec4(mix(vC * .3, vec3(.09, .14, .25), .62) * mix(vec3(1.), uNight, .5), al); return; }
+  if (uInk) { o = vec4(mix(vC * .3, vec3(.09, .14, .25), .62) * mix(vec3(1.), N_ * vZ, .5), al); return; }
   if (f == 1) { o = vec4(mix(vC * .45, min(vC * 1.12 + .04, 1.), vG), al); return; }
   vec3 n = normalize(vN); float t = smoothstep(-.12, .55, dot(n, L));
   vec3 c = vC * mix(vec3(.70, .73, .86), vec3(1.03, 1.01, .985), t) + vC * .07 * max(n.z, 0.);
   if (f == 2) c += .34 * smoothstep(.93, .975, dot(n, normalize(H + vec3(.2, 0., .1))));
-  o = vec4(min(c, 1.) * uNight, al);
+  o = vec4(min(c, 1.) * N_ * vZ, al);
 }`;
 // L'ombre portée : le même maillage, couché sur le sol le long de la lumière.
 const VS_S = COMMON + SKIN + `
@@ -118,7 +119,8 @@ const inflate = async (url) => { const r = await fetch(url); if (!r.ok) throw ne
 
 export const ROWW = 60, MAXROWS = 512;
 
-export async function createGL(canvas, base, ver = "") {
+/** kit : null pour le plan des urgences, d'un seul tenant ; sinon les salles du jeu, que l'on pose avec layout. */
+export async function createGL(canvas, base, ver = "", kit = false) {
   const gl = canvas.getContext("webgl2", { antialias: true, alpha: false, depth: true, stencil: true, powerPreference: "high-performance" });
   if (!gl) return null;
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
@@ -131,15 +133,16 @@ export async function createGL(canvas, base, ver = "") {
   };
   const pSet = prog(VS_SET, FS_SET), pScr = prog(VS_SCR, FS_SCR), pM = prog(VS_M, FS_M), pS = prog(VS_S, FS_S);
   const [meta, sbuf, lib, buf, limg] = await Promise.all([
-    fetch(base + "set.json" + ver).then((r) => r.json()), inflate(base + "set.bin.gz" + ver), fetch(base + "models.json" + ver).then((r) => r.json()), inflate(base + "models.bin.gz" + ver), bitmap(base + "light.webp" + ver)]);
+    fetch(base + (kit ? "kit.json" : "set.json") + ver).then((r) => r.json()), inflate(base + (kit ? "kit.bin.gz" : "set.bin.gz") + ver), fetch(base + "models.json" + ver).then((r) => r.json()), inflate(base + "models.bin.gz" + ver), bitmap(base + (kit ? "kit.webp" : "light.webp") + ver)]);
+  if (!kit) meta.mods = { tout: { parts: meta.parts, light: meta.light, uv: [0, 0, 1, 1] } };
 
   // Le décor : un tampon, des morceaux qu'on saute quand ils sont hors de l'écran ; la lumière des sols.
   const sv = gl.createVertexArray(), nbs = meta.verts * 20; gl.bindVertexArray(sv);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(sbuf, 0, nbs), gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(sbuf, nbs, meta.indices * 4), gl.STATIC_DRAW);
   for (const [i, n, t, norm, o] of [[0, 3, gl.SHORT, false, 0], [1, 2, gl.UNSIGNED_BYTE, false, 6], [2, 4, gl.BYTE, true, 8], [3, 4, gl.UNSIGNED_BYTE, true, 12], [4, 4, gl.UNSIGNED_BYTE, true, 16]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, t, norm, 20, o); }
-  for (const q of meta.parts) { const [x0, y0, x1, y1, z] = q.b; q.u = [(x0 - y1) * .8660254, (x0 + y0) / 2 - z, (x1 - y0) * .8660254, (x1 + y1) / 2]; }
+  for (const k of Object.values(meta.mods)) for (const q of k.parts) { const [x0, y0, x1, y1, z] = q.b; q.u = [(x0 - y1) * .8660254, (x0 + y0) / 2 - z, (x1 - y0) * .8660254, (x1 + y1) / 2]; }
   const lt = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, lt); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); let li = limg; const mx = gl.getParameter(gl.MAX_TEXTURE_SIZE); if (li.width > mx) li = await createImageBitmap(limg, { resizeWidth: mx, resizeHeight: Math.round(limg.height * mx / limg.width) });
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, li); gl.generateMipmap(gl.TEXTURE_2D); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, li); if (kit) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 2); gl.generateMipmap(gl.TEXTURE_2D); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
   const ev = gl.createVertexArray();
 
   // Les modèles : un seul tampon, un VAO par modèle.
@@ -166,7 +169,9 @@ export async function createGL(canvas, base, ver = "") {
 
   let W = 0, H = 0, dpr = 1, nrow = 0, used = [], scr = [];
   return {
-    lib, rows, pr: 2,
+    lib, rows, pr: 2, canvas, get size() { return [W, H]; },
+    /** Les salles posées : { m: son modèle, x, y, z, in: à l'intérieur (éclairée la nuit), dim: de 0 (allumée) à 1 (noire) }. */
+    layout: kit ? [] : [{ m: "tout", x: 0, y: 0, z: 0 }],
     /** Un écran : son bord bas au centre (x, y, z), sa taille, son genre (1 scope, 2 poste, 3 scanner) et ce qu'il montre. */
     screen(x, y, z, w, h, type, ...d) { scr.push([x, y, z, w, h, type, d]); },
     begin() { nrow = 0; scr = []; for (const m of used) m.rows.length = 0; used = []; },
@@ -187,9 +192,11 @@ export async function createGL(canvas, base, ver = "") {
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST);
       const use = (P) => { gl.useProgram(P.p); gl.uniform4f(P.u.uCam, cam.k, cam.ox, cam.oy, 0); gl.uniform2f(P.u.uView, W, H); if (P.u.uNight) gl.uniform3fv(P.u.uNight, night); };
       // Le décor, seulement ce qui est à l'écran.
-      const a0 = -cam.ox / cam.k, a1 = (W - cam.ox) / cam.k, b0 = -cam.oy / cam.k, b1 = (H - cam.oy) / cam.k, seen = meta.parts.filter(({ u }) => u[2] > a0 && u[0] < a1 && u[3] > b0 && u[1] < b1), ink = Math.max(.6, Math.min(1.7, .3 * cam.k));
-      const set = (glass) => { for (const q of seen) if ((q.n === "glass") === glass) gl.drawElements(gl.TRIANGLES, q.c, gl.UNSIGNED_INT, q.i * 4); };
-      gl.enable(gl.CULL_FACE); gl.frontFace(gl.CW); gl.cullFace(gl.BACK); use(pSet); gl.uniform4f(pSet.u.uB, ...meta.light); gl.uniform1i(pSet.u.uL, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, lt); gl.uniform1i(pSet.u.uInk, 0); gl.bindVertexArray(sv); set(false);
+      const a0 = -cam.ox / cam.k, a1 = (W - cam.ox) / cam.k, b0 = -cam.oy / cam.k, b1 = (H - cam.oy) / cam.k, ink = Math.max(.6, Math.min(1.7, .3 * cam.k)), seen = [];
+      for (const q of this.layout) if (!q.hide) { const M = meta.mods[q.m], du = (q.x - q.y) * .8660254, dv = (q.x + q.y) / 2 - (q.z || 0), l = M.parts.filter(({ u }) => u[2] + du > a0 && u[0] + du < a1 && u[3] + dv > b0 && u[1] + dv < b1); if (l.length) seen.push([q, M, l]); }
+      const out = night, inn = night[0] > .995 ? night : [1, .975, .93].map((v, i) => night[i] + (v - night[i]) * .78);
+      const set = (glass) => { for (const [q, M, l] of seen) { let on = false; for (const g of l) if ((g.n === "glass") === glass) { if (!on) { on = true; const k = 1 - (q.dim || 0), night = q.in ? inn : out; gl.uniform3f(pSet.u.uOff, q.x, q.y, q.z || 0); gl.uniform4f(pSet.u.uB, ...M.light); gl.uniform4f(pSet.u.uA, ...M.uv); gl.uniform4f(pSet.u.uGap, ...(q.gap || [0, 0, 0, 0])); gl.uniform1f(pSet.u.uFade, q.m === "tout" || q.m === "site" ? 14 : 0); gl.uniform3f(pSet.u.uNight, night[0] * k, night[1] * k, night[2] * (1 - (q.dim || 0) * .8)); } gl.drawElements(gl.TRIANGLES, g.c, gl.UNSIGNED_INT, g.i * 4); } } };
+      gl.enable(gl.CULL_FACE); gl.frontFace(gl.CW); gl.cullFace(gl.BACK); use(pSet); gl.uniform1i(pSet.u.uL, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, lt); gl.uniform1i(pSet.u.uInk, 0); gl.bindVertexArray(sv); set(false);
       gl.uniform1i(pSet.u.uInk, 1); gl.uniform1f(pSet.u.uPx, ink); gl.cullFace(gl.FRONT); set(false); gl.disable(gl.CULL_FACE);
       if (scr.length) { use(pScr); gl.bindVertexArray(ev); for (const [x, y, z, w, h, t, d] of scr) { gl.uniform4f(pScr.u.uO, x, y, z, 0); gl.uniform4f(pScr.u.uS, w, h, t, 0); gl.uniform4f(pScr.u.uD, d[0] || 0, d[1] || 0, d[2] || 0, d[3] || 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } }
       if (!nrow) return;

@@ -1,7 +1,10 @@
 # Pouls : l'hôpital du hero, construit dans Blender en style dessin animé, puis exporté en maillages légers.
 # Le plan vient du jeu lui-même (site/assets/hero/plan.js, écrit dans scene.json par export_plan.mjs) : mêmes murs, mêmes meubles, mêmes places.
 #
-#   blender -b --factory-startup -P art/build.py -- [--out site/assets/art] [--samples 256] [--no-light] [--save]
+#   blender -b --factory-startup -P art/build.py -- [--kit] [--out site/assets/art] [--samples 256] [--no-light] [--save]
+#
+# --kit : les salles du jeu, une par une (art/kit.json, écrit par export_plan.mjs), au lieu du plan des urgences. Sorties : kit.bin.gz,
+# kit.json et une image de lumière par salle, dans art/out/kit/.
 #
 # Sorties : set.bin.gz et set.json (le décor, dessiné en direct comme les personnages : net à tous les zooms), et light.png
 # (la lumière sur les sols vue de dessus, calculée par Cycles : ombres douces des murs, des meubles et des arbres).
@@ -18,7 +21,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SAMPLES = arg("--samples", 256)
 OUT = os.path.abspath(arg("--out", os.path.join(HERE, "..", "site", "assets", "art")))
 os.makedirs(OUT, exist_ok=True)
-SC = json.load(open(os.path.join(HERE, "scene.json"), encoding="utf-8"))
+KIT = "--kit" in argv
+SC = json.load(open(os.path.join(HERE, "kit.json" if KIT else "scene.json"), encoding="utf-8"))
 
 U = 0.1                 # mètres par unité de jeu
 WALL_H = .62            # les murs sont coupés à mi-hauteur, comme une maquette qu'on regarde d'en haut : on voit les gens dans les couloirs
@@ -64,6 +68,8 @@ FLOORS = {
     "crit": floor_mat("#FFD9D6", "#FBCBC8"), "box": floor_mat("#D3F2E8", "#C3EBDF"), "lab": floor_mat("#E6DEFA", "#DACFF5", .5), "poste": floor_mat("#D6ECFA", "#C6E3F6"),
     "platre": floor_mat("#FFE4C4", "#FBD8AF", .5), "pause": floor_mat("#E9CFA4", "#D2B07A", .22, "plank"), "uhcd": floor_mat("#DCE4FB", "#CDD8F8"), "radio": floor_mat("#E3DCF8", "#D7CDF3"),
     "scan": floor_mat("#E3DCF8", "#D7CDF3"), "cc": floor_mat("#DDF3D8", "#CDEBC7"), "lift": floor_mat("#D9E0E8", "#CBD4DE", .5), "linge": floor_mat("#E9EDF2", "#DCE3EA", .5), "wc": floor_mat("#D2EEF4", "#FFFFFF", .3),
+    "bloc": floor_mat("#CDEBE4", "#BCE1D8", .5), "cardio": floor_mat("#FFE1E4", "#FBD2D8"), "geria": floor_mat("#E9CFA4", "#D2B07A", .22, "plank"), "pedia": floor_mat("#FFF0C2", "#FFE39A", .8), "mater": floor_mat("#FFE0EC", "#FBCFE0"),
+    "psy": floor_mat("#E3EDC9", "#D3E1B1", .22, "plank"), "jour": floor_mat("#D6ECFA", "#C6E3F6"),
     "walk": floor_mat("#EFE7DA", "#D8CDBB", 1.0, "tile"),
 }
 
@@ -242,10 +248,64 @@ def sink(x, y): box(x, y - 1.4, .7, x + 5, y + 1.8, .86, WHITE, .06); box(x + 1,
 def wccabin(x, y): box(x, y, 0, x + 11, y + 14, 1.75, m("#6CC3DC"), .06); box(x + 11, y + 2, .1, x + 11.2, y + 12, 1.62, m("#8AD3E8"), .02); text("WC", x + 11.3, y + 7, 1.1, .5, WHITE, "E"); text("WC", x + 5.5, y + 14.1, 1.1, .5, WHITE)
 def rack(x, y): box(x, y, 0, x + 6, y + 3, .8, WOODD, .03); [box(x + .5 + 1.35 * i, y + 2.7, .3, x + 1.6 + 1.35 * i, y + 3.3, .74, pick([SKY, SUN, CORAL, MINT], i, 3), .01) for i in range(4)]
 def callboard(x, y): cyl(x, y, 0, 1.5, .035, STEEL); box(x - 4.6, y - .5, 1.2, x + 4.6, y + .5, 1.8, DARK, .05); box(x - 4.1, y + .42, 1.27, x + 4.1, y + .56, 1.73, INKBLUE, .01)
+# Le mobilier des autres services.
+def mri(x, y):
+    """L'IRM : un gros tunnel, plus long que le scanner."""
+    cy = y + 11; bm = bmesh.new(); n = 48; an = [2 * math.pi * i / n for i in range(n)]; sq = lambda a: (abs(math.cos(a)) ** 4 + abs(math.sin(a)) ** 4) ** (-1 / 4)
+    outer = [(math.cos(a) * sq(a) * .98, max(-.93, math.sin(a) * sq(a) * .92) + .95) for a in an]; inner = [(math.cos(a) * .4, math.sin(a) * .4 + .98) for a in an]
+    R4 = [[bm.verts.new(W(xx, cy - a * 10, b)) for a, b in prof] for xx, prof in ((x - 1, outer), (x + 10.5, outer), (x + 10.5, inner), (x - 1, inner))]
+    for a, b in zip(R4, R4[1:] + R4[:1]):
+        for i in range(n): bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); finish(bm, PEARL, "anneau", .09, 4)
+    torus(x + 10.55, cy, .98, .45, .05, SKY); box(x + 2, cy + 9.1, .5, x + 8, cy + 9.35, .62, SKY, .02); box(x + 12, cy - 2.4, 0, x + 30, cy + 2.4, .5, WHITE, .1); box(x + 12, cy - 2.5, .2, x + 30, cy + 2.5, .27, SKY, .01)
+def optable(x, y):
+    """La table d'opération, étroite, sur son pied ; plan de couchage à 86 cm."""
+    box(x - 2.4, y - 3, 0, x + 2.4, y + 4, .1, STEEL, .03); box(x - 1.3, y - 1.4, .08, x + 1.3, y + 2.2, .68, WHITE, .05); box(x - 2.7, y - 9.6, .68, x + 2.7, y + 9.6, .76, STEEL, .02); box(x - 2.6, y - 9.4, .74, x + 2.6, y + 9.4, .85, m("#2B8F8A"), .05); box(x - 1.8, y - 9.2, .83, x + 1.8, y - 6.2, .92, m("#57B8AE"), .05)
+def oplight(x, y):
+    """Le scialytique, sur son bras."""
+    cyl(x, y, 0, .05, .24, DARK); cyl(x, y, .05, 2.05, .03, STEEL, verts=12); box(x, y - .3, 2.02, x + 6.2, y + .3, 2.08, STEEL, .02); box(x + 5.9, y, 2.02, x + 6.5, y + 9, 2.08, STEEL, .02)
+    cyl(x + 6.2, y + 10.5, 1.88, 2.02, .36, WHITE, verts=36, bevel=.05); cyl(x + 6.2, y + 10.5, 1.86, 1.885, .29, m("#FFF3B0", .4, 0, 1.2), verts=30, bevel=0)
+def anest(x, y): box(x - 2.8, y - 1.8, .08, x + 2.8, y + 1.8, .95, PEARL, .05); box(x - 2.2, y - 1.2, .95, x + 1.6, y + .8, 1.5, WHITE, .05); box(x - 1.8, y + .75, 1.08, x + 1.2, y + .92, 1.42, SCREEN, .01); cyl(x + 2.2, y + .8, .95, 1.25, .05, SKY); [box(x - 2.4, y + 1.75, z, x + 2.4, y + 1.95, z + .17, MINT, .02) for z in (.2, .43, .66)]; wheels(x - 2.8, y - 1.8, 5.6, 3.6)
+def ventil(x, y): box(x - 1.8, y - 1.6, .1, x + 1.8, y + 1.6, .82, PEARL, .05); box(x - 1.9, y - 1, .86, x + 1.9, y + .8, 1.32, WHITE, .06); box(x - 1.5, y + .76, .93, x + 1.5, y + .92, 1.24, SCREEN, .01); cyl(x + 1.1, y + 1.7, .5, .74, .035, SKY, verts=12); wheels(x - 1.8, y - 1.6, 3.6, 3.2, .045)
+def night(x, y):
+    """La table de nuit : un verre, des fleurs ou un livre."""
+    box(x, y, 0, x + 4.4, y + 4.4, .58, WOOD, .03); box(x + .5, y + 4.3, .3, x + 3.9, y + 4.6, .5, WHITE, .015); cyl(x + 3.3, y + 3.2, .58, .7, .025, m("#BFEAF7", .2), verts=12)
+    if hsh(x, y) < .6:
+        cyl(x + 1.5, y + 1.6, .58, .74, .04, SKY, verts=14)
+        for i in range(5): a = i * 1.26; ball(x + 1.5 + math.cos(a) * .6, y + 1.6 + math.sin(a) * .6, .84 + .04 * (i % 2), .045, pick([CORAL, SUN, LILAC], x, i), name="ligne")
+    else: box(x + .7, y + 1.2, .58, x + 2.3, y + 3.4, .61, CORAL, .005); box(x + .8, y + 1.3, .61, x + 2.4, y + 3.3, .635, SKY, .005)
+def armchair(x, y):
+    c, c2 = m("#C98F5A"), m("#B57A46"); box(x - 3, y - 2.6, .1, x + 3, y + 3, .45, c, .09); box(x - 3, y - 4, .1, x + 3, y - 2, .98, c2, .09)
+    for s in (-3.8, 2.6): box(x + s, y - 3.6, .1, x + s + 1.2, y + 2.8, .62, c2, .06)
+def recliner(x, y):
+    """Le fauteuil de soin, à demi couché ; assise à 54 cm."""
+    c, c2 = m("#5FA8D8"), m("#4A8FC0"); box(x - 2.8, y - 3, .16, x + 2.8, y + 3.4, .52, c, .1); box(x - 2.8, y - 6, .3, x + 2.8, y - 2.6, 1.12, c2, .12); box(x - 2.4, y + 3.2, .2, x + 2.4, y + 7.6, .44, c, .08); box(x - 1.8, y - 5.6, 1.0, x + 1.8, y - 3.2, 1.2, WHITE, .06)
+    for s in (-3.9, 2.9): box(x + s, y - 3.4, .3, x + s + 1, y + 2.6, .72, WHITE, .05)
+    wheels(x - 2.8, y - 4, 5.6, 9)
+def dialyzer(x, y): box(x - 1.9, y - 2, .1, x + 1.9, y + 2, 1.3, PEARL, .06); box(x - 1.5, y + 1.95, .92, x + 1.5, y + 2.12, 1.22, SCREEN, .01); cyl(x - .8, y + 2.2, .42, .78, .05, CORAL, verts=16); cyl(x + .8, y + 2.2, .5, .7, .05, m("#C2323A"), verts=16); cyl(x + 1.5, y - 1, 1.3, 1.75, .014, STEEL, verts=8); box(x + .9, y - 1.3, 1.52, x + 2.1, y - .7, 1.74, m("#CFF3FF", .3), .02); wheels(x - 1.9, y - 2, 3.8, 4)
+def drippole(x, y):
+    cyl(x, y, 0, .04, .22, DARK, verts=20); cyl(x, y, .04, 1.75, .02, STEEL, verts=10); box(x - 1.6, y - .12, 1.7, x + 1.6, y + .12, 1.73, STEEL, .01); box(x - 1.1, y - .5, .85, x + 1.1, y + .7, 1.15, PEARL, .03); box(x - .8, y + .66, .95, x + .8, y + .8, 1.1, SCREEN, .005)
+    for s, c in ((-1.3, "#F6C6F0"), (1.3, "#CFF3FF")): box(x + s - .6, y - .2, 1.4, x + s + .6, y + .25, 1.68, m(c, .3), .025)
+def crib(x, y):
+    """Le berceau transparent, sur roulettes."""
+    box(x - 2.4, y - 3.6, .12, x + 2.4, y + 3.6, .5, WHITE, .04); box(x - 2.2, y - 3.4, .5, x + 2.2, y + 3.4, .62, m("#FFC4D8"), .04); wheels(x - 2.4, y - 3.6, 4.8, 7.2, .045)
+    for a in ((x - 2.5, y - 3.7, x - 2.3, y + 3.7), (x + 2.3, y - 3.7, x + 2.5, y + 3.7), (x - 2.5, y - 3.7, x + 2.5, y - 3.5), (x - 2.5, y + 3.5, x + 2.5, y + 3.7)): box(a[0], a[1], .55, a[2], a[3], .82, GLASS, .008, glass=True)
+def toys(x, y):
+    box(x, y, 0, x + 12, y + 3.6, .52, WHITE, .03)
+    for i in range(3): box(x + .4 + 3.9 * i, y + 3.4, .06, x + 3.7 + 3.9 * i, y + 3.8, .46, [CORAL, SKY, SUN][i], .03)
+    ball(x + 2, y + 1.8, .66, .13, m("#B9834E")); ball(x + 2, y + 1.9, .86, .1, m("#B9834E")); [ball(x + 2 + s, y + 1.8, .95, .035, m("#B9834E"), name="ligne") for s in (-.8, .8)]; box(x + 5, y + 1, .52, x + 6.8, y + 2.8, .7, TEAL, .02); box(x + 5.3, y + 1.3, .7, x + 6.5, y + 2.5, .84, CORAL, .02); cyl(x + 9.5, y + 1.8, .52, .6, .12, LILAC); cyl(x + 9.5, y + 1.8, .6, .67, .09, SUN); cyl(x + 9.5, y + 1.8, .67, .73, .06, CORAL)
+def bars(x, y):
+    """Les barres parallèles."""
+    box(x - 4.4, y - 1, 0, x + 4.4, y + 24, .02, m("#CFE0EA"), .005)
+    for s in (-3.4, 3.4):
+        for yy in (0, 11, 22): cyl(x + s, y + yy, 0, .82, .024, STEEL, verts=10)
+        box(x + s - .28, y - .6, .81, x + s + .28, y + 22.6, .865, WOODD, .02)
+def mat(x, y): box(x, y, 0, x + 9, y + 18, .38, WHITE, .04); box(x - .2, y - .2, .36, x + 9.2, y + 18.2, .47, m("#3FB8AF"), .04); box(x + 1.4, y + .6, .45, x + 7.6, y + 4, .56, WHITE, .05)
+def ballBig(x, y): ball(x, y, .33, .33, m("#F28FB1", .35)); ball(x - 5.4, y + 1.6, .2, .2, m("#FFCB47", .35))
 def bayslot(x, y):
     """Une place de brancard, peinte au sol, et ses prises au mur."""
     for sx in (x - 5.2, x + 5.2): box(sx - .25, y - 11, .121, sx + .25, y + 9, .13, SUN, 0, name="aire")
-    box(x - 3.4, 98.6, .85, x + 3.4, 99.4, 1.05, TEAL, .03)
+    if not KIT: box(x - 3.4, 98.6, .85, x + 3.4, 99.4, 1.05, TEAL, .03)
 def scale(x, y): box(x, y, 0, x + 4, y + 3.4, .06, SKY, .02); cyl(x + 2, y + 3, .05, 1.0, .02, STEEL); box(x + 1, y + 2.6, .98, x + 3, y + 3.4, 1.12, WHITE, .02)
 def micro(x, y): box(x - 1, y - 1, .75, x + 1, y + 1, .79, DARK, .02); cyl(x, y + .5, .79, 1.05, .03, DARK); cyl(x, y - .3, .9, 1.12, .035, WHITE, verts=12)
 def pharma(x, y, w, d):
@@ -290,9 +350,9 @@ def wall(x0, y0, x1, y1, gaps=(), th=1.6):
 # ---------------------------------------------------------------- les abords : pelouse, trottoirs, rue
 def site(X0, Y0, X1, Y1):
     big = 260; GR2 = m("#A3D689", .95)
-    box(X0 - big, Y0 - big, -.3, X1 + big, Y1 + big, -.01, m("#B9E3A0", .95), 0, name="chaussee")
+    box(X0 - big, Y0 - big, -.3, min(X1 + big, 640), Y1 + big, -.01, m("#B9E3A0", .95), 0, name="chaussee")
     for i in range(420):                                                             # des touffes et des fleurs dans l'herbe
-        x, y = X0 + 2 + 420 * hsh("h", i), Y0 - 90 + 380 * hsh("v", i)
+        x, y = X0 + 2 + (X1 + 116) * hsh("h", i), Y0 - 90 + 380 * hsh("v", i)
         if x < X1 + 8 and Y0 - 8 < y < Y1 + 8: continue
         if hsh(i, 7) < .6: ball(x, y, .0, .16, GR2, 1.5, 1.2, .35, name="ligne")
         else: ball(x, y, .06, .05, pick([WHITE, SUN, CORAL, LILAC], i), 1, 1, .7, name="ligne")
@@ -327,66 +387,71 @@ def shade(*trees):
         for dx, dy, z, r in TUFTS[k]: ball(x + dx * 10 * s, y - dy * 10 * s, max(z, r * .9 + .14) * s, r * s * .94, g, name="ombre")
         if k != "bush": cyl(x, y, .14, 1.4 * s, .1 * s, g, name="ombre")
 
-for p in SC["props"]:
-    t, a = p["t"], p["a"]
-    if t == "floor":
-        cls, x, y, w, d = a; box(x, y, 0, x + w, y + d, .121 if cls == "corridor" else .123, FLOORS[cls], 0, name="sol " + cls)
-    else: globals()[t](*a)
-for o in col_shade.objects: o.visible_camera = False
-
-# Le sol du bâtiment est posé sur le trottoir (12 cm) : tout ce qui est dedans est relevé d'autant.
-FL = .121
-for o in col_main.objects:
-    if not o.name.startswith(("chaussee", "trottoir", "bordure", "ligne", "passage", "sol ", "aire", "ombre")): o.location.z += FL
-for o in col_glass.objects: o.location.z += FL
+FL = .121                                                             # tout ce qui est dans le bâtiment est posé sur un sol de 12 cm
+OUTSIDE = ("chaussee", "trottoir", "bordure", "ligne", "passage", "sol ", "aire", "ombre")
+def pose(props):
+    for p in props:
+        t, a = p["t"], p["a"]
+        if t == "floor":
+            cls, x, y, w, d = a; box(x, y, 0, x + w, y + d, .121 if cls == "corridor" else .123, FLOORS[cls], 0, name="sol " + cls)
+        else: globals()[t](*a)
+    for o in col_shade.objects: o.visible_camera = False
+    for o in col_main.objects:
+        if not o.name.startswith(OUTSIDE): o.location.z += FL
+    for o in col_glass.objects: o.location.z += FL
+def vider():
+    for c in (col_main, col_shade, col_glass):
+        for o in list(c.objects): bpy.data.objects.remove(o)
+    for d in (bpy.data.meshes, bpy.data.curves):
+        for q in list(d):
+            if not q.users: d.remove(q)
 
 # ---------------------------------------------------------------- l'export du décor
 # Un sommet, 20 octets : x, y (int16, 1/50 d'unité), z (int16, 1/400), motif (0 mat, 1 lumineux, 2 brillant, 4 damier, 5 lames,
 # 6 dalles) et trait d'encre (0 non, 1 fin, 2 plein), normale int8 × 3 + taille du motif, couleur RVB + opacité, seconde couleur.
 def rgb(h): h = h.lstrip("#"); return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
-bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get()
 FLAT = ("chaussee", "trottoir", "ligne", "passage", "sol ", "aire")
-cells = {}
-for o in list(col_main.objects) + list(col_glass.objects):
-    ev = o.evaluated_get(dg); me = ev.to_mesh()
-    if not me.polygons: continue
-    me.calc_loop_triangles(); mt = o.material_slots[0].material; flat = o.name.startswith(FLAT); dims = sorted(o.dimensions)
-    ink = 0 if flat or mt["f"] == 1 or o.name.startswith("texte") else 2 if dims[1] > .1 else 1 if dims[1] > .035 else 0
-    c0, c1 = rgb(mt["c"]), rgb(mt.get("c2", mt["c"])); size = round(mt.get("s", 0) * 100); M = o.matrix_world; N3 = M.to_3x3().inverted().transposed()
-    c = M @ (sum((Vector(q) for q in o.bound_box), Vector()) / 8)
-    key = "glass" if mt["a"] < 1 else "sol" if flat and max(o.dimensions) > 12 else (int(c.x / U // 80), int(-c.y / U // 80))
-    vb, ib, seen = cells.setdefault(key, (bytearray(), [], {})); nor = me.corner_normals; seen.clear()
-    big = o.name.startswith("chaussee") or o.name.startswith("trottoir") or o.name.startswith("bordure")
-    for t in me.loop_triangles:
-        if flat and (N3 @ t.normal).z < .5 and not big: continue
-        tri = []
-        for li in t.loops:
-            p = M @ me.vertices[me.loops[li].vertex_index].co; n = (N3 @ nor[li].vector).normalized()
-            k = (round(p.x / U * 50), round(-p.y / U * 50), round(p.z / U * 400), round(n.x * 127), round(-n.y * 127), round(n.z * 127))
-            if k not in seen: seen[k] = len(vb) // 20; vb += struct.pack("<hhhBB bbbB BBBB BBBB", *k[:3], mt["f"], ink, *k[3:], min(255, size), *c0, round(mt["a"] * 255), *c1, 0)
-            tri.append(seen[k])
-        if len(set(tri)) == 3: ib += [tri[0], tri[2], tri[1]]
-    ev.to_mesh_clear()
-raw, parts, v0, idx = bytearray(), [], 0, []
-for key, (vb, ib, _) in cells.items():
-    xs = [struct.unpack_from("<hhh", vb, i) for i in range(0, len(vb), 20)]
-    bb = [min(q[0] for q in xs) / 50, min(q[1] for q in xs) / 50, max(q[0] for q in xs) / 50, max(q[1] for q in xs) / 50, max(q[2] for q in xs) / 400]
-    parts.append({"n": key if isinstance(key, str) else "", "i": len(idx), "c": len(ib), "b": bb}); idx += [v0 + i for i in ib]; v0 += len(vb) // 20; raw += vb
-BX0, BY0, BX1, BY1 = [float(v) for v in SC["bounds"]]
-open(os.path.join(OUT, "set.bin.gz"), "wb").write(gzip.compress(bytes(raw) + struct.pack(f"<{len(idx)}I", *idx), 9, mtime=0))
-json.dump({"verts": v0, "indices": len(idx), "parts": parts, "light": [BX0, BY0, BX1, BY1]}, open(os.path.join(OUT, "set.json"), "w"), separators=(",", ":"))
-print("DECOR", v0, "sommets", len(idx) // 3, "triangles", len(parts), "morceaux")
+def decor():
+    bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get()
+    cells = {}
+    for o in list(col_main.objects) + list(col_glass.objects):
+        ev = o.evaluated_get(dg); me = ev.to_mesh()
+        if not me.polygons: continue
+        me.calc_loop_triangles(); mt = o.material_slots[0].material; flat = o.name.startswith(FLAT); dims = sorted(o.dimensions)
+        ink = 0 if flat or mt["f"] == 1 or o.name.startswith("texte") else 2 if dims[1] > .1 else 1 if dims[1] > .035 else 0
+        c0, c1 = rgb(mt["c"]), rgb(mt.get("c2", mt["c"])); size = round(mt.get("s", 0) * 100); M = o.matrix_world; N3 = M.to_3x3().inverted().transposed()
+        c = M @ (sum((Vector(q) for q in o.bound_box), Vector()) / 8)
+        key = "glass" if mt["a"] < 1 else "sol" if flat and max(o.dimensions) > 12 else (int(c.x / U // 80), int(-c.y / U // 80))
+        vb, ib, seen = cells.setdefault(key, (bytearray(), [], {})); nor = me.corner_normals; seen.clear()
+        big = o.name.startswith("chaussee") or o.name.startswith("trottoir") or o.name.startswith("bordure")
+        for t in me.loop_triangles:
+            if flat and (N3 @ t.normal).z < .5 and not big: continue
+            tri = []
+            for li in t.loops:
+                p = M @ me.vertices[me.loops[li].vertex_index].co; n = (N3 @ nor[li].vector).normalized()
+                k = (round(p.x / U * 50), round(-p.y / U * 50), round(p.z / U * 400), round(n.x * 127), round(-n.y * 127), round(n.z * 127))
+                if k not in seen: seen[k] = len(vb) // 20; vb += struct.pack("<hhhBB bbbB BBBB BBBB", *k[:3], mt["f"], ink, *k[3:], min(255, size), *c0, round(mt["a"] * 255), *c1, 0)
+                tri.append(seen[k])
+            if len(set(tri)) == 3: ib += [tri[0], tri[2], tri[1]]
+        ev.to_mesh_clear()
+    raw, parts, v0, idx = bytearray(), [], 0, []
+    for key, (vb, ib, _) in cells.items():
+        xs = [struct.unpack_from("<hhh", vb, i) for i in range(0, len(vb), 20)]
+        bb = [min(q[0] for q in xs) / 50, min(q[1] for q in xs) / 50, max(q[0] for q in xs) / 50, max(q[1] for q in xs) / 50, max(q[2] for q in xs) / 400]
+        parts.append({"n": key if isinstance(key, str) else "", "i": len(idx), "c": len(ib), "b": bb}); idx += [v0 + i for i in ib]; v0 += len(vb) // 20; raw += vb
+    return raw, idx, parts, v0
 
 # ---------------------------------------------------------------- la lumière des sols
-if "--no-light" not in argv:
-    PX = 8                                                           # pixels par unité de jeu, vue de dessus
-    white = bpy.data.materials.new("blanc"); white.use_nodes = True; b = white.node_tree.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value = (.8, .8, .8, 1); b.inputs["Roughness"].default_value = 1; b.inputs["Specular IOR Level"].default_value = 0
+def lumiere(BX0, BY0, BX1, BY1, PX, path, samples=SAMPLES):
+    """La lumière sur les sols, vue de dessus ; PX : pixels par unité de jeu."""
+    white = bpy.data.materials.get("blanc") or bpy.data.materials.new("blanc"); white.use_nodes = True; b = white.node_tree.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value = (.8, .8, .8, 1); b.inputs["Roughness"].default_value = 1; b.inputs["Specular IOR Level"].default_value = 0
     for o in list(col_main.objects) + list(col_glass.objects):
         if o.name.startswith("ligne") or o.name.startswith("aire") or o.name.startswith("passage"): o.hide_render = True
         elif not o.name.startswith(FLAT):
             o.visible_camera = False
             if max((o.matrix_world @ Vector(q)).z for q in o.bound_box) < .2: o.hide_render = True      # un tapis, une bordure : ils n'ombrent rien, ils reçoivent
     for o in col_glass.objects: o.hide_render = True
+    [bpy.data.objects.remove(o) for o in list(scene.collection.objects)]
     cam_d = bpy.data.cameras.new("dessus"); cam_d.type = "ORTHO"; cam_d.ortho_scale = max(BX1 - BX0, BY1 - BY0) * U; cam = bpy.data.objects.new("dessus", cam_d); scene.collection.objects.link(cam)
     cam.location = W((BX0 + BX1) / 2, (BY0 + BY1) / 2, 30); scene.camera = cam; scene.render.resolution_x, scene.render.resolution_y, scene.render.resolution_percentage = round((BX1 - BX0) * PX), round((BY1 - BY0) * PX), 100
     world = bpy.data.worlds.new("ciel"); scene.world = world; world.use_nodes = True; bg = world.node_tree.nodes["Background"]; bg.inputs[0].default_value = hexc("#E9ECFF"); bg.inputs[1].default_value = .62
@@ -394,7 +459,31 @@ if "--no-light" not in argv:
     scene.view_layers[0].material_override = white
     scene.render.engine = "CYCLES"; prefs = bpy.context.preferences.addons["cycles"].preferences; prefs.compute_device_type = "OPTIX"; prefs.get_devices()
     for d in prefs.devices: d.use = d.type == "OPTIX"
-    scene.cycles.device = "GPU"; scene.cycles.samples = SAMPLES; scene.cycles.use_denoising = True; scene.view_settings.view_transform = "Standard"
-    scene.render.image_settings.file_format = "PNG"; scene.render.image_settings.color_mode = "RGB"; os.makedirs(os.path.join(HERE, "out"), exist_ok=True)
-    scene.render.filepath = os.path.join(HERE, "out", "light.png"); bpy.ops.render.render(write_still=True)
+    scene.cycles.device = "GPU"; scene.cycles.samples = samples; scene.cycles.use_denoising = True; scene.view_settings.view_transform = "Standard"
+    scene.render.image_settings.file_format = "PNG"; scene.render.image_settings.color_mode = "RGB"; os.makedirs(os.path.dirname(path), exist_ok=True)
+    scene.render.filepath = path; bpy.ops.render.render(write_still=True)
+
+# ---------------------------------------------------------------- le plan des urgences, ou les salles du jeu
+if not KIT:
+    pose(SC["props"]); raw, idx, parts, v0 = decor(); BX0, BY0, BX1, BY1 = [float(v) for v in SC["bounds"]]
+    open(os.path.join(OUT, "set.bin.gz"), "wb").write(gzip.compress(bytes(raw) + struct.pack(f"<{len(idx)}I", *idx), 9, mtime=0))
+    json.dump({"verts": v0, "indices": len(idx), "parts": parts, "light": [BX0, BY0, BX1, BY1]}, open(os.path.join(OUT, "set.json"), "w"), separators=(",", ":"))
+    print("DECOR", v0, "sommets", len(idx) // 3, "triangles", len(parts), "morceaux")
+    if "--no-light" not in argv: lumiere(BX0, BY0, BX1, BY1, 8, os.path.join(HERE, "out", "light.png"))
+else:
+    allv, alli, mods, nv = bytearray(), [], {}, 0; only = arg("--only", "")
+    for name, M in SC["modules"].items():
+        if only and name not in only.split(","): continue
+        vider(); w = M["w"]
+        pose(M["props"])
+        if name != "site":                                             # les murs d'à côté font de l'ombre, sans être dessinés
+            for a in ((-.8, 65.2, w + .8, 66.8), (w - .8, 0, w + .8, 46)): box(a[0], a[1], FL, a[2], a[3], WALL_H + CAP + FL, CREAM, 0, name="ombre")
+            for o in col_shade.objects: o.visible_camera = False
+        raw, idx, parts, v0 = decor()
+        for q in parts: q["i"] += len(alli)
+        alli += [nv + i for i in idx]; nv += v0; allv += raw; b = M["light"]; mods[name] = {"parts": parts, "light": b, "px": M["px"]}
+        if "--no-light" not in argv: lumiere(*[float(v) for v in b], M["px"], os.path.join(HERE, "out", "kit", name + ".png"))
+        print("SALLE", name, v0, "sommets", len(idx) // 3, "triangles", flush=True)
+    open(os.path.join(OUT, "kit.bin.gz"), "wb").write(gzip.compress(bytes(allv) + struct.pack(f"<{len(alli)}I", *alli), 9, mtime=0))
+    json.dump({"verts": nv, "indices": len(alli), "mods": mods}, open(os.path.join(OUT, "kit.json"), "w"), separators=(",", ":")); print("KIT", nv, "sommets", len(alli) // 3, "triangles")
 if "--save" in argv: bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "out", "hopital.blend"))

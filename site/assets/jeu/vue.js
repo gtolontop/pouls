@@ -1,0 +1,309 @@
+// Ce que l'on voit d'une garde. Le moteur (moteur.js) dit où chacun va, ce qu'il fait et depuis quand ; ici on en fait des
+// gens : la droite que l'on tient dans les couloirs, la pose, l'objet en main, le brancard que l'on recule, le balai que l'on
+// trempe. Rien de ce qui se décide ici ne change la garde : la même partie, revue, se déroule à l'identique.
+import { G, setPivots, animate, newBody, writeBody, writeRigid, writeStick, turnBone } from "../hero/anim.js";
+import { rgb, dress, lookOf, SIGNS } from "../hero/cast.js";
+import { vitals, live } from "../hero/data.js";
+import { floorZ, trees, FL, X1, Y1, endOf } from "./hopital.js";
+import { buildPath, prepend, locate, headAlong } from "./chemins.js";
+
+const N = -Math.PI / 2, S_ = Math.PI / 2, E = 0, O = Math.PI, PI = Math.PI, sin = Math.sin, cos = Math.cos, hyp = Math.hypot, min = Math.min, max = Math.max, abs = Math.abs;
+const clamp = (v, a, b) => max(a, min(b, v)), ease = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, wrap = (a) => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
+const h1 = (n) => { const v = sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); }, WHITE = [1, 1, 1];
+
+/* ---------- Ce que l'on dit ---------- */
+const DIT = {
+  bilan: ["Je vous pique, ça va aller", "Respirez tranquillement", "Je branche le scope"], exam: ["Où avez-vous mal ?", "Depuis quand ?", "Ça fait mal, là ?", "Inspirez…"], syn: ["J'ai vos résultats", "Rien d'inquiétant", "On fait le point ?"], soin: ["C'est bientôt fini", "On ne bouge plus", "Et voilà"],
+  bell: ["Vous avez sonné ?", "Je suis là"], lit: ["Vous voilà dans votre chambre", "La sonnette est là"], tri: ["Qu'est-ce qui vous amène ?", "Votre douleur, sur 10 ?"], consult: ["Alors, ce dos ?", "Racontez-moi"], plug: ["C'est parti pour la séance"], unplug: ["C'est terminé !"], spill: ["Attention, ça glisse"], move: ["En route !"], arret: ["On masse !", "Chargez !"], rea: ["Tension ?", "Adrénaline"], nais: ["Poussez !", "Encore un peu !"], bloc: ["Bistouri", "Compresse"],
+};
+const GEMIT = { hand: "Aïe, ma main", belly: "Aïe, mon ventre", chest: "Ça serre…", head: "Oh, ma tête", back: "Mon dos…", arm: "Mon bras…" };
+export const VERBE = { tri: "trie", bilan: "installe et prélève", exam: "examine", rea: "réanime", syn: "donne ses résultats à", soin: "soigne", move: "emmène", back: "ramène", bloc: "opère", lit: "installe", bell: "répond à", arret: "réanime", nais: "accouche", plug: "branche", unplug: "débranche", consult: "reçoit", kine: "emmène", clean: "désinfecte", spill: "nettoie le sol" };
+export const label = (T) => (T.p ? `${VERBE[T.kind]} ${T.p.nom}` : T.kind === "clean" ? "désinfecte : " + T.place.name : VERBE[T.kind]);
+
+// Ce que fait la main selon la tâche, et où elle en est (de 0 à 1) : [jusqu'à quand, pose, en main].
+const GESTES = {
+  tri: [[.22, "talk", []], [.5, "exam", ["penlight"]], [.72, "listen", ["tablet"]], [1, "write", ["clipboard"]]],
+  bilan: [[.2, "care", []], [.38, "exam", []], [.66, "inject", ["syringe"]], [.84, "drip", []], [1, "write", ["clipboard"]]],
+  exam: [[.18, "talk", []], [.42, "exam", ["penlight"]], [.6, "care", []], [.8, "talk", []], [1, "write", ["clipboard"]]],
+  syn: [[.3, "read", ["tablet"]], [1, "talk", ["tablet"]]], consult: [[.25, "listen", []], [.6, "exam", ["penlight"]], [.8, "talk", []], [1, "write", ["clipboard"]]],
+  lit: [[.4, "care", []], [.65, "drip", []], [1, "talk", []]], bell: [[.35, "listen", []], [.75, "care", []], [1, "talk", []]], plug: [[.25, "talk", []], [.6, "inject", ["syringe"]], [1, "drip", []]], unplug: [[.6, "care", []], [1, "talk", []]],
+  nais: [[1, "care", ["gloves"]]], bloc: [[.12, "care", []], [.9, "care", ["scalpel"]], [1, "care", []]],
+};
+const SOINS = { 0: "wrap", 1: "care", 4: "care", 7: "drip", 8: "care", 9: "wrap", 13: "drip", 16: "inject", 17: "care", 18: "wrap", 22: "drip" };
+const LIBRE = { doc: [["type", []], ["read", ["tablet"]], ["drink", ["cup"]], ["phoneCall", ["phone"]], ["write", ["clipboard"]]], ide: [["type", []], ["write", ["clipboard"]], ["drink", ["cup"]], ["read", ["tablet"]], ["idle", []]], br: [["idle", []], ["drink", ["cup"]], ["cross", []], ["read", ["phone"]]], ash: [["idle", []]] };
+
+export const createVue = (gl) => {
+  setPivots(gl.lib); const R = gl.rows, rig = gl.lib.rigs;
+  let S = null, H = null, folk = new Map(), carts = new Map(), extra = [], doors = [], vehs = [], called = new Set(), t = 0, dt = 0, now = 0, night = 0, vis = () => true, dims = new Map(), drop = 9, lively = true, ready = false, all = [], dirty = new Set(), desks = [], mons = [];
+  let cars = [], nextCar = 3, walkers = [], nextWalk = 2; const mach = {};
+
+  /* ---------- Un corps qui suit sa cible ---------- */
+  const actor = (key, look, seed, o = {}) => ({ key, look, seed, body: newBody(), act: { ...look, seed, cough: 0, hop: 0 }, x: 0, y: 0, h: S_, ex: 0, ey: 0, sx: 0, sy: 0, ox: 0, oy: 0, lx: 0, ly: 0, al: 0, rate: .36, moved: 0, r: look.kid ? 1.9 : 2.4, ...o });
+  const say = (a, text, secs = 2.6, kind = "") => { a.bubble = { text, until: t + secs, kind, a: 0 }; };
+  /** Place quelqu'un. Si la cible saute (un ordre l'a arrêté en route), le corps la rejoint en douceur. */
+  const place = (a, x, y, h, v = 0) => {
+    if (a.tx == null) { a.ex = a.ey = 0; a.h = h; } else { const jx = x - a.tx, jy = y - a.ty, j = hyp(jx, jy); if (j > .8 + v * 2.2 * dt) { if (j > 60) { a.al = 0; a.ex = a.ey = 0; a.h = h; } else { a.ex -= jx; a.ey -= jy; } } }
+    a.tx = x; a.ty = y; a.th = h;
+  };
+  const settle = (a) => {
+    const k = Math.exp(-5.5 * dt); a.ex *= k; a.ey *= k; const kl = min(1, 7 * dt); a.lx += (a.ox - a.lx) * kl; a.ly += (a.oy - a.ly) * kl; const px = a.x, py = a.y; a.x = a.tx + a.ex + a.sx + a.lx; a.y = a.ty + a.ey + a.sy + a.ly;
+    const w = (a.turn || 9) * dt; a.h = wrap(a.h + clamp(wrap(a.th - a.h) * min(1, 14 * dt), -w, w)); a.moved = a.seen ? hyp(a.x - px, a.y - py) : 0; if (a.moved > 14) a.moved = 0; a.seen = true;
+  };
+  const inHall = (x, y) => x < 0 || ((y % 66) + 66) % 66 > 47.5;
+  // Chacun garde ses distances : on s'écarte d'un pas pour laisser passer, on contourne un brancard.
+  const apart = (list, blocks) => {
+    const kd = Math.exp(-2.2 * dt); for (const a of list) { a.sx *= kd; a.sy *= kd; }
+    const push = (a, dx, dy, k) => { a.sx += dx * k; a.sy += dy * k; const c = inHall(a.tx, a.ty) ? 6.5 : 2.2, l = hyp(a.sx, a.sy); if (l > c) { a.sx *= c / l; a.sy *= c / l; } };
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i], X = a.tx + a.ex + a.sx, Y = a.ty + a.ey + a.sy;
+      for (let j = i + 1; j < list.length; j++) {
+        const b = list[j], dx = X - b.tx - b.ex - b.sx, dy = Y - b.ty - b.ey - b.sy, r = a.r + b.r; if (abs(dx) > r || abs(dy) > r) continue; const d = hyp(dx, dy); if (d >= r) continue;
+        const w = min(1, 9 * dt) * (r - d), ux = d > .05 ? dx / d : cos(a.seed * 9), uy = d > .05 ? dy / d : sin(a.seed * 9), wa = a.fixed ? 0 : b.fixed ? 1 : .5, wb = b.fixed ? 0 : a.fixed ? 1 : .5; if (wa) push(a, ux, uy, w * wa); if (wb) push(b, -ux, -uy, w * wb);
+      }
+      if (a.fixed) continue;
+      for (const c of blocks) { if (c.pusher === a || c.crew?.includes(a)) continue; const ux = cos(c.h), uy = sin(c.h), rx = X - c.x, ry = Y - c.y, f = clamp(rx * ux + ry * uy, -c.L, c.L), qx = rx - ux * f, qy = ry - uy * f, d = hyp(qx, qy), r = c.R + a.r; if (d < r) { const w = min(1, 10 * dt) * (r - d); push(a, d > .1 ? qx / d : -uy, d > .1 ? qy / d : ux, w); } }
+    }
+  };
+  const follow = (a, q, lane) => { const m = q.mv; m.path ??= buildPath(H, m, lane, 4); const z = locate(m.path, m.path.len * clamp((now - m.t0) / (m.t1 - m.t0 || 1e-6), 0, 1)); place(a, z[0], z[1], z[2] || z[3] ? Math.atan2(z[3], z[2]) : a.th ?? m.to.h, m.path.len / max(.05, m.t1 - m.t0) * a.rate); };
+  const stand = (a, loc, v = 0) => { const [x, y] = endOf(loc); place(a, x, y, loc.h, v); };
+  const faceTo = (a, x, y) => { a.th = Math.atan2(y - a.ty, x - a.tx); };
+  const pick = (a, n, d, l) => l[Math.floor(h1(Math.floor(t / d + a.seed * 7) + a.seed * 3 + n) * l.length)];
+
+  /* ---------- L'équipe ---------- */
+  const staffer = (s, a) => {
+    a.fixed = a.back = a.brisk = false; a.ox = a.oy = 0; a.add = []; a.held = a.grip = a.face = null; a.doing = "disponible"; const T = s.cur, C = s.pushing && carts.get(s.pushing.id);
+    if (C) {
+      const g = C.wheel ? 6.4 : 13.2; C.pusher = a; place(a, C.x - cos(C.h) * g, C.y - sin(C.h) * g, C.h, 90); a.pose = C.v > .5 ? "push" : "pushIdle"; a.back = C.rev; a.fixed = true; a.push = C; a.doing = T?.p && !T.tail ? (T.kind === "back" ? "ramène " : "emmène ") + T.p.nom : "range un brancard"; if (s.role === "ash") mopping(s, a, T); return;
+    }
+    a.push = null;
+    if (s.mv) {
+      follow(a, s, s.role === "ash" ? 4.6 : 4.2); a.pose = "walk"; a.brisk = !!T?.hurry;
+      if (T) { a.doing = "va : " + label(T); if (s.role === "ide" && ["soin", "bilan", "plug"].includes(T.kind)) { a.held = "tray"; a.add = ["kit"]; } else if (s.role === "doc" && T.kind === "syn") { a.held = "tray"; a.add = ["tablet"]; } } else a.doing = "retourne à son poste";
+    } else {
+      stand(a, s.at); const p = T?.p, w = p && folk.get(p.id);
+      if (T && T.state === "doing") {
+        const e = now - T.t1, f = clamp(e / (T.dur || 1), 0, 1); a.fixed = true; a.doing = label(T); let [, pose, add] = GESTES[T.kind]?.find((q) => f <= q[0]) || [1, "idle", []];
+        if (T.kind === "soin") { const q = SOINS[p.info.motif] || "care"; pose = f < .12 || f > .85 ? "talk" : q; add = pose === "inject" ? ["syringe"] : pose === "care" ? ["gloves"] : []; }
+        if (T.kind === "rea" || T.kind === "arret") { const cpr = T.kind === "arret" || p.info.motif === 15; pose = s.role === "doc" ? (f > .8 ? "talk" : cpr ? "cpr" : "exam") : Math.floor(e / 2.2) % 2 ? "drip" : "inject"; add = pose === "inject" ? ["syringe"] : pose === "cpr" ? ["gloves"] : []; if (cpr && f < .8) p.cpr = t; }
+        if (T.kind === "bloc") add = ["scrubcap", "mask", "gloves", "apron", ...add]; a.pose = pose; a.add = add;
+        if (w && !["write", "type"].includes(pose)) {
+          a.face = w; const dx = w.tx - a.tx, dy = w.ty - a.ty, d = hyp(dx, dy), want = pose === "cpr" ? 4.7 : !p.lie || ["talk", "listen", "read"].includes(pose) ? 0 : 5.3; if (want && d > want && d < 11) { a.ox = dx / d * (d - want); a.oy = dy / d * (d - want) * .6; } faceTo(a, w.tx, w.ty);
+        }
+      } else if (T) {
+        a.pose = "idle"; a.doing = label(T); if (T.state === "wait") { a.doing = "attend un collègue : " + label(T); a.pose = "listen"; if (w) faceTo(a, w.tx, w.ty); } if (T.state === "called") { a.doing = "appelle " + p.nom; a.pose = "read"; a.add = ["tablet"]; }
+      } else { const desk = s.role !== "br" && s.role !== "ash" && s.hi < 3 && s.home, q = pick(a, 1, 9, LIBRE[s.role]); a.pose = desk && h1(Math.floor(t / 11) + a.seed) < .6 ? "type" : q[0] === "type" && !desk ? "idle" : q[0]; a.add = a.pose === q[0] ? q[1] : []; }
+    }
+    if (s.role === "ash") mopping(s, a, T);
+  };
+
+  /* ---------- Le ménage ----------
+     Le seau roule devant, le balai dedans, les deux mains sur le manche. Sur place : on trempe, on essore, on frotte ; la tache
+     rétrécit à chaque passage et le sol reste luisant derrière. */
+  const mopping = (s, a, T) => {
+    const X = a.seen ? a.x : a.tx, Y = a.seen ? a.y : a.ty, fx = cos(a.h), fy = sin(a.h), m = a.mop || (a.mop = { x: X + fx * 5, y: Y + fy * 5, f: null, w: 0, st: "" }), doing = T && T.state === "doing" && !s.mv && !a.push;
+    m.hide = !!a.push; if (m.hide) { m.st = ""; m.f = null; m.x = X + fx * 5; m.y = Y + fy * 5; return; }
+    const clean = T?.kind === "clean", wipe = doing && clean && T.phase !== "mop", scrub = doing && !wipe, parked = clean && T.state === "doing" && m.st === "gare" && !scrub; let tx = X + fx * 5.2, ty = Y + fy * 5.2, foot = null, st = "roule";
+    if (doing && m.at !== T.id + (T.phase || "")) { m.at = T.id + (T.phase || ""); const e = T.spill && ((T.spill.x + 9) % 60 > 48) ? -1 : 1; m.px = a.tx + (T.spill ? 6.8 * e : 5.6); m.py = a.ty + (T.spill ? -1 : 1.8); m.c = 0; }
+    if (wipe || parked) { tx = m.px; ty = m.py; st = "gare"; if (wipe) { const q = T.place, c = q.bed || q.sit, e = now - T.t1; a.pose = "wipe"; a.add = ["rag", "spray", "gloves"]; a.fixed = true; a.oy = 4.5 * sin(e * 1.9) - 1.5; a.th = c[0] > a.tx ? E : O; } }
+    if (scrub) {
+      const [cx, cy] = T.spill ? [T.spill.x, T.spill.y] : [a.tx, a.ty - 6.4], k = (m.c = (m.c || 0) + dt) % 7.5; tx = m.px; ty = m.py; st = "frotte"; a.th = N; a.fixed = true; a.pose = "sweep";
+      if (k < 1.5) { const u = k / 1.5; foot = [m.x, m.y, FL + 2 + 3.2 * abs(sin(u * PI * 2))]; a.act.sway = clamp((m.x - X) / 6, -1, 1) * .8; m.wy = 0; }
+      else { const q = (k - 1.5) * 2.7, sw = sin(q); foot = [cx + sw * 3.6, cy + 2.6 - 4.6 * (k - 1.5) / 6 + .5 * cos(q * 2), FL + .02]; a.act.sway = sw; m.wy = .35 * cos(q); }
+    }
+    const K = min(1, (st === "roule" ? 14 : 6) * dt), ox = m.x, oy = m.y; m.x += (tx - m.x) * K; m.y += (ty - m.y) * K; if (hyp(m.x - tx, m.y - ty) > 16) { m.x = tx; m.y = ty; m.f = null; } if (hyp(m.x - ox, m.y - oy) > .05) m.h = Math.atan2(m.y - oy, m.x - ox);
+    foot ||= [m.x, m.y, FL + 2.2]; if (!m.f || (st !== "frotte" && hyp(m.f[0] - m.x, m.f[1] - m.y) < 1.6)) m.f = [...foot]; const kk = min(1, 16 * dt); for (let i = 0; i < 3; i++) m.f[i] += (foot[i] - m.f[i]) * kk; m.st = st;
+    const bz = floorZ(X, Y); if (st === "gare") { m.top = [m.x - .9, m.y - 1.6, m.f[2] + 13]; return; }
+    m.top = [X + fx * 2.3 - fy * .5, Y + fy * 2.3 + fx * .5, bz + 12.2]; const L = hyp(m.top[0] - m.f[0], m.top[1] - m.f[1], m.top[2] - m.f[2]) || 1, up = (m.top[2] - m.f[2]) / L, at = (z) => { const d = clamp((z - m.f[2] + bz) / up, 3, 12.8); return m.f.map((v, i) => v + (m.top[i] - v) / L * d); }; a.grip = [at(8.2), at(11)];
+  };
+
+  /* ---------- Les patients ---------- */
+  const scanX = (q) => { const p = q.busy, u = p ? clamp((now - p.scanT) / (p.scanM || 1), 0, 1) : 0, k = p ? min(ease(u / .14), ease((1 - u) / .12)) : 0; return q.bed[0] + (q.tube - q.bed[0]) * k * (1 - .16 * (.5 + .5 * sin(u * 40)) * (u > .2 && u < .85 ? 1 : 0)); };
+  const patient = (p, a) => {
+    const i = p.info, sg = SIGNS[i.motif] || {}, F = p.fl || {}, ok = F.soin || p.done, day = (S.garde.start + now) % 1440, nuit = day > 1290 || day < 420, add = []; a.fixed = a.gown = a.cover = a.lying = a.on = a.sitting = a.sleeping = false; a.held = null; a.r = a.look.kid ? 1.9 : 2.4; a.doing = p.doing || a.doing || "";
+    if (!p.old) { if (sg.add && !(ok && sg.after)) add.push(...sg.add); if (p.known && sg.iao && !ok) add.push(...sg.iao); if (ok && sg.after) add.push(...sg.after); } if (p.belly) add.push("belly");
+    const C = p.cart && carts.get(p.cart.id), acts = p.acts?.state === "doing" ? p.acts : null, by = acts?.by && folk.get("s" + acts.by.id); a.add = add;
+    if (p.bed || (p.lie && C)) {
+      let x, y, h, z; if (p.bed) { [x, y] = p.bed.bed; h = p.bed.h; z = p.bed.z; if (p.bed.tube != null && p.bed.busy === p) x = scanX(p.bed); } else { x = C.x + cos(C.h) * .5; y = C.y + sin(C.h) * .5; h = C.h; z = C.pro ? 6.4 : 6.6; }
+      a.fixed = a.lying = a.on = true; a.r = 0; place(a, x, y, h, 120); if (!p.bed) { a.ex *= .8; a.ey *= .8; a.h = a.th; } a.bedZ = z; a.gown = p.old || p.inn || (i.grav > 1 && !!(F.bilan || F.rea)) || p.st === "bloc" || p.st === "lit"; a.cover = p.bed ? p.bed.kind !== "radio" && p.bed.kind !== "bloc" : a.gown;
+      const u = h1(Math.floor(t / 13 + a.seed * 5) + a.seed), out = (sg.out_ && !p.stable && p.st !== "lit" && !p.old) || p.cardiac || p.st === "bloc" || p.bed?.kind === "reveil";
+      a.pose = out ? "lieOut" : p.belly && p.st === "lit" ? "lieLabor" : p.baby != null && now - p.baby < 30 ? "lieBaby" : acts ? (["exam", "syn", "lit", "bell"].includes(acts.kind) ? "lieTalk" : "lieArm") : sg.hurt && !ok && !p.old ? "lieHurt" : p.moving ? "lie" : p.inn ? (!p.bell && u < (nuit ? .93 : .38) ? "lieSleep" : a.visit ? "lieTalk" : u < .6 ? "lieRead" : u < .78 ? "liePhone" : "lie") : sg.sleepy || (p.wait > 25 && u < .4) ? "lieSleep" : u < .35 && i.grav < 3 ? "liePhone" : "lie";
+      if (a.pose === "lieRead") add.push("paper"); if (a.pose === "liePhone") add.push("phone"); a.sleeping = a.pose === "lieSleep"; a.act.cpr = p.cpr && t - p.cpr < .3; const q = by || a.visit; if (q) a.act.toward = q.tx > a.tx ? 1 : -1;
+      const mon = p.bed ? p.bed.mon : p.place?.mon && !p.moving; if (mon && (p.old || F.bilan || F.rea || p.st === "bloc" || p.bed?.kind === "reveil")) add.push("electrodes"); if (p.cardiac || (i.grav === 4 && p.place?.kind === "sauv") || p.st === "bloc" || (p.old && p.bed?.mod.id === "rea")) add.push("oxygen"); if (p.old || F.bilan) add.push("bracelet"); a.drip = !!((F.bilan && (i.bio || i.grav > 1)) || F.rea);
+    } else if (C) { a.fixed = a.sitting = a.on = true; a.r = 0; place(a, C.x + cos(C.h) * .6, C.y + sin(C.h) * .6, C.h, 120); a.h = a.th; a.pose = "ride"; a.seatZ = 4.7; a.gown = p.old; }
+    else if (p.mv) { follow(a, p, 4.4); a.pose = ok && sg.out ? sg.out : !ok && sg.walk && !p.old ? sg.walk : "walk"; a.held = p.belly ? "back" : p.old ? null : ok ? (a.pose === "crutch" ? null : sg.outHold) : sg.hold; }
+    else if (p.sit) {
+      a.fixed = true; a.r = 1.4; a.seatZ = p.sit.z; const rec = p.sit.rec;
+      if (p.place?.kind === "kine" && p.act) { const B = p.place.mod.spots, y0 = B.bars.in[2][1] - 2, y1 = B.end.in[2][1], u = (t * .045 + a.seed) % 1, d = u < .46 ? u / .46 : u < .5 ? 1 : u < .96 ? 1 - (u - .5) / .46 : 0; place(a, B.bars.in[2][0], y0 + (y1 - y0) * d, u < .48 || u > .98 ? N : S_, 60); a.pose = (u > .46 && u < .5) || u > .96 ? "idle" : "walk"; a.held = "bars"; return; }
+      a.sitting = true; place(a, p.sit.pos[0], p.sit.pos[1] + (rec ? -.6 : .2), S_);
+      a.pose = acts ? (rec ? "recline" : acts.kind === "tri" || acts.kind === "plug" ? "sitArm" : "sitTalk") : rec ? pick(a, 2, 16, ["recline", "reclineSleep", "recline"]) : p.wait > 40 && h1(Math.floor(t / 14) + a.seed) < .4 ? "sitTap" : pick(a, 3, 14, nuit ? ["sit", "sitSleep", "sitSleep", "sitPhone"] : a.look.kid ? ["sit", "sit", "sitPhone", "sitWatch"] : a.look.old ? ["sit", "sitSleep", "sitRead", "sit"] : ["sit", "sitPhone", "sitPhone", "sitRead", "sitWatch", "sit"]);
+      a.sleeping = /Sleep/.test(a.pose); if (!ok && sg.hold && /^(sit|sitWatch)$/.test(a.pose)) a.held = sg.hold; if (a.pose === "sitPhone") add.push("phone"); if (a.pose === "sitRead") add.push("paper"); if (acts?.kind === "tri") add.push("cuff"); if (rec) add.push("bracelet");
+    } else { stand(a, p.at); a.pose = p.act && !p.old ? "talk" : p.wait > 30 ? "cross" : "idle"; if (!ok && sg.hold && !p.old) a.held = sg.hold; }
+    if (sg.cough && !p.old && !ok && a.pose !== "lieOut" && a.act.cough <= 0 && h1(Math.floor(t * 1.3) + a.seed * 9) < .03) a.act.cough = 1.1;
+  };
+  // Un enfant n'est jamais seul : son parent marche à côté, attend près de lui, et le suit au box.
+  const parent = (p, a) => {
+    const b = a.par || (a.par = actor("par" + p.id, lookOf(p.info.seed * 3.3 + 7, { age: 38, f: p.info.seed % 2 < 1 }), h1(p.info.seed), { nom: "", own: true })), ux = cos(a.h), uy = sin(a.h), C = p.cart && carts.get(p.cart.id); b.doing = "accompagne " + p.nom; b.add = []; b.held = null; b.fixed = false; b.al = a.al;
+    if (p.bed || C) { if (C && C.v > .5) { place(b, C.x - ux * 3 - uy * 7, C.y - uy * 3 + ux * 7, C.h, 90); b.pose = "walk"; } else { place(b, a.tx - 6.2, a.ty + 8.5, E); faceTo(b, a.tx, a.ty - 2); b.pose = pick(b, 1, 8, ["listen", "talk", "idle"]); } }
+    else if (p.sit) { place(b, p.sit.pos[0] + 1.6, p.sit.pos[1] + 6.4, N); faceTo(b, a.tx, a.ty); b.pose = pick(b, 1, 9, ["idle", "talk", "read"]); if (b.pose === "read") b.add = ["phone"]; } else { place(b, a.tx - uy * 4.6 - ux * 1.5, a.ty + ux * 4.6 - uy * 1.5, a.th, 60); b.pose = p.mv ? "walk" : "talk"; } return b;
+  };
+
+  /* ---------- Les brancards ---------- */
+  const rolling = (c, C) => {
+    C.rider = c.rider && folk.get(c.rider.id); C.v = 0; C.rev = false; const k = Math.exp(-5 * dt);
+    if (c.mv) {
+      const m = c.mv, px = C.x, py = C.y;
+      if (!m.path) { m.path = buildPath(H, m, c.pro ? 3.4 : 3.6, 7, !c.wheel && !["amb", "w0"].includes(m.to.n)); if (c.pro && m.from === H.west.amb && C.bay) { const [x, y] = C.bay; prepend(m.path, [[x, y + 38], [x, y + 39.5], [x + 3, 57]]); C.x = x; C.y = y + 38; C.h = S_; } }
+      if (C.mv !== m) { C.mv = m; const q = m.path.p[0], d = C.x == null ? 99 : hyp(q[0] - C.x, q[1] - C.y); C.jx = d < 40 ? C.x - q[0] : 0; C.jy = d < 40 ? C.y - q[1] : 0; }
+      const s = m.path.len * clamp((now - m.t0) / (m.t1 - m.t0 || 1e-6), 0, 1), z = locate(m.path, s), h = headAlong(m.path, s); C.jx *= k; C.jy *= k; C.x = z[0] + C.jx; C.y = z[1] + C.jy; if (px == null) C.h = h; C.h = wrap(C.h + clamp(wrap(h - C.h) * min(1, 9 * dt), -3.4 * dt, 3.4 * dt));
+      C.v = px == null || !dt ? 0 : hyp(C.x - px, C.y - py) / dt; C.rev = !!z[4]; C.wd += C.v * dt * (C.rev ? -1 : 1);
+    } else { const [x, y] = endOf(c.at), h = c.at === H.west.amb ? O : c.at.h; if (C.x == null || hyp(C.x - x, C.y - y) > 60) { C.x = x; C.y = y; C.h = h; } C.x += (x - C.x) * (1 - k); C.y += (y - C.y) * (1 - k); C.h = wrap(C.h + wrap(h - C.h) * (1 - k)); }
+  };
+
+  /* ---------- Les secours, la rue ---------- */
+  const BAYS = [[-20, 18], [-47, 18], [-47, 96]], COLORS = ["#F4796B", "#5BB7E5", "#FFCB47", "#8FCF7A", "#FFFFFF", "#B7A3E8", "#5D7FC9"];
+  const rescue = (ev) => { const b = BAYS.find((q) => !vehs.some((v) => v.bay === q && !v.left)); if (!b) return; const g = ev.i.grav; vehs.push({ model: g === 4 ? "smur" : ev.burst || ev.i.seed % 2 < 1 ? "vsav" : "ambulance", bay: b, t0: ev.t, ev, siren: g > 2 || ev.burst, h: N, wd: 0, open: 0, C: null }); };
+  const drive = (v) => {
+    const [bx, by] = v.bay, px = v.x, py = v.y; if (v.C?.gone && v.out == null) v.out = now + .5; else if (!v.C && v.out == null && now > v.t0 + 40) v.out = now;
+    if (v.out == null || now < v.out) { const u = clamp((now - v.t0 + 3) / 2.7, 0, 1), e = 1 - (1 - u) ** 2, k = ease((170 - (330 + (by - 330) * e)) / (170 - by)); v.y = 330 + (by - 330) * e; v.x = -74 + (bx + 74) * k; v.want = u >= 1 && v.out == null ? 1 : 0; }
+    else { const u = clamp((now - v.out) / 3, 0, 1), e = u * u; v.want = 0; v.y = by + (-190 - by) * e; v.x = bx + (-74 - bx) * ease((by - v.y) / 90); v.left = u > .35; if (u >= 1) v.dead = true; }
+    const d = px == null ? 0 : hyp(v.x - px, v.y - py); if (d > .01) v.h = wrap(v.h + clamp(wrap(Math.atan2(v.y - py, v.x - px) - v.h), -2.5 * dt, 2.5 * dt)); v.wd += d; v.vel = dt ? d / dt : 0; v.open += clamp(v.want - v.open, -1.8 * dt, 1.8 * dt);
+  };
+  const crewOf = (C, c) => {
+    const role = { vsav: "sp", smur: "smur" }[c.crew] || "amb", ux = cos(C.h), uy = sin(C.h), go = C.v > .5, busy = c.rider && !c.mv; C.crew ||= Array.from({ length: role === "amb" ? 2 : 3 }, (_, i) => actor("c" + c.id + i, lookOf(c.id * 7.3 + i * 31, { role, f: h1(c.id + i) < .5, age: 34 }), h1(c.id + i * .37), { own: true, nom: "", role }));
+    C.crew.forEach((a, i) => { const f = [-13, 1.5, -4][i], sd = [0, 6.6, -6.6][i]; a.add = []; place(a, C.x + ux * f - uy * sd, C.y + uy * f + ux * sd, C.h, 140); a.fixed = i === 0; a.pose = i === 0 ? (go ? "push" : "pushIdle") : go ? "walk" : busy ? pick(a, 1, 7, ["talk", "write", "cross", "listen"]) : "idle"; if (a.pose === "write") a.add = ["clipboard"]; if (!go && i) faceTo(a, C.x, C.y); a.doing = { sp: "pompier", smur: "équipe du SMUR", amb: "ambulancier" }[role] + (busy ? ", attend une place" : ""); });
+  };
+  const street = () => {
+    if ((nextCar -= dt) < 0) { nextCar = 5 + 11 * Math.random(); const d = Math.random() < .5; if (cars.length < 4) cars.push({ model: "car", x: d ? -92 : -80, y: d ? -200 : 340, h: d ? S_ : N, v: 62 + 26 * Math.random(), wd: 0, open: 0, col: COLORS[Math.floor(Math.random() * 7)] }); }
+    for (const c of cars) { const g = c.h > 0 ? 1 : -1; let v = c.v; for (const o of [...cars, ...vehs]) if (o !== c && abs(o.x - c.x) < 14 && (o.y - c.y) * g > 0 && (o.y - c.y) * g < 70) v = min(v, (o.v ?? o.vel) * .8); c.y += g * v * dt; c.wd += v * dt; c.vel = v; } cars = cars.filter((c) => c.y > -210 && c.y < 350);
+    if ((nextWalk -= dt) < 0) { nextWalk = 5 + 11 * Math.random(); const s = Math.random() * 999, up = Math.random() < .5, u = Math.random(); if (walkers.length < 5) walkers.push(actor("w" + s, lookOf(s, { age: u < .15 ? 9 : u > .85 ? 80 : 20 + 45 * Math.random(), f: Math.random() < .5 }), s % 1, { own: true, up, v: 12 + 6 * Math.random(), wx: -109 + 5 * Math.random(), wy: up ? 270 : -80, doing: "passe dans la rue", nom: "", pose: "walk", add: h1(s) < .4 ? ["bag"] : [], held: h1(s) < .4 ? "bag" : null })); }
+    for (const a of walkers) { a.wy += (a.up ? -1 : 1) * a.v * dt; a.al = min(1, a.al + dt); place(a, a.wx, a.wy, a.up ? N : S_, 40); } walkers = walkers.filter((a) => a.wy > -90 && a.wy < 275);
+  };
+
+  /* ---------- Ceux qui font tourner la maison : on ne les commande pas ---------- */
+  const cast = () => {
+    const A = (k, role, seed, f, doing, nom, run) => extra.push(actor(k, lookOf(seed, { role, f, age: 38 }), h1(seed), { nom, doing, role, run, own: true, add: [] })), m = H.byId, PROP = { phoneCall: ["phone"], read: ["tablet"], drink: ["cup"], write: ["clipboard"] }, act = (a, n, d, l) => { a.pose = pick(a, n, d, l); a.add = PROP[a.pose] || []; };
+    // Aller et venir d'un lieu à l'autre, au pas.
+    const roam = (a, locs, stay, f) => {
+      const w = (a.w ??= { i: 0, t: stay * (.3 + a.seed) }); if (w.P) { w.s += 15 * dt; if (w.s < w.P.len) { const z = locate(w.P, w.s); place(a, z[0], z[1], Math.atan2(z[3], z[2]), 30); a.pose = "walk"; a.add = []; return; } w.P = null; w.t = stay * (.7 + .6 * h1(t)); }
+      stand(a, locs[w.i], 30); f(a, w.i); if ((w.t -= dt) < 0 && locs.length > 1) { const j = (w.i + 1 + Math.floor(h1(t * 3) * (locs.length - 1))) % locs.length; w.P = buildPath(H, { from: locs[w.i], to: locs[j] }, 4.4, 4); w.s = 0; w.i = j; }
+    };
+    for (const [i, q] of m.hall.spots.adm.entries()) A("adm" + i, "adm", 41 + i * 9, i === 0, "accueille et enregistre", ["Nadia", "Bruno"][i], (a) => { place(a, q[0], q[1], S_); a.fixed = true; let busy = false; for (const b of folk.values()) if (b.p?.act && !b.p.mv && !b.p.place && abs(b.tx - q[0]) < 4 && abs(b.ty - 83.8) < 5) busy = true; if (busy) { a.pose = sin(t * .8 + a.seed) > 0 ? "talk" : "type"; a.add = []; } else act(a, 1, 8, ["type", "type", "phoneCall", "type", "drink"]); });
+    A("guard", "guard", 77, false, "veille sur l'entrée", "Moussa", (a) => roam(a, [H.at("w1", E, [5.5, 115.6]), H.at("w1", O, [36, 126.5])], 22, (b) => act(b, 1, 9, ["cross", "idle", "idle"])));
+    for (const [k, i, nom] of [["radio", 1, "Élise"], ["scan", 2, "Omar"], ["irm", 3, "Julie"]]) { const q = H.of(k)[0]; if (q) A("manip" + k, "manip", 90 + i * 13, i !== 2, "", nom, (a) => { stand(a, q.op); a.fixed = true; const dn = S.down[k] > now; if (dn) act(a, 1, 9, ["phoneCall"]); else if (q.busy) act(a, 1, 9, ["type"]); else act(a, 1, 10, ["type", "read", "drink", "idle"]); a.doing = dn ? "appelle le dépannage" : q.busy ? "surveille l'examen" : "prépare l'examen suivant"; }); }
+    if (m.labo) A("lab", "lab", 133, true, "analyse les prélèvements", "Agnès", (a) => roam(a, [m.labo.spots.bench, m.labo.spots.desk], 13, (b, i) => { if (i) act(b, 1, 9, ["type"]); else { act(b, 2, 6, ["care", "exam", "write"]); if (b.pose !== "write") b.add = ["tubes"]; } }));
+    if (m.pharma) { const q = m.pharma.spots, I = q.in.in, L = q.shelf.map(([x, y]) => ({ n: q.in.n, h: N, in: [I[0], I[1], [x, y + 1.2]] })).concat([{ n: q.in.n, h: S_, in: [I[0], I[1], [q.shelf[1][0] + 3, I[1][1] + 1.6]] }]); A("pharma", "lab", 151, false, "prépare les traitements", "Victor", (a) => roam(a, L, 8, (b, i) => act(b, 1, 5, i === 3 ? ["type"] : ["look", "write"]))); }
+    if (m.kine) A("coach", "manip", 171, true, "", "Clara", (a) => { const q = H.of("kine")[0], w = q?.who?.act ? folk.get(q.who.id) : null, c = m.kine.spots.coach; if (w && w.held === "bars") { place(a, c.in[2][0], w.ty + 2, O, 20); faceTo(a, w.tx, w.ty); a.pose = "talk"; a.add = []; a.doing = "fait marcher " + w.nom; } else { stand(a, c, 20); act(a, 1, 9, ["write", "idle", "drink"]); a.doing = "prépare la prochaine séance"; } });
+    if (m.pause) for (const i of [0, 1]) A("pause" + i, i ? "ide" : "as", 201 + i * 17, !!i, "fait sa pause", ["Olivier", "Maude"][i], (a) => { stand(a, m.pause.spots.seats[i ? 2 : 1]); a.fixed = true; act(a, i, 7, ["drink", "talk", "listen", "read"]); if (a.pose === "read") a.add = ["phone"]; else { const o = extra.find((b) => b.key === "pause" + (1 - i)); if (o?.tx != null) faceTo(a, o.tx, o.ty); } });
+    // Les visites, de jour : quelqu'un au chevet, qui parle, ou qui lit quand l'autre dort.
+    const hr = (S.garde.start / 60) % 24; if (hr >= 9 && hr < 21) for (const [j, q] of H.places.filter((z) => z.ward).entries()) if (q.who && (h1(j * 3.1 + S.garde.seed) < .4 || q.ward === "pedia")) A("vis" + j, null, 230 + j * 23 + S.garde.seed % 50, h1(j) < .5, "", "", (a) => {
+      const p = q.who, w = p && folk.get(p.id); a.hide = !(w && p.old && p.bed === q); if (a.hide) { a.tx = null; a.al = 0; return; } const work = S.open.some((T) => T.p === p && T.state === "doing"); w.visit = a; a.doing = "rend visite à " + p.nom; place(a, q.bed[0] - 6.4, q.bed[1] + (work ? 11 : 2.5), E); faceTo(a, w.tx, w.ty - 3); act(a, 1, w.sleeping ? 11 : 6, work ? ["idle"] : w.sleeping ? ["read", "idle", "listen"] : ["talk", "listen"]); if (a.pose === "read") a.add = ["paper"];
+    });
+  };
+
+  /* ---------- Le dessin ---------- */
+  const pal = (o, cols) => { for (let j = 0; j < 8; j++) { const c = cols[j] || WHITE, q = o + (48 + j) * 4; R[q] = c[0]; R[q + 1] = c[1]; R[q + 2] = c[2]; R[q + 3] = 1; } }, solid = (o, hex) => pal(o, Array(8).fill(rgb(hex)));
+  const roomDim = (x, y) => { if (x < 0 || y < 0 || x > X1 || y > Y1) return 0; const r = Math.floor(y / 66); if (y - r * 66 > 47) return 2; return 2 + (dims.get(H.mods.find((q) => q.row === r && x >= q.x && x < q.x + q.w)) || 0); };
+  const row = (al, ink, fz, x, y) => { const o = gl.row(al, ink, fz); if (o >= 0) R[o + 227] = roomDim(x, y); return o; };
+  const thing = (name, x, y, z, h, { hex = null, a = 1, sx = 1, sy = sx, sz = sx, nb = 1, sh = true, ink = 1, duo = null } = {}) => { const o = row(a, ink, floorZ(x, y), x, y); if (o < 0) return -1; writeRigid(R, o, x, y, z, h, sx, sy, sz, nb); if (hex) solid(o, hex); if (duo) pal(o, [WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, rgb(duo[1]), rgb(duo[0])]); gl.draw(name, o, sh); return o; };
+  const HIDE = { crutches: /^(sit|lie|ride|recl)/, cane: /^(sit|lie|ride|recl)/, teddy: /^lie/ }, MARCHE = { walk: 1, limp: 1, crutch: 1, push: 1 };
+  const person = (a) => {
+    if (a.hide || a.tx == null) return; settle(a); const z = floorZ(a.x, a.y); a.off = !vis(a.x, a.y, 18); if (a.off || a.al <= .02) { a.body.hx = a.x; a.body.hy = a.y; a.body.hz = z + 13; return; }
+    const A = a.act; A.seatZ = a.seatZ; A.bedZ = a.bedZ; A.back = a.lying ? (/Out|Sleep/.test(a.pose) ? .15 : .55) : 0; A.grip = a.grip; A.tuck = a.lying && !!a.p?.bed?.ward && !a.p.belly; A.gaze = !a.lying && a.face ? clamp(wrap(Math.atan2(a.face.y - a.y, a.face.x - a.x) - a.h), -.9, .9) : null; if (a.hop) { A.hop = a.hop; a.hop = 0; }
+    let ps = a.pose; if (!MARCHE[ps] && !a.lying && !a.sitting && !a.grip && hyp(a.ex, a.ey) > 1.2) ps = "walk"; if (a.grip && MARCHE[ps]) ps = "walk"; if (ps === "idle" && a.add.includes("crutches")) ps = "crutchIdle";
+    animate(a.body, A, ps, dt, a.back ? -a.moved : a.moved, /^(lie|sit|ride|recl)/.test(ps) ? (a.sitting ? a.held : null) : a.held);
+    const o = row(a.al, 1, z, a.x, a.y); if (o < 0) return; pal(o, a.look.pal); writeBody(R, o, a.body, A, a.x, a.y, z, a.h); const add = a.add.filter((n) => !(HIDE[n] && HIDE[n].test(ps))); const duvet = A.tuck; if (a.lying && a.cover && !duvet) add.push("blanket"); if (duvet) thing("duvet", a.tx, a.ty, z, S_, { sz: 1 + .012 * sin(t * 1.9 + a.seed * 9), duo: [["#A9C8FA", "#BFE6D0", "#FFD9AE", "#D9C8F7"][Math.floor(a.seed * 4)], "#FFFFFF"] });
+    let w = dress(a.look, { gown: a.gown, add }); if (add.includes("scrubcap")) w = w.filter((n) => !/^(hair|calot|veil|coat|tunic|stetho|sleeves)/.test(n)); for (const m of w) gl.draw(m, o); gl.draw(a.body.cur[G.MO] > .3 ? "mouthO" : "mouth", o, false);
+    if (a.mop && !a.mop.hide) { const m = a.mop; thing("mopbucket", m.x, m.y, floorZ(m.x, m.y), (m.h ?? a.h) + PI); const q = row(1, 1, FL, m.x, m.y); if (q >= 0) { writeStick(R, q, m.f, m.top, a.h + PI / 2 + (m.wy || 0)); gl.draw("mopstick", q); } }
+  };
+  const cartOf = (C, c) => {
+    if (!vis(C.x, C.y, 22) || C.al <= .02) return; const model = c.wheel ? "wheelchair" : c.pro ? "stretcherPro" : "stretcher", z = floorZ(C.x, C.y), o = row(C.al, 1, z, C.x, C.y); if (o < 0) return; writeRigid(R, o, C.x, C.y, z, C.h, 1, 1, 1, rig[model].length);
+    if (c.wheel) turnBone(R, o, 1, rig.wheelchair[1], -C.wd / 2.9); else { const r = C.rider, b = r && !/Out|Sleep/.test(r.pose) ? .55 : r ? .15 : .28; C.bk = (C.bk ?? b) + (b - (C.bk ?? b)) * min(1, 3 * dt); turnBone(R, o, 1, rig[model][1], C.bk * .62); if (r?.drip) gl.draw("ivArm", o); if (!r && dirty.has(c)) gl.draw("sheetlump", o, false); } gl.draw(model, o);
+  };
+  const vehicle = (v) => {
+    if (!vis(v.x, v.y, 60)) return; const r = rig[v.model], o = gl.row(1, 1, 0); if (o < 0) return; writeRigid(R, o, v.x, v.y, v.vel > 4 ? .05 * sin(t * 23) : v.model === "car" ? 0 : .025 * sin(t * 31), v.h, 1, 1, 1, 8); for (const i of [1, 2]) turnBone(R, o, i, r[i], -v.wd / 4);
+    if (r[3]) { const e = ease(v.open), f = (k) => (v.siren && v.vel > 2 ? ((t * 2.6 + k) % 1 < .5 ? 1.25 : .15) : .3); turnBone(R, o, 3, r[3], 0, 0, 1.75 * e); turnBone(R, o, 4, r[4], 0, 0, -1.75 * e); R[o + 233] = f(0); R[o + 234] = f(.5); } if (v.col) solid(o, v.col); gl.draw(v.model, o);
+  };
+  const door = (d) => {
+    const ax = d.ax === "x"; let near = 0; for (const a of all) if (a.moved > .02 && !a.lying && abs(a.x - d.x) < (ax ? 7 : 15) && abs(a.y - d.y) < (ax ? 13 : 8)) { near = 1; break; } if (!near) for (const C of carts.values()) if (C.v > .5 && hyp(C.x - d.x, C.y - d.y) < 19) { near = 1; break; } d.o += clamp(near - d.o, -1.7 * dt, 3.4 * dt); if (!vis(d.x, d.y)) return;
+    const two = d.w > 13, w = d.w / (two ? 2 : 1), e = ease(d.o); for (const s of two ? [-1, 1] : [1]) { const c = two ? s * (w / 2 + e * w * .93) : e * w * .93; thing(d.glass ? "glasspane" : "slab", d.x + (ax ? c : 0), d.y + (ax ? 0 : c), FL, ax ? PI / 2 : 0, { hex: d.glass ? "#BFEAF5" : "#FFD9A0", sx: w / 10 * .985, sy: .07, sz: .6, sh: false }); }
+  };
+  // Les scopes montrent les vraies constantes du patient ; les postes, leur travail ; une machine en panne clignote.
+  const screens = () => {
+    for (const q of mons) {
+      const p = q.who, F = p?.fl || {}; if (!p || !(p.bed === q || (p.cart && !p.moving)) || !(p.old || F.bilan || F.rea || p.st === "bloc" || q.kind === "reveil" || p.cardiac) || !vis(q.mon[0], q.mon[1])) continue;
+      if (!p.vit) { let k = 0; p.vit = vitals(p.info, () => h1(p.info.seed + k++)); } if (p.stable) p.vit.tx.stable = true; if (F.soin) p.vit.tx.pain = true; live(p.vit, dt * .4); const flat = p.cardiac || (p.info.motif === 15 && !p.stable && !p.old), hr = flat ? 0 : Math.round(p.vit.hr + 1.5 * sin(t * .3 + p.id));
+      gl.screen(q.mon[0], q.mon[1] + .8, FL + 12, 4.8, 3.6, 1, t, hr / 60, hr, flat ? 71 : Math.round(min(100, p.vit.spo2 + .4 * sin(t * .17 + p.id))));
+    }
+    for (const [i, d] of desks.entries()) if (vis(d.x, d.y)) { if (S.down[d.mod.id] > now) { if (t % 1.2 < .8) thing("glow", d.x, d.y, d.z + .6, S_, { hex: "#EF4444", sx: .12, sy: .02, sz: .12, sh: false, ink: 0 }); } else gl.screen(d.x, d.y, d.z, 4.4, 2.6, d.im ? 3 : 2, t, d.im?.busy ? 1 : 0, 0, i * 3.7); }
+  };
+  const machines = () => {
+    for (const q of H.places) {
+      if (!vis(q.bed?.[0] ?? q.sit[0], q.bed?.[1] ?? q.sit[1])) continue; const st = (mach[q.id] ??= { g: 0, y: 0, x: q.bed?.[0] }), dn = S.down[q.mod.id] > now, on = !!q.busy;
+      if (q.tube != null) { const cy = q.bed[1]; st.x += (scanX(q) - st.x) * min(1, 8 * dt); st.g += dt * (dn ? 0 : on ? 9 : .6); thing("slab", st.x, cy, FL + 5.4, PI / 2, { hex: "#F7FAFC", sx: 2, sy: .46, sz: .2 }); if (q.kind === "scan") { const o = row(1, 1, FL, q.bed[0], cy); if (o >= 0) { writeRigid(R, o, q.mod.x + 5.9, cy, FL + 9.8, PI / 2); turnBone(R, o, 0, [0, 0, 0], st.g); R[o + 228] = dn ? .05 : on ? 1 : .25; gl.draw("gantry", o, false); } } }
+      if (q.kind === "radio") { st.y += ((on ? 3.5 * sin(t * .6) : -2) - st.y) * min(1, 2 * dt); const o = thing("tubehead", q.bed[0], q.bed[1] + st.y, FL + 17, PI / 2); if (o >= 0) R[o + 228] = on && t % 3.2 < .22 ? 1.6 : on ? .7 : .3; }
+      const p = q.who, a = p?.baby != null && folk.get(p.id); if (a) { const o = row(1, 1, FL, a.x, a.y); if (o < 0) return; if (now - p.baby < 30) writeRigid(R, o, a.x + .4, a.y - 3.4, FL + (a.bedZ || 5) + 4.4 + .06 * sin(t * 1.9), .2); else writeRigid(R, o, q.bed[0] + 9.6, q.bed[1] - 5.4, FL + 6, N); pal(o, [a.look.pal[0], a.look.pal[1], WHITE, WHITE, WHITE, rgb(p.info.seed % 2 < 1 ? "#FFC4D8" : "#A9D8F5"), rgb("#FFF6E8"), WHITE]); gl.draw("baby", o, false); }
+    }
+  };
+  const MUD = { café: "#A9794A", eau: "#A8D8EE", boue: "#9C8468" };
+  const floors = () => {
+    for (const s of S.spills) {
+      if (!vis(s.x, s.y)) continue; const T = s.T, on = T?.state === "doing", f = s.done ? 1 : on ? clamp((now - T.t1) / T.dur, 0, 1) : 0, j = Math.floor(s.seed) % 3, flat = { sz: 1, sh: false, ink: 0 }, k = s.r / 10 * (1 - .96 * ease(min(1, f * 1.08))) * min(1, (now - s.t0) * 4); s.k = (s.k ?? k) + (k - (s.k ?? k)) * min(1, 5 * dt);
+      if (f < 1 && s.k > .02) thing("puddle" + j, s.x, s.y, FL + .02, s.seed, { hex: MUD[s.what], sx: s.k * 1.15, sy: s.k * .85, ...flat }); const e = s.done ? 1 - (now - s.done) / 8 : 1; if (f > .08 && e > .03) thing("puddle" + ((j + 1) % 3), s.x, s.y, FL + .012, 1 + s.seed, { hex: "#E4F5FB", a: .5 * e * min(1, f * 3), sx: s.r / 10 * 1.35, sy: s.r / 10, ...flat }); if (on || s.done) thing("wetsign", s.x - s.r - 2.6, s.y - 2, FL, .7);
+    }
+  };
+  const birds = Array.from({ length: 6 }, (_, i) => ({ x: 20 + i * 80, y: Y1 + 16 + i % 2 * 5, z: 0, h: 1, st: "sol", t: 2 + i * 3, i })), cherry = trees.filter((q) => q.m === "treeCherry");
+  const nature = () => {
+    for (const [i, q] of trees.entries()) { if (!vis(q.x, q.y, 34)) continue; const n = rig[q.m].length, o = gl.row(1, 1, 0), gust = .6 + .4 * sin(t * .31 + q.x * .02); if (o < 0) break; writeRigid(R, o, q.x, q.y, 0, i * 1.7, q.s, q.s, q.s, n); for (let b = 1; b < n; b++) turnBone(R, o, b, rig[q.m][b], .035 * gust * sin(t * 1.3 + i + b * 1.9), .04 * gust * sin(t * 1.05 + i * 1.3 + b * 2.3), 0, 1 + .012 * sin(t * 1.7 + b + i)); gl.draw(q.m, o, false); }
+    for (const [i, q] of H.plants.entries()) if (vis(q.x, q.y)) { const o = thing("plant", q.x, q.y, FL, i, { nb: 2 }); if (o >= 0) turnBone(R, o, 1, rig.plant[1], .03 * sin(t * .9 + i), .03 * sin(t * .7 + i * 2)); }
+    for (const b of birds) {
+      b.t -= dt; if (b.st === "sol") { if (b.t < 0) { b.st = "vol"; b.T = b.t = 6 + 4 * Math.random(); b.x0 = b.x; b.y0 = b.y; b.x1 = 10 + (X1 - 20) * Math.random(); b.y1 = Math.random() < .5 ? Y1 + 14 + 12 * Math.random() : -16 - 14 * Math.random(); b.h = Math.atan2(b.y1 - b.y0, b.x1 - b.x0); } } else { const u = 1 - max(0, b.t) / b.T, e = ease(u); b.x = b.x0 + (b.x1 - b.x0) * e; b.y = b.y0 + (b.y1 - b.y0) * e; b.z = 80 * sin(PI * u); if (b.t < 0) { b.st = "sol"; b.t = 4 + 9 * Math.random(); b.z = 0; } }
+      if (!vis(b.x, b.y, 50)) continue; const fl = b.st === "vol", o = gl.row(1, 1, 0), w = fl ? sin(t * 17 + b.i) * .9 : 1.25; if (o < 0) break; writeRigid(R, o, b.x, b.y, b.z + (fl ? 0 : max(0, sin(t * 5 + b.i)) * (sin(t * .9 + b.i * 2) > .5 ? .8 : 0)), b.h, 1.5, 1.5, 1.5, 3); turnBone(R, o, 1, rig.bird[1], 0, -w, 0, fl ? 1.5 : .8); turnBone(R, o, 2, rig.bird[2], 0, w, 0, fl ? 1.5 : .8); gl.draw("bird", o);
+    }
+    for (let i = 0; i < 18; i++) { const c = cherry[i % cherry.length], u = (t * .09 + i * .377) % 1, x = c.x + 9 * sin(i * 2.4) + 14 * u, y = c.y + 9 * sin(i * 3.9) + 4 * sin(t + i); if (vis(x, y)) thing("dot", x, y, max(.2, 24 * (1 - u)), t + i, { hex: "#FFB7CE", sx: .09, sy: .05, sz: .03, sh: false, ink: 0 }); }
+    const P = H.byId.pedia, o = P ? thing("balloon", P.x + 38, P.y + 30, FL, 1, { nb: 2, hex: "#F4796B" }) : -1; if (o >= 0) turnBone(R, o, 1, rig.balloon[1], .12 * sin(t * .9), .1 * sin(t * .7 + 1));
+  };
+
+  // Là où la rangée du dessous est ouverte, le couloir ne reçoit pas l'ombre d'un mur.
+  const gaps = (m) => { const g = []; for (const q of H.mods) if (q.row === m.row + 1 && q.m.open) { const [a, b] = q.m.pass ? [q.x, q.x + q.w] : [q.x + q.m.door - 8.5, q.x + q.m.door + 8.5]; if (b > m.x && a < m.x + m.w && g.length < 4) g.push(a - m.x - 1.5, b - m.x + 1.5); } while (g.length < 4) g.push(0); return g; };
+  /* ---------- Une garde, puis une autre ---------- */
+  /** Montre une garde. drop : les salles descendent se poser une à une. */
+  const load = (sim, { fresh = true } = {}) => {
+    S = sim; H = S.H; folk = new Map(); carts = new Map(); extra = []; vehs = []; called = new Set(); all = []; doors = H.doors; dims = new Map(); mons = H.places.filter((q) => q.mon); desks = []; for (const k in mach) delete mach[k]; now = S.now; ready = false;
+    for (const m of H.mods) for (const q of m.m.props) if (q.t === "screen" && q.a[3] === "S") desks.push({ x: q.a[0] + m.x, y: q.a[1] + m.y + .42, z: FL + q.a[2] * 10 + 1.65, mod: m, im: H.places.find((z) => z.mod === m && z.tube != null) });
+    cast(); if (fresh) drop = 0; gl.layout = [{ m: "site", x: 0, y: 0, z: 0 }, ...H.mods.map((m) => ({ m: m.m.id, x: m.x, y: m.y, z: 0, in: true, mod: m, gap: gaps(m) }))];
+  };
+  /** Les événements du moteur, tels qu'on les voit : à passer à createSim. */
+  const on = (k, o) => {
+    if (k === "done" && o.p) (o.p.fl ??= {})[o.kind] = 1; if (!S || !lively) return; const p = o?.pt ? o : o?.p, a = p && folk.get(p.id), s = o?.by && folk.get("s" + o.by.id);
+    if (k === "begin" && s && DIT[o.kind] && h1(o.id * 3.7) < .42) say(s, DIT[o.kind][Math.floor(h1(o.id) * DIT[o.kind].length)], 2.4); if (k === "psa" && a) say(a, "Je rentre, tant pis.", 4, "bad"); if (k === "worse" && a) say(a, "Je ne me sens pas bien…", 4, "bad"); if (k === "baby" && a) say(a, p.info.seed % 2 < 1 ? "C'est une fille !" : "C'est un garçon !", 5, "good");
+    if (k === "amb") { const v = vehs.find((q) => !q.C && q.ev.i === p.info); if (v) { v.C = o.C; o.C.bay = v.bay; } }
+  };
+  let chatK = 0; const chat = () => {
+    const k = Math.floor(t * 2); if (!lively || k === chatK) return; chatK = k; if (h1(k) > .16) return; const l = [...folk.values()].filter((a) => a.p?.on_ && !a.p.act && !a.p.moving && !a.off && a.p.wait > 6 && !(a.bubble && a.bubble.until > t - 9) && a.pose !== "lieOut" && !a.sleeping); if (!l.length) return;
+    const a = l[Math.floor(h1(t) * l.length)], g = !a.p.done && h1(t * 2) < .45 && GEMIT[SIGNS[a.p.info.motif]?.hold], q = a.p.wait > 30 ? ["C'est encore long ?", "On m'a oublié ?", "Il y a quelqu'un ?"] : ["Vous savez pour combien de temps ?", "Merci, j'attends", "Il fait chaud, non ?"]; say(a, g || q[Math.floor(h1(t * 5) * 3)], 2.6);
+  };
+  /** Une image. d : les secondes écoulées ; view.vis(x, y, marge) dit ce qui est à l'écran, view.night l'obscurité, view.rate les minutes par seconde. */
+  const frame = (d, view) => {
+    dt = d; t += d; drop += d; vis = view.vis; now = S.now; night = view.night; dirty = new Set(); for (const q of H.places) if (q.dirty && q.cartOf) dirty.add(q.cartOf);
+    for (const ev of S.garde.evs) if (ev.k === "amb" && ev.t - now < 3.1 && ev.t > now - .1 && !called.has(ev)) { called.add(ev); rescue(ev); }
+    // Dans l'ordre : ce qui roule, ceux qui poussent, ceux que l'on pousse, puis tous les autres.
+    for (const c of S.carts) { let C = carts.get(c.id); if (!C) carts.set(c.id, (C = { h: c.at.h, al: c.pro || c.wheel ? 0 : 1, L: c.wheel ? 1 : 7, R: c.wheel ? 3 : 3.4, pro: c.pro, wheel: c.wheel, wd: 0, jx: 0, jy: 0, c })); C.bay ??= c.bay; C.pusher = null; }
+    for (const [id, C] of carts) { const on_ = !C.c.gone && S.carts.includes(C.c); if (on_) { rolling(C.c, C); if (C.pro) crewOf(C, C.c); } else { C.v = 0; C.rider = null; } C.al = clamp(C.al + (on_ ? 3 : -3) * d, 0, 1); for (const a of C.crew || []) a.al = C.al; if (!on_ && !C.al) carts.delete(id); }
+    for (const s of S.staff) { let a = folk.get("s" + s.id); if (!a) folk.set("s" + s.id, (a = actor("s" + s.id, lookOf(s.seed, { role: s.role, f: s.f, age: 34 }), h1(s.seed), { s, role: s.role, nom: s.nom, al: 1 }))); a.rate = view.rate; staffer(s, a); a.al = min(1, a.al + 3 * d); }
+    const pars = []; for (const p of S.pts) { let a = folk.get(p.id); if (p.gone) continue; if (!a) folk.set(p.id, (a = actor(p.id, lookOf(p.info.seed, { age: p.info.age, f: p.info.f }), h1(p.info.seed), { p, nom: p.nom, al: ready ? 0 : 1 }))); a.rate = view.rate; patient(p, a); a.visit = null; a.al = min(1, a.al + 2.5 * d); if (a.look.kid && !p.old && p.st !== "lit" && p.st !== "bloc") pars.push(parent(p, a)); }
+    for (const [k, a] of folk) if (a.p?.gone && (a.al -= 2.5 * d) <= 0) folk.delete(k); for (const a of extra) { a.run(a); a.al = min(1, a.al + 2 * d); } street(); for (const v of vehs) drive(v); vehs = vehs.filter((v) => !v.dead); chat();
+    all = [...folk.values(), ...extra, ...pars, ...walkers]; for (const C of carts.values()) if (C.crew) all.push(...C.crew); all = all.filter((a) => a.tx != null && !a.hide); apart(all.filter((a) => a.r), [...carts.values()]);
+    // La nuit, les chambres sont dans la pénombre ; on rallume quand un soignant y travaille.
+    for (const m of H.mods) { const ward = night > .3 && H.places.some((q) => q.mod === m && q.ward), work = ward && all.some((a) => a.s && a.ty < m.y + 46 && a.ty > m.y && a.tx > m.x && a.tx < m.x + m.w), w = ward && !work ? .42 : S.down[m.id] > now ? .16 : 0, c = dims.get(m) || 0; dims.set(m, c + (w - c) * min(1, 3 * d)); }
+    for (const q of gl.layout) if (q.mod) { const u = clamp((drop - .02 * (q.mod.x / 20 + q.mod.row * 5)) / .55, 0, 1); q.dim = dims.get(q.mod); q.z = 90 * (1 - u) ** 3; q.hide = u <= 0; }
+    ready = true; gl.begin(); if (drop > 1.25) { for (const a of all) person(a); for (const C of carts.values()) cartOf(C, C.c); for (const q of doors) door(q); machines(); screens(); floors(); } for (const v of vehs) vehicle(v); for (const c of cars) vehicle(c); nature();
+  };
+  /** Le portrait d'un soignant : la scène vide, un fond à la couleur du métier, la caméra sur le visage. */
+  const portrait = (s, px) => {
+    const a = folk.get("s" + s.id); if (!a) return null; const X = 700, Y = 700, keep = gl.layout, pr = gl.pr, [vw, vh] = gl.size, body = newBody(), A = { ...a.look, seed: a.seed, cough: 0, hop: 0 }; gl.layout = []; gl.pr = 1; gl.begin();
+    animate(body, A, "sit", .4, 0, null); animate(body, A, "idle", .6, 0, null); const o = gl.row(1, 1, 0); pal(o, a.look.pal); writeBody(R, o, body, A, X, Y, 0, PI / 4); for (const m of dress(a.look, {})) gl.draw(m, o, false); gl.draw("mouth", o, false);
+    const q = gl.row(1, 0, 0); writeRigid(R, q, X - 9, Y - 9, -20, PI / 4, 8, .1, 8); solid(q, { doc: "#CFE3F7", ide: "#BFEDE4", br: "#C9D8FB", ash: "#FFEDBE" }[s.role]); gl.draw("glow", q, false);
+    const k = px / 12.5, z = 10.6 * a.look.scale; gl.render([px, px], { k, ox: px / 2, oy: px / 2 - (X - z) * k }, WHITE); const c = document.createElement("canvas"); c.width = c.height = px; c.getContext("2d").drawImage(gl.canvas, 0, 0); gl.layout = keep; gl.pr = pr; gl.render([vw, vh], { k: 1, ox: 0, oy: 0 }, WHITE); return c;
+  };
+  return { load, on, frame, portrait, say, get all() { return all; }, actorOf: (q) => folk.get(q.staff ? "s" + q.id : q.id), get t() { return t; }, set lively(v) { lively = v; }, get built() { return drop > 1.25; }, get carts() { return carts; }, get vehs() { return vehs; } };
+};

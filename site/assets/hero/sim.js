@@ -8,7 +8,8 @@
 import { P, MOTIFS, AVP, CARE, SCHED, hourOf, draw as trace, victims, areaOf, tests, bedsAt } from "./engine.js";
 import { dayOf, vitals, live, news2, DETAIL } from "./data.js";
 import * as L from "./plan.js";
-import { lookOf } from "./cast.js";
+import { lookOf, SIGNS } from "./cast.js";
+export { SIGNS };
 import { newBody } from "./anim.js";
 
 export const RATE = { real: 1 / 60, fast: .2 };
@@ -18,15 +19,6 @@ const V = { doc: 20, ide: 21, iao: 20, as: 20, br: 21, adm: 17, manip: 18, lab: 
 const REACH = { stretcher: 13.4, stretcherPro: 13.4, wheelchair: 6.6 };
 const rnd = Math.random, pick = (a) => a[Math.floor(rnd() * a.length)], dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
 const wrap = (d) => Math.atan2(Math.sin(d), Math.cos(d)), ease = (u) => u * u * (3 - 2 * u), expo = (r) => -Math.log(1 - rnd()) / r;
-
-// Ce que l'on voit d'un motif : avant les soins, après. walk : sa démarche ; hold : ce qu'il se tient ; chair : il ne peut pas marcher.
-export const SIGNS = {
-  0: { walk: "limp", iao: ["ice"], after: ["splint", "crutches"], out: "crutch" }, 1: { hold: "hand", add: ["rag"], after: ["bandHand"] }, 2: { hold: "belly", hurt: 1 }, 3: { hold: "chest" }, 4: { add: ["bandHead"], after: ["bandHead", "bandKnee", "cane"] },
-  5: { add: [], iao: ["mask"], cough: 1 }, 6: { hold: "head" }, 7: { hold: "chest", chair: 1, iao: ["oxygen"], cough: 1 }, 8: { hold: "head", iao: ["bandHead"], after: ["bandHead"] }, 9: { hold: "arm", iao: ["sling"], after: ["castArm", "sling"], outHold: "sling" },
-  10: { hold: "belly", hurt: 1, pace: 1 }, 11: { hold: "head" }, 12: { add: ["scarf"], cough: 1 }, 13: { sleepy: 1 }, 14: { sleepy: 1 }, 15: { out_: 1 }, 16: { hold: "back" }, 17: { hold: "hand", add: ["rag"], after: ["bandHand"] },
-  18: { walk: "limp", chair: 1, iao: ["splint"], after: ["castLeg", "crutches"], out: "crutch" }, 19: { add: ["collar"], hurt: 1, after: ["bandHead", "castArm", "sling"], outHold: "sling" },
-  20: { hold: "belly", hurt: 1 }, 21: { pace: 1 }, 22: { chair: 1, sleepy: 1 }, 23: { hold: "chest", cough: 1 }, 24: { hold: "belly", pace: 1 }, 25: { hold: "chest" },
-};
 
 export const createSim = ({ toast = () => {}, sched: sched0 } = {}) => {
   let MIN = RATE.fast, t = 0, clock = 16 * 60, seq = 0, sched = sched0 || SCHED(), waits = [], log = [], waitAvg = 30, aval = 1, evs = [], day = -1, relT = [], ds, calling = null, shiftH = -1;

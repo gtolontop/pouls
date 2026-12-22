@@ -1,0 +1,55 @@
+// Ce que l'on dessine par-dessus la scène : les bulles des tâches, les noms des salles, ce que les gens disent, les trajets.
+import { trace, METIER, GRAV } from "./icones.js";
+import { FL, floorZ } from "./hopital.js";
+import { LIMITE } from "./moteur.js";
+
+const PI = Math.PI, sin = Math.sin, INK = "#0A1628", ease = (u) => 1 - (1 - Math.min(1, u)) ** 3;
+/** Où flotte la bulle d'une tâche, dans le monde. */
+export const anchor = (vue, T) => { if (T.p) { const a = vue.actorOf(T.p); return a && a.tx != null ? [a.body.hx ?? a.x, a.body.hy ?? a.y, a.body.hz ?? 14] : null; } if (T.spill) return [T.spill.x, T.spill.y, FL + 3]; const q = T.place, [x, y] = q.bed || q.sit; return [x, y, FL + 11]; };
+
+export const createReperes = (g2) => {
+  const hits = []; let W = 0, H = 0, t = 0, tv = 0;
+  const pill = (x, y, w, h, r) => { g2.beginPath(); g2.roundRect(x, y, w, h, r); };
+  const icon = (k, x, y, s, col, lw = 2) => { g2.save(); g2.translate(x - s / 2, y - s / 2); g2.scale(s / 24, s / 24); g2.strokeStyle = col; g2.lineWidth = lw; g2.lineCap = g2.lineJoin = "round"; for (const p of trace(k)) g2.stroke(p); g2.restore(); };
+  // Une goutte : la bulle ronde et sa pointe vers la tête.
+  const drop = (x, y, r) => { g2.beginPath(); g2.arc(x, y, r, PI * .68, PI * .32); g2.lineTo(x, y + r * 1.48); g2.closePath(); };
+  const speech = (a, x, y, k) => {
+    const b = a.bubble, u = tv < b.until ? Math.min(1, (b.until - tv) / .25) : 0; if (u <= 0) return; b.a = Math.min(1, (b.a || 0) + .1); const px = Math.max(10.5, Math.min(14, 8.5 + k * .8)), s = .75 + .25 * ease(b.a); g2.globalAlpha = b.a * u; g2.font = `600 ${px}px Inter,sans-serif`;
+    const w = g2.measureText(b.text).width + 16, h = px + 11, bx = Math.max(4, Math.min(W - w - 4, x - w / 2)), by = y - h - 9; g2.save(); g2.translate(x, y); g2.scale(s, s); g2.translate(-x, -y); g2.fillStyle = b.kind === "bad" ? "#EF4444" : b.kind === "good" ? "#16A34A" : "#fff"; g2.strokeStyle = b.kind ? "#fff" : INK; g2.lineWidth = 1.5; pill(bx, by, w, h, h / 2); g2.fill(); g2.stroke(); g2.beginPath(); g2.moveTo(x - 4, by + h - .5); g2.lineTo(x, by + h + 6); g2.lineTo(x + 4, by + h - .5); g2.fill(); g2.fillStyle = b.kind ? "#fff" : INK; g2.textAlign = "center"; g2.textBaseline = "middle"; g2.fillText(b.text, bx + w / 2, by + h / 2 + .5); g2.restore(); g2.globalAlpha = 1;
+  };
+  /** v : { W, H, d, k, S, vue, toScreen, sel, hov, jeu, pad } */
+  const draw = (v) => {
+    ({ W, H } = v); const { S, vue, k, toScreen, sel, hov, jeu } = v; t = performance.now() / 1000; tv = vue.t; hits.length = 0; g2.setTransform(v.d, 0, 0, v.d, 0, 0); g2.clearRect(0, 0, W, H); if (!vue.built) return; g2.lineJoin = "round"; g2.textAlign = "center"; g2.textBaseline = "middle"; const selS = sel?.staff ? sel : null, selT = sel?.sig ? sel : null, selP = sel?.pt ? sel : null;
+    // Les enseignes : au-dessus du mur du fond, discrètes.
+    const fs = Math.max(8.5, Math.min(12.5, 5 + k * 1.5)); if (k > 1.55) { g2.font = `700 ${fs}px "Space Grotesk",sans-serif`; try { g2.letterSpacing = ".04em"; } catch {} for (const l of S.H.labels) { const [x, y] = toScreen(l.x, l.y, FL + 10); if (x < -80 || x > W + 80 || y < -12 || y > H + 12) continue; const s = l.text, w = g2.measureText(s).width + 12, dn = S.down[l.mod.id] > S.now; g2.fillStyle = dn ? "#EF4444" : l.col; pill(x - w / 2, y - fs * .8, w, fs * 1.6, 3); g2.fill(); g2.fillStyle = "#fff"; g2.fillText(dn ? s + " en panne" : s, x, y + .5); } try { g2.letterSpacing = "0px"; } catch {} }
+    // Le trajet de celui que l'on a choisi, et un anneau à ses pieds.
+    const ring = (a, col) => { if (!a) return; const [x, y] = toScreen(a.x, a.y, floorZ(a.x, a.y)); g2.strokeStyle = col; g2.lineWidth = 2.5; g2.beginPath(); g2.ellipse(x, y, 4.8 * k, 2.8 * k, 0, 0, 7); g2.stroke(); };
+    if (selS) { const m = selS.mv || selS.pushing?.mv, a = vue.actorOf(selS); if (m?.path && a) { const P = m.path, d0 = P.len * Math.min(1, (S.now - m.t0) / (m.t1 - m.t0 || 1)); g2.strokeStyle = METIER[selS.role].c; g2.lineWidth = 3; g2.lineCap = "round"; g2.setLineDash([1, 8]); g2.lineDashOffset = -t * 22; g2.beginPath(); g2.moveTo(...toScreen(a.x, a.y, FL)); for (let i = 0; i < P.p.length; i++) if (P.c[i] > d0) g2.lineTo(...toScreen(P.p[i][0], P.p[i][1], FL)); g2.stroke(); g2.setLineDash([]); } }
+    ring(selS && vue.actorOf(selS), INK); ring(selP && vue.actorOf(selP), INK); if (hov && !hov.sig && hov !== sel) ring(vue.actorOf(hov), "rgba(10,22,40,.4)");
+    if (selT && jeu) for (const s of S.staff) if (s.role === selT.role) ring(vue.actorOf(s), METIER[s.role].c === "#0A1628" ? "#22D3EE" : METIER[s.role].c);
+    // Les gens : la gravité de ceux qui attendent sans qu'on puisse rien faire, le sommeil, les paroles.
+    const busy = new Map(); if (jeu !== "nu") for (const T of S.open) if (T.p) { const l = busy.get(T.p) || []; l.push(T); busy.set(T.p, l); }
+    const list = vue.all.filter((a) => !a.off && a.al > .3).sort((a, b) => a.x + a.y - b.x - b.y);
+    for (const a of list) {
+      const b = a.body; if (b.hx == null) continue; const [x, y] = toScreen(b.hx, b.hy, b.hz), p = a.p;
+      if (a.sleeping && k > 1.7) { g2.font = `700 ${7 + k * 1.3}px "Space Grotesk",sans-serif`; g2.fillStyle = "#5B7FD6"; g2.strokeStyle = "#fff"; g2.lineWidth = 3; for (let i = 0; i < 3; i++) { const u = (tv * .4 + i / 3 + a.seed) % 1; g2.globalAlpha = sin(PI * u) * .9; const X = x + 5 + 9 * u, Y = y - 2 - 20 * u; g2.strokeText("z", X, Y); g2.fillText("z", X, Y); } g2.globalAlpha = 1; }
+      if (p && p.on_ && p.grav && !busy.has(p) && !p.done) { const r = Math.max(2.6, Math.min(5.5, 1.1 * k)), f = p.act ? .55 : 1; g2.globalAlpha = a.al * f; g2.fillStyle = GRAV[p.grav]; g2.strokeStyle = "#fff"; g2.lineWidth = 1.6; g2.beginPath(); g2.arc(x, y - r - 4, r, 0, 7); g2.stroke(); g2.fill(); g2.globalAlpha = 1; }
+      if (a.bubble && (k > 1.9 || a.bubble.kind)) speech(a, x, y - (busy.has(p) ? 40 : 6), k);
+    }
+    // Les tâches.
+    if (jeu !== "nu") for (const T of S.open) {
+      if (S.garde.seul.includes(T.role) && jeu && T.state !== "doing") continue; const q = anchor(vue, T); if (!q) continue; const mates = T.p ? busy.get(T.p) : [T], n = mates.length, i = mates.indexOf(T), M = METIER[T.role], doing = T.state === "doing", took = !!T.by, vital = T.p?.grav === 4 || T.hurry, R0 = Math.max(9, Math.min(17, 6 + k * 3)) * (jeu ? 1 : .8), hot = T === hov || T === sel, r = R0 * (doing ? .62 : took ? .78 : 1) * (hot ? 1.14 : 1); T.v0 ??= t; const inn = ease((t - T.v0) / .35);
+      let [x, y] = toScreen(...q); x += (i - (n - 1) / 2) * R0 * 1.9; y -= r * 1.6 + 5; if (!took && !doing) y -= 1.6 * Math.abs(sin(t * 2.4 + T.id)) * (vital ? 2.4 : 1);
+      // Hors de l'écran : la bulle se range au bord, avec une flèche.
+      const pd = v.pad, out = jeu && !took && (x < pd[3] || x > W - pd[1] || y < pd[0] || y > H - pd[2]); let ang = 0; if (out) { const X = Math.max(pd[3] + r + 6, Math.min(W - pd[1] - r - 6, x)), Y = Math.max(pd[0] + r + 6, Math.min(H - pd[2] - r - 6, y)); ang = Math.atan2(y - Y, x - X); x = X; y = Y; } else if (x < -40 || x > W + 40 || y < -40 || y > H + 40) continue;
+      const dim = (selS && T.role !== selS.role) || (selT && selT !== T) || (selS && took) ? .42 : 1, wait = S.now - T.t0, lim = LIMITE[T.p?.grav] || 30; g2.globalAlpha = dim * inn; g2.save(); g2.translate(x, y); g2.scale(.6 + .4 * inn, .6 + .4 * inn);
+      if (vital && !doing) { const u = (t * 1.3) % 1; g2.fillStyle = `rgba(239,68,68,${.35 * (1 - u)})`; g2.beginPath(); g2.arc(0, 0, r * (1 + .9 * u), 0, 7); g2.fill(); }
+      const full = !took && !doing; g2.fillStyle = full ? M.c : "#fff"; g2.strokeStyle = full ? "#fff" : M.c; g2.lineWidth = full ? 2.5 : 1.6; if (out) { g2.beginPath(); g2.arc(0, 0, r, 0, 7); g2.moveTo(Math.cos(ang) * (r + 7), Math.sin(ang) * (r + 7)); g2.lineTo(Math.cos(ang + .5) * (r + 1), Math.sin(ang + .5) * (r + 1)); g2.lineTo(Math.cos(ang - .5) * (r + 1), Math.sin(ang - .5) * (r + 1)); g2.closePath(); } else drop(0, 0, r); if (full) { g2.stroke(); g2.fill(); } else { g2.fill(); g2.stroke(); }
+      if (full && jeu) { const f = Math.min(1, wait / lim); g2.strokeStyle = f > .75 ? "#EF4444" : f > .45 ? "#FB923C" : M.t === "#fff" ? "rgba(255,255,255,.85)" : "rgba(10,22,40,.7)"; g2.lineWidth = 2.4; g2.beginPath(); g2.arc(0, 0, r - 2.6, -PI / 2, -PI / 2 + 2 * PI * f); g2.stroke(); }
+      if (doing) { const f = Math.min(1, (S.now - T.t1) / (T.dur || T.est || 1)); g2.strokeStyle = M.c; g2.lineWidth = 2.6; g2.beginPath(); g2.arc(0, 0, r + 2.6, -PI / 2, -PI / 2 + 2 * PI * f); g2.stroke(); }
+      icon(T.kind, 0, 0, r * 1.12, full ? M.t : M.c === "#FFCB47" ? "#B88700" : M.c, 2.3); if (T.p && T.p.grav > 1 && full) { g2.fillStyle = GRAV[T.p.grav]; g2.strokeStyle = "#fff"; g2.lineWidth = 1.5; g2.beginPath(); g2.arc(r * .76, -r * .76, r * .3, 0, 7); g2.stroke(); g2.fill(); }
+      g2.restore(); g2.globalAlpha = 1; hits.push({ T, x, y, r: Math.max(r + 5, 15) });
+    }
+  };
+  return { draw, at: (x, y) => { let b = null; for (const h of hits) { const d = Math.hypot(h.x - x, h.y - y); if (d < h.r && (!b || d < b.d)) b = { d, T: h.T, x: h.x, y: h.y }; } return b; }, where: (T) => hits.find((h) => h.T === T) };
+};
