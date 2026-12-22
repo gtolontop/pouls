@@ -14,13 +14,17 @@ export const createReperes = (g2) => {
   const icon = (k, x, y, s, col, lw = 2) => { g2.save(); g2.translate(x - s / 2, y - s / 2); g2.scale(s / 24, s / 24); g2.strokeStyle = col; g2.lineWidth = lw; g2.lineCap = g2.lineJoin = "round"; for (const p of trace(k)) g2.stroke(p); g2.restore(); };
   // Une goutte : la bulle ronde et sa pointe vers la tête.
   const drop = (x, y, r) => { g2.beginPath(); g2.arc(x, y, r, PI * .68, PI * .32); g2.lineTo(x, y + r * 1.48); g2.closePath(); };
-  const speech = (a, x, y, k) => {
-    const b = a.bubble, u = tv < b.until ? Math.min(1, (b.until - tv) / .25) : 0; if (u <= 0) return; b.a = Math.min(1, (b.a || 0) + .1); const px = Math.max(10.5, Math.min(14, 8.5 + k * .8)), s = .75 + .25 * ease(b.a); g2.globalAlpha = b.a * u; g2.font = `600 ${px}px Inter,sans-serif`;
-    const w = g2.measureText(b.text).width + 16, h = px + 11, bx = Math.max(4, Math.min(W - w - 4, x - w / 2)), by = y - h - 9; if (dite.some((q) => Math.abs(q[0] - bx - w / 2) < (q[1] + w) / 2 + 3 && Math.abs(q[2] - by) < h + 3)) { g2.globalAlpha = 1; return; } dite.push([bx + w / 2, w, by]); g2.save(); g2.translate(x, y); g2.scale(s, s); g2.translate(-x, -y); g2.fillStyle = b.kind === "bad" ? "#EF4444" : b.kind === "good" ? "#16A34A" : "#fff"; g2.strokeStyle = b.kind ? "#fff" : INK; g2.lineWidth = 1.5; bulles.push({ x: bx + w / 2, y: by + h / 2, w: w / 2, h: h / 2 }); pill(bx, by, w, h, h / 2); g2.fill(); g2.stroke(); g2.beginPath(); g2.moveTo(x - 4, by + h - .5); g2.lineTo(x, by + h + 6); g2.lineTo(x + 4, by + h - .5); g2.fill(); g2.fillStyle = b.kind ? "#fff" : INK; g2.textAlign = "center"; g2.textBaseline = "middle"; g2.fillText(b.text, bx + w / 2, by + h / 2 + .5); g2.restore(); g2.globalAlpha = 1;
+  // Une parole. Si une autre est déjà là, la plus récente monte d'un cran ; elle ne disparaît que si même là-haut il n'y a pas la place.
+  const speech = (a, x, y, k, v) => {
+    const b = a.bubble, u = tv < b.until ? Math.min(1, (b.until - tv) / .25) : 0, P = v.jeu ? v.pad : [2, 0, 0, 0]; if (u <= 0 || x < P[3] - 8 || x > W - P[1] + 8 || y < P[0] - 4 || y > H - P[2] + 14) return; b.a = Math.min(1, (b.a || 0) + .1);
+    const px = Math.max(v.court ? 12 : 11.5, Math.min(14, 8.5 + k * .8)), s = v.calme ? 1 : .75 + .25 * ease(b.a); g2.font = `600 ${px}px Inter,sans-serif`; const w = g2.measureText(b.text).width + 16, h = px + 11, bx = Math.max(P[3] + 4, Math.min(W - P[1] - w - 4, x - w / 2)), pris = (z) => dite.some((q) => Math.abs(q[0] - bx - w / 2) < (q[1] + w) / 2 + 3 && Math.abs(q[2] - z) < h + 3);
+    let by = Math.max(P[0] + 3, y - h - 9); if (pris(by)) by -= h + 5; if (by < P[0] - 8 || pris(by)) return;
+    dite.push([bx + w / 2, w, by]); g2.save(); g2.globalAlpha = b.a * u; g2.translate(x, y); g2.scale(s, s); g2.translate(-x, -y); g2.fillStyle = b.kind === "bad" ? "#EF4444" : b.kind === "good" ? "#16A34A" : "#fff"; g2.strokeStyle = b.kind ? "#fff" : INK; g2.lineWidth = 1.5; bulles.push({ x: bx + w / 2, y: by + h / 2, w: w / 2, h: h / 2 });
+    const xp = Math.max(bx + 12, Math.min(bx + w - 12, x)), bas = Math.max(by + h + 6, y - 3); pill(bx, by, w, h, h / 2); g2.fill(); g2.stroke(); g2.beginPath(); g2.moveTo(xp - 4, by + h - .5); g2.lineTo(x, bas); g2.lineTo(xp + 4, by + h - .5); g2.fill(); if (bas > by + h + 8) { g2.lineWidth = 1; g2.stroke(); } g2.fillStyle = b.kind ? "#fff" : INK; g2.textAlign = "center"; g2.textBaseline = "middle"; g2.fillText(b.text, bx + w / 2, by + h / 2 + .5); g2.restore(); g2.globalAlpha = 1;
   };
-  /** v : { W, H, d, k, S, vue, toScreen, sel, hov, jeu, pad } */
+  /** v : { W, H, d, k, S, vue, toScreen, sel, hov, jeu, pad, court } : court, un téléphone couché */
   const draw = (v) => {
-    ({ W, H } = v); const { S, vue, k, toScreen, sel, hov, jeu } = v; t = performance.now() / 1000; tv = vue.t; hits.length = 0; g2.setTransform(v.d, 0, 0, v.d, 0, 0); g2.clearRect(0, 0, W, H); if (!vue.built) return; g2.lineJoin = "round"; g2.textAlign = "center"; g2.textBaseline = "middle"; const selS = sel?.staff ? sel : null, selT = sel?.sig ? sel : null, selP = sel?.pt ? sel : null;
+    ({ W, H } = v); const { S, vue, k, toScreen, sel, hov, jeu } = v; t = performance.now() / 1000; tv = vue.tr; hits.length = 0; g2.setTransform(v.d, 0, 0, v.d, 0, 0); g2.clearRect(0, 0, W, H); if (!vue.built) return; g2.lineJoin = "round"; g2.textAlign = "center"; g2.textBaseline = "middle"; const selS = sel?.staff ? sel : null, selT = sel?.sig ? sel : null, selP = sel?.pt ? sel : null;
     // Les enseignes : au-dessus du mur du fond, discrètes.
     const fs = Math.max(8.5, Math.min(12.5, 5 + k * 1.5)); if (k > 1.55) { g2.font = `700 ${fs}px "Space Grotesk",sans-serif`; try { g2.letterSpacing = ".04em"; } catch {} for (const l of S.H.labels) { const [x, y] = toScreen(l.x, l.y, FL + 10); if (x < -80 || x > W + 80 || y < -12 || y > H + 12 || (jeu === true && (y > H - v.pad[2] || y < v.pad[0] - 6))) continue; const s = l.text, w = g2.measureText(s).width + 12; l.a = (l.a ?? 1) + ((bulles.some((b) => Math.abs(b.x - x) < b.w + w / 2 - 2 && Math.abs(b.y - y) < b.h + fs * .8 - 1) ? 0 : 1) - (l.a ?? 1)) * .2; if (l.a < .04) continue; g2.globalAlpha = l.a; const dn = S.down[l.mod.id] > S.now; g2.fillStyle = dn ? "#EF4444" : l.col; pill(x - w / 2, y - fs * .8, w, fs * 1.6, 3); g2.fill(); g2.fillStyle = "#fff"; g2.fillText(dn ? s + (/^urg/.test(l.mod.sorte) ? " : on aère" : " en panne") : s, x, y + .5); } g2.globalAlpha = 1; try { g2.letterSpacing = "0px"; } catch {} } bulles = []; dite = [];
     // Le trajet de celui que l'on a choisi, et un anneau à ses pieds.
@@ -35,7 +39,7 @@ export const createReperes = (g2) => {
       const b = a.body; if (b.hx == null) continue; const [x, y] = toScreen(b.hx, b.hy, b.hz), p = a.p;
       if (a.sleeping && k > 1.7) { g2.font = `700 ${7 + k * 1.3}px "Space Grotesk",sans-serif`; g2.fillStyle = "#5B7FD6"; g2.strokeStyle = "#fff"; g2.lineWidth = 3; for (let i = 0; i < 3; i++) { const u = (tv * .4 + i / 3 + a.seed) % 1; g2.globalAlpha = sin(PI * u) * .9; const X = x + 5 + 9 * u, Y = y - 2 - 20 * u; g2.strokeText("z", X, Y); g2.fillText("z", X, Y); } g2.globalAlpha = 1; }
       if (p && p.on_ && p.grav && !busy.has(p) && !p.done) { const r = Math.max(2.6, Math.min(5.5, 1.1 * k)), f = p.act ? .55 : 1; g2.globalAlpha = a.al * f; g2.fillStyle = GRAV[gravVue(p)] || GRIS; g2.strokeStyle = "#fff"; g2.lineWidth = 1.6; g2.beginPath(); g2.arc(x, y - r - 4, r, 0, 7); g2.stroke(); g2.fill(); g2.globalAlpha = 1; }
-      if (a.bubble && (k > 1.9 || a.bubble.kind)) dits.push([a, x, y - (busy.has(p) ? 8 + 3.1 * Math.max(11, Math.min(19, 7 + k * 3)) : 6)]);
+      if (a.bubble && a.bubble.until > tv && (k > (v.court ? 1.5 : 1.9) || a.bubble.kind)) dits.push([a, x, y - (busy.has(p) ? 8 + 3.1 * Math.max(11, Math.min(19, 7 + k * 3)) : 6)]);
     }
     // Les tâches.
     const lot = []; if (jeu !== "nu") for (const T of S.open) {
@@ -57,7 +61,7 @@ export const createReperes = (g2) => {
       icon(T.kind, 0, 0, r * 1.12, full ? M.t : M.c === "#FFCB47" ? "#B88700" : M.c, 2.3); if (T.p && (grav > 1 || !grav) && full) { g2.fillStyle = GRAV[grav] || GRIS; g2.strokeStyle = "#fff"; g2.lineWidth = 1.5; g2.beginPath(); g2.arc(r * .76, -r * .76, r * .3, 0, 7); g2.stroke(); g2.fill(); }
       g2.restore(); g2.globalAlpha = 1; bulles.push({ x, y, w: r, h: r }); hits.push({ T, x, y, r: Math.max(r + 5, 15) });
     }
-    for (const [a, x, y] of dits) speech(a, x, y, k);
+    for (const [a, x, y] of dits.sort((a, b) => a[0].bubble.t0 - b[0].bubble.t0)) speech(a, x, y, k, v);
     for (const q of v.traits || []) { const e = t - q.t; lien(v, q.s, q.T, ease(e / (q.c ? .3 : .55)), e < (q.c ? .45 : 1.1) ? 1 : Math.max(0, 1 - (e - (q.c ? .45 : 1.1)) / .5), q.c || "#0891B2"); }
     for (const q of v.effets || []) effet(q, t - q.t, toScreen(...q.o), Math.max(11, Math.min(19, 7 + k * 3)), v.calme, v.pad);
     if (v.duel?.T) { const { T, s, v: autre } = v.duel, u = ease(((t - (v.duel.t ??= t)) - .6) / .9); if (u > 0) { if (autre) lien(v, autre, T, u, 1, INK, "Vous : " + autre.nom.split(" ")[0], true); lien(v, s, T, u, 1, "#0891B2", "Pouls : " + s.nom.split(" ")[0]); } }
