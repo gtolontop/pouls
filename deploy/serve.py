@@ -86,7 +86,12 @@ class Site(SimpleHTTPRequestHandler):
         pass
 
 
+class Serveur(ThreadingHTTPServer):
+    """Une page ouvre une vingtaine de connexions d'un coup ; la file par défaut (5) en refusait."""
+    request_queue_size = 128
+
+
 if __name__ == "__main__":
     threading.Thread(target=watch, daemon=True).start()
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8120
-    ThreadingHTTPServer(("127.0.0.1", port), partial(Site, directory=ROOT)).serve_forever()
+    Serveur(("127.0.0.1", port), partial(Site, directory=ROOT)).serve_forever()

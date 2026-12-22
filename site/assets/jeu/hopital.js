@@ -49,6 +49,8 @@ export const layout = (seed, taille = "moyen") => {
       const mods = []; for (const f of F) { const b = B[f.k], fixe = f.k ? 0 : f.q === 0 ? 1 : f.q === 1 ? 2 : 0; let u = b.x; for (const id of [...f.ids.slice(0, fixe), ...shuffle(f.ids.slice(fixe))]) { mods.push({ id, k: f.k, row: f.q, x: u, y: b.y + f.q * PITCH }); u += W(id); } }
       // Dans un hôpital moyen, les places de reste changent de service d'une graine à l'autre, sans rien déplacer.
       if (!T.plus) { const z = rng(seed * 104729 + 5), l = [...POOL].map((id) => [z(), id]).sort((a, b) => a[0] - b[0]).map((q) => q[1]); for (const m of mods) if (extra.includes(m.id)) m.id = l.splice(l.findIndex((id) => W(id) === W(m.id)), 1)[0]; }
+      // La chambre mortuaire ne se met pas près de l'accueil : elle échange sa place avec la salle de même largeur la plus éloignée de l'entrée.
+      { const loin = (m) => m.x + Math.abs(m.y - PITCH), M = mods.find((m) => m.id === "mortuaire"), z = M && mods.filter((m) => W(m.id) === W("mortuaire") && !T.near.includes(m.id)).sort((a, b) => loin(b) - loin(a))[0]; if (z && z !== M) { M.id = z.id; z.id = "mortuaire"; } }
       return { taille, blocs: B, mods };
     }
   }
@@ -111,7 +113,9 @@ export const build = (seed, plan = layout(seed)) => {
     const pts = [...a.in.slice().reverse(), ...mid, ...b.in]; return { pts, hall: pts.map((_, i) => i >= a.in.length && i < a.in.length + mid.length), len: seglen(pts), n0: a.in.length, n1: b.in.length };
   };
   const at = (nid, h, ...pts) => ({ n: nid, h, in: pts });
-  const west = { amb: { ...at("amb", E, [-8, AXIS]), roll: true }, street: at("outF", N, [-10, 292]), exit: at("outF", S, [-10, 292]), corr: byId.sas.spots.bays };
+  const west = { amb: { ...at("amb", E, [-8, AXIS]), roll: true }, street: at("outF", N, [-10, 292]), exit: at("outF", S, [-10, 292]), corr: byId.sas.spots.bays,
+    // Quand le sas est plein, les brancards se rangent dehors l'un à côté de l'autre, les pieds vers le trottoir, en s'éloignant de la porte. À l'écart de l'entrée des piétons (y 131) et du passage des ambulances (x < -45).
+    rang: [80, 93, 106, 119, 146, 159, 172, 185].map((y) => ({ ...at("amb", E, [-8, y], [-28, y]), roll: true, dehors: true })) };
   /** La salle où tombe un point (couloir compris) ; un point est-il dans un couloir ? */
   const modAt = (x, y) => mods.find((m) => x >= m.x && x < m.x + m.w && y >= m.y && y < m.y + PITCH) || null, hall = (x, y) => { if (x < 0) return true; const m = modAt(x, y); return !m || y - m.y > 47; };
   const h = { seed, plan, taille: plan.taille || "moyen", mods, byId, nodes, places, doors, rects, galeries, X1, Y0, Y1, modAt, hall, length, route, west, at, of: (k) => places.filter((p) => p.kind === k) };

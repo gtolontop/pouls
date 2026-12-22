@@ -87,4 +87,8 @@ export const pouls = (roles = null, k = K) => (S) => {
   if (k.vire && k.essais) detours(S, k, roles);
 };
 /** Premier arrivé, premier servi : la tâche la plus ancienne, au soignant libre le plus proche. Les urgences vitales passent devant, dès qu'on les connaît. */
-export const file = (S) => { for (;;) { let best = null; for (const T of S.open) if (T.state === "open" && !T.by) { const f = S.staff.filter((s) => s.role === T.role && S.freeOf(s)); if (!f.length) continue; const a = (T.p && gravVue(T.p) === 4 ? -1e4 : 0) + T.t0; if (!best || a < best.a) best = { a, T, f }; } if (!best) return; best.f.sort((a, b) => S.travel(a.at, best.T) - S.travel(b.at, best.T)); S.assign(best.T, best.f[0], { by: "file" }); } };
+const premier = (S, sauf = []) => { let best = null; for (const T of S.open) if (T.state === "open" && !T.by && !sauf.includes(T.role)) { const f = S.staff.filter((s) => s.role === T.role && S.freeOf(s)); if (!f.length) continue; const a = (T.p && gravVue(T.p) === 4 ? -1e4 : 0) + T.t0; if (!best || a < best.a) best = { a, T, f }; } if (!best) return false; best.f.sort((a, b) => S.travel(a.at, best.T) - S.travel(b.at, best.T)); return S.assign(best.T, best.f[0], { by: "file" }); };
+export const file = (S) => { while (premier(S)); };
+/** La même règle, à la main : un ordre par minute de garde, le rythme de quelqu'un qui regarde, choisit et touche. C'est elle que le joueur doit battre ; seul : ce que Pouls garde à sa charge, pour elle comme pour lui. */
+export const RYTHME = 1.5;
+export const fileMain = (seul = []) => { const aide = seul.length ? pouls(seul) : null; let prochain = RYTHME, reveil = -1; return (S) => { aide?.(S); if (S.now + 1e-9 < prochain) { if (reveil < prochain) { reveil = prochain; S.reveil(prochain); } return; } if (premier(S, seul)) { prochain = S.now + RYTHME; reveil = prochain; S.reveil(prochain); } }; };

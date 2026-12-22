@@ -25,7 +25,9 @@
   <link rel="stylesheet" href="/assets/style.css?v=51">
   <link rel="stylesheet" href="/assets/jeu.css?v=51">
   <script type="module" src="/assets/page.js?v=51"></script>
-  <script type="module" src="/assets/jeu/partie.js?v=51"></script>
+  <script>/* Le jeu ne s'est pas chargé : une image de l'hôpital, et un bouton qui mène ailleurs. */function sansJeu() { const j = document.querySelector(".jeu"), b = document.querySelector("[data-jouer]"); if (!j || !b) return; j.classList.add("still"); b.href = "/urgences/"; b.firstChild.data = "Voir les urgences "; }</script>
+  <script type="module" src="/assets/jeu/partie.js?v=51" onerror="sansJeu(); addEventListener('DOMContentLoaded', sansJeu)"></script>
+  <noscript><style>.jeu{background:#B9E3A0 url(/assets/art/scene.webp) center/cover}</style></noscript>
 </head>
 <body>
   <a class="saut" href="#contenu">Aller au contenu</a>
@@ -52,7 +54,7 @@
         <h1 class="in fit" style="--d:.1s"><span>Simulez votre hôpital</span> <span><em>avant</em> de le changer.</span></h1>
         <div class="aside">
           <p class="sub in fit" style="--d:.25s"><span>Moins d'attente, à moindre coût : Pouls teste chaque</span> <span>décision sur un hôpital simulé avant que vous la payiez.</span></p>
-          <a class="btn in" style="--d:.4s" href="#contact" data-jouer>Jouer au jeu <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a>
+          <a class="btn in" style="--d:.4s" href="/urgences/" data-jouer>Jouer au jeu <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a>
         </div>
       </div>
 

@@ -49,7 +49,7 @@ const entre = (H, [a, b]) => (a <= b ? H >= a && H < b : H >= a || H < b), l_ = 
 export const personne = (info, { heure = 12, sc = "", inn = false } = {}) => {
   const s = info.seed, i = info.age, f = info.f ? 2 : 1, kid = i < 15, vieux = i > 64, C = info.ctx, la = !!C?.avec && !/suit/.test(C.avec), nul = info.motif === 15 || info.motif === 45;
   const dehors = (l) => l.filter((q) => i >= q[2] && i <= q[3] && (!q[4] || entre(heure, q[4])) && !(q[5] || []).includes(sc) && (!inn || /^(chien|chat|plantes|)$/.test(q[0])) && !(C?.seul && /^(fete|ecole)$/.test(q[0]))), jeunes = JEUNES.filter((q) => i >= q[3] && i <= q[4]);
-  const me = kid ? PETITS.find((q) => i >= q[3] && i <= q[4]) : i < 18 || (i < 25 && h(s, 1) < .7) ? un(jeunes, h(s, 2)) : sc === "chantier" && [18, 8, 1].includes(info.motif) && i <= 60 ? un(METIERS.filter((q) => ["macon", "elec", "bois"].includes(q[0])), h(s, 2)) : un(METIERS, h(s, 2));
+  const me = kid ? PETITS.find((q) => i >= q[3] && i <= q[4]) : i < 18 || (i < 25 && h(s, 1) < .7) ? un(jeunes, h(s, 2)) : /^(chantier|vapeurs)$/.test(info.cause) && i <= 60 ? un(METIERS.filter((q) => ["macon", "elec", "bois"].includes(q[0])), h(s, 2)) : un(METIERS, h(s, 2));
   const metier = vieux ? (info.f ? "Ancienne " : "Ancien ") + me[f][0].toLowerCase() + me[f].slice(1) : me[f], d = nul ? ["", ""] : un(dehors(kid ? DEHORS_E : DEHORS), h(s, 3));
   const av = kid ? ["parent", ""] : inn || nul ? ["", ""] : la ? ["la", ""] : C?.venue === "seul" ? ["seul", ""] : C?.avec ? ["", ""] : un(AVEC.filter((q) => q[0] !== "seul" && i >= q[2] && i <= q[3] && (q[4] !== 0 || C?.venue === "proche") && !(C?.seul && /^(mari|femme)$/.test(q[0]))), h(s, 4)) || ["", ""];
   return { metier: nul ? "" : metier, me: vieux ? "" : me[0], t: un(kid ? ENFANTS : TEMPERAMENTS, h(s, 5)), voix: kid ? "" : un(VOIX, h(s, 6)), d: d[0], dehors: d[1], av: av[0], avec: /^(voisin|collegue)$/.test(av[0]) ? "" : av[1], f: !!info.f };
@@ -95,7 +95,7 @@ export const DIALOGUES = {
     [{ d: "chien" }, [["ide", "Quelqu'un vous attend chez vous ?"], ["p", "Mon chien."], ["ide", "Il a un voisin gentil ?"], ["p", "Oui. Je vais l'appeler."]]],
     [{ av: "seul", h: [22, 6] }, [["ide", "Vous êtes venu{e} seul{e}, de nuit ?"], ["p", "Je ne voulais réveiller personne."], ["ide", "Ici, tout le monde est réveillé."]]],
     [{ me: "nuit" }, [["ide", "Vous dormez bien, en ce moment ?"], ["p", "Le jour. Je travaille la nuit."], ["ide", "Nous aussi. On se comprend."]]],
-    [{ sc: "verglas", m: [0, 4, 9, 18] }, [["ide", "Le trottoir ?"], ["p", "Le trottoir."], ["ide", "Il a beaucoup travaillé, ce matin."]]],
+    [{ sc: "verglas", m: [0, 4, 9, 18] }, [["ide", "Le trottoir ?"], ["p", "Le trottoir."], ["ide", "Il a beaucoup travaillé, aujourd'hui."]]],
     [{ sc: "canicule" }, [["ide", "Vous buvez assez, avec ce temps ?"], ["p", "Quand j'ai soif."], ["ide", "Il faut boire avant. Tenez."]]],
     [{ sc: "pollen", m: [23, 7] }, [["p", "C'est les arbres, comme tous les ans."], ["ide", "Comme tous les ans, ou plus fort ?"], ["p", "Plus fort."]]],
     [{ m: 5, a: [0, 14] }, [["par", "La fièvre remonte sans arrêt."], ["ide", "La dernière dose, c'était quand ?"], ["par", "Il y a quatre heures. J'ai noté."], ["ide", "Parfait. Ça m'aide beaucoup."]]],
@@ -120,7 +120,7 @@ export const DIALOGUES = {
     [{ m: 33, si: "chat" }, [["p", "Il ronronnait encore."], ["ide", "Juste avant ?"], ["p", "Et juste après."]]],
     [{ m: 34 }, [["ide", "Vous avez lâché tout de suite ?"], ["p", "Avant même de comprendre."], ["ide", "Je fais un tracé du cœur quand même."]]],
     [{ m: 35 }, [["ide", "Je vous réchauffe d'abord."], ["p", "J'ai encore de l'eau dans les oreilles."], ["ide", "Toussez si ça vient. Ne vous retenez pas."]]],
-    [{ m: 36 }, [["ide", "Qui d'autre était avec vous ?"], ["p", "Toute la maison."], ["ide", "On regarde tout le monde."]]],
+    [{ m: 36, sauf: "atelier|fuite|immeuble|escalier" }, [["ide", "Qui d'autre était avec vous ?"], ["p", "Toute la maison."], ["ide", "On regarde tout le monde."]]],
     [{ m: 37 }, [["ide", "Vous avez bu, aujourd'hui ?"], ["p", "Un café, ce matin."], ["ide", "Je vous rafraîchis tout de suite."]]],
     [{ m: 38, a: [0, 2] }, [["ide", "Les biberons passent ?"], ["par", "La moitié. Parfois moins."], ["ide", "Je compte sa respiration. Une minute."]]],
     [{ m: 39, a: [1, 6], ad: ["parent", "parents", "grand"] }, [["ide", "C'est arrivé en jouant ?"], ["par", "Oui. Je m'en veux."], ["ide", "Ça arrive tous les jours. Vraiment."]]],
@@ -159,6 +159,18 @@ export const DIALOGUES = {
     [{ m: 24 }, [["ide", "Ça a commencé quand ?"], ["p", "Il y a deux jours."], ["ide", "Et la fièvre, avec ?"], ["p", "Un peu, le soir."]]],
     [{ a: [3, 14] }, [["ide", "Tu veux me le raconter toi-même ?"], ["p", "Oui."], ["ide", "Je t'écoute."]]],
     [{ a: [3, 14] }, [["ide", "Ça, c'est pour écouter ton doigt."], ["p", "Il dit quoi ?"], ["ide", "Il me donne un chiffre."]]],
+    [{ g: [4, 4] }, [["ide", "Je vous fais passer tout de suite."], ["ide", "Ne vous levez pas, on vient à vous."]]],
+    [{ g: [4, 4] }, [["ide", "Restez avec moi, regardez-moi."], ["p", "Je suis là."], ["ide", "J'appelle le médecin."]]],
+    [{ g: [4, 4], a: [0, 14] }, [["ide", "On y va maintenant. Venez."], ["par", "C'est grave ?"], ["ide", "On s'en occupe tout de suite."]]],
+    [{}, [["ide", "Racontez-moi, depuis le début."], ["p", "Le début, ou le moment où ça fait mal ?"], ["ide", "Les deux. Je note vite."]]],
+    [{}, [["ide", "Votre tension, puis votre pouls."], ["p", "Et ensuite ?"], ["ide", "Ensuite, je sais dans quel ordre."]]],
+    [{}, [["p", "Je ne savais pas s'il fallait venir."], ["ide", "Vous êtes là, je vous examine."], ["ide", "On décidera après."]]],
+    [{ w: 8 }, [["ide", "Votre tour. Merci d'avoir attendu."], ["p", "J'ai compté les carreaux du sol."]]],
+    [{ m: 12 }, [["ide", "Ne forcez pas la voix."], ["p", "Je chuchote, ça va ?"], ["ide", "Je lis sur les lèvres."]]],
+    [{ m: 46 }, [["ide", "Depuis combien de nuits ?"], ["p", "Trois. Je les ai toutes comptées."], ["ide", "On va regarder cette joue."]]],
+    [{ m: 7 }, [["ide", "Asseyez-vous bien droit."], ["p", "C'est mieux, comme ça."], ["ide", "Restez ainsi, je mesure l'oxygène."]]],
+    [{ m: 8 }, [["ide", "Quel jour on est ?"], ["p", "Celui où je me suis cogné{e}."], ["ide", "Je prends. Et la date ?"]]],
+    [{ a: [0, 14] }, [["par", "Je ne savais pas si je devais venir."], ["ide", "Dans le doute, on vient."]]],
   ],
   // L'infirmière installe et prélève.
   bilan: [
@@ -211,6 +223,19 @@ export const DIALOGUES = {
     [{ a: [0, 14], ad: "parents" }, [["par", "Qui reste à côté ?"], ["par2", "Toi. Moi, les aiguilles…"], ["ide", "Asseyez-vous là, je vous surveille aussi."]]],
     [{ m: 14 }, [["ide", "Je suis à côté de vous. Je pique."]]],
     [{ m: 14 }, [["ide", "Je vous parle, même si vous dormez."]]],
+    [{ g: [4, 4] }, [["ide", "Je pose la perfusion. Je suis là."], ["ide", "Le médecin arrive."]]],
+    [{ g: [4, 4] }, [["ide", "Je vous branche au moniteur."], ["ide", "Comme ça, je vous vois de partout."]]],
+    [{ g: [4, 4] }, [["ide", "Serrez ma main si vous m'entendez."], ["p", "Oui."], ["ide", "Parfait. Ne la lâchez pas."]]],
+    [{ g: [4, 4] }, [["ide", "Un masque, de l'oxygène."], ["ide", "Respirez, je fais le reste."]]],
+    [{ g: [4, 4], a: [0, 14] }, [["ide", "Restez là, parlez-lui."], ["par", "Je suis là, mon cœur."], ["ide", "C'est très bien. Continuez."]]],
+    [{ b: "langue" }, [["ide", "Le bras, comme ça."], ["p", "…"], ["ide", "Très bien. C'est presque fini."]]],
+    [{ b: "langue", a: [0, 14] }, [["ide", "Je vous montre, puis je le fais."], ["par", "…"], ["ide", "Voilà. Rien de plus."]]],
+    [{}, [["ide", "Je vous installe le dossier plus haut."], ["p", "Là, c'est parfait."]]],
+    [{}, [["ide", "Vous avez froid ?"], ["p", "Un peu, aux pieds."], ["ide", "J'ai exactement ce qu'il faut."]]],
+    [{ ex: "bio" }, [["ide", "Je compte, ou je ne dis rien ?"], ["p", "Ne dites rien."], ["ide", "C'est fait."]]],
+    [{ ex: "bio" }, [["ide", "Appuyez sur le coton."], ["p", "Combien de temps ?"], ["ide", "Le temps de me raconter votre journée."]]],
+    [{ a: [3, 14] }, [["ide", "Tu veux un pansement avec un ours ?"], ["p", "Il y a un requin ?"], ["ide", "Il y a un requin."]]],
+    [{ a: [0, 14] }, [["ide", "Vous pouvez vous asseoir tout contre."], ["par", "Merci. Je n'osais pas demander."]]],
   ],
   // Le médecin examine.
   examen: [
@@ -296,6 +321,20 @@ export const DIALOGUES = {
     [{ a: [9, 14] }, [["doc", "Tu m'expliques, toi ?"], ["p", "Moi ? D'habitude, on demande à côté."], ["doc", "C'est toi, le patient."]]],
     [{ m: 19 }, [["doc", "Vous étiez attaché{e} ?"], ["p", "Oui. Heureusement."], ["doc", "Je regarde tout, de la tête aux pieds."]]],
     [{ m: [5, 24], a: [3, 14] }, [["doc", "Ouvre grand. Dis « ah »."], ["p", "Aaah."], ["doc", "Le plus beau de la journée."]]],
+    [{ g: [4, 4] }, [["doc", "Je suis là. On s'occupe de vous."], ["doc", "Dites-moi si la douleur change."]]],
+    [{ g: [4, 4] }, [["doc", "Regardez-moi. Vous m'entendez bien ?"], ["p", "Oui."], ["doc", "Alors on continue ensemble."]]],
+    [{ g: [4, 4] }, [["doc", "On va aller vite, sans courir."], ["doc", "Je vous explique au fur et à mesure."]]],
+    [{ g: [4, 4] }, [["p", "Prévenez quelqu'un pour moi."], ["doc", "C'est déjà en route."], ["doc", "Gardez votre souffle."]]],
+    [{ g: [4, 4], a: [0, 14] }, [["doc", "Restez à côté, votre voix aide."], ["par", "Je ne bouge pas."]]],
+    [{ b: "langue" }, [["doc", "L'interprète est en ligne."], ["p", "…"], ["doc", "Bien. Je vous écoute tous les deux."]]],
+    [{ b: "langue" }, [["doc", "J'appuie là. Dites-moi oui ou non."], ["p", "…"], ["doc", "Non. D'accord, je continue."]]],
+    [{ b: "langue", a: [0, 14] }, [["doc", "On m'aide à traduire. Allez-y."], ["par", "…"], ["doc", "Merci. C'est très clair."]]],
+    [{ a: [0, 14] }, [["doc", "Je commence par regarder, sans toucher."], ["par", "D'accord."], ["doc", "Voilà. Maintenant, tout doucement."]]],
+    [{ a: [0, 3] }, [["doc", "Gardez vos bras autour."], ["par", "Ça va pleurer un peu."], ["doc", "C'est permis."]]],
+    [{}, [["doc", "J'appuie, vous me dites stop."], ["p", "Stop."], ["doc", "Merci. C'est précis."]]],
+    [{}, [["doc", "Une question bizarre : et la nuit ?"], ["p", "La nuit, c'est pareil."], ["doc", "Elle n'était pas si bizarre."]]],
+    [{}, [["p", "Vous cherchez quoi, exactement ?"], ["doc", "Ce qui explique tout le reste."]]],
+    [{ a: [4, 14] }, [["doc", "Tu respires fort, et je t'écoute."], ["p", "Comme ça ?"], ["doc", "Encore mieux que ça."]]],
   ],
   // L'annonce : elle ne dit que ce que le dossier dit. hosp trie tout, et pm écarte les motifs où « tout va bien » serait faux.
   resultat: [
@@ -428,6 +467,12 @@ export const DIALOGUES = {
     [{ b: "surdite", hosp: [0, 1] }, [["doc", "Je vous l'écris en gros ?"], ["p", "S'il vous plaît. Et de face."], ["doc", "Voilà. On lit ensemble."]]],
     [{ m: 1, hosp: 0 }, [["doc", "Le tendon n'est pas touché."], ["p", "Je peux plier le doigt ?"], ["doc", "Après les points, doucement."]]],
     [{ m: 1, hosp: 0 }, [["doc", "C'est net. On recoud, et c'est tout."], ["p", "Combien de points ?"], ["doc", "Quatre, peut-être cinq."]]],
+    [{ b: "langue" }, [["doc", "Je vous explique, phrase par phrase."], ["p", "…"], ["doc", "Vous pouvez tout me demander."]]],
+    [{ b: "langue", a: [0, 14] }, [["doc", "On va tout traduire, sans se presser."], ["par", "…"], ["doc", "Bonne question. Je réponds."]]],
+    [{ hosp: 0 }, [["doc", "J'ai vos résultats."], ["p", "Asseyez-vous, vous me faites peur."], ["doc", "Je m'assois. Et vous rentrez chez vous."]]],
+    [{ hosp: 0 }, [["doc", "On sait ce que c'est."], ["p", "Et ça se soigne ?"], ["doc", "Chez vous, avec une ordonnance."]]],
+    [{ hosp: 0, a: [0, 14] }, [["doc", "J'ai les résultats. Vous rentrez."], ["par", "Tous ?"], ["doc", "Tous."]]],
+    [{ hosp: 0, a: [4, 14] }, [["doc", "Tu peux rentrer chez toi."], ["p", "Et demain, il y a école ?"], ["doc", "Ça, je laisse tes parents répondre."]]],
   ],
   // Le soin, juste avant de rentrer.
   soin: [
@@ -498,6 +543,13 @@ export const DIALOGUES = {
     [{ b: "cognitif" }, [["p", "Vous me l'avez déjà dit ?"], ["ide", "Oui. Je vous le redis avec plaisir."]]],
     [{ a: [3, 14] }, [["ide", "C'est presque fini, là."], ["p", "Presque presque ?"], ["ide", "Presque presque presque."]]],
     [{ a: [6, 14], ad: "ecole" }, [["par", "La classe a fait un dessin."], ["p", "De moi ?"], ["par", "De l'ambulance, surtout."]]],
+    [{ b: "langue" }, [["ide", "Regardez, je vous montre d'abord."], ["p", "…"], ["ide", "Voilà. Vous ferez pareil chez vous."]]],
+    [{ b: "langue", a: [0, 14] }, [["ide", "Je le fais devant vous."], ["par", "…"], ["ide", "Oui, exactement comme ça."]]],
+    [{}, [["ide", "Vous me dites si je tire trop."], ["p", "Pour l'instant, je survis."], ["ide", "C'est le but."]]],
+    [{}, [["p", "Vous faites ça toute la journée ?"], ["ide", "Celui-là, c'est le vôtre. Je m'applique."]]],
+    [{}, [["ide", "Je note tout sur la feuille."], ["p", "Même quand je grimace ?"], ["ide", "Surtout quand vous grimacez."]]],
+    [{ a: [0, 14] }, [["ide", "Vous tenez l'autre main ?"], ["par", "Je la tiens depuis le début."], ["ide", "Encore une minute."]]],
+    [{ a: [4, 14] }, [["ide", "C'est toi qui comptes."], ["p", "Un, deux…"], ["ide", "Trois. C'est fini."]]],
   ],
   // En trajet : celui qui pousse, et celui qui regarde passer le plafond.
   trajet: [
@@ -539,6 +591,23 @@ export const DIALOGUES = {
     [{ sc: ["froid", "verglas"] }, [["p", "Il fait bon, ici."], ["br", "C'est le couloir que je préfère."]]],
     [{ a: [3, 14], ex: "lit", leg: 1 }, [["br", "Ta chambre a une fenêtre."], ["p", "Et une télé ?"], ["br", "On vérifie ensemble."]]],
     [{ a: [0, 3] }, [["br", "Marchez tout contre, de ce côté."], ["par", "Je ne lâche pas sa main."], ["br", "Parfait. On y va au pas."]]],
+    [{ g: [4, 4] }, [["br", "Je vous emmène. On y va tout droit."], ["br", "Je ne vous lâche pas des yeux."]]],
+    [{ g: [4, 4] }, [["br", "On part. Je tiens le brancard."], ["br", "Tout le monde vous attend là-bas."]]],
+    [{ g: [4, 4] }, [["br", "Je suis à vos pieds, je vous vois."], ["br", "Respirez, je m'occupe des portes."]]],
+    [{ g: [4, 4], ex: ["scan", "irm", "radio"] }, [["br", "La salle est prête, elle nous attend."], ["br", "Quelques virages, et on y est."]]],
+    [{ g: [4, 4], ex: ["scan", "irm", "radio"] }, [["br", "Laissez passer, s'il vous plaît !"], ["br", "Voilà. Le couloir est à nous."]]],
+    [{ g: [4, 4], ex: "lit" }, [["br", "On monte. Une équipe vous attend."], ["br", "Elle sait déjà tout de vous."]]],
+    [{ g: [4, 4], ex: "lit" }, [["p", "Où est-ce qu'on va ?"], ["br", "Là où l'on veillera sur vous."], ["p", "D'accord."]]],
+    [{ g: [4, 4] }, [["p", "Vous restez là ?"], ["br", "Jusqu'au bout du trajet."], ["p", "Merci."]]],
+    [{ g: [4, 4] }, [["br", "Serrez la barrière, si ça vous aide."], ["p", "Je la tiens."], ["br", "Moi aussi."]]],
+    [{ g: [4, 4], h: [22, 6] }, [["br", "Les couloirs sont vides, on ira vite."], ["br", "Je vous préviens à chaque virage."]]],
+    [{ g: [4, 4], a: [0, 14] }, [["br", "On y va tous ensemble."], ["par", "Je peux tenir sa main ?"], ["br", "Bien sûr. Marchez à côté de moi."]]],
+    [{ g: [4, 4], a: [0, 14] }, [["par", "On va loin ?"], ["br", "Non. Et je ne m'arrête pas."]]],
+    [{ g: [0, 3], a: [0, 14] }, [["br", "En voiture. Qui conduit ?"], ["par", "Pas moi, je tremble un peu."], ["br", "Alors je conduis pour tout le monde."]]],
+    [{}, [["br", "Prêt{e} ? On lève le frein."], ["p", "Prêt{e}."]]],
+    [{}, [["br", "Les bras à l'intérieur, la porte est là."], ["p", "Compris."]]],
+    [{}, [["p", "Je pourrais marcher, vous savez."], ["br", "Je sais. Profitez quand même."]]],
+    [{ b: "langue" }, [["br", "On va par là. Je vous montre."], ["p", "…"], ["br", "Oui, c'est ça. Tout va bien."]]],
   ],
   retour: [
     [{ ex: "radio" }, [["br", "On rentre au box."], ["p", "Ils ont vu quelque chose ?"], ["br", "Le médecin vous le dira."]]],
@@ -553,6 +622,13 @@ export const DIALOGUES = {
     [{ t: "presse" }, [["p", "On m'a dit cinq minutes."], ["br", "On vous a dit vrai, pour une fois."]]],
     [{ a: [3, 14], ex: "scan", leg: 1 }, [["p", "On dirait un vaisseau."], ["br", "Et tu l'as piloté sans bouger."]]],
     [{ a: [0, 3] }, [["par", "On est restés tout du long."], ["br", "Le box vous attend. C'est au calme."]]],
+    [{ g: [4, 4] }, [["br", "C'est fait. Je vous ramène."], ["br", "Le médecin regarde déjà les images."]]],
+    [{ g: [4, 4] }, [["br", "On rentre. L'équipe est au bout."], ["br", "Encore une porte."]]],
+    [{ g: [4, 4], a: [0, 14] }, [["br", "On retourne près de tout le monde."], ["par", "Je marche à côté."]]],
+    [{}, [["br", "On retrouve votre box."], ["p", "Je commençais à m'y attacher."]]],
+    [{}, [["p", "C'était tout ?"], ["br", "Pour les images, oui."], ["p", "Je m'attendais à pire."]]],
+    [{ w: 14 }, [["p", "On me ramène, donc on avance ?"], ["br", "On avance."]]],
+    [{ b: "langue" }, [["br", "On retourne au box, là-bas."], ["p", "…"], ["br", "Je vous ramène à bon port."]]],
   ],
   // Entre voisins de salle d'attente.
   voisins: [
@@ -718,6 +794,27 @@ export const DIALOGUES = {
     [{ nom: "Installer au lit", a: [0, 2] }, [["ide", "Le fauteuil se déplie, à côté."], ["par", "Je ne dormirai pas, vous savez."], ["ide", "Il se déplie quand même."]]],
     [{ nom: "Répondre à la sonnette", a: [3, 14] }, [["p", "J'ai appuyé pour voir."], ["ide", "Et tu as vu quelqu'un."]]],
     [{ nom: "Soulager la douleur", a: [3, 14] }, [["ide", "Tu as mal où ?"], ["p", "Là. Et doudou, là."], ["ide", "On soigne les deux."]]],
+    [{ nom: "Soulager la douleur", g: [0, 4] }, [["ide", "Dites-moi où, et je m'en occupe."], ["p", "Toujours au même endroit."], ["ide", "Dans dix minutes, ça ira mieux."]]],
+    [{ nom: "Soulager la douleur" }, [["p", "Je ne voulais pas déranger."], ["ide", "Avoir mal, ça ne dérange personne."]]],
+    [{ nom: "Rassurer un patient" }, [["p", "On entend tout, la nuit."], ["ide", "Le bip, c'est la chambre d'à côté."], ["ide", "Le vôtre est très sage."]]],
+    [{ nom: "Rassurer un patient" }, [["p", "Quand est-ce que je sors ?"], ["ide", "On en parle à la visite."], ["p", "Je m'habillerai en avance."]]],
+    [{ nom: "Rassurer un patient", a: [3, 14] }, [["p", "Il y a un bruit dans le mur."], ["ide", "C'est l'eau qui passe."], ["p", "Elle va où ?"]]],
+    [{ nom: "Soulager la douleur", a: [3, 14] }, [["ide", "Tu me montres où ?"], ["p", "Là, un peu."], ["ide", "Le sirop est à la fraise."]]],
+    [{ nom: "Répondre à la sonnette", a: [3, 14] }, [["ide", "Tu as sonné ?"], ["p", "C'était pour voir si ça marche."], ["ide", "Ça marche."]]],
+    [{ nom: "Vérifier l'oxygène", a: [3, 14] }, [["ide", "Je remets le petit tuyau."], ["p", "Il chatouille."], ["ide", "C'est qu'il travaille."]]],
+    [{ nom: "Vérifier l'oxygène" }, [["ide", "Je regarde juste le chiffre."], ["p", "Il est bon ?"], ["ide", "Il me plaît beaucoup."]]],
+    [{ nom: "Installer au lit" }, [["ide", "Voilà votre lit. La sonnette est là."], ["p", "Et la fenêtre ?"], ["ide", "À gauche. Avec des arbres."]]],
+    [{ nom: "Installer au lit" }, [["ide", "Ici, c'est plus calme."], ["p", "Je n'entends déjà plus rien."], ["ide", "Reposez-vous."]]],
+    [{ nom: "Installer au lit" }, [["p", "Mes affaires m'ont suivi{e} ?"], ["ide", "Elles sont dans le placard."]]],
+    [{ nom: "Installer au lit", g: [4, 4] }, [["ide", "Je vous branche, et je reste là."], ["ide", "Vous n'êtes plus seul{e}."]]],
+    [{ nom: "Installer au lit", g: [4, 4] }, [["ide", "On reprend tout, calmement."], ["ide", "Le médecin passe dans un instant."]]],
+    [{ nom: "Installer au lit", a: [0, 14] }, [["ide", "Il y a un fauteuil pour dormir à côté."], ["par", "Je le prends."]]],
+    [{ nom: "Installer au lit", b: "langue" }, [["ide", "Le lit. La lampe. La sonnette."], ["p", "…"], ["ide", "Voilà. Vous appelez, je viens."]]],
+    [{ nom: "Changer la perfusion" }, [["ide", "Une poche neuve."], ["p", "C'est le même menu ?"], ["ide", "Le chef est fidèle."]]],
+    [{ nom: "Aider à se lever" }, [["ide", "Appuyez-vous sur moi."], ["p", "Je pèse mon poids."], ["ide", "J'en ai vu d'autres. À trois."]]],
+    [{ nom: "Donner le traitement" }, [["ide", "Vos cachets, et un grand verre."], ["p", "Tous en même temps ?"], ["ide", "Un par un. On a le temps."]]],
+    [{ nom: "Contrôler la glycémie" }, [["ide", "Le bout du doigt, vite fait."], ["p", "Alors, je suis trop sucré{e} ?"], ["ide", "Plutôt pas assez. Tenez, un jus."]]],
+    [{ nom: "Surveiller la fièvre" }, [["ide", "Je reprends la température."], ["p", "J'ai froid."], ["ide", "Je sais. Je reviens dans dix minutes."]]],
   ],
   // La colère : on écoute d'abord, on explique ensuite.
   colere: [
@@ -752,6 +849,9 @@ export const DIALOGUES = {
     [{ g: [4, 4], a: [0, 120], m: 37 }, [["doc", "On refroidit tout de suite."], ["ide", "La glace est là. Je commence."]]],
     [{ g: [4, 4], a: [0, 120], m: 44 }, [["doc", "On commande du sang."], ["ide", "Déjà demandé."]]],
     [{ g: [4, 4], a: [0, 120] }, [["doc", "Tu me dis les chiffres à voix haute ?"], ["ide", "Je te les donne. Continue."]]],
+    [{ g: [0, 4], a: [0, 120] }, [["doc", "Tout le monde est là ? On y va."], ["ide", "Prêt{x}."], ["doc", "Je dis tout à voix haute."]]],
+    [{ g: [0, 4], a: [0, 120] }, [["ide", "La voie est posée."], ["doc", "Très bien. On recompte ensemble."]]],
+    [{ g: [0, 4], a: [0, 120] }, [["doc", "La tension ?"], ["ide", "Elle remonte un peu."], ["doc", "On ne lâche rien."]]],
   ],
   // Les secours accompagnent, puis transmettent.
   secours: [
@@ -883,6 +983,10 @@ export const DIALOGUES = {
     [{}, [["ide", "Je branche. Comme d'habitude ?"], ["p", "Bras gauche, et le journal à droite."]]],
     [{ t: "pudique" }, [["ide", "Ça va, cette semaine ?"], ["p", "Plutôt."], ["ide", "Plutôt oui, ou plutôt non ?"], ["p", "Entre les deux."]]],
     [{ t: "inquiet" }, [["p", "Les chiffres sont bons ?"], ["ide", "Meilleurs que la dernière fois."]]],
+    [{}, [["ide", "Votre fauteuil est prêt."], ["p", "J'ai apporté mon livre."], ["ide", "Il avance ?"], ["p", "Plus vite que moi."]]],
+    [{}, [["ide", "On commence doucement."], ["p", "Comme d'habitude."], ["ide", "Comme d'habitude."]]],
+    [{}, [["p", "La même place que la dernière fois."], ["ide", "Je vous l'avais gardée."]]],
+    [{}, [["ide", "Vous me dites si vous avez froid."], ["p", "J'ai mis deux pulls."]]],
   ],
   // La sortie. s : le soignant le plus proche.
   sortie: [
@@ -966,6 +1070,13 @@ export const DIALOGUES = {
     [{ a: [3, 14], ad: "grand" }, [["par", "On passe à la boulangerie."], ["p", "Avant de manger ?"], ["s", "Je n'ai rien entendu."]]],
     [{ a: [0, 14], ad: "parents" }, [["par", "C'est toi qui conduis ?"], ["par2", "Je croyais que c'était toi."], ["s", "Prenez cinq minutes, tous les deux."]]],
     [{ a: [3, 14] }, [["p", "Je peux garder le bracelet ?"], ["s", "Il est à toi."], ["p", "Je le montre demain."]]],
+    [{ b: "langue" }, [["p", "Merci."], ["s", "Avec plaisir. Bon retour."]]],
+    [{ b: "langue", a: [0, 14] }, [["par", "Merci."], ["s", "Bon retour à tous les deux."]]],
+    [{}, [["s", "Vous avez votre ordonnance ?"], ["p", "Dans la poche. La bonne, cette fois."]]],
+    [{}, [["p", "C'est par où, la sortie ?"], ["s", "Tout droit, puis l'air frais."]]],
+    [{}, [["p", "Je ne dis pas à bientôt."], ["s", "Nous non plus. Portez-vous bien."]]],
+    [{ a: [0, 14] }, [["par", "On rentre. Enfin."], ["s", "Doucement sur la route."]]],
+    [{ a: [4, 14] }, [["p", "Au revoir l'hôpital !"], ["s", "Au revoir. Fais attention à toi."]]],
   ],
   // Le premier traitement de qui reste, avant de monter.
   debut: [
