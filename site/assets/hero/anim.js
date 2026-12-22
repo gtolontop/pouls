@@ -120,7 +120,7 @@ const HOLDS = {                                    // ce que l'on tient ou serre
   hand: (p) => { hands(p, [-1.5, 1.95, -1.15], [-1.35, 2.0, -.9]); p[G.BR] = -.1; },
   tray: (p) => { hands(p, [-.4, 2.05, -1.65], [-.4, 2.05, -1.65]); }, one: (p) => { p[G.AX] = -.55; p[G.AY] = 2.0; p[G.AZ] = -1.6; }, sip: (p) => { p[G.BX] = -.5; p[G.BY] = 2.05; p[G.BZ] = -1.35; },
   bars: (p) => { hands(p, [.75, .7, -2.0]); p[G.CP] += .12; p[G.NP] += .12; },
-  bag: (p) => { p[G.BX] = .55; p[G.BY] = .1; p[G.BZ] = -3.2; }, wrap: (p) => { hands(p, [-1.6, 1.5, -1.2], [-1.6, 1.6, -1.5]); p[G.CP] += .1; },
+  salut: (p, t) => { p[G.BX] = 1.15 + .4 * sin(t * 10); p[G.BY] = 1.0; p[G.BZ] = 1.75; p[G.MO] = max(p[G.MO], .3); p[G.BR] += .1; }, bag: (p) => { p[G.BX] = .55; p[G.BY] = .1; p[G.BZ] = -3.2; }, wrap: (p) => { hands(p, [-1.6, 1.5, -1.2], [-1.6, 1.6, -1.5]); p[G.CP] += .1; },
 };
 const M = {
   idle: (p, t, a) => { breathe(p, t); shift(p, t, a.seed); glance(p, t, a.seed); hands(p, [.4, .25 + .1 * sin(t * .8), -3.1]); breathe(p, t, .5); },
@@ -241,6 +241,51 @@ const M = {
   sitEpaule: (p, t, a) => { const d = a.toward ?? 1; M.sitSleep(p, t, a); p[G.CR] = -d * .22; p[G.NR] = -d * .42; p[G.NP] = .16; p[G.HX] = -d * .2; },   // endormi sur l'épaule du voisin
   tiremanche: (p, t, a) => { const k = ep(t, 3.2, 1.3), d = a.toward ?? 1; breathe(p, t); const i = d === 1 ? G.BX : G.AX; p[i] = 1.2; p[i + 1] = .7; p[i + 2] = .9 - .5 * k * abs(sin(t * 9)); p[G.NW] = d * .7; p[G.NP] = -.3; p[G.HZ] = .14 * k * abs(sin(t * 9)); p[G.MO] = .7 * k; p[G.LX] -= .3; p[G.RX] += .3; },   // l'enfant tire la manche : il faut y aller, maintenant
   /* --- Les soignants, entre deux tâches --- */
+  /* --- Ceux qui râlent, qui rient, qui chantent : des gestes larges, lisibles de loin --- */
+  // Le doigt levé : on a un avis, et on le donne.
+  doigt: (p, t, a) => { breathe(p, t); shift(p, t, a.seed); const k = sin(t * 9) * ss(-.2, .3, sin(t * 1.6 + a.seed)); hands(p, [.55, .2, -2.5], [-.15 + .2 * k, 2.0, 1.15 + .3 * k]); p[G.CP] = .1; p[G.NP] = -.04 + .05 * k; p[G.BR] = -.1; p[G.MO] = .2 + .55 * abs(sin(t * 8)); },
+  // Les bras au ciel, qui retombent, qui remontent : on prend le plafond à témoin.
+  ciel: (p, t) => { breathe(p, t, 1.6); const k = ss(0, .35, t % 2.4) * (1 - ss(1.5, 2.1, t % 2.4)), r = .12 * sin(t * 11) * k; hands(p, [.55 + .5 * k, 1.1 - .3 * k, -2.2 + 4.5 * k + r], [.55 + .5 * k, 1.1 - .3 * k, -2.2 + 4.5 * k - r]); p[G.NP] = -.26 * k; p[G.CP] = .06 - .12 * k; p[G.HZ] = .1 * k; p[G.BR] = -.12; p[G.MO] = .3 + .6 * abs(sin(t * 7)); },
+  // Il tape du pied, les poings serrés : trois coups, un silence.
+  trepigne: (p, t) => { const q = t % 2.6, k = q < 1.35 ? abs(sin(q * PI / .45)) : 0, m = q < 1.35 ? 1 : 0; breathe(p, t, 2); hands(p, [.75, .55, -2.5 + .25 * k], [.75, .55, -2.5 + .25 * k]); p[G.RZ_] = 1.35 * k; p[G.RY] = .55 * k; p[G.RPP] = -.3 * k; p[G.HX] = .24; p[G.HZ] = -.12 * (1 - k); p[G.CP] = .2; p[G.NW] = .3 * sin(t * 1.4) * (1 - m); p[G.BR] = -.2; p[G.MO] = .35 + .5 * abs(sin(t * 6)); },
+  // Il chante pour de bon : une main sur le cœur, l'autre pour le public.
+  chante: (p, t, a) => { const u = sin(t * 1.5), l = .5 + .5 * sin(t * .75); breathe(p, t, 2); hands(p, [.6 + .5 * l, 1.5, -1.6 + 1.7 * l], [-1.45, 1.55, -.95]); p[G.HX] = .3 * u; p[G.HR] = .05 * u; p[G.CR] = .07 * u; p[G.NP] = -.2 * l; p[G.NR] = .1 * u; p[G.NW] = .3 * u; p[G.EO] = 1 - .85 * ss(.5, .9, l); p[G.BR] = .12; p[G.MO] = .35 + .55 * abs(sin(t * 2.3)); },
+  // La même, tout bas : les deux mains en berceau, la tête qui penche.
+  berceuse: (p, t) => { const u = sin(t * 1.2); breathe(p, t, 1.4); hands(p, [-.9, 1.75, -1.7 + .08 * u], [-1.05, 1.8, -1.95 + .08 * u]); p[G.HX] = .22 * u; p[G.HR] = .04 * u; p[G.NR] = .14 + .06 * u; p[G.NP] = .1; p[G.EO] = .35; p[G.BR] = .1; p[G.MO] = .15 + .3 * abs(sin(t * 1.7)); },
+  // Le ton retombe : les épaules descendent, une main passe sur le front.
+  aveu: (p, t) => { breathe(p, t, 1.6); const k = ss(.3, 1, t % 6) * (1 - ss(3, 3.8, t % 6)); p[G.CP] = .2; p[G.NP] = .24; p[G.AZ] -= .1; main(p, R_, -.75, 1.75, 1.9, k); p[G.EO] = 1 - .6 * k; p[G.BR] = .1; p[G.MO] = .3 * abs(sin(t * 5)) * ss(-.1, .3, sin(t * .9)); },
+  // Le téléphone à bout de bras : on filme, on tourne lentement sur soi.
+  filme: (p, t, a) => { breathe(p, t); const u = sin(t * .7 + a.seed * 4); hands(p, [-.75, 1.9, .35], [-.7, 2.35, .75 + .06 * sin(t * 2)]); p[G.CW] = .45 * u; p[G.NP] = -.02; p[G.NR] = .08 * u; p[G.MO] = .45 * abs(sin(t * 7)) * ss(-.2, .3, sin(t * .9)); p[G.BR] = .1; },
+  // Le téléphone à plat devant la bouche : tout le monde profite de l'appel.
+  hautParleur: (p, t, a) => { M.idle(p, t, a); const e = ss(-.15, .25, sin(t * .8 + a.seed * 3)); hands(p, [.2 + .3 * e, 1.3 + .7 * e, -2.4 + 1.5 * e], [-.95, 2.15, .25 + .5 * (1 - e)]); p[G.NP] = .1 - .1 * e; p[G.NR] = -.1 * (1 - e); p[G.MO] = .8 * abs(sin(t * 7.5)) * e; p[G.BR] = .1 * e; },
+  // On tend une chose après l'autre, le plateau sur l'autre main.
+  distribue: (p, t) => { breathe(p, t); const q = t % 3, k = ss(.2, .8, q) * (1 - ss(1.7, 2.3, q)); hands(p, [-.45, 2.0, -1.65], [-.55 + .5 * k, 1.7 + .9 * k, -1.35 + .2 * k]); p[G.CP] = .06 + .1 * k; p[G.NP] = .1 * k; p[G.MO] = .3 * abs(sin(t * 6)) * k; p[G.BR] = .1; },
+  // Les épaules qui montent, les paumes ouvertes : que voulez-vous.
+  hausse: (p, t, a) => { M.idle(p, t, a); const k = ep(t, 3.4, 1.5); main(p, L_, .95, 1.35, -1.55, k); main(p, R_, .95, 1.35, -1.55, k); p[G.HZ] += .14 * k; p[G.NR] += .2 * k; p[G.NP] += .06 * k; p[G.BR] += .16 * k; p[G.MO] = .15 * k; },
+  applaudit: (p, t) => { breathe(p, t); const k = .5 + .5 * sin(t * 15); hands(p, [-1.0 - .62 * (1 - k), 1.95, -.75], [-1.0 - .62 * (1 - k), 2.0, -.95]); p[G.HZ] = .05 * k; p[G.NP] = -.04; p[G.BR] = .14; p[G.MO] = .55; p[G.EO] = .75; },
+  // Les paumes vers le sol, doucement : on fait redescendre le ton.
+  apaise: (p, t) => { breathe(p, t); const u = sin(t * 2.4); hands(p, [.25, 2.1, -1.35 + .28 * u], [.25, 2.1, -1.35 + .28 * u]); p[G.CP] = .08; p[G.NP] = .06 + .05 * max(0, sin(t * 1.2)); p[G.NR] = .08 * sin(t * .8); p[G.BR] = .08; p[G.MO] = .35 * abs(sin(t * 5)) * ss(-.1, .3, sin(t * .8)); },
+  // Il se palpe : une poche, l'autre, la veste, et on recommence.
+  fouille: (p, t) => { breathe(p, t); const n = Math.floor(t / .9) % 4, r = .16 * sin(t * 16), P = [[.1, .55, -3.0], [-1.2, 1.5, -1.35], [-.1, -.7, -2.7], [-.85, 1.5, -2.1]], x = P[n], y = P[(n + 2) % 4]; hands(p, [x[0], x[1], x[2] + r], [y[0], y[1], y[2] - r]); p[G.NP] = .32; p[G.NW] = n % 2 ? .3 : -.3; p[G.CW] = n % 2 ? .12 : -.12; p[G.BR] = -.05; p[G.CP] = .12; },
+  // Deux petites tapes du plat de la main sur une machine qui boude.
+  tapote: (p, t) => { breathe(p, t); const q = t % 2.8, k = q < 1 ? abs(sin(q * PI / .5)) : 0; hands(p, [.45, .8, -2.2], [-.1, 1.7 + .75 * k, -.7]); p[G.CP] = .1 + .06 * k; p[G.NP] = .04; p[G.NR] = .12 * ss(1.3, 1.7, q) * (1 - ss(2.3, 2.7, q)); p[G.BR] = -.06; },
+  // Dans les bras l'un de l'autre : on se balance un peu.
+  enlace: (p, t, a) => { breathe(p, t); const u = sin(t * 1.3); hands(p, [-.35, 2.3, -.75], [-.25, 2.2, -1.5]); p[G.CP] = .12; p[G.HX] = .1 * u; p[G.HR] = .03 * u; p[G.NR] = .24; p[G.NP] = .12; p[G.EO] = .06; p[G.BR] = .1; },
+  // Une main vide, une passe, et hop.
+  magie: (p, t) => { breathe(p, t); const q = t % 3.2, k = ss(.6, 1.3, q) * (1 - ss(2.5, 3, q)), w = sin(t * 8) * ss(.2, .5, q) * (1 - ss(1, 1.3, q)); hands(p, [-.5, 2.1, -1.35], [-.6 + 1.5 * k + .3 * w, 2.0 - .6 * k, -1.0 + 2.5 * k]); p[G.CP] = .1 - .12 * k; p[G.NP] = .16 - .22 * k; p[G.NW] = -.2 * k; p[G.BR] = .1 + .08 * k; p[G.MO] = .2 + .35 * k; },
+  // Les bras montent quand on inspire, redescendent quand on souffle : cinq secondes.
+  respire: (p, t) => { const k = .5 - .5 * cos(TAU * t / 5); hands(p, [.35 + 1.1 * k, .5, -3 + 4.9 * k], [.35 + 1.1 * k, .5, -3 + 4.9 * k]); p[G.CP] = .03 - .1 * k; p[G.HZ] = .12 * k; p[G.NP] = -.1 * k; p[G.EO] = .08; p[G.MO] = .3 * (1 - k) * ss(.5, .7, (t / 5) % 1); p[G.BR] = .08; },
+  // Les bras écartés, l'enfant est un avion, ou une ambulance.
+  avion: (p, t, a) => { gait(p, a.ph, a.S, a.Du, 1.5); const s = sin(TAU * a.ph), u = sin(t * 2.2); hands(p, [2.2, .1, .1 + .5 * u], [2.2, .1, .1 - .5 * u]); p[G.CR] = .16 * u; p[G.CP] = .2; p[G.HZ] = -.25 + .3 * abs(s); p[G.NP] = -.16; p[G.MO] = .7; p[G.BR] = .14; },
+  // Assis, la salle réagit.
+  sitRire: (p, t, a) => { seated(p, a); const k = abs(sin(t * 7)), g = ss(0, .4, t % 5); hands(p, [-.95, 1.55, -1.95 + .1 * k], [-.6, 1.8, -2.0]); p[G.CP] = .06 - .16 * g + .06 * k; p[G.NP] = -.1 * g; p[G.HZ] += .06 * k; p[G.EO] = .3; p[G.MO] = .45 + .45 * k; p[G.BR] = .12; },
+  sitSoupir: (p, t, a) => { seated(p, a); const k = ep(t, 4.6, 2.2); breathe(p, t); p[G.AZ] += .35 * k; p[G.BZ] += .35 * k; p[G.CP] = -.1 * k + .2 * ss(2, 2.8, t % 4.6) * (1 - ss(3.8, 4.5, t % 4.6)); p[G.NP] = -.24 * k; p[G.NR] = .12; p[G.EO] = 1 - .7 * k; p[G.MO] = .4 * ss(1.3, 1.8, t % 4.6) * (1 - ss(2.4, 2.9, t % 4.6)); p[G.BR] = .1 * k; },
+  sitBravo: (p, t, a) => { M.applaudit(p, t, a); const h = [p[G.AX], p[G.AY], p[G.AZ], p[G.BX], p[G.BY], p[G.BZ]]; seated(p, a); for (let i = 0; i < 6; i++) p[G.AX + i] = h[i]; },
+  sitSalut: (p, t, a) => { seated(p, a); breathe(p, t); p[G.BX] = 1.2 + .5 * sin(t * 9); p[G.BY] = .9; p[G.BZ] = 1.9; p[G.NP] = -.05; p[G.MO] = .5; p[G.BR] = .14; },
+  sitOla: (p, t, a) => { seated(p, a); const k = ss(0, .4, t % 2.2) * (1 - ss(1.1, 1.7, t % 2.2)); hands(p, [.3 + .4 * k, 1.5 - .9 * k, -2 + 4.8 * k]); p[G.HZ] += .25 * k; p[G.MO] = .3 + .5 * k; p[G.BR] = .14; p[G.NP] = -.1 * k; },
+  sitTourne: (p, t, a) => { seated(p, a); breathe(p, t); p[G.CP] = .04; hands(p, [-.45, 1.7, -1.95]); p[G.BR] = .1; },
+  sitDoigt: (p, t, a) => { M.doigt(p, t, a); const h = [p[G.AX], p[G.AY], p[G.AZ], p[G.BX], p[G.BY], p[G.BZ]]; seated(p, a); hands(p, [-.35, 1.75, -2.0], [h[3], h[4], h[5]]); },
+  sitHautParleur: (p, t, a) => { M.hautParleur(p, t, a); const h = [p[G.AX], p[G.AY], p[G.AZ], p[G.BX], p[G.BY], p[G.BZ]]; seated(p, a); for (let i = 0; i < 6; i++) p[G.AX + i] = h[i]; },
   court: (p, t, a) => { gait(p, a.ph, a.S, a.Du, 1.7); const s = cos(TAU * a.ph), h = abs(sin(TAU * (a.ph - .18))); p[G.HZ] = -.42 + .5 * h; p[G.CP] = .34; p[G.NP] = -.22; p[G.CW] = .34 * s; p[G.HW] = -.2 * s; hands(p, [.35, .75 - 1.75 * s, -1.55 + .75 * max(0, -s)], [.35, .75 + 1.75 * s, -1.55 + .75 * max(0, s)]); p[G.BR] = -.08; p[G.MO] = .35; },
   papote: (p, t, a) => { M.talk(p, t, a); const r = ss(.45, .75, sin(t * .55 + a.seed * 9)), v = abs(sin(t * 8)); p[G.CP] -= .12 * r; p[G.NP] -= .16 * r; p[G.HZ] += .06 * v * r; p[G.EO] = min(p[G.EO], 1 - .75 * r); p[G.MO] = max(p[G.MO] * (1 - r), .85 * r); main(p, R_, -1.2, 1.7, -1.9, r); p[G.HX] += .25; p[G.HR] += .07; p[G.CR] -= .07; },
   etireDos: (p, t, a) => { M.idle(p, t, a); const k = ep(t, 8, 3), r = ep(t, 8, 2.6, -4); main(p, L_, -.35, -1.25, -2.5, k); main(p, R_, -.35, -1.25, -2.5, k); p[G.CP] -= .3 * k; p[G.NP] -= .22 * k; p[G.HY] += .4 * k; p[G.NR] += .32 * sin(t * 1.6) * r; main(p, R_, -.6, .5, .55, r); p[G.EO] = 1 - .9 * max(k, r); p[G.MO] = .4 * k; },
@@ -312,14 +357,14 @@ const REAC = {
 
 /* ---------- Un corps ---------- */
 export const newBody = () => ({ cur: new Float32Array(NP), from: new Float32Array(NP), tgt: new Float32Array(NP), name: "", bt: 1, bd: .3, t: 0, blink: 1 + Math.random() * 4, ph: Math.random(), sp: 0 });
-const LOCO = { walk: 1, court: 1, propulse: 1, canneBlanche: 1, porter: 1, limp: 1, crutch: 1, push: 1, cloche: 1, traine: 1, petit: 1, raide: 1, canne: 1, roule: 1 }, PAS = { cloche: .72, traine: .72, petit: .58, raide: .82, canne: .8, roule: .66, propulse: 1.9, canneBlanche: .8, porter: .9 };      // PAS : la foulée, par rapport à une marche libre
+const LOCO = { walk: 1, court: 1, avion: 1, propulse: 1, canneBlanche: 1, porter: 1, limp: 1, crutch: 1, push: 1, cloche: 1, traine: 1, petit: 1, raide: 1, canne: 1, roule: 1 }, PAS = { cloche: .72, traine: .72, petit: .58, raide: .82, canne: .8, roule: .66, propulse: 1.9, canneBlanche: .8, porter: .9 };      // PAS : la foulée, par rapport à une marche libre
 
 /** Avance un corps de dt : pose voulue, distance parcourue depuis l'image d'avant (en unités). */
 export const animate = (b, a, pose, dt, moved, held) => {
   const v = dt > 0 ? abs(moved) / dt : 0; b.sp += (v - b.sp) * min(1, 10 * dt);
   a.sp = b.sp;
   // La foulée s'allonge avec la vitesse ; la phase avance avec la distance : le pied posé reste où il est.
-  const u = b.sp / a.scale; let S = clamp(2.2 + .095 * u, 2.0, 5.2) ; const Du = pose === "court" ? .4 : u > 26 ? .42 : a.old ? .62 : .55; S *= (1 - .45 * (a.cote || 0)) * (PAS[pose] || 1) * (a.pas ?? 1); a.S = S; a.Du = Du;
+  const u = b.sp / a.scale; let S = clamp(2.2 + .095 * u, 2.0, 5.2) ; const Du = pose === "court" || pose === "avion" ? .4 : u > 26 ? .42 : a.old ? .62 : .55; S *= (1 - .45 * (a.cote || 0)) * (PAS[pose] || 1) * (a.pas ?? 1); a.S = S; a.Du = Du;
   if (LOCO[pose]) b.ph = (((b.ph + moved / a.scale / (S / Du)) % 1) + 1) % 1;
   a.ph = b.ph;
   // Un rien d'élastique : le corps s'étire quand il monte, se tasse quand le pied reçoit.

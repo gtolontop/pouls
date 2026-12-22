@@ -24,6 +24,11 @@ const STAFF = {
   guard: { top: "#2B3D54", bottom: "#1F2C3D", shoes: "#1B2533", accent: "#2B3D54", wear: ["sleevesL", "belt", "tie", "cap"] },
   sp: { top: "#24365C", bottom: "#24365C", shoes: "#1B2533", accent: "#EF4444", wear: ["sleevesL", "redband", "belt"] },
   amb: { top: "#FFFFFF", bottom: "#2C6FD1", shoes: "#1B2533", accent: "#2C6FD1", wear: ["sleevesS", "vest"] },
+  // Ceux que le joueur ne commande pas : ni le blanc du médecin, ni le vert, le bleu ou le jaune de son équipe.
+  med: { top: "#C9A7B8", bottom: "#6B7686", shoes: "#FFFFFF", accent: "#F0DCCB", wear: ["coat", "stetho"] },
+  etu: { top: "#D8CFE8", bottom: "#7A8595", shoes: "#FFFFFF", accent: "#E2E8D2", wear: ["coat"] },
+  tech: { top: "#A7B0BC", bottom: "#6B7686", shoes: "#8C5A3A", accent: "#F0A860", wear: ["sleevesL", "belt", "casquette"] },
+  benevole: { top: "#F3E6CF", bottom: "#7A8595", shoes: "#8C5A3A", accent: "#E88FA8", wear: ["sleevesL", "vest"] },
   smur: { top: "#FFFFFF", bottom: "#FFFFFF", shoes: "#1B2533", accent: "#F0803C", wear: ["sleevesL", "vest", "stripes", "stetho"] },
 };
 /** Le portrait d'une graine. vie : dans le jeu, toutes les silhouettes, les handicaps et les tenues ; nuit, decor : l'heure et la situation ;
