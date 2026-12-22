@@ -15,7 +15,7 @@ function still() { app.classList.add("still"); const i = new Image(); i.src = "/
 
 async function start() {
   const plan = app.querySelector(".plan"), cv = plan.querySelector("canvas.gl"), ov = plan.querySelector("canvas.ov"), g2 = ov.getContext("2d"), $ = (s) => app.querySelector(s);
-  const params = new URLSearchParams(location.search), gl = await createGL(cv, "/assets/art/", "?v=46"); if (!gl) return still();
+  const params = new URLSearchParams(location.search), gl = await createGL(cv, "/assets/art/", "?v=47"); if (!gl) return still();
   setPivots(gl.lib);
   const toasts = [], S = createSim({ toast: (msg, kind) => { toasts.push({ msg, kind }); if (toasts.length > 3) toasts.splice(1, 1); }, sched: SCHED() });
   // Le service tourne déjà quand on arrive : deux heures jouées d'avance, à grands pas, puis le rythme normal.

@@ -5,9 +5,11 @@ import { MOTIFS, TRAUMA } from "../hero/data.js";
 import { rng } from "./hopital.js";
 
 export const DUREE = 180;
+// Le site ne propose qu'« express » (et « guide », la toute première garde : un seul patient d'abord, le temps d'apprendre) ; les autres servent aux essais et aux anciens liens.
 // L'équipe et l'affluence. file : les tâches que l'on peut mettre en attente derrière celle en cours, par personne. ed : patients des urgences ; la : ceux qui arrivent à la relève ; deja : ceux qui sont déjà en box, et où ils en sont ; amb : part en ambulance ; seul : ce que Pouls garde à sa charge.
 export const NIVEAUX = {
-  express: { nom: "Express", duree: 60, file: 1, ed: 12, la: 2, deja: [2, 2, 1, 2, 0], amb: .3, doc: 2, ide: 3, br: 2, ash: 1, bell: 3, cs: 1, seul: ["ash"] },
+  guide: { nom: "Première garde", duree: 90, file: 2, seule: 26, ed: 9, la: 1, deja: [], amb: .2, doc: 2, ide: 3, br: 2, ash: 1, bell: 2, cs: 1, seul: ["ash"] },
+  express: { nom: "Express", duree: 60, file: 2, ed: 10, la: 1, deja: [2, 2, 1, 0], amb: .3, doc: 2, ide: 3, br: 2, ash: 1, bell: 3, cs: 1, seul: ["ash"] },
   calme: { nom: "Calme", file: 2, ed: 11, la: 1, deja: [2, 0], amb: .25, doc: 2, ide: 3, br: 1, ash: 1, bell: 4, cs: 2, seul: ["ash"] },
   normal: { nom: "Chargée", file: 1, ed: 17, la: 2, deja: [2, 1, 0], amb: .3, doc: 2, ide: 4, br: 2, ash: 2, bell: 7, cs: 2, seul: [] },
   dur: { nom: "Saturée", file: 1, ed: 25, la: 4, deja: [2, 1, 2, 0], amb: .35, doc: 2, ide: 4, br: 2, ash: 2, bell: 9, cs: 3, seul: [] },
@@ -57,6 +59,7 @@ export const tirer = (seed, niveau = "normal", force = null) => {
     const f = (D - 5) / (DUREE - 5), max = { sortie: 2, spill: C.spills ? 4 : 1, dialyse: 1, onco: 1 }, vu = {}, l = evs.filter((e) => { const k = e.burst ? "burst" : e.k; vu[k] = (vu[k] || 0) + 1; return vu[k] <= (k === "burst" ? 4 : max[k] ?? 99); });
     let b = 0; evs.length = 0; for (const e of l) { e.t = e.burst ? 12 + b++ * 1.6 : e.t > 5 ? 5 + (e.t - 5) * f : e.t; if (e.m) e.m *= f; evs.push(e); }
   }
+  if (N.seule) { const un = evs.filter((e) => e.k === "walk").sort((a, b) => a.t - b.t)[0], l = evs.filter((e) => e !== un && e.k !== "sale"); evs.length = 0; for (const e of l) if (e.t < N.seule) e.t = N.seule + e.t * .5; if (un) { un.t = .2; evs.push(un); } evs.push(...l); }
   evs.sort((a, b) => a.t - b.t);
   const staff = []; for (const role of ["doc", "ide", "br", "ash"]) for (let k = 0; k < Math.max(1, N[role] - (C.minus?.[role] || 0)); k++) staff.push({ role, nom: EQUIPE[role][k], f: !!FEM[role][k], seed: 3 + staff.length * 17.3 + (seed % 97) });
   // Ceux qui sont déjà dans les étages.

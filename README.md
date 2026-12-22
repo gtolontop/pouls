@@ -27,17 +27,18 @@ que chaque décision fait gagner, avant de la prendre.
 ## Le jeu
 
 Sur la page d'accueil, Pouls dirige un hôpital entier. **Jouer** vous donne sa place, le temps d'une garde : une heure
-d'hôpital en express (environ trois minutes), trois heures aux autres niveaux (environ huit minutes). Des tâches apparaissent ; vous choisissez qui y va. À la fin, Pouls rejoue la même garde, et le bilan
+d'hôpital, environ trois minutes. Un clic et elle commence. Des tâches apparaissent ; vous choisissez qui y va. À la fin, Pouls rejoue la même garde, et le bilan
 montre ce que l'écart a coûté, tranche par tranche, et l'emploi du temps de chacun, le vôtre et le sien.
 
 - **L'hôpital** se compose de salles, tirées et placées au hasard : accueil, tri, urgences, déchocage, imagerie, laboratoire,
   bloc, réveil, réanimation, étages, maternité, pédiatrie, dialyse, oncologie, rééducation, psychiatrie, pharmacie.
   Deux à quatre ailes décalées, reliées par des galeries : les couloirs tournent et changent à chaque garde.
 - **Sur téléphone**, la partie se joue en paysage, en plein écran, avec la même scène que sur ordinateur.
-- **La garde** aussi est tirée au sort : neuf situations, cinq niveaux, d'Express à Crise. Une graine redonne la même :
-  `/?garde=12-normal`. Le décor suit : neige et souffle par verglas, ventilateurs par canicule, lampadaires la nuit.
-- **La carte de départ** montre le jeu en trois gestes, puis la partie commence ; la fin tient dans une petite carte, le détail est à la demande.
-- **Chacun ne garde qu'une tâche d'avance** (deux en Calme), sauf urgence vitale : impossible de tout lancer d'un coup.
+- **La garde** aussi est tirée au sort : neuf situations, une seule difficulté sur le site ; les autres niveaux servent aux essais. Une graine redonne la même :
+  `/?garde=12-express`. Le décor suit : neige et souffle par verglas, ventilateurs par canicule, lampadaires la nuit.
+- **La première garde** s'apprend en jouant : un patient arrive de la rue, on le suit, l'horloge attend chaque geste (`suivreGuide`).
+- **La fin** tient dans une petite carte ; le détail est à la demande.
+- **Chacun ne garde qu'une tâche ou deux d'avance**, sauf urgence vitale : impossible de tout lancer d'un coup.
 - **Chaque retour est vrai** : coche, « Soigné », « Pris à temps », « Trop tard », bord rouge, vibration, « Vous passez devant Pouls »
   ne se déclenchent que sur un événement du moteur. Le mouvement se coupe avec le réglage « animations réduites ».
 - **Pouls** reçoit les mêmes patients aux mêmes minutes et ne connaît pas la suite. À chaque événement, il choisit à la fois qui
@@ -50,7 +51,7 @@ ancienne, urgences vitales d'abord (`art/jeu.mjs`) :
 
 | | Premier arrivé, premier servi | Pouls | Gardes où Pouls fait mieux |
 |:-|-:|-:|-:|
-| Express | 21,4 min | 20,2 min | 85 % |
+| Express (le jeu) | 18 min | 17 min | 75 % |
 | Calme | 31,3 min | 28,9 min | 81 % |
 | Chargée | 34,6 min | 32,2 min | 83 % |
 | Saturée | 46,3 min | 42,7 min | 86 % |
