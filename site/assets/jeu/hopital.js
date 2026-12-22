@@ -5,16 +5,12 @@ import { MODULES, DECO, D, PITCH, AXIS, CORR } from "./modules.js";
 import { courses, maille } from "./murs.js";
 
 export const FL = 1.21, GAL = CORR, STEP = PITCH / 2;
-/** Le terrain autour (art/build.py) : la rue à l'ouest, l'herbe ailleurs. */
-export const BOUNDS = [-139, -140, 620, 440];
 const N = -Math.PI / 2, S = Math.PI / 2, E = 0, O = Math.PI;
-let bati = [];
-/** Dit où est le bâtiment : la hauteur du sol en dépend. */
-export const poserBati = (H) => { bati = H.rects; };
-const up = (v, a) => Math.max(0, Math.min(1, (v - a) / 1.2));
+let bati = [], dehors = () => 0;
+/** Dit où est le bâtiment, et la hauteur du sol au-dehors (ville.js). */
+export const poserBati = (H, sol) => { bati = H.rects; if (sol) dehors = sol; };
 export const floorZ = (x, y) => {
-  if (x < -78) return 1.2 * Math.min(up(x, -134.2), up(-x, 115.8)); if (x < 1) return FL * (y > -30 && y < 72 ? up(x, -7) : up(x, -17.2));
-  for (const [a, b, c, d] of bati) if (x > a - 1.4 && x < c + 1.4 && y > b - 1.4 && y < d + 1.4) return FL; return 0;
+  for (const [a, b, c, d] of bati) if (x > a - 1.4 && x < c + 1.4 && y > b - 1.4 && y < d + 1.4) return FL; return dehors(x, y);
 };
 export const rng = (seed) => () => { seed = (seed + 0x6D2B79F5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
 
@@ -128,14 +124,9 @@ export const build = (seed, plan = layout(seed)) => {
   h.labels = mods.filter((m) => m.name).map((m) => ({ x: m.x + m.w / 2, y: m.y, text: m.name, col: m.m.col, mod: m }));
   h.plants = [...plants, ...mods.flatMap((m) => (m.m.plants || []).map(([x, y]) => [m.x + x, m.y + y]))].map(([x, y]) => ({ x, y })); h.frame = [-10, Y0 - 6, X1 + 6, Y1 + 4]; h.trees = jardin(h); return h;
 };
-/* ---------- Ce qui pousse : autour du bâtiment, dans ses recoins, et dans le patio ---------- */
+/* ---------- Ce qui pousse dans le patio ; dehors, c'est ville.js ---------- */
 const jardin = (H) => {
-  const l = [], T = (m, x, y, s = 1, z = 0) => l.push({ m, x, y, s, z }), haut = (x) => Math.min(...H.rects.filter((q) => x > q[0] - 9 && x < q[2] + 9).map((q) => q[1]), H.Y1), bas = (x) => Math.max(...H.rects.filter((q) => x > q[0] - 12 && x < q[2] + 12).map((q) => q[3]), H.Y0), K = ["treeRound", "treeTall", "treeCherry"], X = H.X1;
-  for (let i = 0, x = 12; x < X + 60; x += 36, i++) { const y = x < X + 8 ? haut(x) : H.Y0; T(K[i % 3], x, y - 26 - (i % 2) * 7, .95 + .1 * (i % 3)); if (y > H.Y0 + 20) T(K[(i + 1) % 3], x + 9, y - 58, 1); }
-  for (let i = 0, x = 20; x < X + 60; x += 40, i++) T(K[(i + 2) % 3], x, (x < X + 12 ? bas(x) : H.Y1) + 28 + (i % 2) * 9, 1 + .08 * (i % 3));
-  for (let i = 0, y = H.Y0 + 12; y < H.Y1 + 10; y += 38, i++) T(K[(i + 1) % 3], X + 26 + (i % 2) * 8, y, 1.02);
-  T("treeCherry", -13.4, 206, .9); T("treeTall", -13.4, 256, .9); T("treeRound", -13.2, -52, .85); T("bush", -9, 170, .9); T("bush", -9, 192, 1);
-  for (let i = 0, x = 6; x < X; x += 23, i++) if (i % 4 !== 3) T("bush", x, bas(x) + 9, 1 + .15 * (i % 2)); for (let i = 0, x = 8; x < X; x += 27, i++) if (i % 3 !== 1) T("bush", x, haut(x) - 8, .95);
+  const l = [], T = (m, x, y, s = 1, z = 0) => l.push({ m, x, y, s, z });
   for (const m of H.mods) for (const [n, x, y, s] of m.m.trees || []) T(n, m.x + x, m.y + y, s, FL); return l;
 };
 export const endOf = (l) => l.in[l.in.length - 1];
