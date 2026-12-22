@@ -36,7 +36,7 @@ export const createSim = (garde, H, { vue = false, on = () => {} } = {}) => {
   garde = { ...garde, evs: [...garde.evs] };
   let now = 0, seq = 0, aid = 0, dirty = false, policy = null, plein = 0; const depuis = {}, vieux = [];
   const heap = [], staff = [], pts = [], carts = [], spills = [], open = [], done = [], cmds = [], occ = new Map(), down = {};
-  const ds = { arr: 0, out: 0, psa: 0, worse: 0, late: 0, reo: 0, acts: 0, transf: 0 };
+  const ds = { arr: 0, out: 0, psa: 0, worse: 0, late: 0, brut: 0, reo: 0, acts: 0, transf: 0 };
   const at = (t, f) => { heap.push([t, seq++, f]); for (let i = heap.length - 1; i > 0;) { const j = (i - 1) >> 1; if (heap[j][0] < heap[i][0] || (heap[j][0] === heap[i][0] && heap[j][1] < heap[i][1])) break; [heap[i], heap[j]] = [heap[j], heap[i]]; i = j; } };
   const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; for (let i = 0; ;) { const l = 2 * i + 1; let m = i; for (const c of [l, l + 1]) if (c < heap.length && (heap[c][0] < heap[m][0] || (heap[c][0] === heap[m][0] && heap[c][1] < heap[m][1]))) m = c; if (m === i) break; [heap[i], heap[m]] = [heap[m], heap[i]]; i = m; } } return top; };
   // Un signal : ce que l'on attend. Un scénario rend (yield) des minutes ou un signal.
@@ -87,7 +87,9 @@ export const createSim = (garde, H, { vue = false, on = () => {} } = {}) => {
   function* leave(p) { p.sit = null; p.lie = false; p.doing = "rentre chez " + (p.info.f ? "elle" : "lui"); yield* walk(p, H.west.exit, V.pt); p.gone = true; }
   function* step(p, loc, v = V.pt) { mark(p); p.moving = true; p.sit = null; p.lie = false; yield* walk(p, loc, v * (p.slow || 1)); mark(p); p.moving = false; }
   const seatOf = (p) => { const s = H.byId.hall.seats.concat(H.byId.hall.stands).find((q) => !occ.get(q)); if (s) occ.set(s, p); return s || H.byId.hall.stands[p.id % 5]; };
-  const unseat = (p) => { if (p.seat) { if (occ.get(p.seat) === p) occ.delete(p.seat); p.seat = null; } };
+  const unseat = (p) => { const s = p.seat; if (s) { if (occ.get(s) === p) occ.delete(s); p.seat = null; if (!s.stand) asseoir(); } };
+  // Un siège se libère : quelqu'un qui attendait un box debout s'y assoit.
+  const asseoir = () => { const s = H.byId.hall.stands.find((q) => { const p = occ.get(q); return p && p.known && p.need === "box" && !p.place && !p.moving && !p.act && !p.gone_; }); if (!s) return; const p = occ.get(s); occ.delete(s); p.recase = true; run((function* () { yield* sitDown(p); p.recase = false; })()); };
   function* sitDown(p) { const s = (p.seat = seatOf(p)); yield* step(p, s.loc); if (!s.stand) p.sit = { pos: s.pos, z: 4.5 }; }
   const lieOn = (p, c) => { p.lie = true; p.sit = null; p.cart = c; c.rider = p; p.bed = null; };
   const bedIn = (p, q) => { if (p.cart) { p.cart.rider = null; p.cart = null; } p.lie = true; p.bed = q; p.at = q.pat; };
@@ -103,11 +105,11 @@ export const createSim = (garde, H, { vue = false, on = () => {} } = {}) => {
     p.act++; deskT = Math.max(now, deskT) + .9; yield deskT - now; mark(p); p.act--; p.doing = "attend d'être trié" + e(p); watch(p);
     const T = task("tri", "ide", p, 4 * Math.sqrt(p.info.fe) + ((p.ecgT = p.info.ecg && [3, 6, 25].includes(p.info.motif)) ? 2.5 : 0), { est: 4 }); /* poitrine, malaise, palpitations : l'électrocardiogramme se fait au tri */ p.triT = T; callTri(); if (!p.tq) yield* sitDown(p); callTri(); yield T.sig; if (p.gone_) return; p.known = true; if (p.grav === 4 && p.gT == null) { p.gT = now; retard(p); }
     if (p.info.reo) { quit(p, "reo"); unseat(p); p.doing = "part vers la maison médicale"; return yield* leave(p); }
-    p.doing = "attend qu'un box se libère"; if (!p.seat) yield* sitDown(p); const q = yield* claim(p, "box"); if (p.gone_) return free(q, false); if (p.col) { if (p.col.state === "doing") yield p.col.sig; else abandon(p.col); if (p.gone_) return free(q, false); } unseat(p); p.place = q; p.doing = "va au " + q.name.toLowerCase(); yield* step(p, q.pat); lieOn(p, q.cartOf); yield* care(p);
+    p.doing = "attend qu'un box se libère"; if (!p.seat) yield* sitDown(p); const q = yield* claim(p, "box"); while (p.recase) yield .1; if (p.gone_) return free(q, false); if (p.col) { if (p.col.state === "doing") yield p.col.sig; else abandon(p.col); if (p.gone_) return free(q, false); } unseat(p); p.place = q; p.doing = "va au " + q.name.toLowerCase(); yield* step(p, q.pat); lieOn(p, q.cartOf); yield* care(p);
   }
   const e = (p) => (p.info.f ? "e" : "");
   // Attendre trop longtemps : partir, ou s'aggraver.
-  const renoncer = (p) => { if (p.seen || !p.on_ || p.place || p.moving || p.act) return; p.gone_ = true; for (const T of [...open]) if (T.p === p) abandon(T); if (p.tq) { p.tq.who = null; p.tq = null; callTri(); } const i = needs.findIndex((n) => n.p === p); if (i >= 0) needs.splice(i, 1); quit(p, "psa"); unseat(p); on("psa", p); run(leave(p)); };
+  const renoncer = (p) => { if (p.recase) return at(now + .5, () => renoncer(p)); if (p.seen || !p.on_ || p.place || p.moving || p.act) return; p.gone_ = true; for (const T of [...open]) if (T.p === p) abandon(T); if (p.tq) { p.tq.who = null; p.tq = null; callTri(); } const i = needs.findIndex((n) => n.p === p); if (i >= 0) needs.splice(i, 1); quit(p, "psa"); unseat(p); on("psa", p); run(leave(p)); };
   // Un cran plus grave. Au dernier, tout ce qui l'attend devient urgent, et une nouvelle montre se déclenche.
   const empirer = (p) => { if (p.seen || !p.on_ || p.grav > 3) return; mark(p); p.grav++; p.gT = now; p.worse = true; ds.worse++; dirty = true; on("worse", p); if (p.grav === 4) { for (const T of open) if (T.p === p) T.hurry = true; retard(p); allot(); } };
   /* La montre d'une urgence vitale ne compte que les minutes où quelqu'un pouvait venir : pour le joueur, pour la règle comme pour Pouls, avec le même calcul.
@@ -118,7 +120,8 @@ export const createSim = (garde, H, { vue = false, on = () => {} } = {}) => {
   const tenable = (p) => !p.moving && !(p.need === "box" && !p.amb && H.places.every((q) => (q.kind !== "box" && q.kind !== "sauv") || (q.who && !q.who.gone_))) && ["doc", "ide"].every((r) => presents(r, p).length > 0);
   const trajet = (p, l) => Math.max(...["doc", "ide"].map((r) => { const d = presents(r, p).map((s) => H.length(pos(s), l) / V.run); return d.length ? Math.min(...d) : 0; }));
   const montre = (p, lim, pris, d = 0) => { let r = null; const tic = () => { if (pris() || !p.on_ || p.late) return; if (r == null) r = Math.max(lim, trajet(p, p.at) + 2); else if (tenable(p)) r -= .5; else { p.gT += .5; p.sursis = (p.sursis || 0) + .5; } if (r > 1e-6) return at(now + Math.min(.5, r), tic); ds.late++; p.late = true; on("late", p); }; at(now + d, tic); };
-  const retard = (p, d = 0) => montre(p, LIMITE[4], () => p.seen, d);
+  // brut : les sept minutes de l'horloge, sans rien retrancher ; c'est le chiffre donné sur l'accueil.
+  const retard = (p, d = 0) => { at(now + d + LIMITE[4], () => { if (!p.seen && p.on_ && !p.gone_) ds.brut++; }); montre(p, LIMITE[4], () => p.seen, d); };
   const watch = (p) => {
     const i = p.info; if (i.patience < Infinity) at(now + Math.max(35, i.patience * .42), () => renoncer(p));
     if (i.grav < 4 && LIMITE[i.grav] && i.uTri < .35) at(now + LIMITE[i.grav], () => empirer(p)); if (i.agg) at(now + i.agg, () => empirer(p)); if (i.col) at(now + i.col, () => colere(p));
@@ -247,7 +250,7 @@ export const createSim = (garde, H, { vue = false, on = () => {} } = {}) => {
     }
     if (T.role === "br") return yield* porter(s, T);
     if (T.kind === "clean") {
-      const q = T.place; if (!q.cartOf && q.cart && !q.fixed) { let d; while (!(d = dockCart(q.cart))) { if (q.soon || q.cartOf) break; const f = signal(); waitCart.push(f); seg(s, "wait", T); yield f; } if (d) { const c = d.cartOf; c.took = true; d.cartOf = null; yield* walk(s, plc(d.cart), v); begin(T, s); yield* push(s, c, q.cart); q.cartOf = c; q.soon = false; } }
+      const q = T.place; if (!q.cartOf && !q.soon && q.cart && !q.fixed) { let d; while (!(d = dockCart(q.cart))) { const f = signal(); waitCart.push(f); seg(s, "wait", T); yield f; if (q.soon || q.cartOf) break; } if (d) { const c = d.cartOf; q.soon = true; c.took = true; /* un seul brancard par place : personne d'autre n'en apporte un */ d.cartOf = null; yield* walk(s, plc(d.cart), v); begin(T, s); yield* push(s, c, q.cart); q.cartOf = c; q.soon = false; } }
       yield* walk(s, q.pat || loc, v); begin(T, s); T.phase = "wipe"; yield T.dur * .45; if (q.foot) { yield* walk(s, q.foot, v); T.phase = "mop"; } yield T.dur * .55; return end(s, T);
     }
     // Le médicament se prend à la pharmacie, sur le chemin.

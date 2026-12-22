@@ -18,15 +18,15 @@
   <meta property="og:image:alt" content="L'hôpital simulé de Pouls, vu de haut : urgences, scanner, bloc et chambres.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#FFFFFF">
-  <link rel="icon" href="/assets/favicon.svg?v=51" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=51">
+  <link rel="icon" href="/assets/favicon.svg?v=52" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=52">
   <link rel="preload" href="/assets/fonts/space-grotesk-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/style.css?v=51">
-  <link rel="stylesheet" href="/assets/jeu.css?v=51">
-  <script type="module" src="/assets/page.js?v=51"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=52">
+  <link rel="stylesheet" href="/assets/jeu.css?v=52">
+  <script type="module" src="/assets/page.js?v=52"></script>
   <script>/* Le jeu ne s'est pas chargé : une image de l'hôpital, et un bouton qui mène ailleurs. */function sansJeu() { const j = document.querySelector(".jeu"), b = document.querySelector("[data-jouer]"); if (!j || !b) return; j.classList.add("still"); b.href = "/urgences/"; b.firstChild.data = "Voir les urgences "; }</script>
-  <script type="module" src="/assets/jeu/partie.js?v=51" onerror="sansJeu(); addEventListener('DOMContentLoaded', sansJeu)"></script>
+  <script type="module" src="/assets/jeu/partie.js?v=52" onerror="sansJeu(); addEventListener('DOMContentLoaded', sansJeu)"></script>
   <noscript><style>.jeu{background:#B9E3A0 url(/assets/art/scene.webp) center/cover}</style></noscript>
 </head>
 <body>
@@ -68,7 +68,7 @@
       <ol class="cases">
         <li class="case"><div class="vue"><img src="/assets/img/modeliser-1280.webp" srcset="/assets/img/modeliser-640.webp 640w, /assets/img/modeliser-1280.webp 1280w" sizes="(max-width: 760px) 92vw, 640px" width="1280" height="960" loading="lazy" decoding="async" alt="Un hôpital simulé entier, vu de haut : une cinquantaine de salles reliées par des couloirs, entourées d'arbres."></div><div class="txt"><h3>Modéliser</h3><p>Les services, les lits, les soignants et les couloirs. Une distance à parcourir est du temps perdu, elle compte aussi.</p></div></li>
         <li class="case"><div class="vue"><img src="/assets/img/simuler-1280.webp" srcset="/assets/img/simuler-640.webp 640w, /assets/img/simuler-1280.webp 1280w" sizes="(max-width: 760px) 92vw, 640px" width="1280" height="960" loading="lazy" decoding="async" alt="L'accueil, la salle d'attente, le tri et les chambres de l'hôpital simulé, en pleine activité."></div><div class="txt"><h3>Simuler</h3><p>Des journées entières, patient par patient, avec les pics d'arrivées et les urgences vitales. Quelques secondes suffisent.</p></div></li>
-        <li class="case"><div class="vue"><img src="/assets/img/comparer-1280.webp" srcset="/assets/img/comparer-640.webp 640w, /assets/img/comparer-1280.webp 1280w" sizes="(max-width: 760px) 92vw, 640px" width="1280" height="960" loading="lazy" decoding="async" alt="La même salle d'attente au même instant, deux fois. À gauche, les patients sont servis dans l'ordre d'arrivée ; à droite, Pouls décide et moins de monde attend."><div class="duel"><span>Premier arrivé<b>69 min</b></span><span>Avec Pouls<b>57 min</b></span></div></div><div class="txt"><h3>Comparer</h3><p>Mêmes patients, mêmes minutes, deux façons de décider. Ici la garde n° 56 : même salle d'attente, au même instant.</p></div></li>
+        <li class="case"><div class="vue"><img src="/assets/img/comparer-1280.webp" srcset="/assets/img/comparer-640.webp 640w, /assets/img/comparer-1280.webp 1280w" sizes="(max-width: 760px) 92vw, 640px" width="1280" height="960" loading="lazy" decoding="async" alt="La même salle d'attente au même instant, deux fois. À gauche, les patients sont servis dans l'ordre d'arrivée ; à droite, Pouls décide et moins de monde attend."><div class="duel"><span>Premier arrivé<b>48 min</b></span><span>Avec Pouls<b>34 min</b></span></div></div><div class="txt"><h3>Comparer</h3><p>Mêmes patients, mêmes minutes, deux façons de décider. Ici la garde n° 62 : même salle d'attente, au même instant.</p></div></li>
         <li class="case"><div class="vue"><img src="/assets/img/decider-1280.webp" srcset="/assets/img/decider-640.webp 640w, /assets/img/decider-1280.webp 1280w" sizes="(max-width: 760px) 92vw, 640px" width="1280" height="960" loading="lazy" decoding="async" alt="La fiche de Pouls, posée sur le service d'urgences simulé : il propose un renfort et en chiffre le gain et le coût."></div><div class="txt"><h3>Décider</h3><p>Pouls propose le changement le plus utile, avec son heure, son gain en minutes et son coût. La décision reste la vôtre.</p></div></li>
       </ol>
     </section>
@@ -88,23 +88,23 @@
     <section class="bande" id="resultats">
       <div class="tete"><h2>Plus l'hôpital est grand, plus l'ordre compte.</h2><p>Mille gardes simulées, 200 par affluence, jouées deux fois : une équipe qui prend toujours la tâche la plus ancienne, puis la même équipe dirigée par Pouls.</p></div>
       <dl class="chiffres">
-        <div><dt>d'attente par patient dans un grand hôpital, en une heure de garde : 16,3 min au lieu de 19, sans personne de plus. Dans un petit, le gain tombe à 3 %.</dt><dd>−14 %</dd></div>
-        <div><dt>urgence vitale prise en charge trop tard par garde d'une heure, au lieu de 1.</dt><dd>0,5</dd></div>
-        <div><dt>des gardes d'une heure où Pouls fait mieux, petits et grands hôpitaux confondus.</dt><dd>83 %</dd></div>
+        <div><dt>d'attente par patient dans un grand hôpital, en une heure de garde : 15,1 min au lieu de 18,4, sans personne de plus. Dans un petit, le gain tombe à 5 %, et disparaît sur une longue garde chargée.</dt><dd>−18 %</dd></div>
+        <div><dt>urgence vitale prise en charge après plus de 7 minutes par garde d'une heure, au lieu de 0,59.</dt><dd>0,36</dd></div>
+        <div><dt>des gardes d'une heure où Pouls fait mieux, petits et grands hôpitaux confondus.</dt><dd>91 %</dd></div>
       </dl>
       <table class="tab essai">
         <caption>Attente moyenne par patient, selon l'affluence</caption>
         <thead><tr><th scope="col">Affluence</th><th scope="col">Premier arrivé, premier servi</th><th scope="col">Pouls</th><th scope="col">Gardes où Pouls fait mieux</th></tr></thead>
         <tbody>
-            <tr><th scope="row">Express<small>une heure, 21 patients</small></th><td data-l="Premier arrivé, premier servi"><span class="barre" style="--v:19.6"><i></i>19,6 min</span></td><td data-l="Pouls"><span class="barre p" style="--v:17.9"><i></i>17,9 min</span></td><td data-l="Gardes où Pouls fait mieux">83 %</td></tr>
-            <tr><th scope="row">Calme<small>trois heures, 18 patients</small></th><td data-l="Premier arrivé, premier servi"><span class="barre" style="--v:31.9"><i></i>31,9 min</span></td><td data-l="Pouls"><span class="barre p" style="--v:29.0"><i></i>29 min</span></td><td data-l="Gardes où Pouls fait mieux">81 %</td></tr>
-            <tr><th scope="row">Chargée<small>trois heures, 28 patients</small></th><td data-l="Premier arrivé, premier servi"><span class="barre" style="--v:43.9"><i></i>43,9 min</span></td><td data-l="Pouls"><span class="barre p" style="--v:40.8"><i></i>40,8 min</span></td><td data-l="Gardes où Pouls fait mieux">76 %</td></tr>
-            <tr><th scope="row">Saturée<small>trois heures, 40 patients</small></th><td data-l="Premier arrivé, premier servi"><span class="barre" style="--v:58.9"><i></i>58,9 min</span></td><td data-l="Pouls"><span class="barre p" style="--v:56.2"><i></i>56,2 min</span></td><td data-l="Gardes où Pouls fait mieux">75 %</td></tr>
-            <tr><th scope="row">Crise<small>trois heures, 46 patients</small></th><td data-l="Premier arrivé, premier servi"><span class="barre" style="--v:66.4"><i></i>66,4 min</span></td><td data-l="Pouls"><span class="barre p" style="--v:62.7"><i></i>62,7 min</span></td><td data-l="Gardes où Pouls fait mieux">81 %</td></tr>
+            <tr><th scope="row">Express<small>une heure, 23 patients</small></th><td data-l="Premier arrivé, premier servi"><span class="barre" style="--v:19.6"><i></i>19,6 min</span></td><td data-l="Pouls"><span class="barre p" style="--v:17.2"><i></i>17,2 min</span></td><td data-l="Gardes où Pouls fait mieux">91 %</td></tr>
+            <tr><th scope="row">Calme<small>trois heures, 19 patients</small></th><td data-l="Premier arrivé, premier servi"><span class="barre" style="--v:34.2"><i></i>34,2 min</span></td><td data-l="Pouls"><span class="barre p" style="--v:30.0"><i></i>30 min</span></td><td data-l="Gardes où Pouls fait mieux">88 %</td></tr>
+            <tr><th scope="row">Chargée<small>trois heures, 31 patients</small></th><td data-l="Premier arrivé, premier servi"><span class="barre" style="--v:46.0"><i></i>46 min</span></td><td data-l="Pouls"><span class="barre p" style="--v:42.6"><i></i>42,6 min</span></td><td data-l="Gardes où Pouls fait mieux">80 %</td></tr>
+            <tr><th scope="row">Saturée<small>trois heures, 44 patients</small></th><td data-l="Premier arrivé, premier servi"><span class="barre" style="--v:59.9"><i></i>59,9 min</span></td><td data-l="Pouls"><span class="barre p" style="--v:56.0"><i></i>56 min</span></td><td data-l="Gardes où Pouls fait mieux">81 %</td></tr>
+            <tr><th scope="row">Crise<small>trois heures, 50 patients</small></th><td data-l="Premier arrivé, premier servi"><span class="barre" style="--v:68.4"><i></i>68,4 min</span></td><td data-l="Pouls"><span class="barre p" style="--v:63.6"><i></i>63,6 min</span></td><td data-l="Gardes où Pouls fait mieux">85 %</td></tr>
         </tbody>
       </table>
-      <p class="source">Ce sont des gardes simulées, pas des mesures faites dans un hôpital. Dans les deux cas, les urgences vitales passent d'abord et l'équipe ne connaît pas la suite. Une urgence vitale est comptée trop tard au-delà de 7 minutes.</p>
-      <div class="btns"><a class="btn" href="/?garde=56-dur">Jouer la garde n° 56 <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a></div>
+      <p class="source">Ce sont des gardes simulées, pas des mesures faites dans un hôpital. Dans les deux cas, les urgences vitales passent d'abord et l'équipe ne connaît pas la suite. Le jeu, lui, ne compte en retard que les minutes où quelqu'un pouvait venir.</p>
+      <div class="btns"><a class="btn" href="/?garde=62-dur">Jouer la garde n° 62 <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a></div>
     </section>
 
     <div class="large"><picture><source media="(max-width: 760px)" srcset="/assets/img/urgences-tel.webp" width="900" height="700"><img src="/assets/img/urgences-1920.webp" width="1920" height="900" loading="lazy" decoding="async" alt="Le service d'urgences simulé, vu de haut : accueil, tri, box, déchocage, radio et scanner."></picture></div>

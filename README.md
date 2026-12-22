@@ -36,8 +36,10 @@ montre ce que l'écart a coûté, tranche par tranche, et l'emploi du temps de c
   tenant : pas de murs doublés aux jonctions.
   Deux à quatre ailes décalées, reliées par des galeries : les couloirs tournent et changent à chaque garde.
 - **Sur téléphone**, la partie se joue en paysage, en plein écran, avec la même scène que sur ordinateur.
-- **La garde** aussi est tirée au sort : trente situations, trois tailles d'hôpital (environ 23, 29 ou 50 salles), quatre affluences, des incidents qui s'enchaînent, une seule difficulté sur le site ; les autres niveaux servent aux essais. Une graine redonne la même :
+- **La garde** aussi est tirée au sort : quarante-neuf situations, trois tailles d'hôpital (environ 23, 29 ou 50 salles), quatre affluences, des incidents qui s'enchaînent, une seule difficulté sur le site ; les autres niveaux servent aux essais. Une graine redonne la même :
   `/?garde=12-express`. Le décor suit : neige et souffle par verglas, ventilateurs par canicule, lampadaires la nuit.
+- **Les patients** ont cinquante motifs possibles, des antécédents et des barrières (`contexte.js`), révélés à mesure qu'on les soigne. La gravité est inconnue avant le tri : pour le joueur, pour Pouls et pour la règle.
+- **Les dialogues** (`dialogues.js`, près de mille) dépendent du motif, de l'âge, du caractère et de ce qui est arrivé pendant la garde ; ils ne disent que ce que le joueur sait déjà.
 - **Les malades** se tiennent selon leur mal (`MAL` dans `anim.js`, `MAUX` dans `cast.js`) et repartent chacun à sa façon (`repart`) : plâtre, botte,
   béquilles, canne, déambulateur.
 - **La première garde** s'apprend en jouant : un patient arrive de la rue, on le suit, l'horloge attend chaque geste (`suivreGuide`).
@@ -55,14 +57,14 @@ ancienne, urgences vitales d'abord (`art/jeu.mjs`) :
 
 | | Premier arrivé, premier servi | Pouls | Gardes où Pouls fait mieux |
 |:-|-:|-:|-:|
-| Express (le jeu) | 19,6 min | 17,9 min | 83 % |
-| Calme | 31,9 min | 29,0 min | 81 % |
-| Chargée | 43,9 min | 40,8 min | 76 % |
-| Saturée | 58,9 min | 56,2 min | 75 % |
-| Crise | 66,4 min | 62,7 min | 81 % |
+| Express (le jeu) | 19,6 min | 17,2 min | 91 % |
+| Calme | 34,2 min | 30,0 min | 88 % |
+| Chargée | 46,0 min | 42,6 min | 80 % |
+| Saturée | 59,9 min | 56,0 min | 81 % |
+| Crise | 68,4 min | 63,6 min | 85 % |
 
-En express, le gain dépend surtout de la taille : 3 % dans un petit hôpital, 8 % dans un moyen, 14 % dans un grand. Les urgences vitales
-prises trop tard passent de 1 à 0,5 par garde. Graines 700000 à 700199, jamais vues au réglage (`node art/jeu.mjs 200 700000`).
+En express, le gain dépend surtout de la taille : 5 % dans un petit hôpital, 13 % dans un moyen, 18 % dans un grand ; il est nul dans un petit hôpital sur trois heures chargées.
+Les urgences vitales vues après plus de 7 minutes passent de 0,59 à 0,36 par garde ; en ne comptant que les minutes où quelqu'un pouvait venir, comme dans le jeu, de 0,47 à 0,06. Graines 700000 à 700199, jamais vues au réglage (`node art/jeu.mjs 200 700000`).
 
 ## Les urgences, heure par heure
 
@@ -82,6 +84,8 @@ site/                  le site, en HTML, CSS et JS, sans build
 │   ├── partie.js              les écrans, la caméra, les gestes, les panneaux
 │   ├── moteur.js              la garde : patients, tâches, trajets, événements ; aucun dessin
 │   ├── pouls.js               l'algorithme, et la règle « premier arrivé » qui lui sert de repère
+│   ├── contexte.js            antécédents, barrières, accompagnants
+│   ├── dialogues.js           les échanges et la mémoire des personnages
 │   ├── garde.js               le tirage d'une garde ; les situations et les affluences
 │   ├── modules.js  hopital.js les salles ; leur assemblage et les chemins
 │   ├── vue.js  chemins.js     ce que l'on voit : gestes, brancards, ménage, visites, secours, rue
