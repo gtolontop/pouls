@@ -36,7 +36,7 @@ montre ce que l'écart a coûté, tranche par tranche, et l'emploi du temps de c
 - **Sur téléphone**, la partie se joue en paysage, en plein écran, avec la même scène que sur ordinateur.
 - **La garde** aussi est tirée au sort : neuf situations, cinq niveaux, d'Express à Crise. Une graine redonne la même :
   `/?garde=12-normal`. Le décor suit : neige et souffle par verglas, ventilateurs par canicule, lampadaires la nuit.
-- **Le tutoriel** s'ouvre à la première partie : sept pas dans un vrai hôpital, à l'arrêt, où l'on fait les gestes soi-même.
+- **La carte de départ** montre le jeu en trois gestes, puis la partie commence ; la fin tient dans une petite carte, le détail est à la demande.
 - **Chacun ne garde qu'une tâche d'avance** (deux en Calme), sauf urgence vitale : impossible de tout lancer d'un coup.
 - **Chaque retour est vrai** : coche, « Soigné », « Pris à temps », « Trop tard », bord rouge, vibration, « Vous passez devant Pouls »
   ne se déclenchent que sur un événement du moteur. Le mouvement se coupe avec le réglage « animations réduites ».
