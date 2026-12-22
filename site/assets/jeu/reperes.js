@@ -38,7 +38,7 @@ export const createReperes = (g2) => {
     }
     // Les tâches.
     if (jeu !== "nu") for (const T of S.open) {
-      if (S.garde.seul.includes(T.role) && jeu && T.state !== "doing") continue; const q = anchor(vue, T); if (!q) continue; const mates = T.p ? busy.get(T.p) : [T], n = mates.length, i = mates.indexOf(T), M = METIER[T.role], doing = T.state === "doing", took = !!T.by, vital = T.p?.grav === 4 || T.hurry, R0 = Math.max(9, Math.min(17, 6 + k * 3)) * (jeu ? 1 : .8), hot = T === hov || T === sel, r = R0 * (doing ? .62 : took ? .78 : 1) * (hot ? 1.14 : 1); T.v0 ??= t; const inn = ease((t - T.v0) / .35);
+      if (S.garde.seul.includes(T.role) && jeu && T.state !== "doing") continue; const q = anchor(vue, T); if (!q) continue; const mates = T.p ? busy.get(T.p) : [T], n = mates.length, i = mates.indexOf(T), M = METIER[T.role], doing = T.state === "doing", took = !!T.by, vital = T.p?.grav === 4 || T.hurry, R0 = Math.max(11, Math.min(19, 7 + k * 3)) * (jeu ? 1 : .8), hot = T === hov || T === sel, r = R0 * (doing ? .62 : took ? .78 : 1) * (hot ? 1.14 : 1); T.v0 ??= t; const inn = ease((t - T.v0) / .35);
       let [x, y] = toScreen(...q); x += (i - (n - 1) / 2) * R0 * 1.9; y -= r * 1.6 + 5; if (!took && !doing) y -= 1.6 * Math.abs(sin(t * 2.4 + T.id)) * (vital ? 2.4 : 1);
       // Hors de l'écran : la bulle se range au bord, avec une flèche.
       const pd = v.pad, out = jeu && !took && (x < pd[3] || x > W - pd[1] || y < pd[0] || y > H - pd[2]); let ang = 0; if (out) { const X = Math.max(pd[3] + r + 6, Math.min(W - pd[1] - r - 6, x)), Y = Math.max(pd[0] + r + 6, Math.min(H - pd[2] - r - 6, y)); ang = Math.atan2(y - Y, x - X); x = X; y = Y; } else if (x < -40 || x > W + 40 || y < -40 || y > H + 40) continue;

@@ -5,6 +5,7 @@ import { rejouer } from "./moteur.js";
 import { pouls } from "./pouls.js";
 import { METIER, svg } from "./icones.js";
 import { VERBE } from "./vue.js";
+const INF = { tri: "trier", bilan: "installer", exam: "examiner", rea: "réanimer", syn: "donner ses résultats à", soin: "soigner", move: "emmener", back: "ramener", bloc: "opérer", lit: "installer", bell: "répondre à", arret: "réanimer", nais: "accoucher", plug: "brancher", unplug: "débrancher", consult: "recevoir", kine: "emmener" };
 
 export const hm = (m) => { m = Math.floor(((m % 1440) + 1440) % 1440); return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
 export const min1 = (v) => (Math.abs(v) < 10 ? (Math.round(v * 10) / 10).toFixed(1).replace(".", ",").replace(",0", "") : String(Math.round(v)));
@@ -23,7 +24,7 @@ export const pourquoi = (S, a, b) => {
     const t0 = Math.max(a, T.t0), t1 = Math.min(b + 5, T.go ?? T.t1 ?? S.now); if (t1 - t0 < 1) continue;
     for (const s of S.staff) if (s.role === T.role) { let lib = 0; for (const g of s.log) if (g.k === "idle") lib += Math.max(0, Math.min(t1, g.t1 ?? S.now) - Math.max(t0, g.t0)); if (lib > 1 && (!best || lib > best.lib)) best = { T, s, lib, att: (T.go ?? T.t1 ?? S.now) - T.t0 }; }
   }
-  if (best) { const { T, s, lib } = best, quoi = T.p ? `${T.p.nom} : « ${VERBE[T.kind]} »` : T.kind === "clean" ? `${T.place.name}, à désinfecter` : "Un sol à nettoyer"; return `${quoi} attendait. ${s.nom} était libre ${Math.round(lib) < 2 ? "au même moment" : `pendant ${Math.round(lib)} min`}.`; }
+  if (best) { const { T, s, lib } = best, quoi = T.p ? `${INF[T.kind]} ${T.p.nom}` : T.kind === "clean" ? `désinfecter ${T.place.name.replace(/^(\p{Lu})(?=\p{Ll})/u, (c) => c.toLowerCase())}` : "nettoyer le sol"; return `Personne pour ${quoi}, alors qu${/^[AEIOUYHÉÈ]/.test(s.nom) ? "'" : "e "}${s.nom} était libre${Math.round(lib) < 2 ? "" : ` pendant ${Math.round(lib)} min`}.`; }
   let l = null; for (const T of [...S.done, ...S.open]) { const w = Math.min(b, T.t1 ?? S.now) - Math.max(a, T.t0); if (w > 2 && (!l || w > l.w)) l = { T, w }; }
   return l ? `${l.T.p ? l.T.p.nom : l.T.place?.name || "Un sol"} a attendu ${Math.round(l.w)} min : toute l'équipe était prise, l'ordre des tâches a compté.` : "L'ordre des tâches a fait la différence.";
 };
@@ -39,7 +40,7 @@ const agenda = (A, B, start) => `<div class="heures"><span>${hm(start)}</span><s
 /** Le bilan complet, en HTML. stats : vos gardes précédentes. */
 export const page = ({ garde, S, F, vous, lui, moments, stats, courbes }) => {
   const g = vous.wait - lui.wait, r = (nom, a, b, bas = true) => `<tr><th>${nom}</th><td class="${a === b ? "" : (a < b) === bas ? "bon" : "pas"}">${a}</td><td>${b}</td></tr>`, pv = parts(S), pl = parts(F.S);
-  const titre = g > .5 ? `Pouls fait gagner <em>${min1(g)} min</em> à chaque patient.` : g < -.5 ? `Vous battez Pouls de <em>${min1(-g)} min</em> par patient.` : "Égalité avec Pouls.";
+  const titre = g > .5 ? `Pouls fait gagner <em>${min1(g)}&nbsp;min</em> à chaque patient.` : g < -.5 ? `Vous battez Pouls de <em>${min1(-g)}&nbsp;min</em> par patient.` : "Égalité avec Pouls.";
   const sous = g > .5 ? `Sur la même garde, c'est ${Math.round(vous.total - lui.total) > 0 ? `${Math.round(vous.total - lui.total).toLocaleString("fr-FR")} minutes d'attente en moins au total` : "moins d'attente pour chacun"}.` : g < -.5 ? "Rare. Pouls décide sans connaître l'avenir, et parfois une intuition vaut mieux." : "Mêmes patients, même équipe, même résultat à une demi-minute près.";
   const m = moments.filter((q) => q.d > .15).sort((a, b) => b.d - a.d).slice(0, 3);
   return `<header><small>${hm(garde.start)} – ${hm(garde.start + DUREE)}, fin de garde</small><h2>${titre}</h2><p>${sous}</p></header>
@@ -48,5 +49,5 @@ export const page = ({ garde, S, F, vous, lui, moments, stats, courbes }) => {
   ${m.length ? `<section><h3>Ce qui a coûté le plus</h3><ol class="moments">${m.map((q) => `<li><time>${hm(garde.start + q.a)}</time><p>${esc(pourquoi(S, q.a, q.b))}</p><b>+${min1(q.d)} min<small> par patient</small></b></li>`).join("")}</ol></section>` : ""}
   <section><h3>L'emploi du temps de chacun <span class="leg"><i class="act"></i>en soin <i class="walk"></i>en route <i class="wait"></i>attend quelqu'un</span></h3><div class="agenda"><p class="cle"><span>en haut, vous</span><span>en bas, Pouls</span></p>${agenda(S, F.S, garde.start)}</div></section>
   <p class="note">${stats.n > 1 ? `Sur vos ${stats.n} gardes, Pouls fait ${stats.m >= 0 ? "gagner" : "perdre"} ${min1(Math.abs(stats.m))} min par patient en moyenne. ` : ""}Pouls reçoit les mêmes patients aux mêmes minutes et ne connaît pas la suite. Les durées et les arrivées sont simulées.</p>
-  <footer><button class="b1" data-a="revoir">${svg("play")}Voir Pouls jouer cette garde</button><button data-a="encore">${svg("revoir")}Rejouer</button><button data-a="neuve">${svg("des")}Nouvelle garde</button><button data-a="lien">${svg("lien")}<span>Copier le lien</span></button></footer>`;
+  <footer><button class="b1" data-a="revoir">${svg("play")}Voir Pouls jouer cette garde</button><button data-a="encore">${svg("revoir")}Rejouer</button><button data-a="neuve">${svg("des")}Autre garde</button><button data-a="lien">${svg("lien")}<span>Copier le lien</span></button></footer>`;
 };

@@ -84,6 +84,7 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--ink);outline-offset
 /* Le hero : exactement un écran. Le titre et sa colonne à droite, puis l'urgence simulée qui prend le reste.
    Tout est à la largeur commune de la page (--wide), comme les sections du dessous. */
 .hero{display:flex;flex-direction:column;height:calc(100svh - 76px);min-height:600px;padding:clamp(20px,5vh,64px) 0 clamp(20px,4vh,44px)}
+.seul h1{width:min(var(--wide),calc(100% - 2 * var(--gutter)));margin-inline:auto;font:700 clamp(24px,3vw,44px)/1.08 var(--title);letter-spacing:-.03em}
 .pitch,.app{width:min(var(--wide),calc(100% - 2 * var(--gutter)));margin-inline:auto}
 .pitch{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:stretch;gap:clamp(32px,4.5vw,72px)}
 .pitch h1{line-height:1;letter-spacing:-.05em;text-box:trim-both cap alphabetic}

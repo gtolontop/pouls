@@ -24,9 +24,33 @@ que chaque décision fait gagner, avant de la prendre.
 3. **Comparer** : chaque scénario tourne contre la situation actuelle, dans les mêmes conditions.
 4. **Décider** : le temps d'attente gagné est chiffré avant de changer quoi que ce soit.
 
-## Le service simulé
+## Le jeu
 
-La page d'accueil fait vivre un service d'urgences complet, en 3D isométrique.
+Sur la page d'accueil, Pouls dirige un hôpital entier. **Jouer** vous donne sa place, le temps d'une garde de trois heures
+(environ huit minutes). Des tâches apparaissent ; vous choisissez qui y va. À la fin, Pouls rejoue la même garde, et le bilan
+montre ce que l'écart a coûté, quart d'heure par quart d'heure, et l'emploi du temps de chacun, le vôtre et le sien.
+
+- **L'hôpital** se compose de salles, tirées et placées au hasard : accueil, tri, urgences, déchocage, imagerie, laboratoire,
+  bloc, réveil, réanimation, étages, maternité, pédiatrie, dialyse, oncologie, rééducation, psychiatrie, pharmacie.
+- **La garde** aussi est tirée au sort : neuf situations, trois affluences. Une graine redonne la même :
+  `/?garde=12-normal`.
+- **Pouls** reçoit les mêmes patients aux mêmes minutes et ne connaît pas la suite. À chaque événement, il choisit à la fois qui
+  part et pour quelle tâche : gravité, attente, trajet, ce que la tâche débloque.
+- **Le temps est exact** : le moteur ne dessine rien, il se rejoue à l'identique, si bien que « vous jusqu'à 9 h 15, Pouls
+  ensuite » se calcule vraiment.
+
+Attente moyenne par patient sur 200 gardes par affluence, contre une équipe qui réagit aussitôt et prend toujours la tâche la plus
+ancienne, urgences vitales d'abord (`art/jeu.mjs`) :
+
+| | Premier arrivé, premier servi | Pouls | Gardes où Pouls fait mieux |
+|:-|-:|-:|-:|
+| Calme | 36,7 min | 33,2 min | 84 % |
+| Chargée | 42,7 min | 37,6 min | 87 % |
+| Saturée | 46,6 min | 41,0 min | 86 % |
+
+## Les urgences, heure par heure
+
+La page [`/urgences/`](https://hopital.votrefacade.com/urgences/) simule un seul service, calé sur l'enquête nationale.
 
 - **Les patients** arrivent à pied, en ambulance privée, avec les pompiers ou le SMUR. Ils s'enregistrent, passent au tri, attendent (téléphone, distributeur, « C'est encore long ? »), sont appelés par leur nom, examinés, radiographiés, plâtrés ou recousus. Ils rentrent chez eux, montent dans les étages, ou repartent sans avoir vu de médecin.
 - **L'équipe** : médecins, infirmières, infirmière d'accueil, aides-soignants, brancardiers, manipulateurs radio, technicien de laboratoire, agents d'accueil, d'entretien et de sécurité. Chacun suit un scénario ; en touchant quelqu'un, on lit ce qu'il fait et pourquoi.
@@ -38,16 +62,26 @@ Les personnages, les objets, les véhicules et le décor sont modélisés dans B
 
 ```
 site/                  le site, en HTML, CSS et JS, sans build
-├── assets/hero/           le service simulé
+├── assets/jeu/            le jeu
+│   ├── partie.js              les écrans, la caméra, les gestes, les panneaux
+│   ├── moteur.js              la garde : patients, tâches, trajets, événements ; aucun dessin
+│   ├── pouls.js               l'algorithme, et la règle « premier arrivé » qui lui sert de repère
+│   ├── garde.js               le tirage d'une garde ; les situations et les affluences
+│   ├── modules.js  hopital.js les salles ; leur assemblage et les chemins
+│   ├── vue.js  chemins.js     ce que l'on voit : gestes, brancards, ménage, visites, secours, rue
+│   ├── reperes.js  bilan.js   les bulles et les noms ; le bilan de fin de garde
+│   └── icones.js  son.js      les icônes ; les sons, synthétisés
+├── assets/hero/           les urgences seules, et ce que le jeu en partage (gl, anim, cast, data)
 │   ├── main.js                la page, la caméra, le dessin, les panneaux
 │   ├── sim.js                 la simulation : un scénario par personne
 │   ├── engine.js              le moteur de Pouls : patients, durées, conseils
 │   ├── data.js                les données du modèle et leurs sources ; les constantes des patients
-│   ├── plan.js                le plan : murs, meubles, lieux, chemins
+│   ├── plan.js                leur plan : murs, meubles, lieux, chemins
 │   ├── anim.js  cast.js       les poses et la marche ; les tenues et les soins visibles
 │   └── gl.js                  le rendu WebGL 2
 ├── assets/art/            ce que Blender produit : décor et modèles en maillages, lumière du sol
-└── assets/                style.css, app.js, polices, logo
+├── urgences/              la page des urgences seules
+└── assets/                style.css, jeu.css, app.js, page.js, polices, logo
 art/                   les sources Blender et les essais
 building/              le journal du chantier, en captures (index.html)
 brand/                 logo, badge et charte graphique
@@ -76,10 +110,12 @@ derrière le tunnel Cloudflare.
 Il faut Blender 5 et Python avec Pillow.
 
 ```sh
-node art/export_plan.mjs                                       # plan.js → art/scene.json
+node art/export_plan.mjs                                       # plan.js, modules.js → art/scene.json, art/kit.json
 blender -b --factory-startup -P art/models.py                  # personnages, objets, véhicules
 blender -b --factory-startup -P art/build.py                   # le décor (set.bin.gz) et sa lumière, dans art/out/
 python art/export_assets.py                                    # art/out/ → site/assets/art/
+blender -b --factory-startup -P art/build.py -- --kit --out site/assets/art     # les salles du jeu, une par une
+python art/export_assets.py kit                                # leur lumière, dans kit.webp
 ```
 
 Le décor et les personnages sont dessinés en direct, à deux points par pixel ; seule la lumière du sol est précalculée
@@ -89,6 +125,8 @@ dans `index.html` et `main.js`.
 ## Essayer
 
 ```sh
+node art/jeu.mjs 200      # Pouls contre « premier arrivé, premier servi », sur 200 gardes par affluence
+node art/reglage.mjs      # cherche de meilleurs poids pour Pouls, sur d'autres gardes
 node art/essai.mjs 72     # 72 minutes de jeu sans dessin (14 heures d'horloge) : personne ne reste coincé, durées des trajets
 node art/calibrage.mjs    # le modèle comparé à l'enquête Urgences 2023 de la DREES, ligne à ligne
 node art/moteur.mjs       # le conseil de Pouls, et le temps qu'il lui faut
@@ -99,6 +137,12 @@ node art/moteur.mjs       # le conseil de Pouls, et le temps qu'il lui faut
 `essai.mjs` dans `P`, en tête de `engine.js`.
 
 ## Ce qui est réel, ce qui ne l'est pas
+
+**Dans le jeu**, les motifs, les âges et les gravités suivent les données ci-dessous ; les effectifs, la durée des gestes, les
+distances et les événements sont des hypothèses de jeu. Le temps gagné se compare à une même garde jouée autrement, pas à un
+hôpital réel.
+
+**Aux urgences, heure par heure :**
 
 Toutes les données sont dans `data.js`, marquées `[D]` (mesurées) ou `[H]` (hypothèses).
 

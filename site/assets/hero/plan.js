@@ -208,7 +208,7 @@ spots.linen = at("b286", S, [286, 140], [282, 153.5]); spots.lab = at("a276", S,
 spots.labIn = at("a276", N, [276, 41], [272, 33.5]);
 spots.radioOp = at("b103", S, [103, 139], [109, 141.5]); spots.radioIn = spots.radioOp; spots.radioDesk = at("b103", N, [103, 139], [109, 142], [115.5, 141]);
 spots.scanDesk = at("b152", N, [152, 139], [158, 142], [166, 141.6]);
-spots.mop = [at("a48", S, [40, 66]), at("a141", S, [130, 66]), at("a205", S, [196, 66]), at("b152", N, [130, 118]), at("b216", N, [205, 118]), at("h55", S, [56, 136]), at("h70", O, [70, 130]), at("b236", N, [236, 100])];
+spots.mop = [at("a48", S, [40, 66]), at("a141", S, [130, 66]), at("a205", S, [196, 66]), at("b152", N, [130, 118]), at("b216", N, [205, 118]), at("h55", S, [56, 136]), at("b236", N, [236, 100])];
 spots.brWait = [at("a92", S, [88, 68]), at("w88", O, [88.5, 97])];
 
 // Les brancards : les places de l'attente couchée, face au couloir ; les fauteuils, à l'entrée du hall.

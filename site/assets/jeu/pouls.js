@@ -3,7 +3,7 @@
 import { POIDS } from "./moteur.js";
 
 // Réglé par art/jeu.mjs sur des centaines de gardes, puis vérifié sur d'autres.
-export const K = { age: .017, dur: .27, c0: .797, back: 5.525, clean: 3.162, syn: .552, exam: .368, tri: .444, bed: 3.26, bell: 2.756, spill: .043, ship: .793, mate: 6.941, hold: .773, box: .314, soin: 1.578, bilan: .528, tot: 1.179, spt: 2.126, rea: 1.744 };
+export const K = { age: 0.021, dur: 0.143, c0: 0.959, back: 3.069, clean: 5.405, syn: 0.686, exam: 0.229, tri: 0.325, bed: 1.09, bell: 11.246, spill: 0.125, ship: 0.221, mate: 4.814, hold: 0.953, box: 0.772, soin: 3.608, bilan: 0.435, tot: 1.803, spt: 1.404, rea: 3.14 };
 const kindK = { back: "back", syn: "syn", exam: "exam", tri: "tri", lit: "bed", bell: "bell", unplug: "bell", plug: "bell", move: "ship", soin: "soin", bilan: "bilan", rea: "rea", arret: "rea", nais: "rea" };
 // Ce qu'il reste à faire à un patient avant que son box se libère : finir ceux qui sont près de la sortie vide la salle d'attente.
 const reste = (p, T) => { const i = p.info; if (T.kind === "soin" || T.final) return 1; if (T.kind === "syn") return i.hosp ? 2.5 : 2; return 3 + (i.bio ? 1 : 0) + (i.radio ? 1.5 : 0) + (i.scan ? 1.5 : 0) + (i.hosp ? 1 : 0); };

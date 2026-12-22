@@ -13,7 +13,7 @@ const mod = (id, o) => {
   const put = (t, ...a) => m.props.push({ t, a });
   // Une place couchée, la tête au fond : le brancard s'y range en marche arrière, les soignants de part et d'autre.
   const bay = (kind, bx, by, x = {}) => {
-    const g = x.gap || 10; m.places.push({ kind, bed: [bx, by], z: 6.6, h: S, cart: L(S, [dx, 38], [bx, 37], [bx, by]), side: L(S, [dx, 38], [bx + g, 37], [bx + g, by]), pat: L(O, [bx + 6.4, 35], [bx + 6.4, by + 5]), doc: L(O, [bx + 6.2, 35], [bx + 6.2, by + 3.6]), ide: L(E, [bx - 5.8, 35], [bx - 5.8, by - 2]), foot: L(N, [bx + .5, 35.5]), ...x });
+    const g = x.gap || 10; const c = x.z === 5.3 ? 6.5 : 5.8; m.places.push({ kind, bed: [bx, by], z: 6.6, h: S, cart: L(S, [dx, 38], [bx, 37], [bx, by]), side: L(S, [dx, 38], [bx + g, 37], [bx + g, by]), pat: L(O, [bx + 6.4, 35], [bx + 6.4, by + 5]), doc: L(O, [bx + 6.2, 35], [bx + 6.2, by + 3.6]), ide: L(E, [bx - c, 35], [bx - c, by - 2]), foot: L(N, [bx + .5, 35.5]), ...x });
   };
   const bed = (kind, bx, x = {}) => { bay(kind, bx, 13.6, { z: 5.3, fixed: true, ...x }); put("bed", bx - 4.5, 4); };
   o.build({ L, put, bay, bed, m }); delete m.build; return m;
@@ -44,7 +44,7 @@ mod("radio", { name: "Radio", col: "#8A6FD1", floor: "radio", door: 14, build({ 
 } });
 const tunnel = (id, name, prop) => mod(id, { name, col: "#8A6FD1", floor: "scan", door: 30, build({ L, put, m }) {
   put(prop, 2.4, 3); put("desk", 25, 1.6, 12, 5); put("screen", 29, 3.8, .75, "S"); put("screen", 34, 3.8, .75, "S");
-  m.places.push({ kind: id, bed: [23.4, 14], tube: 13.4, z: 8, h: E, side: L(E, [33.6, 38], [33.6, 27.4], [22, 27.4]), foot: L(N, [30, 36], [36.6, 24]), pat: L(N, [30, 36], [24, 21]), op: L(N, [36.6, 36], [36.6, 15], [31.5, 11.2]), wait: L(S, [38, 50]) });
+  m.places.push({ kind: id, bed: [23.4, 14], tube: 13.4, z: 8, h: E, side: L(E, [33.6, 38], [33.6, 27.4], [22, 27.4]), foot: L(N, [30, 36], [36.6, 24]), pat: L(N, [30, 36], [24, 21]), op: L(N, [36.6, 36], [36.8, 15], [35.4, 9.7]), wait: L(S, [38, 50]) });
 } });
 tunnel("scan", "Scanner", "ct"); tunnel("irm", "IRM", "mri");
 mod("labo", { name: "Laboratoire", col: "#8A6FD1", floor: "lab", build({ L, put, m }) { put("bench2", 2, 1.4, 34, 6); put("analyser", 4, 2.2); put("analyser", 17, 2.2); put("micro", 32, 4.4); put("desk", 3, 22, 14, 6); put("screen", 10, 24.6, .75, "S"); put("fridge", 31, 14.5); m.spots = { bench: L(N, [20, 30], [21, 12]), desk: L(N, [21, 33], [10, 32.6]) }; } });

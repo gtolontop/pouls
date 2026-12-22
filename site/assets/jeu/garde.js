@@ -5,11 +5,11 @@ import { MOTIFS, TRAUMA } from "../hero/data.js";
 import { rng } from "./hopital.js";
 
 export const DUREE = 180;
-// L'équipe et l'affluence. ed : patients des urgences ; amb : part en ambulance ; seul : ce que Pouls garde à sa charge.
+// L'équipe et l'affluence. ed : patients des urgences ; la : ceux qui arrivent à la relève ; amb : part en ambulance ; seul : ce que Pouls garde à sa charge.
 export const NIVEAUX = {
-  calme: { nom: "Calme", ed: 11, amb: .25, doc: 2, ide: 3, br: 1, ash: 1, bell: 4, cs: 2, seul: ["ash"] },
-  normal: { nom: "Chargée", ed: 17, amb: .3, doc: 2, ide: 4, br: 2, ash: 2, bell: 7, cs: 2, seul: [] },
-  dur: { nom: "Saturée", ed: 23, amb: .35, doc: 3, ide: 5, br: 2, ash: 2, bell: 9, cs: 3, seul: [] },
+  calme: { nom: "Calme", ed: 11, la: 2, amb: .25, doc: 2, ide: 3, br: 1, ash: 1, bell: 4, cs: 2, seul: ["ash"] },
+  normal: { nom: "Chargée", ed: 17, la: 4, amb: .3, doc: 2, ide: 4, br: 2, ash: 2, bell: 7, cs: 2, seul: [] },
+  dur: { nom: "Saturée", ed: 23, la: 6, amb: .35, doc: 3, ide: 5, br: 2, ash: 2, bell: 9, cs: 3, seul: [] },
 };
 const P = (nom, texte, o = {}) => ({ nom, texte, ...o });
 export const SCENARIOS = {
@@ -35,7 +35,8 @@ export const tirer = (seed, niveau = "normal", force = null) => {
   const who = (i) => { i.nom = i.age < 15 ? pick(NAMES)[i.f ? 1 : 0] : `${i.f ? "Mme" : "M."} ${names[nn++ % names.length]}`; i.seed = r() * 1000; i.surg = i.hosp && ([2, 9, 18, 19, 4].includes(i.motif) ? r() < .6 : false); i.ward = i.age < 15 ? "pedia" : i.grav === 4 ? "rea" : WARD[i.motif] || "med"; i.irm = i.scan && [11, 14, 16].includes(i.motif) && r() < .7; return i; };
   const ed = (amb, m = -1) => { for (;;) { const i = draw(r, amb, m); if (C.age && r() < .5 && i.age < C.age) continue; return who(i); } };
   const n = Math.round(N.ed * (C.more || 1)) - (C.burst ? 4 : 0);
-  for (let k = 0; k < n; k++) { const t = .2 + (k ? k + r() * .9 : 0) * 152 / n, amb = r() < N.amb; evs.push({ t, k: amb ? "amb" : "walk", i: ed(amb, C.motifs && r() < .55 ? pick(C.motifs) : -1) }); }
+  // La relève : quelques patients se présentent d'emblée, le reste s'étale sur la garde.
+  const q = N.la; for (let k = 0; k < n; k++) { const u = r(), t = k < q ? .2 + k * 1.6 + (k ? u : 0) : q * 2 + 4 + (k - q + u * .9) * (148 - q * 2) / (n - q), amb = r() < N.amb && k >= q; evs.push({ t, k: amb ? "amb" : "walk", i: ed(amb, C.motifs && r() < .55 ? pick(C.motifs) : -1) }); }
   if (C.burst) for (let k = 0; k < C.burst[1]; k++) evs.push({ t: C.burst[0] + k * 1.6, k: "amb", i: ed(true, C.burst[2]), burst: true });
   for (let k = 0; k < N.cs; k++) evs.push({ t: 12 + k * 150 / N.cs + 20 * r(), k: "consult", i: who({ age: 20 + Math.round(60 * r()), f: r() < .5, grav: 1, motif: 16, fe: 1, fr: 1 }) });
   for (const k of ["dialyse", "onco"]) for (let j = 0; j < 2; j++) if (r() < .8) evs.push({ t: 3 + 60 * j + 25 * r(), k, i: who({ age: 40 + Math.round(40 * r()), f: r() < .5, grav: 1, motif: 22, fe: 1, fr: 1 }) });

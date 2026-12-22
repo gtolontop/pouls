@@ -4,7 +4,7 @@ import { P, MOTIFS, SCHED, ROLES, hourOf, prepare } from "./engine.js";
 import { createSim, RATE } from "./sim.js";
 import { DETAIL, DAYS, triLevel } from "./data.js";
 import { createGL } from "./gl.js";
-import { G, setPivots, animate, writeBody, writeRigid, turnBone } from "./anim.js";
+import { G, setPivots, animate, writeBody, writeRigid, writeStick, turnBone } from "./anim.js";
 import { rgb, dress } from "./cast.js";
 import * as L from "./plan.js";
 
@@ -51,14 +51,22 @@ async function start() {
     if (a.on || a.lying || a.sitting) return a.pose; if (a.pushing) { const g = a.pushing; return g.segs.length || Math.abs(g.vel) > 1.2 ? "push" : a.pose !== "idle" ? a.pose : "pushIdle"; }
     if (moving) return a.pose === "escort" ? "escort" : a.walk; return a.pose === "idle" && a.walk === "crutch" ? "crutchIdle" : a.pose;
   };
+  // Le balai : dans le seau qui roule devant, puis sur le sol, trempé de temps en temps. Les deux mains tiennent le manche.
+  const mopping = (a, A, dt) => {
+    const B = a.cleans, m = a.mop || (a.mop = { f: [B.x, B.y, L.FL + 2.2], c: 0 }), fx = Math.cos(a.h), fy = Math.sin(a.h), on = a.pose === "sweep"; let f = [B.x, B.y, L.FL + 2.2]; A.sway = 0;
+    if (on) { const k = (m.c += dt) % 7.5; if (k < 1.5) f[2] += 3 * Math.abs(sin(k / 1.5 * PI * 2)); else { const q = (k - 1.5) * 2.7, s = sin(q), d = 6.6 + 2.6 * (k - 1.5) / 6; A.sway = s; f = [a.x + fx * d - fy * s * 3.4, a.y + fy * d + fx * s * 3.4, L.FL + .02]; } } else m.c = 0;
+    const u = Math.min(1, 14 * dt); for (let i = 0; i < 3; i++) m.f[i] += (f[i] - m.f[i]) * u; if (a.pose === "care") { A.grip = null; return false; }
+    const z = floorZ(a.x, a.y); m.top = [a.x + fx * 2.3 - fy * .5, a.y + fy * 2.3 + fx * .5, z + 12.2]; const l = Math.hypot(m.top[0] - m.f[0], m.top[1] - m.f[1], m.top[2] - m.f[2]) || 1, up = (m.top[2] - m.f[2]) / l, at = (h) => { const d = Math.max(3, Math.min(12.8, (h - m.f[2] + z) / up)); return m.f.map((v, i) => v + (m.top[i] - v) / l * d); }; A.grip = [at(8.2), at(11)]; return true;
+  };
   const person = (a, dt) => {
     if (a.hidden) return; const al = alphaOf(a); if (al <= .02) return;
     const A = a.act || (a.act = { ...a.look, seed: a.seed, cough: 0, hop: 0 }), z = floorZ(a.x, a.y) + (a.z || 0); let d = a.px == null ? 0 : Math.hypot(a.x - a.px, a.y - a.py); if (d > 6 + 40 * dt) d = 0; a.px = a.x; a.py = a.y;
     if (!vis(a.x, a.y, 18)) { a.body.hx = a.x; a.body.hy = a.y; a.body.hz = z + 13; a.off = true; return; } a.off = false;
     A.seatZ = a.seatZ; A.bedZ = a.bedZ; A.toward = a.toward; A.cpr = a.cpr; A.back = a.on ? (/Out|Sleep/.test(a.pose) ? .15 : .55) : .12; if (a.coughs) { A.cough = a.coughs; a.coughs = 0; } if (a.hop) { A.hop = a.hop; a.hop = 0; }
-    const v = dt > 0 ? d / dt : 0, moving = a.follow ? v > 3 : a.path.length > 0 && v > .6, ps = pose(a, moving && !a.gliding), lie = ps.startsWith("lie"); a.shown = ps; animate(a.body, A, ps, dt, d * (a.back && a.pushing ? -1 : 1) < 0 ? d : d, lie || /^(sit|ride)/.test(ps) ? (a.sitting && a.held !== "bag" ? a.held : null) : a.held);
+    const v = dt > 0 ? d / dt : 0, moving = a.follow ? v > 3 : a.path.length > 0 && v > .6, mop = a.cleans && mopping(a, A, dt), ps = pose(a, moving && !a.gliding), lie = ps.startsWith("lie"); a.shown = ps; animate(a.body, A, ps, dt, d * (a.back && a.pushing ? -1 : 1) < 0 ? d : d, lie || /^(sit|ride)/.test(ps) ? (a.sitting && a.held !== "bag" ? a.held : null) : a.held);
     const o = gl.row(al, 1, floorZ(a.x, a.y)); if (o < 0) return; pal(o, a.look.pal); writeBody(R, o, a.body, A, a.x, a.y, z, a.h);
     const add = a.add.filter((n) => !(HIDE[n] && HIDE[n].test(ps))); if (lie && a.cover) add.push("blanket"); for (const m of dress(a.look, { gown: a.gown, add })) gl.draw(m, o); gl.draw(a.body.cur[G.MO] > .3 ? "mouthO" : "mouth", o, false);
+    if (mop) { const q = gl.row(1, 1, L.FL); if (q >= 0) { writeStick(R, q, a.mop.f, a.mop.top, a.h + PI / 2); gl.draw("mopstick", q); } }
   };
   const cartOf = (g, dt) => {
     if (g.hidden) return; const al = alphaOf(g); if (al <= .02 || !vis(g.x, g.y)) return; const z = floorZ(g.x, g.y), n = rig[g.model].length, o = gl.row(al, 1, z); if (o < 0) return; writeRigid(R, o, g.x, g.y, z, g.h, 1, 1, 1, n);
@@ -114,7 +122,7 @@ async function start() {
   const NIGHT = [[0, .66, .72, .98], [5, .68, .74, .98], [7, 1, .93, .88], [9, 1, 1, 1], [17.5, 1, 1, 1], [19.5, 1, .9, .84], [21.5, .74, .76, .98], [24, .66, .72, .98]];
   const light = () => { const h = (S.clock % 1440) / 60; for (let i = 1; i < NIGHT.length; i++) if (h <= NIGHT[i][0]) { const a = NIGHT[i - 1], b = NIGHT[i], u = (h - a[0]) / (b[0] - a[0]); return [1, 2, 3].map((j) => a[j] + (b[j] - a[j]) * u); } return WHITE; };
   const draw = (dt) => {
-    gl.begin(); for (const a of S.folk) person(a, dt); for (const c of S.carts) cartOf(c, dt); for (const v of S.vehs) vehicle(v); for (const a of S.folk) if (a.bucket) a.bucket.h = a.h;
+    gl.begin(); for (const a of S.folk) person(a, dt); for (const c of S.carts) cartOf(c, dt); for (const v of S.vehs) vehicle(v); for (const a of S.folk) if (a.bucket) a.bucket.h = a.h + PI;
     for (const q of S.props) if (q.on && vis(q.x, q.y)) thing(q.model, q.x, q.y, L.FL, q.h); for (const d of L.doors) if (vis(d.x, d.y)) door(d); machines(dt); screens(); nature(dt);
     gl.render([W, H], { k: cam.k, ox: cam.cx - cam.x * cam.k, oy: cam.cy - cam.y * cam.k }, light()); overlay();
   };

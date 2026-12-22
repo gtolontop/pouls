@@ -541,8 +541,8 @@ export const createSim = ({ toast = () => {}, sched: sched0 } = {}) => {
   }
   function* labLife(a) { for (;;) { a.doing = "charge les tubes dans l'automate"; a.held = "one"; a.add = ["tubes"]; yield* go(a, spots.labBench); a.held = null; a.add = []; a.pose = "care"; yield 7; a.doing = "valide les résultats"; yield* go(a, spots.labIn); a.pose = "type"; yield 10; a.doing = "observe une lame au microscope"; a.pose = "exam"; yield 5; a.pose = "idle"; } }
   function* ashLife(a) {
-    const B = { model: "mopbucket", x: 0, y: 0, h: 0, on: true }, W_ = { model: "wetsign", x: 0, y: 0, h: .6, on: false }; props.push(B, W_); let i = Math.floor(rnd() * 8);
-    for (;;) { const s = spots.mop[i++ % spots.mop.length]; a.doing = "va laver le sol"; a.bucket = B; W_.on = false; yield* go(a, s); a.bucket = null; W_.on = true; W_.x = a.x + 9; W_.y = a.y - 3; a.doing = "lave le sol"; a.add = ["mop"]; a.pose = "mop"; yield 13; a.add = []; a.pose = "idle"; W_.on = false; if (i % 4 === 0) { a.bucket = B; a.doing = "va changer l'eau du seau"; yield* go(a, spots.linen); a.pose = "care"; yield 4; a.pose = "idle"; } }
+    const B = { model: "mopbucket", x: 0, y: 0, h: 0, on: true }, W_ = { model: "wetsign", x: 0, y: 0, h: .6, on: false }; props.push(B, W_); a.cleans = B; B.x = a.x + 5; B.y = a.y; let i = Math.floor(rnd() * 8);
+    for (;;) { const s = spots.mop[i++ % spots.mop.length]; a.doing = "va laver le sol"; a.bucket = B; W_.on = false; yield* go(a, s); a.bucket = null; W_.on = true; W_.x = a.x + Math.cos(a.h) * 8 - Math.sin(a.h) * 7; W_.y = a.y + Math.sin(a.h) * 8 + Math.cos(a.h) * 7; a.doing = "lave le sol"; a.pose = "sweep"; yield 15; a.pose = "idle"; W_.on = false; if (i % 4 === 0) { a.bucket = B; a.doing = "va changer l'eau du seau"; yield* go(a, spots.linen); a.pose = "care"; yield 4; a.pose = "idle"; } }
   }
   function* guardLife(a) {
     for (let i = 0; ; i++) {
@@ -618,7 +618,7 @@ export const createSim = ({ toast = () => {}, sched: sched0 } = {}) => {
         if (a.dirH != null) { const d = wrap(a.dirH - a.h); a.h += Math.sign(d) * Math.min(Math.abs(d), 9 * dt); }
       }
       if (a.face != null && !a.path.length && !a.pushing && !a.gliding && !a.on) { const d = wrap(a.face - a.h); a.h += Math.sign(d) * Math.min(Math.abs(d), 6 * dt); }
-      if (a.bucket) { a.bucket.x += (a.x - Math.cos(a.h) * 6 - a.bucket.x) * Math.min(1, 8 * dt); a.bucket.y += (a.y - Math.sin(a.h) * 6 - a.bucket.y) * Math.min(1, 8 * dt); }
+      if (a.bucket) { a.bucket.x += (a.x + Math.cos(a.h) * 5.2 - a.bucket.x) * Math.min(1, 8 * dt); a.bucket.y += (a.y + Math.sin(a.h) * 5.2 - a.bucket.y) * Math.min(1, 8 * dt); }
       if (a.pt) a.long = !a.seen && a.st !== "psa" && clock - a.c0 > (a.grav ? P.TARGET[a.grav] : 30);
     }
     // Les portes s'ouvrent quand quelqu'un approche.
