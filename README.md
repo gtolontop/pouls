@@ -108,9 +108,8 @@ fichier, une modification se reporte donc dans les cinq.
 - **Accueil** : le jeu, la méthode, le parcours d'un patient, les résultats, les urgences, un projet, les questions, le contact.
   Les chiffres viennent de `art/jeu.mjs` ; s'ils changent, reporter le tableau, les trois grands chiffres et la garde n° 31.
 - **Urgences** : le service simulé, son mode d'emploi, l'écart avec l'enquête (`art/calibrage.mjs`) et les limites.
-- **Contact** : aucune adresse n'est publiée, donc aucun formulaire. Quand elle existe, un commentaire dans `index.html` dit quoi
-  remplacer ; reporter ensuite l'adresse dans les mentions légales et la page Confidentialité.
-- **Mentions légales** : l'identité de l'éditeur reste à compléter.
+- **Contact** : `contact@votrefacade.com`, en lien `mailto:`, sans formulaire. Les balises `email_off` empêchent Cloudflare de le masquer.
+- **Mentions légales** : reprises de votrefacade.com ; si elles changent là-bas, les reporter ici et dans Confidentialité.
 - **Confidentialité** : décrit les trois clés que le jeu garde dans le navigateur. Une nouvelle clé s'y ajoute.
 
 Sur l'accueil, la caméra filme seule ce que Pouls décide (`cinema` dans `partie.js`) : elle suit un soignant jusqu'à son geste,
