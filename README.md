@@ -86,7 +86,7 @@ site/                  le site, en HTML, CSS et JS, sans build
 │   ├── engine.js              le moteur de Pouls : patients, durées, conseils
 │   ├── data.js                les données du modèle et leurs sources ; les constantes des patients
 │   ├── plan.js                leur plan : murs, meubles, lieux, chemins
-│   ├── anim.js  cast.js       les poses et la marche ; les tenues et les soins visibles
+│   ├── anim.js  cast.js       les poses, la marche, les pieds tenus au sol ; les tenues et les soins visibles
 │   └── gl.js                  le rendu WebGL 2
 ├── assets/art/            ce que Blender produit : décor et modèles en maillages, lumière du sol
 ├── assets/img/            les images des pages, prises dans le vrai moteur ; l'image de partage

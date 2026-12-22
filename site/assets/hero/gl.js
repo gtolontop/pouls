@@ -109,8 +109,9 @@ void main(){ vec3 N_ = mix(uNight, vec3(1., .975, .93), vI * .78 * step(uNight.x
   int f = int(vF + .5);
   if (uInk) { o = vec4(mix(vC * .3, vec3(.09, .14, .25), .62) * mix(vec3(1.), N_ * vZ, .5), al); return; }
   if (f == 1) { o = vec4(mix(vC * .45, min(vC * 1.12 + .04, 1.), vG), al); return; }
-  vec3 n = normalize(vN); float t = smoothstep(-.12, .55, dot(n, L));
-  vec3 c = vC * mix(vec3(.70, .73, .86), vec3(1.03, 1.01, .985), t) + vC * .07 * max(n.z, 0.);
+  // Deux tons francs, comme un aplat de dessin animé, sur un léger modelé ; un liseré clair du côté de la lumière.
+  vec3 n = normalize(vN); float l = dot(n, L), w = fwidth(l) + .035, t = .3 * smoothstep(-.12, .55, l) + .7 * smoothstep(.12 - w, .12 + w, l);
+  vec3 V = vec3(.5774), c = vC * mix(vec3(.71, .72, .88), vec3(1.05, 1.03, 1.), t) + vC * .05 * max(n.z, 0.); c = max(mix(vec3(dot(c, vec3(.3, .59, .11))), c, 1.1), 0.); c *= 1. + .16 * t * smoothstep(.62, .8, 1. - max(dot(n, V), 0.));
   if (vI < .5) c = mix(c, vec3(.95, .975, 1.) * mix(.86, 1., t) * mix(vec3(.80, .86, .86), vec3(1.), smoothstep(.66, 1., uNight.x)), uSnow * .92 * smoothstep(.42, .78, n.z));
   if (f == 2) c += .34 * smoothstep(.93, .975, dot(n, normalize(H + vec3(.2, 0., .1))));
   o = vec4(min(c, 1.) * N_ * vZ, al);

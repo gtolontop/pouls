@@ -4,7 +4,7 @@ import { P, MOTIFS, SCHED, ROLES, hourOf, prepare } from "./engine.js";
 import { createSim, RATE } from "./sim.js";
 import { DETAIL, DAYS, triLevel } from "./data.js";
 import { createGL } from "./gl.js";
-import { G, setPivots, animate, writeBody, writeRigid, writeStick, turnBone } from "./anim.js";
+import { G, setPivots, animate, poser, lacher, writeBody, writeRigid, writeStick, turnBone } from "./anim.js";
 import { rgb, dress } from "./cast.js";
 import * as L from "./plan.js";
 
@@ -15,7 +15,7 @@ function still() { app.classList.add("still"); const i = new Image(); i.src = "/
 
 async function start() {
   const plan = app.querySelector(".plan"), cv = plan.querySelector("canvas.gl"), ov = plan.querySelector("canvas.ov"), g2 = ov.getContext("2d"), $ = (s) => app.querySelector(s);
-  const params = new URLSearchParams(location.search), gl = await createGL(cv, "/assets/art/", "?v=49"); if (!gl) return still();
+  const params = new URLSearchParams(location.search), gl = await createGL(cv, "/assets/art/", "?v=50"); if (!gl) return still();
   setPivots(gl.lib);
   const toasts = [], S = createSim({ toast: (msg, kind) => { toasts.push({ msg, kind }); if (toasts.length > 3) toasts.splice(1, 1); }, sched: SCHED() });
   // Le service tourne déjà quand on arrive : deux heures jouées d'avance, à grands pas, puis le rythme normal.
@@ -59,11 +59,16 @@ async function start() {
   };
   const person = (a, dt) => {
     if (a.hidden) return; const al = alphaOf(a); if (al <= .02) return;
-    const A = a.act || (a.act = { ...a.look, seed: a.seed, cough: 0, hop: 0 }), z = floorZ(a.x, a.y) + (a.z || 0); let d = a.px == null ? 0 : Math.hypot(a.x - a.px, a.y - a.py); if (d > 6 + 40 * dt) d = 0; a.px = a.x; a.py = a.y;
+    const A = a.act || (a.act = { ...a.look, seed: a.seed, cough: 0, hop: 0 }), z = floorZ(a.x, a.y) + (a.z || 0); let d = a.px == null ? 0 : Math.hypot(a.x - a.px, a.y - a.py); if (d > 6 + 40 * dt) d = 0; const mx = d ? a.x - a.px : 0, my = d ? a.y - a.py : 0; a.px = a.x; a.py = a.y;
     if (!vis(a.x, a.y, 18)) { a.body.hx = a.x; a.body.hy = a.y; a.body.hz = z + 13; a.off = true; return; } a.off = false;
     A.seatZ = a.seatZ; A.bedZ = a.bedZ; A.toward = a.toward; A.cpr = a.cpr; A.back = a.on ? (/Out|Sleep/.test(a.pose) ? .15 : .55) : .12; if (a.coughs) { A.cough = a.coughs; a.coughs = 0; } if (a.hop) { A.hop = a.hop; a.hop = 0; }
-    const v = dt > 0 ? d / dt : 0, moving = a.follow ? v > 3 : a.path.length > 0 && v > .6, mop = a.cleans && mopping(a, A, dt), ps = pose(a, moving && !a.gliding), lie = ps.startsWith("lie"); a.shown = ps; animate(a.body, A, ps, dt, d * (a.back && a.pushing ? -1 : 1) < 0 ? d : d, lie || /^(sit|ride)/.test(ps) ? (a.sitting && a.held !== "bag" ? a.held : null) : a.held);
-    const o = gl.row(al, 1, floorZ(a.x, a.y)); if (o < 0) return; pal(o, a.look.pal); writeBody(R, o, a.body, A, a.x, a.y, z, a.h);
+    const v = dt > 0 ? d / dt : 0, moving = a.follow ? v > 3 : a.path.length > 0 && v > .6, mop = a.cleans && mopping(a, A, dt), ps = pose(a, moving && !a.gliding), lie = ps.startsWith("lie"); a.shown = ps;
+    // Les pas suivent la direction où l'on va, vue du corps ; les pieds posés restent où ils sont (anim.js).
+    const ux = Math.cos(a.h), uy = Math.sin(a.h), vf = mx * ux + my * uy, vl = mx * uy - my * ux, D = (a.dir ??= [0, 1]), rec = vf < -.35 * Math.abs(vl) ? true : vf > .35 * Math.abs(vl) ? false : !!a.rec, lv = Math.hypot(vf, vl), marche = /^(walk|limp|push)$/.test(ps), debout = !a.on && !a.lying && !a.sitting && !a.gliding && !/^(sit|lie|ride|recl|play|crutch)/.test(ps); a.rec = rec;
+    if (lv > .02) { const g = rec ? -1 : 1, k = Math.min(1, 14 * dt); D[0] += (vl / lv * g - D[0]) * k; D[1] += (vf / lv * g - D[1]) * k; } A.cote = debout ? Math.min(1, Math.abs(D[0])) : 0;
+    animate(a.body, A, ps, dt, rec ? -d : d, lie || /^(sit|ride)/.test(ps) ? (a.sitting && a.held !== "bag" ? a.held : null) : a.held);
+    if (debout) poser(a.body, A, a.x, a.y, a.h, dt, marche, D, rec); else lacher(a.body);
+    const o = gl.row(al, 1.2, floorZ(a.x, a.y)); if (o < 0) return; pal(o, a.look.pal); writeBody(R, o, a.body, A, a.x, a.y, z, a.h);
     const add = a.add.filter((n) => !(HIDE[n] && HIDE[n].test(ps))); if (lie && a.cover) add.push("blanket"); for (const m of dress(a.look, { gown: a.gown, add })) gl.draw(m, o); gl.draw(a.body.cur[G.MO] > .3 ? "mouthO" : "mouth", o, false);
     if (mop) { const q = gl.row(1, 1, L.FL); if (q >= 0) { writeStick(R, q, a.mop.f, a.mop.top, a.h + PI / 2); gl.draw("mopstick", q); } }
   };

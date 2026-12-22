@@ -27,7 +27,7 @@ const STAFF = {
 };
 export const lookOf = (seed, { role = null, age = 35, f = false } = {}) => {
   const r = (n) => { const v = Math.sin(seed * 127.1 + n * 311.7) * 43758.5453; return v - Math.floor(v); }, pick = (a, n) => a[Math.floor(r(n) * a.length)];
-  const kid = age < 14 && !role, old = age >= 72 && !role, st = role && STAFF[role], L = { kid, old, scale: kid ? .72 + .022 * age : old ? 1.12 : f ? 1.15 : 1.2, head: kid ? 1.16 : 1, wear: ["head", "hands", "torso"] };
+  const kid = age < 14 && !role, old = age >= 72 && !role, st = role && STAFF[role], L = { kid, old, scale: kid ? .72 + .022 * age : old ? 1.12 : f ? 1.15 : 1.2, head: kid ? 1.2 : 1.07, wear: ["head", "hands", "torso"] };
   let hair = kid ? (f ? pick(["hairPigtails", "hairBob", "hairPony"], 1) : pick(["hairShort", "hairQuiff", "hairAfro"], 1)) : pick(f ? F_HAIR : M_HAIR, 1);
   if (old) hair = f ? pick(["hairBun", "hairBob", "hairShort"], 1) : pick(["hairBald", "hairSide", "hairBald"], 1);
   const cap = st && (st.wear.includes("calot") || st.wear.includes("cap")); if (!cap) L.wear.push(hair); else L.wear.push("hairBuzz"); if (hair === "veil") L.veil = true;

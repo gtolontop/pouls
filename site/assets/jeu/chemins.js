@@ -34,13 +34,17 @@ export const locate = (P, s) => {
   s = clamp(s, 0, P.len); let i = P.i || 1; if (P.c[i - 1] > s) i = 1; while (i < P.p.length - 1 && P.c[i] < s) i++; P.i = i;
   const a = P.p[i - 1], b = P.p[i], l = P.c[i] - P.c[i - 1] || 1e-6, u = (s - P.c[i - 1]) / l; return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, (b[0] - a[0]) / l, (b[1] - a[1]) / l, P.b[i]];
 };
+/** Le cap d'un marcheur : il regarde un peu devant lui, et prend son virage au lieu de pivoter à l'angle. */
+export const capMarche = (P, s) => { const i = P.i; let x = 0, y = 0; for (let k = -2; k <= 4; k++) { const q = locate(P, clamp(s + k * 1.5, .01, P.len - .01)), g = 4 - Math.abs(k - 1); x += q[2] * g; y += q[3] * g; } P.i = i; return Math.atan2(y, x); };
+/** On ne part pas à pleine vitesse, on ne s'arrête pas net : u et le résultat vont de 0 à 1, r est la part du temps passée à accélérer. */
+export const allure = (u, r) => { const v = 1 / (1 - r); return u < r ? v * u * u / (2 * r) : u > 1 - r ? 1 - v * (1 - u) ** 2 / (2 * r) : v * (u - r / 2); };
 /** Le cap d'un brancard : la moyenne de ce qu'il vient de faire et de ce qu'il va faire. Il pivote en roulant. */
 export const headAlong = (P, s) => { let x = 0, y = 0; for (let k = -2; k <= 2; k++) { const q = locate(P, clamp(s + k * 3.4, .01, P.len - .01)), g = (q[4] ? -1 : 1) * (1 + .02 * k); x += q[2] * g; y += q[3] * g; } return Math.atan2(y, x); };
 
 /* ---------- La manœuvre d'un brancard ----------
    Une suite de poses { x, y, h (le côté des pieds), r (on le tire) } et ce que chacune coûte de temps : tourner sur place compte
    comme rouler. avant : les points par lesquels il sort d'une ambulance. */
-const PI = Math.PI, TOUR = 11, QUAI = 3.5, wrap = (a) => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
+const PI = Math.PI, TOUR = 13, QUAI = 3.5, wrap = (a) => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
 export const manoeuvre = (H, mv, lane, avant = null) => {
   const r = H.route(mv.from, mv.to), Z = { p: [], h: [], b: [], c: [] }; let len = 0;
   const add = (x, y, h, b = 0) => { const n = Z.p.length; if (n) { const [a, c] = Z.p[n - 1], d = hyp(x - a, y - c), g = Math.abs(wrap(h - Z.h[n - 1])); if (d < .02 && g < .01) return; len += Math.max(d, g / (PI / 2) * TOUR); } Z.p.push([x, y]); Z.h.push(h); Z.b.push(b); Z.c.push(len); };
@@ -65,7 +69,16 @@ export const manoeuvre = (H, mv, lane, avant = null) => {
     }
   }
   { const e = mv.to.in; let a = Z.p[Z.p.length - 1] || dedans(mid[0]); for (const q of e) { droit(a, q, false); a = q; } }
-  if (!Z.p.length) add(...endOf(mv.to), mv.to.h); Z.len = len; return Z;
+  if (!Z.p.length) add(...endOf(mv.to), mv.to.h); Z.len = len; return lisser(Z);
+};
+// Quatre roues folles : un brancard tourne en roulant. On fond les pivots dans l'avancée, le cap plus largement que la position, puis on
+// compte le temps d'après celui qui pousse : au bout du brancard, il parcourt plus de chemin que le milieu.
+const PAS = .8, lisser = (Z) => {
+  if (Z.p.length < 2 || Z.len < 2) return Z; const n = Math.ceil(Z.len / PAS), P = []; let h = Z.h[0];
+  for (let i = 0; i <= n; i++) { const q = poseA(Z, Z.len * i / n); h += wrap(q[2] - h); P.push([q[0], q[1], h, q[3]]); }
+  const flou = (j, r) => P.map((_, i) => { const m = min(r, i, n - i); let a = 0, w = 0; for (let k = -m; k <= m; k++) { const g = 1 + Math.cos(PI * k / (m + 1)); a += P[i + k][j] * g; w += g; } return a / w; }), X = flou(0, 6), Y = flou(1, 6), H = flou(2, 19), O = { p: [], h: H, b: [], c: [0], len: 0 };
+  for (let i = 0; i <= n; i++) { O.p.push([X[i], Y[i]]); O.b.push(P[i][3]); if (i) { const d = hyp(X[i] - X[i - 1], Y[i] - Y[i - 1]), e = hyp(X[i] + 12.4 * Math.cos(H[i]) - X[i - 1] - 12.4 * Math.cos(H[i - 1]), Y[i] + 12.4 * Math.sin(H[i]) - Y[i - 1] - 12.4 * Math.sin(H[i - 1])); O.len += Math.max(d, e * .8, 1e-4); O.c.push(O.len); } }
+  return O;
 };
 /** Sa pose après s de chemin : [x, y, cap, on le tire]. */
 export const poseA = (Z, s) => { s = clamp(s, 0, Z.len); let i = 1; while (i < Z.p.length - 1 && Z.c[i] < s) i++; if (Z.p.length < 2) return [...Z.p[0], Z.h[0], 0]; const l = Z.c[i] - Z.c[i - 1] || 1e-6, u = clamp((s - Z.c[i - 1]) / l, 0, 1), [a, b] = Z.p[i - 1], [c, d] = Z.p[i]; return [a + (c - a) * u, b + (d - b) * u, Z.h[i - 1] + wrap(Z.h[i] - Z.h[i - 1]) * u, Z.b[i]]; };

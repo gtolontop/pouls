@@ -1,12 +1,12 @@
 // Ce que l'on voit d'une garde. Le moteur (moteur.js) dit où chacun va, ce qu'il fait et depuis quand ; ici on en fait des
 // gens : la droite que l'on tient dans les couloirs, la pose, l'objet en main, le brancard que l'on recule, le balai que l'on
 // trempe. Rien de ce qui se décide ici ne change la garde : la même partie, revue, se déroule à l'identique.
-import { G, setPivots, animate, newBody, writeBody, writeRigid, writeStick, turnBone } from "../hero/anim.js";
+import { G, setPivots, animate, poser, lacher, newBody, writeBody, writeRigid, writeStick, turnBone } from "../hero/anim.js";
 import { rgb, dress, lookOf, SIGNS } from "../hero/cast.js";
 import { vitals, live } from "../hero/data.js";
 import { floorZ, poserBati, FL, endOf } from "./hopital.js";
 import { BRAS } from "./moteur.js";
-import { buildPath, locate, headAlong, manoeuvre, poseA } from "./chemins.js";
+import { buildPath, locate, headAlong, manoeuvre, poseA, capMarche, allure } from "./chemins.js";
 
 const N = -Math.PI / 2, S_ = Math.PI / 2, E = 0, O = Math.PI, PI = Math.PI, sin = Math.sin, cos = Math.cos, hyp = Math.hypot, min = Math.min, max = Math.max, abs = Math.abs;
 const clamp = (v, a, b) => max(a, min(b, v)), ease = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, wrap = (a) => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
@@ -39,7 +39,7 @@ const LIBRE = { doc: [["type", []], ["read", ["tablet"]], ["drink", ["cup"]], ["
 export const createVue = (gl) => {
   setPivots(gl.lib); const R = gl.rows, rig = gl.lib.rigs;
   let S = null, H = null, folk = new Map(), carts = new Map(), extra = [], doors = [], vehs = [], called = new Set(), t = 0, dt = 0, now = 0, night = 0, vis = () => true, dims = new Map(), drop = 9, lively = true, ready = false, all = [], dirty = new Set(), desks = [], mons = [], quais = new Map(), saut = true;
-  let LAMPS = [], cars = [], nextCar = 3, walkers = [], nextWalk = 2; const mach = {}; let decor = "";
+  let cadence = .36, LAMPS = [], cars = [], nextCar = 3, walkers = [], nextWalk = 2; const mach = {}; let decor = "";
 
   /* ---------- Un corps qui suit sa cible ---------- */
   const actor = (key, look, seed, o = {}) => ({ key, look, seed, body: newBody(), act: { ...look, seed, cough: 0, hop: 0 }, x: 0, y: 0, h: S_, ex: 0, ey: 0, sx: 0, sy: 0, ox: 0, oy: 0, lx: 0, ly: 0, al: 0, rate: .36, moved: 0, r: look.kid ? 1.9 : 2.4, ...o });
@@ -53,7 +53,8 @@ export const createVue = (gl) => {
     const le = hyp(a.ex, a.ey), k = le > 4 ? max(Math.exp(-5.5 * dt), 1 - 26 * dt / le) : Math.exp(-5.5 * dt); a.ex *= k; a.ey *= k;
     // Un pas de côté (vers le chevet, vers le scope) se marche, il ne glisse pas.
     const gx = a.ox - a.lx, gy = a.oy - a.ly, lg = hyp(gx, gy), kl = lg > .01 ? min(1, 7 * dt, 13 * dt / lg) : 1; a.lx += gx * kl; a.ly += gy * kl; a.pas2 = lg > (a.pas2 ? .5 : 1.4); if (a.pas2 && lg > 3) a.th = Math.atan2(gy, gx); const px = a.x, py = a.y; a.x = a.tx + a.ex + a.sx + a.lx; a.y = a.ty + a.ey + a.sy + a.ly;
-    const w = (a.turn || 9) * dt; a.h = wrap(a.h + clamp(wrap(a.th - a.h) * min(1, 14 * dt), -w, w)); a.moved = a.seen ? hyp(a.x - px, a.y - py) : 0; if (a.moved > 14) a.moved = 0; a.seen = true;
+    // Un cap se prend en douceur : on accélère le tour, on le freine, sans jamais dépasser.
+    const w = a.turn || 6.5, r = a.turn ? 17 : 11, vh = a.vh || 0; a.vh = clamp((vh + r * r * wrap(a.th - a.h) * dt) / (1 + 2 * r * dt + r * r * dt * dt), -w, w); a.h = wrap(a.h + a.vh * dt); a.mx = a.x - px; a.my = a.y - py; a.moved = a.seen ? hyp(a.x - px, a.y - py) : 0; if (a.moved > 14) a.moved = 0; a.seen = true;
   };
   const inHall = (x, y) => H.hall(x, y);
   // Chacun garde ses distances : on s'écarte d'un pas pour laisser passer, on se croise par la droite, on contourne un brancard.
@@ -71,7 +72,10 @@ export const createVue = (gl) => {
       for (const c of blocks) { if (c.pusher === a || c.crew?.includes(a)) continue; const ux = cos(c.h), uy = sin(c.h), rx = X - c.x, ry = Y - c.y, f = clamp(rx * ux + ry * uy, -c.L, c.L), qx = rx - ux * f, qy = ry - uy * f, d = hyp(qx, qy), r = c.R + a.r; if (d < r) { const w = min(1, 10 * dt) * (r - d); push(a, d > .1 ? qx / d : -uy, d > .1 ? qy / d : ux, w); } }
     }
   };
-  const follow = (a, q, lane) => { const m = q.mv; m.path ??= buildPath(H, m, lane, 4); const z = locate(m.path, m.path.len * clamp((now - m.t0) / (m.t1 - m.t0 || 1e-6), 0, 1)); place(a, z[0], z[1], z[2] || z[3] ? Math.atan2(z[3], z[2]) : a.th ?? m.to.h, m.path.len / max(.05, m.t1 - m.t0) * a.rate); };
+  const elan = (m, sec) => allure(clamp((now - m.t0) / (m.t1 - m.t0 || 1e-6), 0, 1), min(.4, sec * cadence / max(.01, m.t1 - m.t0)));
+  const follow = (a, q, lane) => { const m = q.mv; m.path ??= buildPath(H, m, lane, 6.5); // Un brancard barre la route : on le laisse passer, puis on rattrape son retard.
+    const s0 = m.path.len * elan(m, .4); if (a.mvt !== m) { a.mvt = m; a.lag = 0; } let gene = false; if (!saut && !a.s?.pushing) for (const c of carts.values()) { if (c.wheel || c.v < 1 || c.pusher === a || c.x == null || hyp(c.x - a.x, c.y - a.y) > 26) continue; for (const e of [3, 7]) { const q = locate(m.path, s0 - a.lag + e), dx = q[0] - c.x, dy = q[1] - c.y, f = dx * cos(c.h) + dy * sin(c.h), g = dx * sin(c.h) - dy * cos(c.h); if (f > -12 && f < 16 && abs(g) < 6.2) gene = true; } }
+    const vm = m.path.len / max(.05, m.t1 - m.t0) * cadence; a.lag = gene ? min(26, a.lag + vm * dt) : max(0, a.lag - 10 * dt); const s = max(0, s0 - a.lag), z = locate(m.path, s); place(a, z[0], z[1], z[2] || z[3] ? capMarche(m.path, s) : a.th ?? m.to.h, m.path.len / max(.05, m.t1 - m.t0) * a.rate); };
   const stand = (a, loc, v = 0) => { const [x, y] = endOf(loc); place(a, x, y, loc.h, v); };
   /* ---------- Le corps du patient, sous les mains de qui le soigne ----------
      Un point sur lui : v vers la tête depuis le bassin, l vers sa gauche, z au-dessus du matelas (ou de l'assise). */
@@ -116,12 +120,15 @@ export const createVue = (gl) => {
     visages.set(s, B); return B;
   };
 
+  // Les deux poignées d'un brancard (aux pieds) ou d'un fauteuil (derrière), pour la main gauche puis la droite de qui pousse.
+  const barre = (C, fauteuil) => { const ux = cos(C.h), uy = sin(C.h), f = fauteuil ? -3.5 : 10.3, l = fauteuil ? 2.5 : -1.5, z = floorZ(C.x, C.y) + (fauteuil ? 9.5 : C.pro ? 8.5 : 8.7); return [1, -1].map((s) => [C.x + ux * f + uy * l * s, C.y + uy * f - ux * l * s, z]); };
+
   /* ---------- L'équipe ---------- */
   const staffer = (s, a) => {
     a.fixed = a.back = a.brisk = false; a.give = 0; a.ox = a.oy = 0; a.add = []; a.held = a.grip = a.face = null; a.tenait = a.prise; a.prise = false; a.doing = "disponible"; const T = s.cur, C = s.pushing && carts.get(s.pushing.id);
     if (C) {
       // Un fauteuil se pousse par derrière ; un brancard, par les pieds : on fait face à celui qu'on emmène.
-      const g = C.wheel ? -6.4 : BRAS; C.pusher = a; a.roue = null; place(a, C.x + cos(C.h) * g, C.y + sin(C.h) * g, C.wheel ? C.h : C.h + PI, a.push === C ? 120 : 0); a.turn = 14; a.pose = C.v > .5 ? "push" : "pushIdle"; a.back = C.rev; a.fixed = true; a.push = C; a.doing = T?.p && !T.tail ? (T.kind === "back" ? "ramène " : "emmène ") + T.p.nom : "range un brancard"; if (s.role === "ash") mopping(s, a, T); return;
+      const g = C.wheel ? -6.4 : BRAS; C.pusher = a; a.roue = null; place(a, C.x + cos(C.h) * g, C.y + sin(C.h) * g, C.wheel ? C.h : C.h + PI, a.push === C ? 120 : 0); a.turn = 14; a.pose = C.v > .5 ? "push" : "pushIdle"; a.back = C.rev; a.fixed = true; a.push = C; a.grip = barre(C, C.wheel); a.doing = T?.p && !T.tail ? (T.kind === "back" ? "ramène " : "emmène ") + T.p.nom : "range un brancard"; if (s.role === "ash") mopping(s, a, T); return;
     }
     a.push = null; a.turn = 0;
     if (s.mv) {
@@ -253,10 +260,10 @@ export const createVue = (gl) => {
   const rolling = (c, C) => {
     C.rider = c.rider && folk.get(c.rider.id); C.v = 0; C.rev = false; const k = Math.exp(-5 * dt);
     if (c.mv) {
-      const m = c.mv, px = C.x, py = C.y, ph = C.h, u = clamp((now - m.t0) / (m.t1 - m.t0 || 1e-6), 0, 1);
+      const m = c.mv, px = C.x, py = C.y, ph = C.h, u = elan(m, .8);
       if (!m.path) { const sort = c.pro && m.from === H.west.amb && C.bay; m.path = c.wheel ? buildPath(H, m, 3.6, 7) : manoeuvre(H, m, 4.2, sort ? [[C.bay[0], C.bay[1] + 39], [C.bay[0], 59]] : null); if (sort) { [C.x, C.y] = m.path.p[0]; C.h = m.path.h[0]; } }
       if (C.mv !== m) { C.mv = m; const q = m.path.p[0], d = C.x == null ? 99 : hyp(q[0] - C.x, q[1] - C.y); C.jx = d < 40 ? C.x - q[0] : 0; C.jy = d < 40 ? C.y - q[1] : 0; }
-      const s = m.path.len * u, z = c.wheel ? locate(m.path, s) : poseA(m.path, s), h = c.wheel ? headAlong(m.path, s) : z[2]; C.jx *= k; C.jy *= k; C.x = z[0] + C.jx; C.y = z[1] + C.jy; if (px == null) C.h = h; C.h = c.wheel ? wrap(C.h + clamp(wrap(h - C.h) * min(1, 9 * dt), -3.4 * dt, 3.4 * dt)) : wrap(C.h + wrap(h - C.h) * min(1, 18 * dt));
+      const s = m.path.len * u, z = c.wheel ? locate(m.path, s) : poseA(m.path, s), h = c.wheel ? headAlong(m.path, s) : z[2]; C.jx *= k; C.jy *= k; C.x = z[0] + C.jx; C.y = z[1] + C.jy; if (px == null) C.h = h; C.h = wrap(C.h + wrap(h - C.h) * min(1, (c.wheel ? 9 : 18) * dt));
       const v = px == null || !dt ? 0 : hyp(C.x - px, C.y - py) / dt; C.rev = !c.wheel && !!z[3]; C.v = v + (px == null || !dt || c.wheel ? 0 : abs(wrap(C.h - ph)) * 9 / dt); C.wd += v * dt * (c.wheel || C.rev ? 1 : -1);
     } else { let [x, y] = endOf(c.at); let h = c.at === H.west.amb ? O : c.at.h; const q = quais.get(c.at); if (q) { x += q[0]; y += q[1]; h = q[2]; } const px = C.x, py = C.y; if (C.x == null || hyp(C.x - x, C.y - y) > 60) { C.x = x; C.y = y; C.h = h; } C.x += (x - C.x) * (1 - k); C.y += (y - C.y) * (1 - k); C.h = wrap(C.h + wrap(h - C.h) * (1 - k)); if (px != null && dt) C.v = min(6, hyp(C.x - px, C.y - py) / dt); }
   };
@@ -276,7 +283,7 @@ export const createVue = (gl) => {
     const m = C.x > 0 ? H.modAt(C.x, C.y) : null, serre = m && C.y - m.y < 58 && !go ? 1 : m && C.y - m.y < 52 ? 1 : 0; C.serre = (C.serre ?? serre) + (serre - (C.serre ?? serre)) * min(1, 3.5 * dt); const q = C.serre, sas = m?.id === "sas";
     C.crew.forEach((a, i) => {
       let f = [BRAS, -3, 19][i], sd = [0, 7.4, 4.6][i]; if (i === 1) { f += ((sas && !go ? 6 : 16.5) - f) * q; sd += ((sas && !go ? -6.5 : 5.6) - sd) * q; } if (i === 2) { f += (17.5 - f) * q; sd += (-4.8 - sd) * q; }
-      a.add = []; place(a, C.x + ux * f - uy * sd, C.y + uy * f + ux * sd, C.rev || (!go && i) ? C.h : C.h + PI, 160); a.turn = 12; a.fixed = i === 0; a.back = i === 0 && C.rev; a.pose = i === 0 ? (go ? "push" : busy ? pick(a, 1, 9, ["pushIdle", "pushIdle", "cross"]) : "pushIdle") : go ? "walk" : busy ? pick(a, 1, 7, ["talk", "write", "cross", "listen"]) : "idle"; if (a.pose === "write") a.add = ["clipboard"]; if (!go) faceTo(a, C.x - ux * 5, C.y - uy * 5); a.doing = { sp: "pompier", smur: "équipe du SMUR", amb: "ambulancier" }[role] + (busy ? ", attend une place" : "");
+      a.add = []; place(a, C.x + ux * f - uy * sd, C.y + uy * f + ux * sd, i && (C.rev || !go) ? C.h : C.h + PI, 160); a.turn = i ? 7 : 14; a.grip = null; a.fixed = i === 0; a.back = i === 0 && C.rev; if (!i) { C.pusher = a; if (go || !busy) a.grip = barre(C, false); } a.pose = i === 0 ? (go ? "push" : busy ? pick(a, 1, 9, ["pushIdle", "pushIdle", "cross"]) : "pushIdle") : go ? "walk" : busy ? pick(a, 1, 7, ["talk", "write", "cross", "listen"]) : "idle"; if (a.pose === "write") a.add = ["clipboard"]; if (!go && i) faceTo(a, C.x - ux * 5, C.y - uy * 5); a.doing = { sp: "pompier", smur: "équipe du SMUR", amb: "ambulancier" }[role] + (busy ? ", attend une place" : "");
     });
   };
   const street = () => {
@@ -320,18 +327,34 @@ export const createVue = (gl) => {
   const person = (a) => {
     if (a.hide || a.tx == null) return; settle(a); const z = floorZ(a.x, a.y); a.off = !vis(a.x, a.y, 18); if (a.off || a.al <= .02) { a.body.hx = a.x; a.body.hy = a.y; a.body.hz = z + 13; return; }
     const A = a.act; A.seatZ = a.seatZ; A.bedZ = a.bedZ + (a.p?.choc && t - a.p.choc < .34 ? 1.5 * sin(PI * (t - a.p.choc) / .34) : 0); A.back = a.lying ? dos(a) : 0; A.grip = a.grip || (a.prise ? a.mains : null); A.tuck = a.lying && !a.pas && !!a.p?.bed?.ward && !a.p.belly && !a.p.cardiac; A.gaze = !a.lying && a.face ? clamp(wrap(Math.atan2(a.face.y - a.y, a.face.x - a.x) - a.h), -.9, .9) : null; if (a.hop) { A.hop = a.hop; a.hop = 0; }
-    let ps = a.pose; if (!MARCHE[ps] && !a.lying && !a.sitting && !a.grip && (a.pas2 || hyp(a.ex, a.ey) > 1.2)) ps = "walk"; if (a.grip && MARCHE[ps]) ps = "walk"; if (ps === "idle" && a.add.includes("crutches")) ps = "crutchIdle";
-    animate(a.body, A, ps, dt, a.back ? -a.moved : a.moved, /^(lie|sit|ride|recl)/.test(ps) ? (a.sitting ? a.held : null) : a.held);
-    const o = row(a.al, 1, z, a.x, a.y); if (o < 0) return; pal(o, a.look.pal); writeBody(R, o, a.body, A, a.x, a.y, z, a.h); const add = a.add.filter((n) => !(HIDE[n] && HIDE[n].test(ps))); const duvet = A.tuck; a.duv = duvet ? min(1, (a.duv ?? 1) + 2.5 * dt) : 0; if (a.lying && a.cover && !duvet) add.push("blanket"); if (duvet) thing("duvet", a.tx, a.ty, z, S_, { a: a.duv, sz: 1 + .012 * sin(t * 1.9 + a.seed * 9), duo: [["#A9C8FA", "#BFE6D0", "#FFD9AE", "#D9C8F7"][Math.floor(a.seed * 4)], "#FFFFFF"] });
+    let ps = a.pose; if (!MARCHE[ps] && !a.lying && !a.sitting && !a.grip && (a.pas2 || hyp(a.ex, a.ey) > 1.2)) ps = "walk"; if (a.grip && MARCHE[ps] && ps !== "push") ps = "walk"; if (ps === "idle" && a.add.includes("crutches")) ps = "crutchIdle";
+    // De quel côté va-t-on, vu du corps : devant, derrière, de côté. Les pas suivent.
+    const ux = cos(a.h), uy = sin(a.h), vf = a.mx * ux + a.my * uy, vl = a.mx * uy - a.my * ux, D = (a.dir ??= [0, 1]), rec = vf < -.35 * abs(vl) ? true : vf > .35 * abs(vl) ? false : !!a.rec, l = hyp(vf, vl); a.rec = rec;
+    if (l > .02) { const g = rec ? -1 : 1, k = min(1, 14 * dt); D[0] += (vl / l * g - D[0]) * k; D[1] += (vf / l * g - D[1]) * k; } const debout = !a.lying && !a.sitting && !a.on && !/^(sit|lie|ride|recl|play|crutch)/.test(ps); A.cote = debout ? min(1, abs(D[0])) : 0;
+    animate(a.body, A, ps, dt, rec ? -a.moved : a.moved, /^(lie|sit|ride|recl)/.test(ps) ? (a.sitting ? a.held : null) : a.held);
+    if (debout) {
+      poser(a.body, A, a.x, a.y, a.h, dt, !!MARCHE[ps], D, rec); const q = a.body.cur, v = a.body.sp, k = min(1, 8 * dt);
+      // Le regard part le premier, le corps se penche dans le virage, en avant quand il part, en arrière quand il s'arrête.
+      a.lead = (a.lead || 0) + (clamp(wrap(a.th - a.h) * .9 + a.vh * .1, -.75, .75) - (a.lead || 0)) * k; a.pen = (a.pen || 0) + (clamp(a.vh * v * .0022, -.15, .15) - (a.pen || 0)) * k; a.vit = (a.vit ?? v) + (v - (a.vit ?? v)) * min(1, 5 * dt); if (A.gaze == null) q[G.NW] += a.lead; q[G.CR] -= a.pen; q[G.CP] += clamp((v - a.vit) * .02, -.12, .16);
+    } else lacher(a.body);
+    const o = row(a.al, 1.2, z, a.x, a.y); if (o < 0) return; pal(o, a.look.pal); writeBody(R, o, a.body, A, a.x, a.y, z, a.h); const add = a.add.filter((n) => !(HIDE[n] && HIDE[n].test(ps))); const duvet = A.tuck; a.duv = duvet ? min(1, (a.duv ?? 1) + 2.5 * dt) : 0; if (a.lying && a.cover && !duvet) add.push("blanket"); if (duvet) thing("duvet", a.tx, a.ty, z, S_, { a: a.duv, sz: 1 + .012 * sin(t * 1.9 + a.seed * 9), duo: [["#A9C8FA", "#BFE6D0", "#FFD9AE", "#D9C8F7"][Math.floor(a.seed * 4)], "#FFFFFF"] });
     if (decor === "grippe" && !a.look.kid && !a.lying && (a.s || a.p || a.run) && a.seed > .25 && !add.includes("mask")) add.push("mask"); if (!a.role && !a.gown && !a.lying && ((decor === "match" && a.seed < .7) || (decor === "verglas" && a.x < -4))) add.push("scarf");
     let w = dress(a.look, { gown: a.gown, add }); if (add.includes("scrubcap")) w = w.filter((n) => !/^(hair|calot|veil|coat|tunic|stetho|sleeves)/.test(n)); for (const m of w) gl.draw(m, o); gl.draw(a.body.cur[G.MO] > .3 ? "mouthO" : "mouth", o, false);
-    if (a.roue) { const q = a.roue, z = floorZ(q.x, q.y), o = row(q.al, 1, z, q.x, q.y); if (o >= 0) { writeRigid(R, o, q.x, q.y, z, q.h, 1, 1, 1, 2); turnBone(R, o, 1, rig.wheelchair[1], -q.wd / 2.9); gl.draw("wheelchair", o); } }
+    if (a.roue) { const q = a.roue, z = floorZ(q.x, q.y), o = row(q.al, 1, z, q.x, q.y); if (o >= 0) { writeRigid(R, o, q.x, q.y, z, q.h, 1, 1, 1, rig.wheelchair.length); turnBone(R, o, 1, rig.wheelchair[1], -q.wd / 2.9); gl.draw("wheelchair", o); } }
     if (a.kart) { const q = a.kart; thing("crash", q.x, q.y, floorZ(q.x, q.y), q.h + PI / 2, { a: q.al }); }
     if (a.mop && !a.mop.hide) { const m = a.mop; thing("mopbucket", m.x, m.y, floorZ(m.x, m.y), (m.h ?? a.h) + PI); const q = row(1, 1, FL, m.x, m.y); if (q >= 0) { writeStick(R, q, m.f, m.top, a.h + PI / 2 + (m.wy || 0)); gl.draw("mopstick", q); } }
   };
+  // Les roulettes s'alignent sur leur chemin, chacune le sien quand le brancard tourne ; la poche de perfusion balance à chaque à-coup.
+  const roulettes = (R, o, pv, C) => {
+    const ux = cos(C.h), uy = sin(C.h), q = (C.rl ??= { a: [0, 0, 0, 0], x: C.x, y: C.y, h: C.h, vx: 0, vy: 0, p: 0, r: 0, dp: 0, dr: 0 }), d = max(dt, 1e-3), vx = (C.x - q.x) / d, vy = (C.y - q.y) / d, w = wrap(C.h - q.h) / d; if (dt) {
+      for (let i = 0; i < 4; i++) { const [X, Y] = pv[2 + i], rx = ux * Y + uy * X, ry = uy * Y - ux * X, a = vx - w * ry, b = vy + w * rx, v = hyp(a, b); if (v > 1.2) q.a[i] = wrap(q.a[i] + wrap(Math.atan2(b, a) - C.h - q.a[i]) * min(1, .55 * v * dt)); }
+      const ax = clamp((vx - q.vx) / d, -90, 90), ay = clamp((vy - q.vy) / d, -90, 90), n = max(1, Math.ceil(dt / .017)), e = dt / n; for (let i = 0; i < n; i++) { q.dp += (-52 * q.p - 2 * q.dp + (ax * ux + ay * uy) * .16) * e; q.dr += (-52 * q.r - 2 * q.dr + (ax * uy - ay * ux) * .16) * e; q.p = clamp(q.p + q.dp * e, -.45, .45); q.r = clamp(q.r + q.dr * e, -.45, .45); }
+      q.x = C.x; q.y = C.y; q.h = C.h; q.vx = vx; q.vy = vy; }
+    for (let i = 0; i < 4; i++) turnBone(R, o, 2 + i, pv[2 + i], 0, 0, q.a[i]); turnBone(R, o, 6, pv[6], q.p, q.r);
+  };
   const cartOf = (C, c) => {
     if (!vis(C.x, C.y, 22) || C.al <= .02) return; const model = c.wheel ? "wheelchair" : c.pro ? "stretcherPro" : "stretcher", z = floorZ(C.x, C.y), o = row(C.al, 1, z, C.x, C.y); if (o < 0) return; writeRigid(R, o, C.x, C.y, z, C.h, 1, 1, 1, rig[model].length);
-    if (c.wheel) turnBone(R, o, 1, rig.wheelchair[1], -C.wd / 2.9); else { const r = C.rider, b = r ? r.dos ?? .5 : .28; C.bk = (C.bk ?? b) + (b - (C.bk ?? b)) * min(1, 3 * dt); turnBone(R, o, 1, rig[model][1], C.bk * .62); if (r?.drip) gl.draw("ivArm", o); if (!r && dirty.has(c)) gl.draw("sheetlump", o, false); } gl.draw(model, o);
+    if (c.wheel) turnBone(R, o, 1, rig.wheelchair[1], -C.wd / 2.9); else { const r = C.rider, b = r ? r.dos ?? .5 : .28; C.bk = (C.bk ?? b) + (b - (C.bk ?? b)) * min(1, 3 * dt); turnBone(R, o, 1, rig[model][1], C.bk * .62); roulettes(R, o, rig[model], C); if (r?.drip) gl.draw("ivArm", o); if (!r && dirty.has(c)) gl.draw("sheetlump", o, false); } gl.draw(model, o);
   };
   const vehicle = (v) => {
     if (!vis(v.x, v.y, 60)) return; const r = rig[v.model], o = gl.row(1, 1, 0); if (o < 0) return; writeRigid(R, o, v.x, v.y, v.vel > 4 ? .05 * sin(t * 23) : v.model === "car" ? 0 : .025 * sin(t * 31), v.h, 1, 1, 1, 8); for (const i of [1, 2]) turnBone(R, o, i, r[i], -v.wd / 4);
@@ -426,7 +449,7 @@ export const createVue = (gl) => {
   };
   /** Une image. d : les secondes écoulées ; view.vis(x, y, marge) dit ce qui est à l'écran, view.night l'obscurité, view.rate les minutes par seconde. */
   const frame = (d, view) => {
-    dt = d; t += d; drop += d; vis = view.vis; saut = !ready || S.now - now > 3 * d * (view.rate || .36) + .05; now = S.now; night = view.night; dirty = new Set(); for (const q of H.places) if (q.dirty && q.cartOf) dirty.add(q.cartOf);
+    dt = d; t += d; cadence = view.rate || .36; drop += d; vis = view.vis; saut = !ready || S.now - now > 3 * d * (view.rate || .36) + .05; now = S.now; night = view.night; dirty = new Set(); for (const q of H.places) if (q.dirty && q.cartOf) dirty.add(q.cartOf);
     for (const ev of S.garde.evs) if (ev.k === "amb" && ev.t - now < 3.1 && ev.t > now - .1 && !called.has(ev)) { called.add(ev); rescue(ev); }
     // Dans l'ordre : ce qui roule, ceux qui poussent, ceux que l'on pousse, puis tous les autres.
     for (const c of S.carts) { let C = carts.get(c.id); if (!C) carts.set(c.id, (C = { h: c.at.h, al: c.pro || c.wheel ? 0 : 1, L: c.wheel ? 1 : 7, R: c.wheel ? 3 : 3.4, pro: c.pro, wheel: c.wheel, wd: 0, jx: 0, jy: 0, c })); if (c.wheel && C.x == null) { const q = folk.get("s" + c.pusher?.id)?.roue; if (q) { C.x = q.x; C.y = q.y; C.h = q.h; C.al = 1; C.wd = q.wd; } } C.bay ??= c.bay; C.pusher = null; }

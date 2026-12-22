@@ -179,11 +179,11 @@ tube([(0, 0, .86), (0, 0, .95)], .062, B["head"], "skin", u=10)
 for _, s in SIDES:
     ball((s * .232, .012, HC - .012), (.03, .036, .046), B["head"], "skin", u=12, v=9)
     ball((s * .249, -.006, HC - .012), (.014, .022, .03), B["head"], "#F0A79B", NOINK, u=10, v=7)
-    ball(face(s * 23, 6, .97), (.027, .016, .041), B["eyes"], INK, NOINK, u=16, v=10, rot=(0, 0, math.radians(s * 23)))
-    ball(face(s * 23 + 3.5, 11.5, 1.035), .0095, B["eyes"], WHITE, NOINK, u=8, v=6)
-    ball(face(s * 40, -14, .955), (.036, .014, .022), B["head"], "#F39A93", NOINK, u=10, v=6, rot=(0, 0, math.radians(s * 40)))
+    ball(face(s * 23, 5, .965), (.034, .018, .051), B["eyes"], INK, NOINK, u=18, v=12, rot=(0, 0, math.radians(s * 23)))
+    ball(face(s * 23 + 3.8, 11.5, 1.036), .0125, B["eyes"], WHITE, NOINK, u=10, v=7); ball(face(s * 23 - 3.4, .5, 1.036), .0062, B["eyes"], WHITE, NOINK, u=8, v=5)
+    ball(face(s * 40, -14, .955), (.042, .014, .026), B["head"], "#F39A93", NOINK, u=10, v=6, rot=(0, 0, math.radians(s * 40)))
     a, b = face(s * 14, 30, 1.0), face(s * 31, 25.5, 1.0); m_ = face(s * 23, 31.5, 1.0)
-    tube([a, m_, b], .0085, B["brows"], "hair", NOINK, u=6)
+    tube([a, m_, b], .0105, B["brows"], "hair", NOINK, u=6)
 ball(face(0, -4, 1.0), (.024, .024, .02), B["head"], "skin", u=10, v=7)
 model("mouth")                                                       # le sourire : un petit arc
 tube([face(-13, -13.5, 1.0), face(-7, -18.5, 1.0), face(0, -20, 1.0), face(7, -18.5, 1.0), face(13, -13.5, 1.0)], .0095, B["mouth"], "#7A2E33", NOINK, u=6)
@@ -193,7 +193,7 @@ ball(face(0, -22, .995), (.019, .01, .011), B["mouth"], "#F08A8A", NOINK, u=10, 
 
 model("hands")
 for n, s in SIDES:
-    ball((s * SX, 0, SHO - HAND), (.046, .05, .056), B["fore" + n], "skin", u=12, v=8)
+    ball((s * SX, 0, SHO - HAND), (.053, .057, .062), B["fore" + n], "skin", u=12, v=8)
     ball((s * (SX - .034), -.032, SHO - HAND + .018), (.018, .02, .028), B["fore" + n], "skin", u=8, v=6)
 
 def leg(color, r=(.082, .072, .066, .06), z0=HIP + .01, z1=ANK - .005):
@@ -204,9 +204,9 @@ def pelvis(color): ball((0, .004, HIP), (.158, .13, .105), B["hips"], color, u=2
 def shoes(color="shoes", sole=WHITE):
     for n, s in SIDES:
         x = s * HX
-        ball((x, -.035, .054), (.06, .104, .05), B["foot" + n], color, u=18, v=11)
-        nappe([[(x + math.sin(t) * .0605 * k * (1 - .1 * math.cos(t)), -.035 - math.cos(t) * .106 * k, z) for t in [2 * pi * i / 22 for i in range(22)]] for z, k in ((.0, .93), (.005, 1), (.024, 1), (.029, .96))], B["foot" + n], sole)      # la semelle suit le pied
-        for q in (0, 1): tube([(x + e * .026, -.07 - .022 * q, .0565 + .05 * math.sqrt(1 - (e * .026 / .06) ** 2 - ((.035 + .022 * q) / .104) ** 2)) for e in (-1, -.5, 0, .5, 1)], .005, B["foot" + n], sole, NOINK, u=5)
+        ball((x, -.038, .057), (.068, .115, .054), B["foot" + n], color, u=18, v=11)
+        nappe([[(x + math.sin(t) * .0685 * k * (1 - .1 * math.cos(t)), -.038 - math.cos(t) * .117 * k, z) for t in [2 * pi * i / 22 for i in range(22)]] for z, k in ((.0, .93), (.005, 1), (.024, 1), (.029, .96))], B["foot" + n], sole)      # la semelle suit le pied
+        for q in (0, 1): tube([(x + e * .028, -.075 - .024 * q, .0595 + .054 * math.sqrt(1 - (e * .028 / .068) ** 2 - ((.037 + .024 * q) / .115) ** 2)) for e in (-1, -.5, 0, .5, 1)], .005, B["foot" + n], sole, NOINK, u=5)
 
 model("legs"); leg("bottom"); pelvis("bottom"); shoes()
 model("legsBare"); pelvis("bottom"); shoes()                         # un short : les mollets nus
@@ -506,11 +506,12 @@ def rig(name, **piv): RIG[name] = [list(p) for p in piv.values()]
 # ---------------------------------------------------------------- ce qui roule. L'avant est vers -Y.
 MET, MET2, RUB = "#B8C4CF", "#8FA0B1", "#232D39"
 def castor(x, y, bone=0, frein=False):
-    """Une roulette pivotante : le pneu, le moyeu, la chape, la pédale de frein."""
+    """Une roulette pivotante : le pneu, le moyeu, la chape, la pédale de frein. La roue traîne derrière son axe (x, y)."""
+    ax, y = y, y + .028
     cyl((x, y, .06), .06, .034, bone, RUB, axis="x", u=18, bevel=.01); cyl((x, y, .06), .031, .04, bone, "#DCE4EB", NOINK, axis="x", u=12, bevel=.003)
-    box((x, y, .128), (.062, .062, .02), bone, MET2, bevel=.008); cyl((x, y, .165), .02, .07, bone, MET, u=10, bevel=.003)
+    box((x, y, .128), (.062, .062, .02), bone, MET2, bevel=.008); cyl((x, ax, .165), .02, .07, bone, MET, u=10, bevel=.003)
     for s in (1, -1): box((x + s * .027, y, .092), (.008, .03, .07), bone, MET2, bevel=.003)
-    if frein: box((x, y + math.copysign(.055, y), .118), (.036, .06, .012), bone, "#E5484D", bevel=.005)
+    if frein: box((x, y + .055, .118), (.036, .06, .012), bone, "#E5484D", bevel=.005)
 def stretcher(name, frame, matt, pad, high=.62, pro=False):
     """Un brancard : la tête du patient vers +Y (là où l'on pousse), les pieds vers l'avant. Os 0 le cadre, os 1 le dossier."""
     model(name); h = high; seam = "#1B2838" if pro else "#58A9C1"; DK = "#2B3A4E"
@@ -527,7 +528,7 @@ def stretcher(name, frame, matt, pad, high=.62, pro=False):
     for x in (-.22, .22): tube([(x, -.6, .2), (x, .6, .2)], .02, 0, MET2, u=9)
     for y in (-.62, .62):
         box((0, y, .2), (.56, .055, .045), 0, MET2, bevel=.012)
-        for x in (-.26, .26): castor(x, y, frein=True)
+        for x in (-.26, .26): castor(x, y, 2 + (y > 0) * 2 + (x > 0), frein=True)
     if pro:
         for s in (-1, 1):
             tube([(s * .2, -.6, .215), (s * .2, .5, h - .13)], .021, 0, "#2B3A4E", u=9); tube([(s * .165, .6, .215), (s * .165, -.5, h - .13)], .021, 0, MET, u=9); cyl((s * .183, .0, .345), .03, .07, 0, MET2, axis="x", u=12, bevel=.005)
@@ -550,7 +551,7 @@ def stretcher(name, frame, matt, pad, high=.62, pro=False):
         for x in (-.2, .2): tube(courbe([(x, y0, h - .08), (x, y1, h + .1), (x, y2, h + dz)], 3), .0185, 0, MET2, u=9)
         tube([(-.2, y2, h + dz), (.2, y2, h + dz)], .019, 0, MET2, u=10)
         for x in (-1, 1): tube([(x * .07, y2, h + dz), (x * .2, y2, h + dz)], .0265, 0, DK, u=12)
-    RIG[name] = [[0, 0, 0], [0, .08, h]]
+    RIG[name] = [[0, 0, 0], [0, .08, h], *[[x, y, 0] for y in (-.62, .62) for x in (-.26, .26)], [.2, .55, 1.605]]      # le cadre, le dossier, les roulettes, la poche
 stretcher("stretcher", "#CBD5DE", "#6FC3DA", "#FFFFFF")
 stretcher("stretcherPro", "#F2B632", "#2B3A4E", "#FFFFFF", .6, True)      # celui des ambulances : jaune et noir
 def poche(x, y, z, bone=0):
@@ -560,7 +561,7 @@ def poche(x, y, z, bone=0):
 model("ivArm")                                                       # la potence d'un brancard : le mât, ses crochets, une poche et sa tubulure
 box((.3, .55, .53), (.05, .06, .09), 0, "#2B3A4E", bevel=.012); tube([(.3, .55, .5), (.3, .55, 1.0)], .015, 0, MET, u=9); cyl((.3, .55, 1.0), .021, .05, 0, "#2B3A4E", u=12); tube([(.3, .55, 1.0), (.3, .55, 1.62)], .0105, 0, MET, u=8)
 for s in (1, -1): tube(courbe([(.3, .55, 1.615), (.3 + s * .06, .55, 1.625), (.3 + s * .1, .55, 1.6), (.3 + s * .118, .55, 1.625)], 3), .0075, 0, MET, u=7)
-poche(.2, .55, 1.49); tube(courbe([(.2, .55, 1.34), (.21, .53, 1.15), (.25, .42, .92), (.2, .3, .82)], 4), .0055, 0, "#D8EEF6", NOINK, u=6); box((.213, .522, 1.12), (.024, .02, .04), 0, "#3D6FD6", NOINK, .004)
+poche(.2, .55, 1.49, 6); tube(courbe([(.2, .55, 1.34), (.21, .53, 1.15), (.25, .42, .92), (.2, .3, .82)], 4), .0055, lambda p: (0, 6, ss(.85, 1.34, p.z)), "#D8EEF6", NOINK, u=6); box((.213, .522, 1.12), (.024, .02, .04), lambda p: (0, 6, .57), "#3D6FD6", NOINK, .004)
 RIG["ivArm"] = [[0, 0, 0]]
 model("sheetlump"); ball((0, -.3, .7), (.26, .5, .07), 0, "#DDF1F8", u=22, v=11); box((0, -.02, .72), (.58, .22, .05), 0, "#B9E3F0", bevel=.022, seg=3)
 RIG["sheetlump"] = [[0, 0, 0]]
