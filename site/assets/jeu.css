@@ -1,5 +1,5 @@
 /* Le jeu : la scène plein cadre, des panneaux blancs à angles droits, un seul accent. En vitrine dans la page, plein écran en partie. */
-.jeu{container:jeu/size;width:100%;position:relative;flex:1;min-height:0;margin-top:clamp(20px,3.6vh,40px);border:solid var(--ink);border-width:8px 0 0;background:#B9E3A0;overflow:hidden;font-variant-numeric:tabular-nums}
+.jeu{container:jeu/size;width:100%;position:relative;flex:1;min-height:0;margin-top:clamp(20px,3.6vh,40px);border:solid var(--ink);border-width:8px 0 0;background:#E4ECF2;overflow:hidden;font-variant-numeric:tabular-nums}
 .jeu>*{--in:10px}
 .hero:has(.jeu){padding-bottom:0;padding-top:clamp(18px,3.4vh,44px)}
 .jeu,.jeu *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
