@@ -477,7 +477,6 @@ export const createVue = (gl) => {
 
   /** Une ligne brisée, arrondie. */
   const courbe = (Q) => { const p = [Q[0]]; for (let i = 1; i < Q.length - 1; i++) { const [a, b] = Q[i - 1], [x, y] = Q[i], [c, d] = Q[i + 1], la = hyp(a - x, b - y), lb = hyp(c - x, d - y), m = min(26, la * .48, lb * .48), A = [x + (a - x) / la * m, y + (b - y) / la * m], C = [x + (c - x) / lb * m, y + (d - y) / lb * m]; for (let k = 0; k <= 8; k++) { const u = k / 8, v = 1 - u; p.push([v * v * A[0] + 2 * u * v * x + u * u * C[0], v * v * A[1] + 2 * u * v * y + u * u * C[1]]); } } p.push(Q.at(-1)); const c = [0]; for (let i = 1; i < p.length; i++) c.push(c[i - 1] + hyp(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return { p, c, b: p.map(() => 0), len: c.at(-1) }; };
-  const enseigne = (c) => { if (vis(c.x, c.y, 40)) thing("slab", c.x, c.y, 15.4, c.h, { hex: "#FFFFFF", sx: .5, sy: .2, sz: .22 }); };
 
   /* ---------- Ceux qui font tourner la maison : on ne les commande pas ---------- */
   // Le manipulateur vient de l'autre côté de la table quand un brancard arrive ou repart ; à deux, on tire le drap.
