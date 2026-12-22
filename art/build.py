@@ -398,13 +398,14 @@ def ct(x, y):
         for k in range(3): cyl(1.13 - .08 * k, cy + s * 8.2, x + 7.18, x + 7.32, .024, [TEAL, SUN, CORAL][k], "X", verts=12, bevel=0, name="filet")
     box(x + 6.9, cy - 2.4, 1.735, x + 7.25, cy + 2.4, 1.86, DARK, .015); filet(x + 7.2, cy - 2.1, 1.755, x + 7.3, cy + 2.1, 1.84, SCREEN); table_im(x, cy, LILAC, TEAL)
 def xray(x, y):
-    """La radio : la table flottante, son plateau, la colonne sur son rail et son bras ; le tube est vivant."""
+    """La radio : la table flottante, son plateau, la colonne et son bras ; le tube est vivant."""
     box(x + 1.5, y + 5.3, 0, x + 4.5, y + 18.7, .06, DARK, .008); box(x + 1.2, y + 5, .05, x + 4.8, y + 19, .52, WHITE, .04); filet(x + 4.76, y + 5.8, .36, x + 4.84, y + 18.2, .4, LILAC); box(x + 4.7, y + 10.5, .16, x + 5.0, y + 13.5, .3, SHADE, .012)
     box(x + .2, y + .3, .52, x + 5.8, y + 23.7, .585, INOX, .01); box(x, y, .58, x + 6, y + 24, .66, PEARL, .022); box(x + .5, y + .5, .645, x + 5.5, y + 23.5, .7, LILAC, .02); box(x + 1.2, y + .9, .68, x + 4.8, y + 3.6, .76, WHITE, .035)
     for k in (8, 16): filet(x + .55, y + k, .7, x + 5.45, y + k + .1, .702, m("#A48EDB"))
-    box(x + 9.4, y + 4, 0, x + 13.2, y + 20, .045, INOX, .008); box(x + 9.9, y + 9.8, .04, x + 12.7, y + 14.2, .2, SHADE, .02); box(x + 10, y + 10, .18, x + 12.6, y + 14, 1.95, WHITE, .035); filet(x + 11.1, y + 13.96, .3, x + 11.5, y + 14.05, 1.55, LINE); filet(x + 12.56, y + 11.8, .3, x + 12.64, y + 12.2, 1.0, LINE)
-    box(x + 9.6, y + 9.7, 1.6, x + 12.9, y + 14.3, 1.92, SHADE, .025); box(x + 3, y + 11.1, 1.77, x + 10, y + 12.9, 1.87, STEEL, .02); box(x + 2, y + 10.6, 1.84, x + 4.2, y + 13.4, 1.9, GREY, .012)
-    box(x + 12.55, y + 10.6, 1.05, x + 12.8, y + 13.4, 1.32, DARK, .01); filet(x + 12.76, y + 10.9, 1.09, x + 12.84, y + 13.1, 1.28, SCREEN)
+    # La colonne est à la tête, contre le mur : son bras passe au-dessus du patient sans cacher son visage.
+    box(x + .8, y - 6.6, 0, x + 5.2, y - 2.0, .05, INOX, .008); box(x + 1.3, y - 6.2, .04, x + 4.7, y - 2.4, .2, SHADE, .02); box(x + 1.4, y - 6, .18, x + 4.6, y - 2.6, 1.95, WHITE, .035); filet(x + 4.56, y - 4.5, .3, x + 4.64, y - 4.1, 1.0, LINE)
+    box(x + 1.1, y - 6.2, 1.6, x + 4.9, y - 2.3, 1.94, SHADE, .025); box(x + 2.3, y - 2.6, 1.78, x + 3.7, y + 13, 1.87, STEEL, .02); box(x + 1.6, y + 10.6, 1.84, x + 4.4, y + 13.4, 1.9, GREY, .012)
+    box(x + 4.55, y - 5.6, 1.05, x + 4.8, y - 3.0, 1.32, DARK, .01); filet(x + 4.76, y - 5.3, 1.09, x + 4.84, y - 3.3, 1.28, SCREEN)
 def bench2(x, y, w, d):
     """La paillasse du laboratoire : socle, portes, plan à rebord ; un portoir de tubes."""
     box(x + .3, y + .3, 0, x + w - .3, y + d - .4, .1, DARK, .008); box(x, y, .08, x + w, y + d, .74, WHITE, .015); box(x - .2, y - .2, .735, x + w + .2, y + d + .25, .8, LILAC, .012); box(x - .2, y - .25, .79, x + w + .2, y - .02, .9, m("#A48EDB"), .008); n = max(2, round(w / 5))
@@ -738,6 +739,156 @@ def tele(x, y):
     """Un téléviseur au mur, sur un paysage."""
     cadre(x, x + 9, y, .78, 1.32, DARK); filet(x + .3, y + .12, .815, x + 8.7, y + .19, 1.285, m("#9ADCF2", .4, 0, 1)); prof([(x + .3, .815), (x + 8.7, .815), (x + 8.7, .93), (x + 6.6, 1.06), (x + 4.4, .93), (x + 2.6, 1.0), (x + .3, .9)], y + .17, y + .23, m("#6CC58A", .5, 0, 1), 0, axis="y", name="filet"); cyl(x + 7.3, 1.19, y + .18, y + .22, .05, m("#FFE08A", .5, 0, 1), "Y", verts=16, bevel=0, name="filet")
 
+# Les salles de soins aigus : l'accueil, le tri, les box, l'imagerie, les brancards. La face est au sud ; pose() tourne ce qui se nomme « objet@E ».
+def tabouret(x, y, c="teal"):
+    """Le tabouret à roulettes de celui qui soigne."""
+    k = {"teal": TEAL, "sky": SKY, "green": MINT}[c]; pied(x, y, 1.9); cyl(x, y, .15, .42, .02, STEEL, verts=10); cyl(x, y, .42, .45, .15, GREY, verts=20, bevel=.01); cyl(x, y, .44, .5, .18, k, verts=26, bevel=.022)
+def chariot(x, y):
+    """Le chariot de soins : quatre tiroirs, un plateau, le gel, les gants, la boîte à aiguilles."""
+    box(x + .2, y + .2, .12, x + 4.8, y + 3.6, .82, PEARL, .03); roulettes(x, y, 5, 3.8, .05, .13); box(x, y, .81, x + 5, y + 3.9, .85, SKY, .015); box(x, y, .85, x + 5, y + .2, .92, SKY, .006)
+    for z0, z1 in ((.15, .33), (.345, .5), (.515, .66), (.675, .795)): tiroir(x + .45, x + 4.55, y + 3.6, z0, z1, WHITE)
+    flacon(x + .9, y + 1.1, .85, .034, .2, m("#BFE6F5", .3), SKY); gants(x + 2.8, y + 1.0, .85); box(x + 3.7, y + 2.1, .85, x + 4.7, y + 3.1, .98, SUN, .014); box(x + 3.65, y + 2.05, .97, x + 4.75, y + 3.15, 1.0, CORAL, .01); box(x + .6, y + 2.2, .85, x + 3, y + 3.5, .87, m("#7FCBB6"), .006)
+def scope(x, y):
+    """Le scope au bras du mur : l'écran, ses touches, ses prises ; les câbles remontent à la tête du lit. Sa courbe est vivante."""
+    box(x - .8, y - 2.0, .62, x + .8, y - 1.65, 1.5, SHADE, .015); box(x - .3, y - 1.8, 1.3, x + .3, y - .6, 1.4, GREY, .015); cyl(x, y - 1.0, 1.24, 1.46, .035, STEEL, verts=12, bevel=.006)
+    box(x - 2.9, y - .7, 1.1, x + 2.9, y + .62, 1.64, PEARL, .035); box(x - 2.62, y + .55, 1.176, x + 2.62, y + .68, 1.584, DARK, .01); filet(x - 2.5, y + .6, 1.19, x + 2.5, y + .76, 1.57, INKBLUE)
+    for k in range(4): cyl(x - 1.1 + .62 * k, 1.142, y + .6, y + .68, .014, INOX, "Y", verts=8, bevel=0, name="filet")
+    filet(x - 2.3, y + .6, 1.132, x - 2.0, y + .67, 1.152, LED); box(x + 2.8, y - .5, 1.18, x + 3.15, y + .42, 1.56, SHADE, .015)
+    for z, c in ((1.27, SUN), (1.37, SKY), (1.47, CORAL)): cyl(z, y - .05, x + 3.12, x + 3.3, .03, c, "X", verts=12, bevel=0)
+    for z, c, d in ((1.37, SKY, 0), (1.27, GREY, .25)): tube([(x + 3.28, y - .05, z), (x + 3.9, y + .1, z - .1), (x + 4.4 + d, y - .4, .98), (x + 5.0 + d, y - 1.0, .9)], .009, c, 6)
+def etoffe(P, z0=.2, z1=1.49):
+    """Un pan de rideau, plissé : du bas au haut, l'ourlet et le bandeau."""
+    voile(P, z0, z1, .022, m("#6CC0EA")); voile(P, z1 - .08, z1 + .002, .034, m("#A9DCF5"), "filet"); voile(P, z0 - .005, z0 + .035, .034, SKY2, "filet")
+def rideaux(w, murs, yf):
+    """Les rideaux des box : un rail en U autour de chaque lit, porté par des montants fins. Le pan entre deux lits est tiré à hauteur des corps ;
+    celui du pied est replié. La tête reste libre : on voit chaque visage."""
+    HZ, a, b = 1.57, .9, w - .9; coins = [a, *murs, b]
+    tube([(a, 1.3, HZ), (a, yf - 2.2, HZ)] + arc((a, yf - 2, HZ), (a, yf, HZ), (a + 2, yf, HZ), 5) + [(b - 2.2, yf, HZ)] + arc((b - 2, yf, HZ), (b, yf, HZ), (b, yf - 2, HZ), 5) + [(b, 1.3, HZ)], .018, STEEL, 8, "filet")
+    for x in (a, b): cyl(x, 1.3, .1, HZ, .018, STEEL, verts=8, name="montant")
+    for x in murs:
+        tube([(x, 1.3, HZ), (x, yf, HZ)], .018, STEEL, 8, "filet")
+        for y in (1.3, yf): cyl(x, y, .02, HZ + .01, .02, STEEL, verts=10, name="montant"); cyl(x, y, 0, .025, .06, GREY, verts=14, bevel=.006)
+        n, y0, y1 = 56, 11.4, 24.4; etoffe([(x + .42 * math.sin(2 * math.pi * 9 * i / n) * (.8 + .2 * math.sin(i * 1.7)), y0 + (y1 - y0) * i / n) for i in range(n + 1)])
+        for i in range(8): yy = y0 + .2 + (y1 - y0 - .4) * i / 7; tube([(x, yy, 1.48), (x, yy, 1.56)], .006, GREY, 5, "filet")
+    for x in coins[:-1]:                                                # au pied, replié contre le montant
+        n, x0 = 30, x + .8; etoffe([(x0 + 2.8 * i / n, yf + .5 * math.sin(2 * math.pi * 5 * i / n)) for i in range(n + 1)])
+def marque(x0, y0, x1, y1, c="#FFCB47"):
+    """Un cadre peint au sol : ici, on laisse libre."""
+    for a in ((x0, y0, x1, y0 + .4), (x0, y1 - .4, x1, y1), (x0, y0 + .4, x0 + .4, y1 - .4), (x1 - .4, y0 + .4, x1, y1 - .4)): box(a[0], a[1], .121, a[2], a[3], .13, m(c, .8), 0, name="aire")
+def quai(x0, n, pas):
+    """Les places des brancards, peintes au sol, au même pas."""
+    for i in range(n + 1): box(x0 + pas * i - .2, 3, .121, x0 + pas * i + .2, 27, .13, SUN, 0, name="aire")
+    for i in range(n): box(x0 + pas * i + .2, 26.6, .121, x0 + pas * (i + 1) - .2, 27, .13, SUN, 0, name="aire")
+def parc(x, y):
+    """La place d'un fauteuil roulant : un carré bleu, son pictogramme."""
+    B = m("#5B9BE0", .8); box(x - 3.6, y - 4.2, .121, x + 3.6, y + 4.2, .1275, B, 0, name="aire"); box(x - 3.2, y - 3.8, .1275, x + 3.2, y + 3.8, .129, m("#A9CBF2", .8), 0, name="aire"); z = .1335
+    def trait(P, r=.3):
+        for (a, b), (c, d) in zip(P, P[1:]): L_ = math.hypot(c - a, d - b) or 1; nx, ny = -(d - b) / L_ * r, (c - a) / L_ * r; bm = bmesh.new(); bm.faces.new([bm.verts.new(W(*q, z)) for q in ((a + nx, b + ny), (c + nx, d + ny), (c - nx, d - ny), (a - nx, b - ny))]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); [f.normal_flip() for f in bm.faces if f.normal.z < 0]; finish(bm, WHITE, "aire", smooth=False)
+    trait([(x - .5, y - 1.6), (x - .5, y + .4), (x + 1.2, y + .4), (x + 1.9, y + 2.2)]); trait([(x - .5, y - .7), (x + .9, y - .7)]); trait([(x - .5 + 1.7 * math.cos(a), y + 1.0 + 1.7 * math.sin(a)) for a in [.5 + .36 * k for k in range(12)]], .22); trait([(x - .5, y - 2.9), (x - .5, y - 2.2)], .4)
+def roulant(x, y):
+    """Un fauteuil roulant garé, prêt à servir."""
+    BL, BL2 = m("#2F6FA8"), m("#265A89"); box(x - 2.1, y - 1.9, .42, x + 2.1, y + 2.2, .48, BL, .018); prof([(y - 1.7, .46), (y - 2.2, .46), (y - 2.7, .92), (y - 2.3, .92)], x - 2.1, x + 2.1, BL, .02)
+    for s in (-1, 1):
+        a = x + s * 2.65; anneau(a, y - 1.0, .3, .27, .021, RUBBER, "X", 30, 7); anneau(a + s * .1, y - 1.0, .3, .22, .009, INOX, "X", 26, 5); cyl(.3, y - 1.0, a - .2, a + .2, .035, GREY, "X", verts=12, bevel=.005)
+        for k in range(4): q = k * math.pi / 4; tube([(a, y - 1.0 - 2.6 * math.cos(q), .3 - .26 * math.sin(q)), (a, y - 1.0 + 2.6 * math.cos(q), .3 + .26 * math.sin(q))], .005, INOX, 5, "filet")
+        cyl(.07, y + 2.6, a - .15, a + .15, .07, RUBBER, "X", verts=14, bevel=0); tube([(a, y + 2.6, .1), (a, y + 2.4, .42), (a, y - 2.2, .44), (a, y - 2.7, .92), (a, y - 3.4, .94)], .016, STEEL, 8); box(a - .28, y - 1.8, .64, a + .28, y + 1.4, .68, DARK, .014); tube([(a, y + 1.2, .44), (a, y + 1.2, .65)], .014, STEEL, 7); tube([(a - s * .5, y + 2.3, .4), (a - s * .9, y + 3.6, .13)], .013, STEEL, 7); box(a - s * 1.7 - .7, y + 3.3, .09, a - s * 1.7 + .7, y + 4.7, .11, DARK, .008)
+def enseigne(x, y, s):
+    """Le mot du comptoir, en lettres sur un bandeau."""
+    box(x - 6.6, y - .15, .5, x + 6.6, y + .12, .84, WHITE, .015); text(s, x, y + .14, .67, .25, NAVY)
+def potelets(P):
+    """La file d'attente : des poteaux et leur sangle."""
+    for x, y in P: cyl(x, y, 0, .035, .13, DARK, verts=22, bevel=.008); cyl(x, y, .03, .92, .025, STEEL, verts=12); cyl(x, y, .8, .94, .036, DARK, verts=14, bevel=.008)
+    for (a, b), (c, d) in zip(P, P[1:]): box(min(a, c) - .09, min(b, d) + .3, .82, max(a, c) + .09, max(b, d) - .3, .88, CORAL, .004)
+def attente(x, y):
+    """Au sol, la ligne où l'on attend son tour, et des pas derrière elle."""
+    box(x - 4.4, y - .4, .121, x + 4.4, y + .4, .13, CORAL, 0, name="aire")
+    for k in range(3):
+        for s in (-1, 1): a, b = x + s * .95, y + 3.6 + 5 * k + (s > 0) * .5; [cyl(a, b + q, .121, .13, r, NAVY, verts=16, bevel=0, name="aire") for q, r in ((-.55, .055), (-.1, .058), (.75, .042))]
+def borne(x, y):
+    """La borne : on y présente sa carte, l'écran un peu penché."""
+    box(x - 2, y - 1.4, 0, x + 2, y + 1.4, .05, DARK, .012); box(x - 1.3, y - .9, .04, x + 1.3, y + .5, 1.05, WHITE, .035); box(x - 1.32, y - .5, .2, x + 1.32, y + .52, .5, TEAL, .012); prof([(y + 1.1, .98), (y + 1.0, .92), (y - 1.2, 1.44), (y - .95, 1.5)], x - 1.9, x + 1.9, DARK, .015); prof([(y + .98, 1.0), (y + 1.02, 1.015), (y - .82, 1.468), (y - .86, 1.452)], x - 1.6, x + 1.6, SCREEN, 0, name="filet")
+    box(x - .8, y + .4, .74, x + .8, y + .7, .84, GREY, .01); filet(x - .5, y + .68, .78, x + .5, y + .73, .795, LED)
+def presentoir(x, y):
+    """Un présentoir à dépliants."""
+    box(x - 1.9, y - 1.5, 0, x + 1.9, y + 1.5, .04, DARK, .01); prof([(y - .9, .04), (y - .5, .04), (y - .9, 1.35), (y - 1.2, 1.35)], x - 1.7, x + 1.7, WHITE, .012)
+    for k in range(3):
+        z, q = .3 + .36 * k, y - .45 - .11 * k; box(x - 1.6, q - .1, z - .03, x + 1.6, q + .6, z + .1, SHADE, .008); [box(x - 1.45 + 1.05 * i, q + .05, z, x - .6 + 1.05 * i, q + .4, z + .26, pick([CORAL, SKY, SUN, MINT, LILAC], k, i), .004) for i in range(3)]
+def horloge(x, y):
+    """L'horloge, sur son panneau."""
+    cadre(x, x + 5, y, .74, 1.24, m("#CFE3F2")); c = x + 2.5; cyl(c, .99, y + .1, y + .34, .22, NAVY, "Y", verts=32, bevel=.01); cyl(c, .99, y + .32, y + .38, .19, WHITE, "Y", verts=32, bevel=0, name="filet")
+    for k in range(12): a = k * math.pi / 6; filet(c + 1.6 * math.cos(a) - .09, y + .36, .99 + .16 * math.sin(a) - .009, c + 1.6 * math.cos(a) + .09, y + .4, .99 + .16 * math.sin(a) + .009, DARK)
+    prof([(c - .09, .98), (c + .09, .98), (c + .06, 1.12), (c - .06, 1.12)], y + .38, y + .43, DARK, 0, axis="y", name="filet"); prof([(c, .98), (c, 1.0), (c + 1.05, 1.045), (c + 1.1, 1.03)], y + .38, y + .43, CORAL, 0, axis="y", name="filet")
+def appel(x, y):
+    """L'écran d'appel, à deux faces, haut perché : une face pour ceux qui attendent, l'autre pour qui arrive. Tourné de biais, il ne cache personne."""
+    avant = set(col_main.objects); cyl(x, y, 0, .04, .17, DARK, verts=24, bevel=.008); cyl(x, y, .03, 2.72, .034, STEEL, verts=14); box(x - 4.6, y - .5, 2.12, x + 4.6, y + .5, 2.74, DARK, .03)
+    for s in (1, -1):
+        f = lambda a, z0, b, z1, c, e=.52: filet(min(x + s * a, x + s * b), y + s * e - .05, z0, max(x + s * a, x + s * b), y + s * e + .05, z1, c); f(-4.2, 2.17, 4.2, 2.69, INKBLUE); f(-4.2, 2.59, 4.2, 2.69, TEAL, .56); f(-3.8, 2.622, -1.2, 2.655, WHITE, .6)
+        for k in range(3): z = 2.505 - .13 * k; f(-3.7, z, -1.6, z + .055, WHITE if k else SUN, .58); f(.6, z, 1.4, z + .055, SCREEN, .58); f(2, z + .018, 3.6, z + .038, GREY, .58)
+    tourner([o for o in col_main.objects if o not in avant], x, y, 45)
+def coinEnfants(x, y):
+    """Le coin des enfants : le tapis, une table basse et ses dessins, deux tabourets, une caisse de jouets, un train."""
+    for a, z, c in ((8, .012, "#F79C8E"), (7.4, .02, "#FFD9A0"), (4.6, .024, "#FFE9BF")): box(x - a, y - a, 0, x + a, y + a, z, m(c), 0, name="c" if a == 8 else "filet")
+    cyl(x, y, .02, .05, .16, WOODD, verts=20, bevel=.008); cyl(x, y, .04, .4, .05, WOODD, verts=14); cyl(x, y, .4, .45, .36, SUN, verts=36, bevel=.015); filet(x - 1.6, y - 1.6, .45, x + .6, y + .2, .454, PAPER); cyl(x - .6, y - .8, .454, .457, .04, CORAL, verts=14, bevel=0, name="filet"); filet(x + .4, y + .6, .45, x + 2.2, y + 2, .454, PAPER); tube([(x + 1.6, y - 1.2, .46), (x + 2.6, y - .7, .46)], .01, SKY, 6, "crayon"); tube([(x - 1.6, y + 1.2, .46), (x - .8, y + 1.9, .46)], .01, TEAL, 6, "crayon")
+    for a, b, c in ((-5.4, 1.4, SKY), (1.8, 5.4, CORAL)): cyl(x + a, y + b, .02, .24, .11, WOOD, verts=18, bevel=.01); cyl(x + a, y + b, .24, .29, .14, c, verts=22, bevel=.015)
+    box(x + 2.6, y - 7, .02, x + 7, y - 4, .3, TEAL, .02); box(x + 2.9, y - 6.7, .29, x + 6.7, y - 4.3, .31, TEAL2, .006); nounours(x + 5.6, y - 5.8, .3, .8); cube(x + 3.8, y - 5.4, .3, SUN, .6); cube(x - 5.6, y - 5.2, .025, CORAL); cube(x - 3.6, y - 6, .025, SKY); cube(x - 4.8, y - 5.7, .187, SUN)
+    for k, c in enumerate((CORAL, SUN, SKY)): a = x - 6.6 + 2.0 * k; b = y + 5.8; box(a, b - .55, .055, a + 1.6, b + .55, .13, c, .012); [cyl(a + .4 + .8 * j, .055, b + s - .08, b + s + .08, .03, DARK, "Y", verts=10, bevel=0) for s in (-.6, .6) for j in (0, 1)]
+def paravent(x, y0, y1):
+    """Le paravent entre deux postes : trois panneaux de toile tendue."""
+    n = 3; p = (y1 - y0) / n
+    for i in range(n):
+        a, b = y0 + p * i, y0 + p * (i + 1); box(x - .22, a + .3, .22, x + .22, b - .3, 1.42, [m("#9FD9D2"), m("#B9E4DE"), m("#9FD9D2")][i], .015); tube([(x, a + .15, .06), (x, a + .15, 1.5), (x, b - .15, 1.5), (x, b - .15, .06)], .017, STEEL, 8)
+    for i in range(n + 1): b = y0 + p * i; box(x - 1.6, b - .16, .03, x + 1.6, b + .16, .07, GREY, .01); [cyl(.03, b, x + s * 1.4 - .12, x + s * 1.4 + .12, .03, RUBBER, "X", verts=10, bevel=0) for s in (-1, 1)]
+def fauteuilExam(x, y):
+    """Le fauteuil du tri : assise à 45 cm, larges accoudoirs pour tendre le bras, une têtière."""
+    c, c2 = m("#5FA8D8"), m("#4A8FC0"); box(x - 2.2, y - 1.6, .02, x + 2.2, y + 1.8, .07, GREY, .015); cyl(x, y, .06, .34, .07, STEEL, verts=18); box(x - 2.6, y - 2.2, .33, x + 2.6, y + 2.8, .45, c, .045)
+    prof([(y - 1.9, .42), (y - 2.6, .4), (y - 3.5, 1.02), (y - 2.9, 1.04)], x - 2.5, x + 2.5, c2, .04, seg=3); prof([(y - 2.85, .98), (y - 3.5, .98), (y - 3.75, 1.2), (y - 3.15, 1.22)], x - 1.6, x + 1.6, WHITE, .03)
+    for s in (-3.3, 3.3): box(x + s - .65, y - 1.8, .6, x + s + .65, y + 2.4, .68, c2, .03); tube([(x + s, y + .2, .6), (x + s, y + .2, .38), (x + s * .7, y + .2, .37)], .02, STEEL, 8)
+def tension(x, y):
+    """Le tensiomètre sur pied : l'écran, le brassard, le capteur, le thermomètre dans son panier."""
+    pied(x, y, 2.0); cyl(x, y, .15, 1.0, .02, STEEL, verts=12); box(x - 1.4, y - .5, 1.0, x + 1.4, y + .6, 1.34, PEARL, .03); box(x - 1.15, y + .55, 1.06, x + 1.15, y + .68, 1.29, DARK, .008); filet(x - 1.05, y + .62, 1.08, x + 1.05, y + .72, 1.27, INKBLUE); [filet(x - .85, y + .7, 1.215 - .06 * k, x + .3 + .3 * (k % 2), y + .75, 1.24 - .06 * k, [LED, SCREEN, SUN][k]) for k in range(3)]
+    box(x - 1.3, y - .7, .62, x + 1.3, y + .9, .66, WHITE, .01); [box(x + s - .08, y - .7, .62, x + s + .08, y + .9, .76, WHITE, .006) for s in (-1.3, 1.3)]; anneau(x - .2, y + .1, .72, .06, .024, SKY, u=18, v=7); cyl(x + .9, y + .3, .66, .84, .018, WHITE, verts=10); tube([(x - 1.35, y, 1.12), (x - 2.0, y + .4, .95), (x - 1.4, y + .7, .74), (x - .7, y + .3, .73)], .01, GREY, 6)
+def armoire(x, y, w, d, h=1.5):
+    """Une armoire à portes vitrées : on voit ce qu'elle range."""
+    box(x + .3, y + .3, 0, x + w - .3, y + d - .3, .08, DARK, .008); box(x, y, .06, x + w, y + d, h, WHITE, .025); a, b = x + .35, x + w - .35; box(a, y + d - .1, .12, b, y + d + .12, .5, MINT, .012); filet(x + w / 2 - .05, y + d + .1, .13, x + w / 2 + .05, y + d + .14, h - .08, LINE); box(a, y + d - .1, .54, b, y + d + .02, h - .07, m("#DCEFF6", .4), .006)
+    for r_ in range(3):
+        z = .58 + .29 * r_; filet(a + .2, y + d, z - .02, b - .2, y + d + .1, z, INOX); n = int((b - a - .8) / 1.05); [box(a + .5 + 1.05 * i, y + d - .05, z, a + 1.3 + 1.05 * i, y + d + .08, z + .12 + .07 * hsh(i, r_), pick([SKY, CORAL, SUN, PAPER, TEAL, LILAC], r_, i), .004, name="petit") for i in range(n)]
+    for s in (-.5, .5): box(x + w / 2 + s - .08, y + d + .1, .7, x + w / 2 + s + .08, y + d + .3, .95, INOX, .006); box(x + w / 2 + s - .08, y + d + .1, .26, x + w / 2 + s + .08, y + d + .3, .38, INOX, .006)
+def ecranPlombe(x, y0, y1):
+    """Le paravent plombé, face à la table : plein en bas, vitré en haut ; le pupitre de commande est accroché derrière."""
+    box(x, y0, 0, x + .8, y1, .85, WHITE, .015); box(x + .76, y0 + .5, .1, x + .87, y1 - .5, .75, m("#D9CFF3"), .01); box(x + .3, y0 + .2, .85, x + .5, y1 - .2, 1.42, GLASS, .01, glass=True); box(x + .1, y0, 1.4, x + .7, y1, 1.46, LILAC, .01); box(x + .1, y0, .83, x + .7, y1, .88, LILAC, .01)
+    for a in (y0 + .15, (y0 + y1) / 2, y1 - .15): box(x + .2, a - .15, .85, x + .6, a + .15, 1.42, LILAC, .008)
+    c = (y0 + y1) / 2 - 2.6; box(x - 1.9, c - 2.4, .8, x + .1, c + 2.4, .86, SHADE, .015); prof([(x - 1.6, .86), (x - .3, .86), (x - .3, .96), (x - 1.4, .9)], c - 1.8, c + 1.8, DARK, .008, axis="y"); [filet(x - 1.3, c - 1.4 + .9 * k, .915, x - .8, c - .9 + .9 * k, .945, [LED, SUN, CORAL, SCREEN][k]) for k in range(4)]
+def tabliers(x, y):
+    """Les tabliers plombés, au portant : on en met un avant d'entrer."""
+    patere(x, y, 2); [box(x + 1.35 + 2.6 * k, y + .42, 1.02, x + 2.25 + 2.6 * k, y + .52, 1.1, WHITE, .004) for k in range(2)]
+def bucky(x, y):
+    """Le potter mural : la plaque où l'on appuie la poitrine, sa croix, son rail."""
+    box(x + 2.2, y - .1, .02, x + 3.8, y + .5, 1.72, INOX, .015); box(x + .4, y + .4, .82, x + 5.6, y + 1.3, 1.42, WHITE, .035); box(x + .8, y + 1.25, .87, x + 5.2, y + 1.4, 1.37, DARK, .01); filet(x + .95, y + 1.36, .885, x + 5.05, y + 1.44, 1.355, m("#D9CFF3")); filet(x + 2.96, y + 1.42, .89, x + 3.04, y + 1.47, 1.35, CORAL); filet(x + 1.1, y + 1.42, 1.116, x + 4.9, y + 1.47, 1.124, CORAL)
+    for s in (.2, 5.8): tube([(x + s, y + .8, 1.0), (x + s, y + 1.8, 1.0), (x + s, y + 1.8, 1.25), (x + s, y + .8, 1.25)], .014, STEEL, 7)
+    [cyl(x + 3 + s, y + 3.0, 0, .012, .07, NAVY, verts=14, bevel=0, name="filet") for s in (-.9, .9)]
+def vitre(x, y0, y1):
+    """La cloison de la salle de commande : pleine à hauteur de table, vitrée au-dessus."""
+    box(x, y0, 0, x + .9, y1, .78, m("#FFFDF8", .8), .015); box(x - .06, y0 - .06, 0, x + .96, y1, .1, m("#9CCFD8", .7), .01); box(x - .1, y0 - .1, .76, x + 1.0, y1, .82, LILAC, .012); box(x - .1, y0 - .1, 1.4, x + 1.0, y1, 1.47, NAVY, .015); n = 4
+    for i in range(n + 1): b = y0 + .25 + (y1 - y0 - .5) * i / n; box(x + .1, b - .22, .8, x + .8, b + .22, 1.42, LILAC, .01)
+    box(x + .35, y0 + .2, .8, x + .55, y1 - .1, 1.42, GLASS, 0, glass=True)
+def pupitre(x, y0, y1):
+    """Le pupitre de commande, contre la vitre : trois écrans, un clavier, le micro, l'arrêt d'urgence."""
+    box(x + .1, y0, .7, x + 4.6, y1, .745, WOOD, .014); box(x + .4, y0 + .6, .3, x + .6, y1 - .6, .7, PALE, .008); [box(x + .5, b - .2, .02, x + 4.2, b + .2, .7, WHITE, .012) for b in (y0 + .7, y1 - .7)]; q = (y1 - y0) / 3
+    for i in range(3):
+        c = y0 + q * (i + .5); box(x + 1.0, c - 1.0, .745, x + 2.2, c + 1.0, .762, DARK, .008); box(x + 1.4, c - .2, .75, x + 1.7, c + .2, .9, GREY, .01); box(x + 1.3, c - 2.5, .84, x + 1.9, c + 2.5, 1.2, PEARL, .02); box(x + 1.86, c - 2.3, .865, x + 1.98, c + 2.3, 1.18, DARK, .006); filet(x + 1.92, c - 2.15, .88, x + 2.03, c + 2.15, 1.165, INKBLUE if i != 1 else SCREEN)
+        if i == 1: [filet(x + 2.0, c - 1.8, 1.12 - .06 * k, x + 2.06, c + .6 + .4 * (k % 2), 1.135 - .06 * k, NAVY) for k in range(4)]
+        else: cyl(1.02, c, x + 1.98, x + 2.06, .11, m("#9FB9CC"), "X", verts=22, bevel=0, name="filet"); cyl(1.02, c, x + 2.0, x + 2.09, .07, m("#E8F1F7") if i else m("#F2B8A0"), "X", verts=18, bevel=0, name="filet")
+        box(x + 2.8, c - 1.7, .745, x + 3.8, c + 1.7, .763, WHITE, .008)
+    cyl(x + 3.3, y0 + q, .745, .775, .05, SUN, verts=16, bevel=.005); cyl(x + 3.3, y0 + q, .775, .8, .034, CORAL, verts=14, bevel=.005); tube([(x + 3.2, y0 + 2 * q, .75), (x + 3.1, y0 + 2 * q, .9), (x + 3.5, y0 + 2 * q, .95)], .009, DARK, 6)
+def mangeDebout(x, y):
+    """La table haute de l'équipe : le planning, deux tasses, un talkie."""
+    cyl(x, y, 0, .03, .2, DARK, verts=26, bevel=.01); cyl(x, y, .03, .98, .035, STEEL, verts=14); cyl(x, y, .97, 1.03, .3, WOOD, verts=40, bevel=.016); feuilles(x - 1.6, y - 1.2, 1.03); box(x + .9, y - 1.5, 1.03, x + 1.5, y - .8, 1.13, DARK, .01); cyl(x + 1.35, y - 1.3, 1.12, 1.19, .007, DARK, verts=6, bevel=0)
+    for a, b, c in ((1.4, .9, CORAL), (.2, 1.8, SKY)): cyl(x + a, y + b, 1.03, 1.115, .036, c, verts=14, bevel=.006); cyl(x + a, y + b, 1.113, 1.117, .028, m("#6B4226"), verts=12, bevel=0, name="filet")
+def tourner(objs, x, y, deg):
+    """Tourne des objets autour d'un point du sol ; 90 : ce qui regardait le sud regarde l'est."""
+    R_ = Matrix.Translation(W(x, y)) @ Matrix.Rotation(math.radians(deg), 4, "Z") @ Matrix.Translation(-W(x, y))
+    for o in objs: o.matrix_world = R_ @ o.matrix_basis
+
 # ---------------------------------------------------------------- les murs : épais, clairs, le dessus arrondi
 LISSE = (46,) if KIT else (50, 112)                                  # les murs qui bordent un couloir au sud : une lisse de bois y court
 def wall(x0, y0, x1, y1, gaps=(), th=1.6):
@@ -818,12 +969,17 @@ def shade(*trees):
 
 FL = .121                                                             # tout ce qui est dans le bâtiment est posé sur un sol de 12 cm
 OUTSIDE = ("chaussee", "trottoir", "bordure", "ligne", "passage", "sol ", "aire", "ombre")
+VOLUMES, CREUX = {}, ("rideaux", "potelets", "ct", "mri", "xray")                         # ce qui peut cacher un visage ; ce qui se traverse entre ses montants
 EMPREINTE = []                                                        # ce qu'occupe chaque objet, pour que plans.mjs vérifie que personne ne le traverse
 def empreinte(salle):
     """Range la place de chaque objet de la salle (en unités de jeu ; les bras au-dessus des têtes n'encombrent pas), et dit lesquels se traversent."""
-    bpy.context.view_layer.update(); L_ = []
+    bpy.context.view_layer.update(); L_ = []; VOL = VOLUMES.setdefault(salle, [])
+    if any(t in CREUX for t, *_ in EMPREINTE): EMPREINTE[:] = [q for t, a, objs in EMPREINTE for q in ([(t, a, [o]) for o in objs] if t in CREUX else [(t, a, objs)])]
     for t, a, objs in EMPREINTE:
         l = []
+        for o in objs:
+            q = np.array([o.matrix_world @ Vector(c) for c in o.bound_box]) / U; q[:, 2] -= FL / U; c, d = q.min(0), q.max(0)
+            if d[2] > 5 and sorted(d - c)[1] > .7 and (o.active_material or o.data.materials[0])["a"] == 1: VOL.append([t, *(round(float(v), 1) for v in (c[0], -d[1], c[2], d[0], -c[1], d[2]))])
         for o in objs:
             q = np.array([o.matrix_world @ Vector(c) for c in o.bound_box]); z = q[:, 2] / U - FL / U
             if z.min() < 13 and z.max() > 1: l.append((q[:, 0].min() / U, -q[:, 1].max() / U, z.min(), q[:, 0].max() / U, -q[:, 1].min() / U, z.max()))
@@ -839,8 +995,9 @@ def pose(props):
         if t == "floor":
             cls, x, y, w, d = a; box(x, y, 0, x + w, y + d, .121 if cls == "corridor" else .123, FLOORS[cls], 0, name="sol " + cls)
         else:
-            avant = set(col_main.objects); globals()[t](*a)
-            if KIT: EMPREINTE.append((t, a, [o for o in col_main.objects if o not in avant and not o.name.startswith((*OUTSIDE, "filet", "petit"))]))
+            avant = set(col_main.objects) | set(col_glass.objects); nom, _, face = t.partition("@"); globals()[nom](*a); neufs = [o for o in (*col_main.objects, *col_glass.objects) if o not in avant]
+            if face: tourner(neufs, a[0], a[1], {"S": 0, "E": 90, "N": 180, "O": -90}[face])
+            if KIT: EMPREINTE.append((t, a, [o for o in neufs if not o.name.startswith((*OUTSIDE, "filet", "petit"))]))
     for o in col_shade.objects: o.visible_camera = False
     for o in col_main.objects:
         if not o.name.startswith(OUTSIDE): o.location.z += FL
@@ -954,7 +1111,8 @@ else:
         b = M["light"]; mods[name] = {"parts": parts, "light": b, "px": M["px"]}
         if "--no-light" not in argv: lumiere(*[float(v) for v in b], M["px"], os.path.join(HERE, "out", "kit", name + ".png"))
         print("SALLE", name, v0, "sommets", len(idx) // 3, "triangles", flush=True)
-    if not only: open(os.path.join(HERE, "empreintes.json"), "w").write(json.dumps(places, separators=(",", ":")).replace('],"', '],\n"') + "\n")
+    for f, neuf in (("empreintes", places), ("volumes", VOLUMES)):     # avec --only, on ne remplace que les salles refaites
+        f = os.path.join(HERE, f + ".json"); neuf = {**(json.load(open(f)) if only and os.path.exists(f) else {}), **neuf}; open(f, "w").write(json.dumps(neuf, separators=(",", ":")).replace('],"', '],\n"') + "\n")
     open(os.path.join(OUT, "kit.bin.gz"), "wb").write(paquet(allv, nv, alli))
     json.dump({"verts": nv, "indices": len(alli), "mods": mods}, open(os.path.join(OUT, "kit.json"), "w"), separators=(",", ":")); print("KIT", nv, "sommets", len(alli) // 3, "triangles")
 if "--save" in argv: bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "out", "hopital.blend"))

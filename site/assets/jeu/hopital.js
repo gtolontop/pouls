@@ -22,24 +22,30 @@ export const rng = (seed) => () => { seed = (seed + 0x6D2B79F5) | 0; let x = Mat
    Des ailes de trois à cinq rangées ; chaque aile monte ou descend d'une demi-rangée par rapport à sa voisine. Les urgences restent
    près de l'entrée ; tout le reste se mélange. Chaque rangée est remplie exactement : des services qui ne servent qu'au décor
    (DECO) complètent. Trois tailles ; chacune a au moins une salle de chaque sorte dont le moteur a besoin. */
-const NEAR = ["urgA", "urgB", "dechoc", "logis"], REST = ["bloc", "rea", "cardio", "chir", "med", "mater", "pedia", "radio", "scan", "irm", "labo", "reveil", "geria", "psy", "dialyse", "onco", "consult", "kine", "poste", "pharma", "pause"], PLUS = [[], ["reserve"], ["patio"], ["reserve", "familles"], ["patio", "familles"], ["patio", "reserve", "familles"]];
+const NEAR = ["urgA", "urgB", "dechoc", "logis"], REST = ["bloc", "rea", "cardio", "chir", "med", "mater", "pedia", "radio", "scan", "irm", "labo", "reveil", "geria", "psy", "dialyse", "onco", "consult", "kine", "poste", "pharma", "pause"];
 const W = (id) => MODULES[id].w, sum = (l) => l.reduce((a, id) => a + W(id), 0), POOL = [...DECO, "patio", "familles", "reserve"];
-const pas = (r, a, n) => 20 * (a + Math.floor(r() * n));
+// rows : les rangées d'une aile ; plus : la longueur de salles de décor que l'on ajoute ; forme : jusqu'où le plan s'étire (1 : un carré).
+// Les largeurs se déduisent de celles des salles : on peut agrandir une salle sans rien régler ici.
 export const TAILLES = {
-  petit: { ailes: [1, 2, 2], tete: [180, 200, 220, 240, 260], w: (r) => pas(r, 4, 6), rows: (r) => 3 + (r() < .3), min: 200, max: 640, total: 700, near: ["urgA", "dechoc", "logis"], rest: ["blocS", "rea", "chir", "med", "mere", "radio", "scan", "irm", "labo", "reveil", "jour", "consult", "kine", "poste", "pharma"], plus: [40, 160] },
-  moyen: { ailes: [2, 3, 3, 3, 4], tete: [140, 160, 160, 180, 200], w: (r) => pas(r, 3, 8), rows: (r) => 3 + (r() < .45), min: 300, max: 1e4, total: 790, near: NEAR, rest: REST },
-  grand: { ailes: [4, 4, 5], tete: [160, 180, 200, 220], w: (r) => pas(r, 4, 7), rows: (r) => 4 + (r() < .5), min: 480, max: 640, total: 1040, near: [...NEAR, "urgC"], rest: [...REST, "bloc", "reveil", "rea", "chir", "med", "radio", "scan", "consult", "dialyse", "poste"], plus: [400, 780] },
+  petit: { ailes: [2, 2, 3], rows: (r) => 3 + (r() < .3), max: 640, forme: 1.2, near: ["urgA", "dechoc", "logis"], rest: ["blocS", "rea", "chir", "med", "mere", "radio", "scan", "irm", "labo", "reveil", "jour", "consult", "kine", "poste", "pharma"], plus: [40, 160] },
+  moyen: { ailes: [2, 3, 3, 3, 4], rows: (r) => 3 + (r() < .5), max: 640, forme: 1.16, near: NEAR, rest: REST, plus: [0, 140] },
+  grand: { ailes: [3, 4, 4], rows: (r) => 4 + (r() < .5), max: 640, forme: 1.14, near: [...NEAR, "urgC"], rest: [...REST, "bloc", "reveil", "rea", "chir", "med", "radio", "scan", "consult", "dialyse", "poste"], plus: [240, 700] },
 };
 // Des salles de décor, sans répétition, qui font exactement cette largeur : autant que possible, puis au hasard.
 const combler = (n, l) => { if (!n) return []; for (let i = 0; i < l.length; i++) if (W(l[i]) <= n) { const q = combler(n - W(l[i]), l.slice(i + 1)); if (q) return [l[i], ...q]; } return null; };
 /** Le plan d'une graine. taille : "petit", "moyen" (le jeu d'origine) ou "grand". */
 export const layout = (seed, taille = "moyen") => {
   const T = TAILLES[taille], r = rng(seed * 7919 + 13 + { petit: 101, moyen: 0, grand: 211 }[taille]), of = (a) => a[Math.floor(r() * a.length)], shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }, BASE = sum([...T.near, ...T.rest, "hall", "tri", "sas"]);
-  for (;;) {
-    const n = of(T.ailes), B = []; for (let i = 0; i < n; i++) B.push({ w: i ? T.w(r) : of(T.tete), rows: T.rows(r), y: 0 });
-    const reste = B.reduce((a, b) => a + b.w * b.rows, 0) - BASE; if (T.plus && (reste < T.plus[0] || reste > T.plus[1])) continue; const extra = T.plus ? combler(reste, shuffle(POOL)) : PLUS.find((l) => sum(l) === reste); if (!extra) continue;
+  const T0 = Math.max(W("hall") + W("tri"), W("sas") + 40), tetes = [0, 20, 40, 60, 80].map((v) => T0 + v).filter((v) => v - W("hall") - W("tri") !== 20 && v - W("sas") !== 20), total = 2 * T.forme * Math.sqrt((BASE + (T.plus[0] + T.plus[1]) / 2) * PITCH);
+  // Trop de salles pour la largeur du terrain : des ailes plus hautes. Un tirage difficile finit par accepter un plan un peu plus étiré.
+  const haut = Math.max(0, Math.ceil((BASE + (T.plus[0] + T.plus[1]) / 2) / (T.max - 90) - 5.2));
+  for (let k = 0; ; k++) {
+    const lache = 1 + .05 * Math.floor(k / 400);
+    // La tête, puis les autres ailes : ce qu'il reste à loger, réparti à peu près également.
+    const n = of(T.ailes), B = Array.from({ length: n }, () => ({ w: of(tetes), rows: T.rows(r) + haut, y: 0 })), but = BASE + T.plus[0] + r() * (T.plus[1] - T.plus[0]), m = (but - B[0].w * B[0].rows) / B.slice(1).reduce((a, b) => a + b.rows, 0); if (m < 60) continue; for (const b of B.slice(1)) b.w = Math.max(60, 20 * Math.round(m / 20 + 5 * (r() - .5)));
+    const reste = B.reduce((a, b) => a + b.w * b.rows, 0) - BASE; if (reste < T.plus[0] || reste > T.plus[1]) continue; const extra = combler(reste, shuffle(POOL)); if (!extra) continue;
     let x = 0; for (const [i, b] of B.entries()) { b.x = x; x += b.w + GAL; if (i) b.y = B[i - 1].y + (Math.abs(B[i - 1].y) > STEP / 2 && r() < .7 ? -Math.sign(B[i - 1].y) : of([-1, 1])) * STEP; }
-    const y0 = Math.min(...B.map((b) => b.y)), y1 = Math.max(...B.map((b) => b.y + b.rows * PITCH)); if (x - GAL + y1 - y0 > T.total || x - GAL < T.min || x - GAL > T.max) continue;
+    const y0 = Math.min(...B.map((b) => b.y)), y1 = Math.max(...B.map((b) => b.y + b.rows * PITCH)); if (x - GAL + y1 - y0 > total * lache || x - GAL > T.max * Math.min(lache, 1.1)) continue;
     for (let essai = 0; essai < 40; essai++) {
       const F = []; for (const [k, b] of B.entries()) for (let q = 0; q < b.rows; q++) F.push({ k, q, left: b.w, ids: [], loin: b.x + Math.abs(b.y + (q - .5) * PITCH) });
       const met = (f, id) => { f.ids.push(id); f.left -= W(id); }, va = (f, id) => f.left >= W(id) && f.left - W(id) !== 20; met(F[0], "sas"); met(F[1], "hall"); met(F[1], "tri");
@@ -47,8 +53,6 @@ export const layout = (seed, taille = "moyen") => {
       for (const id of ok ? shuffle([...T.rest, ...extra]).sort((a, b) => W(b) - W(a)) : []) { const c = F.filter((f) => va(f, id)); if (!c.length) { ok = false; break; } met(of(c), id); }
       if (!ok || F.some((f) => f.left)) continue;
       const mods = []; for (const f of F) { const b = B[f.k], fixe = f.k ? 0 : f.q === 0 ? 1 : f.q === 1 ? 2 : 0; let u = b.x; for (const id of [...f.ids.slice(0, fixe), ...shuffle(f.ids.slice(fixe))]) { mods.push({ id, k: f.k, row: f.q, x: u, y: b.y + f.q * PITCH }); u += W(id); } }
-      // Dans un hôpital moyen, les places de reste changent de service d'une graine à l'autre, sans rien déplacer.
-      if (!T.plus) { const z = rng(seed * 104729 + 5), l = [...POOL].map((id) => [z(), id]).sort((a, b) => a[0] - b[0]).map((q) => q[1]); for (const m of mods) if (extra.includes(m.id)) m.id = l.splice(l.findIndex((id) => W(id) === W(m.id)), 1)[0]; }
       // La chambre mortuaire ne se met pas près de l'accueil : elle échange sa place avec la salle de même largeur la plus éloignée de l'entrée.
       { const loin = (m) => m.x + Math.abs(m.y - PITCH), M = mods.find((m) => m.id === "mortuaire"), z = M && mods.filter((m) => W(m.id) === W("mortuaire") && !T.near.includes(m.id)).sort((a, b) => loin(b) - loin(a))[0]; if (z && z !== M) { M.id = z.id; z.id = "mortuaire"; } }
       return { taille, blocs: B, mods };
@@ -70,8 +74,8 @@ export const build = (seed, plan = layout(seed)) => {
     const at = (x) => { const k = Math.round(x * 10); if (!N_.has(k)) { const n = node(`n${i}.${k}`, ox + x, oy + AXIS); N_.set(k, n); R.push([n, ox + x]); } return N_.get(k); }, n = at(M.door);
     const inst = { id, sorte: M.id, no, m: M, row: q.row, k: q.k, x: ox, y: oy, w: M.w, node: n, name: nom(M.name) }; mods.push(inst); byId[id] = inst;
     if (id === "hall") { const u = node("u" + i, ox + M.door, oy - PITCH + AXIS); rows[q.k][q.row - 1].push([u, ox + M.door]); link(u, n); passage = [u, n]; }
-    const loc = (l) => ({ n: at(l.nx ?? M.door), h: l.h, [l.roll ? "salle" : "m"]: M.open ? null : id, roll: l.roll, in: l.in.map(([x, y]) => [x + ox, y + oy]) }), P = ([x, y]) => [x + ox, y + oy], conv = (v) => (Array.isArray(v) ? v.map((z) => (z?.in ? loc(z) : P(z))) : v?.in ? loc(v) : v);
-    for (const p of M.places) { const o = { ...p, mod: inst, id: id + M.places.indexOf(p) }; for (const k of Object.keys(o)) if (o[k]?.in) o[k] = loc(o[k]); for (const k of ["bed", "sit", "mon"]) if (o[k]) o[k] = P(o[k]); if (o.tube != null) o.tube += ox; o.name = o.name ? (M.id === "bloc" || M.id === "reveil" ? o.name.replace(/\d+/, (v) => +v + 2 * (no - 1)) : nom(o.name)) : inst.name; places.push(o); }
+    const loc = (l) => ({ n: at(l.nx ?? M.door), h: l.h, [l.roll ? "salle" : "m"]: M.open ? null : id, roll: l.roll, in: l.in.map(([x, y]) => [x + ox, y + oy]), ...(l.pose && { pose: l.pose, qui: l.qui }), ...(l.pos && { pos: [l.pos[0] + ox, l.pos[1] + oy], z: l.z }) }), P = ([x, y]) => [x + ox, y + oy], conv = (v) => (Array.isArray(v) ? v.map((z) => (z?.in ? loc(z) : P(z))) : v?.in ? loc(v) : v);
+    for (const p of M.places) { const o = { ...p, mod: inst, id: id + M.places.indexOf(p) }; for (const k of Object.keys(o)) if (o[k]?.in) o[k] = loc(o[k]); for (const k of ["bed", "sit", "mon", "perf"]) if (o[k]) o[k] = P(o[k]); if (o.tube != null) o.tube += ox; o.name = o.name ? (M.id === "bloc" || M.id === "reveil" ? o.name.replace(/\d+/, (v) => +v + 2 * (no - 1)) : nom(o.name)) : inst.name; places.push(o); }
     inst.spots = Object.fromEntries(Object.entries(M.spots).map(([k, v]) => [k, conv(v)])); inst.seats = (M.seats || []).map((s) => ({ ...s, pos: P(s.pos), loc: loc(s.loc) })); inst.stands = (M.stands || []).map((s) => ({ ...s, pos: P(s.pos), loc: loc(s.loc) }));
     for (const d of M.doors) doors.push({ ax: "x", x: ox + d.x, y: oy + D, w: d.w, glass: d.w > 13.5 && M.places.some((z) => z.bed), mod: inst, o: 0 });
   }
@@ -122,7 +126,7 @@ export const build = (seed, plan = layout(seed)) => {
   // Les murs se calculent quand on les demande : le moteur, qui rejoue la garde en coulisse, n'en a pas besoin.
   courses(h); let tout = null; Object.defineProperty(h, "decor", { get: () => (tout ??= [...decor, ...maille(h)]) });
   h.labels = mods.filter((m) => m.name).map((m) => ({ x: m.x + m.w / 2, y: m.y, text: m.name, col: m.m.col, mod: m }));
-  h.plants = [...plants, ...mods.flatMap((m) => (m.m.plants || []).map(([x, y]) => [m.x + x, m.y + y])), [byId.hall.x + 3.4, byId.hall.y + 14]].map(([x, y]) => ({ x, y })); h.frame = [-10, Y0 - 6, X1 + 6, Y1 + 4]; h.trees = jardin(h); return h;
+  h.plants = [...plants, ...mods.flatMap((m) => (m.m.plants || []).map(([x, y]) => [m.x + x, m.y + y]))].map(([x, y]) => ({ x, y })); h.frame = [-10, Y0 - 6, X1 + 6, Y1 + 4]; h.trees = jardin(h); return h;
 };
 /* ---------- Ce qui pousse : autour du bâtiment, dans ses recoins, et dans le patio ---------- */
 const jardin = (H) => {

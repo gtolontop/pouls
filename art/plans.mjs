@@ -31,7 +31,7 @@ const trous = (H) => {
 };
 
 /** Ce que chaque objet occupe (art/empreintes.json, écrit par build.py) : ni dans un mur, ni dans une porte, ni sur un chemin. */
-const E = JSON.parse(readFileSync(new URL("./empreintes.json", import.meta.url))), POSES = ["tapis", "scale", "bayslot", "kids", "bars"], MURAL = ["poster", "viewbox", "tele"], gene = [];
+const E = JSON.parse(readFileSync(new URL("./empreintes.json", import.meta.url))), POSES = ["tapis", "scale", "bayslot", "kids", "bars"], MURAL = ["poster", "viewbox", "horloge", "rideaux", "tele"], gene = [];
 for (const [id, M] of Object.entries(MODULES)) {
   const L = E[id]; if (!L) { gene.push(id + " : absente du kit"); continue; }
   for (const [t, x0, y0, x1, y1] of L) {

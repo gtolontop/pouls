@@ -558,7 +558,7 @@ def stretcher(name, frame, matt, pad, high=.62, pro=False):
         for x in (-.2, .2): tube(courbe([(x, y0, h - .08), (x, y1, h + .1), (x, y2, h + dz)], 3), .0185, 0, MET2, u=9)
         tube([(-.2, y2, h + dz), (.2, y2, h + dz)], .019, 0, MET2, u=10)
         for x in (-1, 1): tube([(x * .07, y2, h + dz), (x * .2, y2, h + dz)], .0265, 0, DK, u=12)
-    RIG[name] = [[0, 0, 0], [0, .08, h], *[[x, y, 0] for y in (-.62, .62) for x in (-.26, .26)], [.2, .55, 1.605]]      # le cadre, le dossier, les roulettes, la poche
+    RIG[name] = [[0, 0, 0], [0, .08, h], *[[x, y, 0] for y in (-.62, .62) for x in (-.26, .26)], [-.2, .55, 1.605]]     # le cadre, le dossier, les roulettes, la poche
 stretcher("stretcher", "#CBD5DE", "#6FC3DA", "#FFFFFF")
 stretcher("stretcherPro", "#F2B632", "#2B3A4E", "#FFFFFF", .6, True)      # celui des ambulances : jaune et noir
 def poche(x, y, z, bone=0):
@@ -566,9 +566,9 @@ def poche(x, y, z, bone=0):
     ring((x, y, z + .105), .012, .004, bone, MET2, NOINK, axis="y", u=12, v=5); box((x, y, z), (.1, .038, .17), bone, "#E3F8FF", bevel=.018, seg=3); box((x, y, z - .035), (.086, .041, .075), bone, "#8FD8F2", NOINK, .012); box((x, y - .0205, z + .03), (.06, .004, .05), bone, WHITE, NOINK, .002); box((x, y - .023, z + .038), (.044, .002, .01), bone, "#E5484D", NOINK, 0); box((x, y - .023, z + .02), (.044, .002, .006), bone, "#9FB0C0", NOINK, 0)
     cyl((x, y, z - .092), .009, .03, bone, "#5BB7E5", NOINK, u=8, bevel=.002); cyl((x, y, z - .128), .013, .045, bone, "#F2FBFF", u=10, bevel=.004)
 model("ivArm")                                                       # la potence d'un brancard : le mât, ses crochets, une poche et sa tubulure
-box((.3, .55, .53), (.05, .06, .09), 0, "#2B3A4E", bevel=.012); tube([(.3, .55, .5), (.3, .55, 1.0)], .015, 0, MET, u=9); cyl((.3, .55, 1.0), .021, .05, 0, "#2B3A4E", u=12); tube([(.3, .55, 1.0), (.3, .55, 1.62)], .0105, 0, MET, u=8)
-for s in (1, -1): tube(courbe([(.3, .55, 1.615), (.3 + s * .06, .55, 1.625), (.3 + s * .1, .55, 1.6), (.3 + s * .118, .55, 1.625)], 3), .0075, 0, MET, u=7)
-poche(.2, .55, 1.49, 6); tube(courbe([(.2, .55, 1.34), (.21, .53, 1.15), (.25, .42, .92), (.2, .3, .82)], 4), .0055, lambda p: (0, 6, ss(.85, 1.34, p.z)), "#D8EEF6", NOINK, u=6); box((.213, .522, 1.12), (.024, .02, .04), lambda p: (0, 6, .57), "#3D6FD6", NOINK, .004)
+box((-.3, .55, .53), (.05, .06, .09), 0, "#2B3A4E", bevel=.012); tube([(-.3, .55, .5), (-.3, .55, 1.0)], .015, 0, MET, u=9); cyl((-.3, .55, 1.0), .021, .05, 0, "#2B3A4E", u=12); tube([(-.3, .55, 1.0), (-.3, .55, 1.62)], .0105, 0, MET, u=8)
+for s in (1, -1): tube(courbe([(-.3, .55, 1.615), (-.3 + s * .06, .55, 1.625), (-.3 + s * .1, .55, 1.6), (-.3 + s * .118, .55, 1.625)], 3), .0075, 0, MET, u=7)
+poche(-.2, .55, 1.49, 6); tube(courbe([(-.2, .55, 1.34), (-.21, .53, 1.15), (-.25, .42, .92), (-.2, .3, .82)], 4), .0055, lambda p: (0, 6, ss(.85, 1.34, p.z)), "#D8EEF6", NOINK, u=6); box((-.213, .522, 1.12), (.024, .02, .04), lambda p: (0, 6, .57), "#3D6FD6", NOINK, .004)
 RIG["ivArm"] = [[0, 0, 0]]
 model("sheetlump"); ball((0, -.3, .7), (.26, .5, .07), 0, "#DDF1F8", u=22, v=11); box((0, -.02, .72), (.58, .22, .05), 0, "#B9E3F0", bevel=.022, seg=3)
 RIG["sheetlump"] = [[0, 0, 0]]
