@@ -21,13 +21,14 @@ void main(){ vec3 g = aP / vec3(50., 50., 400.), n = normalize(aN.xyz); vL = g; 
   else gl_Position = clip(g, 0.); }`;
 const FS_SET = `#version 300 es
 precision highp float;
-in vec3 vL; in vec3 vW; in vec3 vN; in vec4 vC; in vec3 vD; flat in vec2 vF; uniform sampler2D uL; uniform vec4 uB; uniform vec4 uA; uniform vec4 uGap; uniform float uFade; uniform bool uInk; uniform vec3 uNight; uniform float uSnow; out vec4 o;
+in vec3 vL; in vec3 vW; in vec3 vN; in vec4 vC; in vec3 vD; flat in vec2 vF; uniform sampler2D uL; uniform vec4 uB; uniform vec4 uA; uniform vec4 uGap; uniform float uFade; uniform bool uInk; uniform vec3 uNight; uniform float uSnow; uniform vec3 uDim; out vec4 o;
 const vec3 L = vec3(-.314, .591, .743), H = vec3(.1586, .7019, .6944);
 float gap(float x, vec2 g){ return smoothstep(g.x, g.x + 3., x) * (1. - smoothstep(g.y - 3., g.y, x)); }
-vec3 light(vec2 p){ if (uFade == 0.) p.y = min(p.y, mix(64.8, 53., max(gap(p.x, uGap.xy), gap(p.x, uGap.zw)))); vec2 e = min(p - uB.xy, uB.zw - p); return mix(vec3(1.), texture(uL, mix(uA.xy, uA.zw, clamp((p - uB.xy) / (uB.zw - uB.xy), .003, .997))).rgb * 1.0851, uFade > 0. ? smoothstep(0., uFade, min(e.x, e.y)) : 1.); }
+vec3 light(vec2 p){ if (uFade == 0.) p.y = min(p.y, uB.w - mix(2.2, 14., max(gap(p.x, uGap.xy), gap(p.x, uGap.zw)))); vec2 e = min(p - uB.xy, uB.zw - p); return mix(vec3(1.), texture(uL, mix(uA.xy, uA.zw, clamp((p - uB.xy) / (uB.zw - uB.xy), .003, .997))).rgb * 1.0851, uFade > 0. ? smoothstep(0., uFade, min(e.x, e.y)) : 1.); }
 float line(float d, float w, float h){ return 1. - smoothstep(h, h + max(w, .001) * 1.2, abs(d)); }
-void main(){
-  if (uInk) { o = vec4(mix(vC.rgb * .3, vec3(.12, .18, .32), .7) * mix(vec3(1.), uNight, .5), 1.); return; }
+void main(){ vec3 jour = uNight * mix(uDim, vec3(1.), smoothstep(46., 48., vL.y));      // une chambre éteinte n'assombrit pas le couloir
+
+  if (uInk) { o = vec4(mix(vC.rgb * .3, vec3(.12, .18, .32), .7) * mix(vec3(1.), jour, .5), 1.); return; }
   int f = int(vF.x + .5); vec3 c = vC.rgb, n = normalize(vN); vec2 p = vL.xy;
   if (f == 1) { o = vec4(c, 1.); return; }
   if (f >= 4) {                                     // les motifs des sols, lissés à toutes les distances
@@ -35,12 +36,13 @@ void main(){
     if (f == 4) { vec2 i = 2. * (abs(fract((q - .5 * w) * .5) - .5) - abs(fract((q + .5 * w) * .5) - .5)) / w; c = mix(c, vD, .5 - .5 * i.x * i.y); }
     else { float r = floor(q.y), k = f == 5 ? 4. : 1., x = q.x / k + (f == 5 ? .5 * mod(r, 2.) : 0.), g = max(line(fract(q.y + .5) - .5, w.y, .02), line((fract(x + .5) - .5) * k, w.x, .02)); if (f == 5) c *= .97 + .06 * fract(sin(floor(x) * 12.9 + r * 78.2) * 43758.5); c = mix(c, vD, g * min(1., .06 / max(w.x, w.y) + .25)); }
   }
-  if (uSnow > 0. && n.z > .7) { float d = sin(p.x * .11 + 2. * sin(p.y * .05)) * sin(p.y * .13 + 1.7 * sin(p.x * .07)), r = p.x < -61. && p.x > -98. ? .30 + .25 * smoothstep(.55, 1., abs(sin((p.x + 80.) * .26))) : smoothstep(-1., -.35, d) * .55 + .42; vec2 e = min(p - uB.xy, uB.zw - p); r = mix(.9, r, smoothstep(4., 46., min(e.x, e.y))); c = mix(c, vec3(.95, .975, 1.) * mix(vec3(.80, .86, .86), vec3(1.), smoothstep(.66, 1., uNight.x)), uSnow * r); }      // la neige, tassée sur la route
-  if (n.z > .7 && vL.z < 1.75) { o = vec4(min(c * light(p), 1.) * uNight, 1.); return; }
+  if (uSnow > 0. && n.z > .7) { float d = sin(p.x * .11 + 2. * sin(p.y * .05)) * sin(p.y * .13 + 1.7 * sin(p.x * .07)), r = p.x < -78. && p.x > -115. ? .30 + .25 * smoothstep(.55, 1., abs(sin((p.x + 97.) * .26))) : smoothstep(-1., -.35, d) * .55 + .42; vec2 e = min(p - uB.xy, uB.zw - p); r = mix(.9, r, smoothstep(4., 46., min(e.x, e.y))); c = mix(c, vec3(.95, .975, 1.) * mix(vec3(.80, .86, .86), vec3(1.), smoothstep(.66, 1., jour.x)), uSnow * r); }      // la neige, tassée sur la route
+  if (vC.a < .99 && n.z > .7 && vL.z < .5) { o = vec4(c * jour * vC.a, vC.a); return; }      // l'ombre d'un mur sur l'herbe
+  if (n.z > .7 && vL.z < 1.75) { o = vec4(min(c * light(p), 1.) * jour, 1.); return; }
   float t = smoothstep(-.12, .55, dot(n, L)); c *= mix(vec3(.80, .82, .91), vec3(1.03, 1.01, .985), t);
   if (n.z < .5) { float h = vL.z - (vW.x > -1.5 ? 1.2 : 0.); c *= mix(mix(vec3(1.), light(p + n.xy * 1.6), .55), vec3(1.), smoothstep(0., 7., h)); }   // le pied des murs et des meubles prend l'ombre du sol
   if (f == 2) c += .22 * smoothstep(.93, .975, dot(n, normalize(H + vec3(.2, 0., .1))));
-  o = vec4(min(c, 1.) * uNight, 1.) ; if (vC.a < .99) o = vec4(o.rgb * vC.a, vC.a);
+  o = vec4(min(c, 1.) * jour, 1.) ; if (vC.a < .99) o = vec4(o.rgb * vC.a, vC.a);
 }`;
 // Les écrans : un rectangle tourné vers nous, dont l'image est calculée au pixel près.
 const VS_SCR = COMMON + `
@@ -127,7 +129,7 @@ void main(){ vec2 q = vU; if (uD.w > .5) { float u = q.x * .5 + .5; q = vec2(q.x
 const bitmap = async (url, raw) => { const r = await fetch(url); if (!r.ok) throw new Error(url); return createImageBitmap(await r.blob(), raw ? { colorSpaceConversion: "none", premultiplyAlpha: "none" } : {}); };
 const inflate = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(url); return new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(); };
 
-export const ROWW = 60, MAXROWS = 512;
+export const ROWW = 60, MAXROWS = 1024;
 
 /** kit : null pour le plan des urgences, d'un seul tenant ; sinon les salles du jeu, que l'on pose avec layout. */
 export async function createGL(canvas, base, ver = "", kit = false) {
@@ -207,7 +209,7 @@ export async function createGL(canvas, base, ver = "", kit = false) {
       const a0 = -cam.ox / cam.k, a1 = (W - cam.ox) / cam.k, b0 = -cam.oy / cam.k, b1 = (H - cam.oy) / cam.k, ink = Math.max(.6, Math.min(1.7, .3 * cam.k)), seen = [];
       for (const q of this.layout) if (!q.hide) { const M = meta.mods[q.m], du = (q.x - q.y) * .8660254, dv = (q.x + q.y) / 2 - (q.z || 0), l = M.parts.filter(({ u }) => u[2] + du > a0 && u[0] + du < a1 && u[3] + dv > b0 && u[1] + dv < b1); if (l.length) seen.push([q, M, l]); }
       const out = night, inn = night[0] > .995 ? night : [1, .975, .93].map((v, i) => night[i] + (v - night[i]) * .78);
-      const set = (glass) => { for (const [q, M, l] of seen) { let on = false; for (const g of l) if ((g.n === "glass") === glass) { if (!on) { on = true; const k = 1 - (q.dim || 0), night = q.in ? inn : out; gl.uniform3f(pSet.u.uOff, q.x, q.y, q.z || 0); gl.uniform4f(pSet.u.uB, ...M.light); gl.uniform4f(pSet.u.uA, ...M.uv); gl.uniform4f(pSet.u.uGap, ...(q.gap || [0, 0, 0, 0])); gl.uniform1f(pSet.u.uFade, q.m === "tout" || q.m === "site" ? 14 : 0); gl.uniform1f(pSet.u.uSnow, q.m === "site" ? sn : 0); gl.uniform3f(pSet.u.uNight, night[0] * k, night[1] * k, night[2] * (1 - (q.dim || 0) * .8)); } gl.drawElements(gl.TRIANGLES, g.c, gl.UNSIGNED_INT, g.i * 4); } } };
+      const set = (glass) => { for (const [q, M, l] of seen) { let on = false; for (const g of l) if ((g.n === "glass") === glass) { if (!on) { on = true; const k = 1 - (q.dim || 0), night = q.in ? inn : out; gl.uniform3f(pSet.u.uOff, q.x, q.y, q.z || 0); gl.uniform4f(pSet.u.uB, ...M.light); gl.uniform4f(pSet.u.uA, ...M.uv); gl.uniform4f(pSet.u.uGap, ...(q.gap || [0, 0, 0, 0])); gl.uniform1f(pSet.u.uFade, q.m === "tout" || q.m === "site" ? 14 : 0); gl.uniform1f(pSet.u.uSnow, q.m === "site" ? sn : 0); gl.uniform3f(pSet.u.uNight, night[0], night[1], night[2]); gl.uniform3f(pSet.u.uDim, k, k, 1 - (q.dim || 0) * .8); } gl.drawElements(gl.TRIANGLES, g.c, gl.UNSIGNED_INT, g.i * 4); } } };
       gl.enable(gl.CULL_FACE); gl.frontFace(gl.CW); gl.cullFace(gl.BACK); use(pSet); gl.uniform1i(pSet.u.uL, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, lt); gl.uniform1i(pSet.u.uInk, 0); gl.bindVertexArray(sv); set(false);
       gl.uniform1i(pSet.u.uInk, 1); gl.uniform1f(pSet.u.uPx, ink); gl.cullFace(gl.FRONT); set(false); gl.disable(gl.CULL_FACE);
       if (scr.length) { use(pScr); gl.bindVertexArray(ev); for (const [x, y, z, w, h, t, d] of scr) { gl.uniform4f(pScr.u.uO, x, y, z, 0); gl.uniform4f(pScr.u.uS, w, h, t, 0); gl.uniform4f(pScr.u.uD, d[0] || 0, d[1] || 0, d[2] || 0, d[3] || 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } }

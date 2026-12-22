@@ -70,7 +70,7 @@ FLOORS = {
     "scan": floor_mat("#E3DCF8", "#D7CDF3"), "cc": floor_mat("#DDF3D8", "#CDEBC7"), "lift": floor_mat("#D9E0E8", "#CBD4DE", .5), "linge": floor_mat("#E9EDF2", "#DCE3EA", .5), "wc": floor_mat("#D2EEF4", "#FFFFFF", .3),
     "bloc": floor_mat("#CDEBE4", "#BCE1D8", .5), "cardio": floor_mat("#FFE1E4", "#FBD2D8"), "geria": floor_mat("#E9CFA4", "#D2B07A", .22, "plank"), "pedia": floor_mat("#FFF0C2", "#FFE39A", .8), "mater": floor_mat("#FFE0EC", "#FBCFE0"),
     "psy": floor_mat("#E3EDC9", "#D3E1B1", .22, "plank"), "jour": floor_mat("#D6ECFA", "#C6E3F6"),
-    "walk": floor_mat("#EFE7DA", "#D8CDBB", 1.0, "tile"),
+    "patio": floor_mat("#B4DE98", "#A6D48A", .8), "walk": floor_mat("#EFE7DA", "#D8CDBB", 1.0, "tile"),
 }
 
 # ---------------------------------------------------------------- les volumes
@@ -347,6 +347,11 @@ def wall(x0, y0, x1, y1, gaps=(), th=1.6):
             box(a - .1, b - .1, 0, c + .1, d + .1, .11, m("#E9A15B" if fac else "#9CCFD8", .7), .012, name="plinthe")
         u = g1
 
+def facade(x0, y0, x1, y1, gaps=()):
+    """Un mur de façade, qui descend jusqu'à l'herbe."""
+    wall(x0, y0, x1, y1, gaps, 2.6); ax = y0 == y1; box(*((x0 - 1.4, y0 - 1.4, -.125, x1 + 1.4, y1 + 1.4) if ax else (x0 - 1.4, y0 - 1.4, -.125, x1 + 1.4, y1 + 1.4)), .004, m("#D9CFC0", .9), .01, name="socle")
+def ombree(x0, y0, x1, y1): box(x0, y0, .004, x1, y1, .006, m("#16205A", 1, 0, 0, .2), 0, name="aire ombre portee", glass=True)
+
 # ---------------------------------------------------------------- les abords : pelouse, trottoirs, rue
 def site(X0, Y0, X1, Y1):
     big = 260; GR2 = m("#A3D689", .95)
@@ -364,13 +369,25 @@ def site(X0, Y0, X1, Y1):
     for a, b, c, d in ((-17.4, Y0 - big, -15.8, -28.6), (-17.4, 64.6, -15.8, Y1 + big), (-101.6, Y0 - big, -100, Y1 + big), (-17.4, -30.2, -5.8, -28.6), (-17.4, 64.6, -5.8, 66.2), (-7.2, -30, -5.6, 53), (-7.2, 69 - 3, -5.6, 66.2)): box(a, b, -.01, c, d, .13, CREAM, .02, name="bordure")
     y = Y0 - 130
     while y < Y1 + 160: box(X0 - 86.6, y, 0, X0 - 85.8, y + 9, .008, WHITE, 0, name="ligne"); y += 18
+def dehors():
+    """Le terrain du jeu : la rue à l'ouest, le trottoir abaissé devant les ambulances, l'herbe jusqu'au bout."""
+    big = 640; GR2 = m("#A3D689", .95); a, b = -400, big
+    box(-420, a, -.012, 640, b, -.01, m("#B9E3A0", .95), 0, name="chaussee")
+    for i in range(760):
+        x, y = 4 + 610 * hsh("h", i), -150 + 580 * hsh("v", i)
+        if hsh(i, 7) < .6: ball(x, y, .0, .16, GR2, 1.5, 1.2, .35, name="ligne")
+        else: ball(x, y, .06, .05, pick([WHITE, SUN, CORAL, LILAC], i), 1, 1, .7, name="ligne")
+    for q in ((-16, a, 1, -30), (-16, 72, 1, b), (-6, -30, 1, 72), (-133, a, -117, b)): box(q[0], q[1], -.01, q[2], q[3], .12, FLOORS["walk"], 0, name="trottoir")
+    box(-115, a, -.02, -16.6, b, .004, m("#94A0B0", .95), 0, name="chaussee"); box(-17, -30, -.02, -6, 72, .004, m("#94A0B0", .95), 0, name="chaussee")
+    for q in ((-17.4, a, -15.8, -28.6), (-17.4, 70.6, -15.8, b), (-118.6, a, -117, b), (-17.4, -30.2, -5.8, -28.6), (-17.4, 70.6, -5.8, 72.2), (-7.2, -30, -5.6, 48.6), (-7.2, 69.4, -5.6, 72.2)): box(q[0], q[1], -.01, q[2], q[3], .13, CREAM, .02, name="bordure")
+    y = -330
+    while y < 560: box(-103.6, y, 0, -102.8, y + 9, .008, WHITE, 0, name="ligne"); y += 18
 def bay(x, y):
     """Une aire d'ambulance peinte en jaune, l'arrière hachuré."""
     YL = m("#FFD35C", .8); z = .0085
     for a in ((x - 12.8, y - 36, x - 12, y + 33), (x + 12, y - 36, x + 12.8, y + 33), (x - 12.8, y - 36, x + 12.8, y - 35.2)): box(a[0], a[1], 0, a[2], a[3], z, YL, 0, name="aire")
     for i in range(6): box(x - 11, y + 34 + i * 2.6, 0, x + 11, y + 35.2 + i * 2.6, z, YL, 0, name="aire")
-def zebra(x, y, w, d):
-    u = -96
+def zebra(x, y, w, d, u=-96):
     while u < -18: box(u, y - 1, 0, u + 4, y + d, .009, WHITE, 0, name="passage"); u += 7.4
 def totem(x, y):
     box(x - 1.3, y - 6, 0, x + 1.3, y + 6, 2.3, CORAL, .08); box(x + 1.28, y - 2.8, 1.55, x + 1.5, y + 2.8, 1.8, WHITE, .02); box(x + 1.28, y - 1.25, 1.4, x + 1.5, y + 1.25, 1.95, WHITE, .02); text("URGENCES", x + 1.5, y, 1.08, .17, WHITE, "E")
@@ -476,8 +493,8 @@ else:
         if only and name not in only.split(","): continue
         vider(); w = M["w"]
         pose(M["props"])
-        if name != "site":                                             # les murs d'à côté font de l'ombre, sans être dessinés
-            for a in ((-.8, 65.2, w + .8, 66.8), (w - .8, 0, w + .8, 46)): box(a[0], a[1], FL, a[2], a[3], WALL_H + CAP + FL, CREAM, 0, name="ombre")
+        if M.get("ombres"):                                            # les murs d'à côté font de l'ombre, sans être dessinés
+            for a in M["ombres"]: box(a[0], a[1], FL, a[2], a[3], WALL_H + CAP + FL, CREAM, 0, name="ombre")
             for o in col_shade.objects: o.visible_camera = False
         raw, idx, parts, v0 = decor()
         for q in parts: q["i"] += len(alli)

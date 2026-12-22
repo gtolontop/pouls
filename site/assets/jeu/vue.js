@@ -4,8 +4,9 @@
 import { G, setPivots, animate, newBody, writeBody, writeRigid, writeStick, turnBone } from "../hero/anim.js";
 import { rgb, dress, lookOf, SIGNS } from "../hero/cast.js";
 import { vitals, live } from "../hero/data.js";
-import { floorZ, trees, FL, X1, Y1, endOf } from "./hopital.js";
-import { buildPath, prepend, locate, headAlong } from "./chemins.js";
+import { floorZ, poserBati, FL, endOf } from "./hopital.js";
+import { BRAS } from "./moteur.js";
+import { buildPath, locate, headAlong, manoeuvre, poseA } from "./chemins.js";
 
 const N = -Math.PI / 2, S_ = Math.PI / 2, E = 0, O = Math.PI, PI = Math.PI, sin = Math.sin, cos = Math.cos, hyp = Math.hypot, min = Math.min, max = Math.max, abs = Math.abs;
 const clamp = (v, a, b) => max(a, min(b, v)), ease = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, wrap = (a) => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
@@ -38,7 +39,7 @@ const LIBRE = { doc: [["type", []], ["read", ["tablet"]], ["drink", ["cup"]], ["
 export const createVue = (gl) => {
   setPivots(gl.lib); const R = gl.rows, rig = gl.lib.rigs;
   let S = null, H = null, folk = new Map(), carts = new Map(), extra = [], doors = [], vehs = [], called = new Set(), t = 0, dt = 0, now = 0, night = 0, vis = () => true, dims = new Map(), drop = 9, lively = true, ready = false, all = [], dirty = new Set(), desks = [], mons = [];
-  let cars = [], nextCar = 3, walkers = [], nextWalk = 2; const mach = {}; let decor = "";
+  let LAMPS = [], cars = [], nextCar = 3, walkers = [], nextWalk = 2; const mach = {}; let decor = "";
 
   /* ---------- Un corps qui suit sa cible ---------- */
   const actor = (key, look, seed, o = {}) => ({ key, look, seed, body: newBody(), act: { ...look, seed, cough: 0, hop: 0 }, x: 0, y: 0, h: S_, ex: 0, ey: 0, sx: 0, sy: 0, ox: 0, oy: 0, lx: 0, ly: 0, al: 0, rate: .36, moved: 0, r: look.kid ? 1.9 : 2.4, ...o });
@@ -52,7 +53,7 @@ export const createVue = (gl) => {
     const k = Math.exp(-5.5 * dt); a.ex *= k; a.ey *= k; const kl = min(1, 7 * dt); a.lx += (a.ox - a.lx) * kl; a.ly += (a.oy - a.ly) * kl; const px = a.x, py = a.y; a.x = a.tx + a.ex + a.sx + a.lx; a.y = a.ty + a.ey + a.sy + a.ly;
     const w = (a.turn || 9) * dt; a.h = wrap(a.h + clamp(wrap(a.th - a.h) * min(1, 14 * dt), -w, w)); a.moved = a.seen ? hyp(a.x - px, a.y - py) : 0; if (a.moved > 14) a.moved = 0; a.seen = true;
   };
-  const inHall = (x, y) => x < 0 || ((y % 66) + 66) % 66 > 47.5;
+  const inHall = (x, y) => H.hall(x, y);
   // Chacun garde ses distances : on s'écarte d'un pas pour laisser passer, on se croise par la droite, on contourne un brancard.
   const apart = (list, blocks) => {
     const kd = Math.exp(-2.2 * dt); for (const a of list) { a.sx *= kd; a.sy *= kd; }
@@ -84,11 +85,12 @@ export const createVue = (gl) => {
   const staffer = (s, a) => {
     a.fixed = a.back = a.brisk = false; a.give = 0; a.ox = a.oy = 0; a.add = []; a.held = a.grip = a.face = null; a.doing = "disponible"; const T = s.cur, C = s.pushing && carts.get(s.pushing.id);
     if (C) {
-      const g = C.wheel ? 6.4 : 13.2; C.pusher = a; place(a, C.x - cos(C.h) * g, C.y - sin(C.h) * g, C.h, 90); a.pose = C.v > .5 ? "push" : "pushIdle"; a.back = C.rev; a.fixed = true; a.push = C; a.doing = T?.p && !T.tail ? (T.kind === "back" ? "ramène " : "emmène ") + T.p.nom : "range un brancard"; if (s.role === "ash") mopping(s, a, T); return;
+      // Un fauteuil se pousse par derrière ; un brancard, par les pieds : on fait face à celui qu'on emmène.
+      const g = C.wheel ? -6.4 : BRAS; C.pusher = a; place(a, C.x + cos(C.h) * g, C.y + sin(C.h) * g, C.wheel ? C.h : C.h + PI, 120); a.turn = 14; a.pose = C.v > .5 ? "push" : "pushIdle"; a.back = C.rev; a.fixed = true; a.push = C; a.doing = T?.p && !T.tail ? (T.kind === "back" ? "ramène " : "emmène ") + T.p.nom : "range un brancard"; if (s.role === "ash") mopping(s, a, T); return;
     }
-    a.push = null;
+    a.push = null; a.turn = 0;
     if (s.mv) {
-      follow(a, s, s.role === "ash" ? 4.6 : 4.2); a.pose = "walk"; a.brisk = !!T?.hurry;
+      follow(a, s, s.role === "ash" ? 6.6 : 7.4); a.pose = "walk"; a.brisk = !!T?.hurry;
       if (T) { a.doing = "va : " + label(T); if (s.role === "ide" && ["soin", "bilan", "plug"].includes(T.kind)) { a.held = "tray"; a.add = ["kit"]; } else if (s.role === "doc" && T.kind === "syn") { a.held = "tray"; a.add = ["tablet"]; } } else a.doing = "retourne à son poste";
     } else {
       stand(a, s.at); const p = T?.p, w = p && folk.get(p.id);
@@ -122,7 +124,7 @@ export const createVue = (gl) => {
     const X = a.seen ? a.x : a.tx, Y = a.seen ? a.y : a.ty, fx = cos(a.h), fy = sin(a.h), m = a.mop || (a.mop = { x: X + fx * 5, y: Y + fy * 5, f: null, w: 0, st: "" }), doing = T && T.state === "doing" && !s.mv && !a.push;
     m.hide = !!a.push; if (m.hide) { m.st = ""; m.f = null; m.x = X + fx * 5; m.y = Y + fy * 5; return; }
     const clean = T?.kind === "clean", wipe = doing && clean && T.phase !== "mop", scrub = doing && !wipe, parked = clean && T.state === "doing" && m.st === "gare" && !scrub; let tx = X + fx * 5.2, ty = Y + fy * 5.2, foot = null, st = "roule";
-    if (doing && m.at !== T.id + (T.phase || "")) { m.at = T.id + (T.phase || ""); const e = T.spill && ((T.spill.x + 9) % 60 > 48) ? -1 : 1; m.px = a.tx + (T.spill ? 6.8 * e : 5.6); m.py = a.ty + (T.spill ? -1 : 1.8); m.c = 0; }
+    if (doing && m.at !== T.id + (T.phase || "")) { m.at = T.id + (T.phase || ""); const e = 1; m.px = a.tx + (T.spill ? 6.8 * e : 5.6); m.py = a.ty + (T.spill ? -1 : 1.8); m.c = 0; }
     if (wipe || parked) { tx = m.px; ty = m.py; st = "gare"; if (wipe) { const q = T.place, c = q.bed || q.sit, e = now - T.t1; a.pose = "wipe"; a.add = ["rag", "spray", "gloves"]; a.fixed = true; a.oy = 4.5 * sin(e * 1.9) - 1.5; a.th = c[0] > a.tx ? E : O; } }
     if (scrub) {
       const [cx, cy] = T.spill ? [T.spill.x, T.spill.y] : [a.tx, a.ty - 6.4], k = (m.c = (m.c || 0) + dt) % 7.5; tx = m.px; ty = m.py; st = "frotte"; a.th = N; a.fixed = true; a.give = 6; tx += a.sx * 1.25; ty += a.sy * 1.25; a.pose = "sweep";
@@ -149,7 +151,7 @@ export const createVue = (gl) => {
       if (a.pose === "lieRead") add.push("paper"); if (a.pose === "liePhone") add.push("phone"); a.sleeping = a.pose === "lieSleep"; a.act.cpr = p.cpr && t - p.cpr < .3; const q = by || a.visit; if (q) a.act.toward = q.tx > a.tx ? 1 : -1;
       const mon = p.bed ? p.bed.mon : p.place?.mon && !p.moving; if (mon && (p.old || F.bilan || F.rea || p.st === "bloc" || p.bed?.kind === "reveil")) add.push("electrodes"); if (p.cardiac || (i.grav === 4 && p.place?.kind === "sauv") || p.st === "bloc" || (p.old && p.bed?.mod.id === "rea")) add.push("oxygen"); if (p.old || F.bilan) add.push("bracelet"); a.drip = !!((F.bilan && (i.bio || i.grav > 1)) || F.rea);
     } else if (C) { a.fixed = a.sitting = a.on = true; a.r = 0; place(a, C.x + cos(C.h) * .6, C.y + sin(C.h) * .6, C.h, 120); a.h = a.th; a.pose = "ride"; a.seatZ = 4.7; a.gown = p.old; }
-    else if (p.mv) { follow(a, p, 4.4); a.pose = ok && sg.out ? sg.out : !ok && sg.walk && !p.old ? sg.walk : "walk"; a.held = p.belly ? "back" : p.old ? null : ok ? (a.pose === "crutch" ? null : sg.outHold) : sg.hold; }
+    else if (p.mv) { follow(a, p, 7); a.pose = ok && sg.out ? sg.out : !ok && sg.walk && !p.old ? sg.walk : "walk"; a.held = p.belly ? "back" : p.old ? null : ok ? (a.pose === "crutch" ? null : sg.outHold) : sg.hold; }
     else if (p.sit) {
       a.fixed = true; a.r = 1.4; a.seatZ = p.sit.z; const rec = p.sit.rec;
       if (p.place?.kind === "kine" && p.act) { const B = p.place.mod.spots, y0 = B.bars.in[2][1] - 2, y1 = B.end.in[2][1], u = (t * .045 + a.seed) % 1, d = u < .46 ? u / .46 : u < .5 ? 1 : u < .96 ? 1 - (u - .5) / .46 : 0; place(a, B.bars.in[2][0], y0 + (y1 - y0) * d, u < .48 || u > .98 ? N : S_, 60); a.pose = (u > .46 && u < .5) || u > .96 ? "idle" : "walk"; a.held = "bars"; return; }
@@ -162,40 +164,45 @@ export const createVue = (gl) => {
   // Un enfant n'est jamais seul : son parent marche à côté, attend près de lui, et le suit au box.
   const parent = (p, a) => {
     const b = a.par || (a.par = actor("par" + p.id, lookOf(p.info.seed * 3.3 + 7, { age: 38, f: p.info.seed % 2 < 1 }), h1(p.info.seed), { nom: "", own: true })), ux = cos(a.h), uy = sin(a.h), C = p.cart && carts.get(p.cart.id); b.doing = "accompagne " + p.nom; b.add = []; b.held = null; b.fixed = false; b.al = a.al;
-    if (p.bed || C) { if (C && C.v > .5) { place(b, C.x - ux * 3 - uy * 7, C.y - uy * 3 + ux * 7, C.h, 90); b.pose = "walk"; } else { place(b, a.tx - 6.2, a.ty + 8.5, E); faceTo(b, a.tx, a.ty - 2); b.pose = pick(b, 1, 8, ["listen", "talk", "idle"]); } }
-    else if (p.sit) { place(b, p.sit.pos[0] + 1.6, p.sit.pos[1] + 6.4, N); faceTo(b, a.tx, a.ty); b.pose = pick(b, 1, 9, ["idle", "talk", "read"]); if (b.pose === "read") b.add = ["phone"]; } else { place(b, a.tx - uy * 4.6 - ux * 1.5, a.ty + ux * 4.6 - uy * 1.5, a.th, 60); b.pose = p.mv ? "walk" : "talk"; } return b;
+    if (p.bed || C) { if (C && C.v > .5) { place(b, C.x + ux * 5 - uy * 7.2, C.y + uy * 5 + ux * 7.2, C.wheel || C.rev ? C.h : C.h + PI, 90); b.pose = "walk"; } else { place(b, a.tx - 6.2, a.ty + 8.5, E); faceTo(b, a.tx, a.ty - 2); b.pose = pick(b, 1, 8, ["listen", "talk", "idle"]); } }
+    else if (p.sit) { place(b, p.sit.pos[0] + 1.6, p.sit.pos[1] + 6.4, N); faceTo(b, a.tx, a.ty); b.pose = pick(b, 1, 9, ["idle", "talk", "read"]); if (b.pose === "read") b.add = ["phone"]; } else { const f = p.mv && !H.hall(a.tx, a.ty) ? 0 : 1; b.cote = (b.cote ?? f) + (f - (b.cote ?? f)) * min(1, 4 * dt); const c = b.cote, l = 4.6 * c, k = 1.5 + 3.4 * (1 - c); place(b, a.tx + uy * l - ux * k, a.ty - ux * l - uy * k, a.th, 60); b.pose = p.mv ? "walk" : "talk"; } return b;
   };
 
   /* ---------- Les brancards ---------- */
   const rolling = (c, C) => {
     C.rider = c.rider && folk.get(c.rider.id); C.v = 0; C.rev = false; const k = Math.exp(-5 * dt);
     if (c.mv) {
-      const m = c.mv, px = C.x, py = C.y;
-      if (!m.path) { m.path = buildPath(H, m, c.pro ? 3.4 : 3.6, 7, !c.wheel && !["amb", "w0"].includes(m.to.n)); if (c.pro && m.from === H.west.amb && C.bay) { const [x, y] = C.bay; prepend(m.path, [[x, y + 38], [x, y + 39.5], [x + 3, 57]]); C.x = x; C.y = y + 38; C.h = S_; } }
+      const m = c.mv, px = C.x, py = C.y, ph = C.h, u = clamp((now - m.t0) / (m.t1 - m.t0 || 1e-6), 0, 1);
+      if (!m.path) { const sort = c.pro && m.from === H.west.amb && C.bay; m.path = c.wheel ? buildPath(H, m, 3.6, 7) : manoeuvre(H, m, 4.2, sort ? [[C.bay[0], C.bay[1] + 39], [C.bay[0], 59]] : null); if (sort) { [C.x, C.y] = m.path.p[0]; C.h = m.path.h[0]; } }
       if (C.mv !== m) { C.mv = m; const q = m.path.p[0], d = C.x == null ? 99 : hyp(q[0] - C.x, q[1] - C.y); C.jx = d < 40 ? C.x - q[0] : 0; C.jy = d < 40 ? C.y - q[1] : 0; }
-      const s = m.path.len * clamp((now - m.t0) / (m.t1 - m.t0 || 1e-6), 0, 1), z = locate(m.path, s), h = headAlong(m.path, s); C.jx *= k; C.jy *= k; C.x = z[0] + C.jx; C.y = z[1] + C.jy; if (px == null) C.h = h; C.h = wrap(C.h + clamp(wrap(h - C.h) * min(1, 9 * dt), -3.4 * dt, 3.4 * dt));
-      C.v = px == null || !dt ? 0 : hyp(C.x - px, C.y - py) / dt; C.rev = !!z[4]; C.wd += C.v * dt * (C.rev ? -1 : 1);
+      const s = m.path.len * u, z = c.wheel ? locate(m.path, s) : poseA(m.path, s), h = c.wheel ? headAlong(m.path, s) : z[2]; C.jx *= k; C.jy *= k; C.x = z[0] + C.jx; C.y = z[1] + C.jy; if (px == null) C.h = h; C.h = c.wheel ? wrap(C.h + clamp(wrap(h - C.h) * min(1, 9 * dt), -3.4 * dt, 3.4 * dt)) : wrap(C.h + wrap(h - C.h) * min(1, 18 * dt));
+      const v = px == null || !dt ? 0 : hyp(C.x - px, C.y - py) / dt; C.rev = !c.wheel && !!z[3]; C.v = v + (px == null || !dt || c.wheel ? 0 : abs(wrap(C.h - ph)) * 9 / dt); C.wd += v * dt * (c.wheel || C.rev ? 1 : -1);
     } else { const [x, y] = endOf(c.at), h = c.at === H.west.amb ? O : c.at.h; if (C.x == null || hyp(C.x - x, C.y - y) > 60) { C.x = x; C.y = y; C.h = h; } C.x += (x - C.x) * (1 - k); C.y += (y - C.y) * (1 - k); C.h = wrap(C.h + wrap(h - C.h) * (1 - k)); }
   };
 
   /* ---------- Les secours, la rue ---------- */
-  const BAYS = [[-20, 18], [-47, 18], [-47, 96]], COLORS = ["#F4796B", "#5BB7E5", "#FFCB47", "#8FCF7A", "#FFFFFF", "#B7A3E8", "#5D7FC9"];
+  const BAYS = [[-21, 0], [-47, 0], [-73, 0]], COLORS = ["#F4796B", "#5BB7E5", "#FFCB47", "#8FCF7A", "#FFFFFF", "#B7A3E8", "#5D7FC9"];
   const rescue = (ev) => { const b = BAYS.find((q) => !vehs.some((v) => v.bay === q && !v.left)); if (!b) return; const g = ev.i.grav; vehs.push({ model: g === 4 ? "smur" : ev.burst || ev.i.seed % 2 < 1 ? "vsav" : "ambulance", bay: b, t0: ev.t, ev, siren: g > 2 || ev.burst, h: N, wd: 0, open: 0, C: null }); };
   const drive = (v) => {
     const [bx, by] = v.bay, px = v.x, py = v.y; if (v.C?.gone && v.out == null) v.out = now + .5; else if (!v.C && v.out == null && now > v.t0 + 40) v.out = now;
-    if (v.out == null || now < v.out) { const u = clamp((now - v.t0 + 3) / 2.7, 0, 1), e = 1 - (1 - u) ** 2, k = ease((170 - (330 + (by - 330) * e)) / (170 - by)); v.y = 330 + (by - 330) * e; v.x = -74 + (bx + 74) * k; v.want = u >= 1 && v.out == null ? 1 : 0; }
-    else { const u = clamp((now - v.out) / 3, 0, 1), e = u * u; v.want = 0; v.y = by + (-190 - by) * e; v.x = bx + (-74 - bx) * ease((by - v.y) / 90); v.left = u > .35; if (u >= 1) v.dead = true; }
+    if (v.out == null || now < v.out) { const u = clamp((now - v.t0 + 3) / 2.7, 0, 1), e = 1 - (1 - u) ** 2, k = ease((170 - (330 + (by - 330) * e)) / (170 - by)); v.y = 330 + (by - 330) * e; v.x = -91 + (bx + 91) * k; v.want = u >= 1 && v.out == null ? 1 : 0; }
+    else { const u = clamp((now - v.out) / 3, 0, 1), e = u * u; v.want = 0; v.y = by + (-190 - by) * e; v.x = bx + (-91 - bx) * ease((by - v.y) / 90); v.left = u > .35; if (u >= 1) v.dead = true; }
     const d = px == null ? 0 : hyp(v.x - px, v.y - py); if (d > .01) v.h = wrap(v.h + clamp(wrap(Math.atan2(v.y - py, v.x - px) - v.h), -2.5 * dt, 2.5 * dt)); v.wd += d; v.vel = dt ? d / dt : 0; v.open += clamp(v.want - v.open, -1.8 * dt, 1.8 * dt);
   };
   const crewOf = (C, c) => {
-    const role = { vsav: "sp", smur: "smur" }[c.crew] || "amb", ux = cos(C.h), uy = sin(C.h), go = C.v > .5, busy = c.rider && !c.mv; C.crew ||= Array.from({ length: role === "amb" ? 2 : 3 }, (_, i) => actor("c" + c.id + i, lookOf(c.id * 7.3 + i * 31, { role, f: h1(c.id + i) < .5, age: 34 }), h1(c.id + i * .37), { own: true, nom: "", role }));
-    C.crew.forEach((a, i) => { const f = [-13, 1.5, -4][i], sd = [0, 6.6, -6.6][i]; a.add = []; let Y = C.y + uy * f + ux * sd; if (!go && i && C.x > 0) { const l = ((Y % 66) + 66) % 66; if (l > 41 && l < 50) Y += 50.5 - l; } place(a, C.x + ux * f - uy * sd, Y, C.h, 140); a.fixed = i === 0; a.pose = i === 0 ? (go ? "push" : "pushIdle") : go ? "walk" : busy ? pick(a, 1, 7, ["talk", "write", "cross", "listen"]) : "idle"; if (a.pose === "write") a.add = ["clipboard"]; if (!go && i) faceTo(a, C.x, C.y); a.doing = { sp: "pompier", smur: "équipe du SMUR", amb: "ambulancier" }[role] + (busy ? ", attend une place" : ""); });
+    const role = { vsav: "sp", smur: "smur" }[c.crew] || "amb", ux = cos(C.h), uy = sin(C.h), go = C.v > .5, busy = c.rider && !c.mv; C.crew ||= Array.from({ length: role === "smur" ? 3 : 2 }, (_, i) => actor("c" + c.id + i, lookOf(c.id * 7.3 + i * 31, { role, f: h1(c.id + i) < .5, age: 34 }), h1(c.id + i * .37), { own: true, nom: "", role }));
+    // Le premier pousse, aux pieds. Le deuxième marche à la tête, côté mur ; le troisième suit. Devant une porte, ils se rangent derrière.
+    const m = C.x > 0 ? H.modAt(C.x, C.y) : null, serre = m && C.y - m.y < 58 && !go ? 1 : m && C.y - m.y < 52 ? 1 : 0; C.serre = (C.serre ?? serre) + (serre - (C.serre ?? serre)) * min(1, 3.5 * dt); const q = C.serre, sas = m?.id === "sas";
+    C.crew.forEach((a, i) => {
+      let f = [BRAS, -3, 19][i], sd = [0, 7.4, 4.6][i]; if (i === 1) { f += ((sas && !go ? 6 : 16.5) - f) * q; sd += ((sas && !go ? -6.5 : 5.6) - sd) * q; } if (i === 2) { f += (17.5 - f) * q; sd += (-4.8 - sd) * q; }
+      a.add = []; place(a, C.x + ux * f - uy * sd, C.y + uy * f + ux * sd, C.rev || (!go && i) ? C.h : C.h + PI, 160); a.turn = 12; a.fixed = i === 0; a.back = i === 0 && C.rev; a.pose = i === 0 ? (go ? "push" : busy ? pick(a, 1, 9, ["pushIdle", "pushIdle", "cross"]) : "pushIdle") : go ? "walk" : busy ? pick(a, 1, 7, ["talk", "write", "cross", "listen"]) : "idle"; if (a.pose === "write") a.add = ["clipboard"]; if (!go) faceTo(a, C.x - ux * 5, C.y - uy * 5); a.doing = { sp: "pompier", smur: "équipe du SMUR", amb: "ambulancier" }[role] + (busy ? ", attend une place" : "");
+    });
   };
   const street = () => {
-    if ((nextCar -= dt) < 0) { nextCar = 5 + 11 * Math.random(); const d = Math.random() < .5; if (cars.length < 4) cars.push({ model: "car", x: d ? -92 : -80, y: d ? -200 : 340, h: d ? S_ : N, v: 62 + 26 * Math.random(), wd: 0, open: 0, col: COLORS[Math.floor(Math.random() * 7)] }); }
-    for (const c of cars) { const g = c.h > 0 ? 1 : -1; let v = c.v; for (const o of [...cars, ...vehs]) if (o !== c && abs(o.x - c.x) < 14 && (o.y - c.y) * g > 0 && (o.y - c.y) * g < 70) v = min(v, (o.v ?? o.vel) * .8); c.y += g * v * dt; c.wd += v * dt; c.vel = v; } cars = cars.filter((c) => c.y > -210 && c.y < 350);
-    if ((nextWalk -= dt) < 0) { nextWalk = 5 + 11 * Math.random(); const s = Math.random() * 999, up = Math.random() < .5, u = Math.random(); if (walkers.length < 5) walkers.push(actor("w" + s, lookOf(s, { age: u < .15 ? 9 : u > .85 ? 80 : 20 + 45 * Math.random(), f: Math.random() < .5 }), s % 1, { own: true, up, v: 12 + 6 * Math.random(), wx: -109 + 5 * Math.random(), wy: up ? 270 : -80, doing: "passe dans la rue", nom: "", pose: "walk", add: h1(s) < .4 ? ["bag"] : [], held: h1(s) < .4 ? "bag" : null })); }
-    for (const a of walkers) { a.wy += (a.up ? -1 : 1) * a.v * dt; a.al = min(1, a.al + dt); place(a, a.wx, a.wy, a.up ? N : S_, 40); } walkers = walkers.filter((a) => a.wy > -90 && a.wy < 275);
+    if ((nextCar -= dt) < 0) { nextCar = 5 + 11 * Math.random(); const d = Math.random() < .5; if (cars.length < 4) cars.push({ model: "car", x: d ? -109 : -97, y: d ? -240 : 390, h: d ? S_ : N, v: 62 + 26 * Math.random(), wd: 0, open: 0, col: COLORS[Math.floor(Math.random() * 7)] }); }
+    for (const c of cars) { const g = c.h > 0 ? 1 : -1; let v = c.v; for (const o of [...cars, ...vehs]) if (o !== c && abs(o.x - c.x) < 14 && (o.y - c.y) * g > 0 && (o.y - c.y) * g < 70) v = min(v, (o.v ?? o.vel) * .8); c.y += g * v * dt; c.wd += v * dt; c.vel = v; } cars = cars.filter((c) => c.y > -250 && c.y < 400);
+    if ((nextWalk -= dt) < 0) { nextWalk = 5 + 11 * Math.random(); const s = Math.random() * 999, up = Math.random() < .5, u = Math.random(); if (walkers.length < 5) walkers.push(actor("w" + s, lookOf(s, { age: u < .15 ? 9 : u > .85 ? 80 : 20 + 45 * Math.random(), f: Math.random() < .5 }), s % 1, { own: true, up, v: 12 + 6 * Math.random(), wx: -128 + 6 * Math.random(), wy: up ? 330 : -110, doing: "passe dans la rue", nom: "", pose: "walk", add: h1(s) < .4 ? ["bag"] : [], held: h1(s) < .4 ? "bag" : null })); }
+    for (const a of walkers) { a.wy += (a.up ? -1 : 1) * a.v * dt; a.al = min(1, a.al + dt); place(a, a.wx, a.wy, a.up ? N : S_, 40); } walkers = walkers.filter((a) => a.wy > -120 && a.wy < 335);
   };
 
   /* ---------- Ceux qui font tourner la maison : on ne les commande pas ---------- */
@@ -204,15 +211,17 @@ export const createVue = (gl) => {
     // Aller et venir d'un lieu à l'autre, au pas.
     const roam = (a, locs, stay, f) => {
       const w = (a.w ??= { i: 0, t: stay * (.3 + a.seed) }); if (w.P) { w.s += 15 * dt; if (w.s < w.P.len) { const z = locate(w.P, w.s); place(a, z[0], z[1], Math.atan2(z[3], z[2]), 30); a.pose = "walk"; a.add = []; return; } w.P = null; w.t = stay * (.7 + .6 * h1(t)); }
-      stand(a, locs[w.i], 30); f(a, w.i); if ((w.t -= dt) < 0 && locs.length > 1) { const j = (w.i + 1 + Math.floor(h1(t * 3) * (locs.length - 1))) % locs.length; w.P = buildPath(H, { from: locs[w.i], to: locs[j] }, 4.4, 4); w.s = 0; w.i = j; }
+      stand(a, locs[w.i], 30); f(a, w.i); if ((w.t -= dt) < 0 && locs.length > 1) { const j = (w.i + 1 + Math.floor(h1(t * 3) * (locs.length - 1))) % locs.length; w.P = buildPath(H, { from: locs[w.i], to: locs[j] }, 7.4, 4); w.s = 0; w.i = j; }
     };
-    for (const [i, q] of m.hall.spots.adm.entries()) A("adm" + i, "adm", 41 + i * 9, i === 0, "accueille et enregistre", ["Nadia", "Bruno"][i], (a) => { place(a, q[0], q[1], S_); a.fixed = true; let busy = false; for (const b of folk.values()) if (b.p?.act && !b.p.mv && !b.p.place && abs(b.tx - q[0]) < 4 && abs(b.ty - 83.8) < 5) busy = true; if (busy) { a.pose = sin(t * .8 + a.seed) > 0 ? "talk" : "type"; a.add = []; } else act(a, 1, 8, ["type", "type", "phoneCall", "type", "drink"]); });
-    A("guard", "guard", 77, false, "veille sur l'entrée", "Moussa", (a) => roam(a, [H.at("w1", E, [5.5, 115.6]), H.at("w1", O, [36, 126.5])], 22, (b) => act(b, 1, 9, ["cross", "idle", "idle"])));
+    for (const [i, q] of m.hall.spots.adm.entries()) A("adm" + i, "adm", 41 + i * 9, i === 0, "accueille et enregistre", ["Nadia", "Bruno"][i], (a) => { place(a, q[0], q[1], S_); a.fixed = true; let busy = false; for (const b of folk.values()) if (b.p?.act && !b.p.mv && !b.p.place && abs(b.tx - q[0]) < 4 && abs(b.ty - m.hall.y - 17.8) < 5) busy = true; if (busy) { a.pose = sin(t * .8 + a.seed) > 0 ? "talk" : "type"; a.add = []; } else act(a, 1, 8, ["type", "type", "phoneCall", "type", "drink"]); });
+    A("guard", "guard", 77, false, "veille sur l'entrée", "Moussa", (a) => roam(a, [H.at("w1", O, [5.4, m.hall.y + 47.4]), H.at("w1", O, [47, m.hall.y + 47.4])], 22, (b) => act(b, 1, 9, ["cross", "idle", "idle"])));
     for (const [k, i, nom] of [["radio", 1, "Élise"], ["scan", 2, "Omar"], ["irm", 3, "Julie"]]) { const q = H.of(k)[0]; if (q) A("manip" + k, "manip", 90 + i * 13, i !== 2, "", nom, (a) => { stand(a, q.op); a.fixed = true; const dn = S.down[k] > now; if (dn) act(a, 1, 9, ["phoneCall"]); else if (q.busy) act(a, 1, 9, ["type"]); else act(a, 1, 10, ["type", "read", "drink", "idle"]); a.doing = dn ? "appelle le dépannage" : q.busy ? "surveille l'examen" : "prépare l'examen suivant"; }); }
     if (m.labo) A("lab", "lab", 133, true, "analyse les prélèvements", "Agnès", (a) => roam(a, [m.labo.spots.bench, m.labo.spots.desk], 13, (b, i) => { if (i) act(b, 1, 9, ["type"]); else { act(b, 2, 6, ["care", "exam", "write"]); if (b.pose !== "write") b.add = ["tubes"]; } }));
     if (m.pharma) { const q = m.pharma.spots, I = q.in.in, L = q.shelf.map(([x, y]) => ({ n: q.in.n, h: N, in: [...I.slice(0, 3), [x, y + 1.2]] })).concat([{ n: q.in.n, h: S_, in: [...I.slice(0, 3), [q.shelf[1][0] + 3, I[2][1] + 2.4]] }]); A("pharma", "lab", 151, false, "prépare les traitements", "Victor", (a) => roam(a, L, 8, (b, i) => act(b, 1, 5, i === 3 ? ["type"] : ["look", "write"]))); }
     if (m.kine) A("coach", "manip", 171, true, "", "Clara", (a) => { const q = H.of("kine")[0], w = q?.who?.act ? folk.get(q.who.id) : null, c = m.kine.spots.coach; if (w && w.held === "bars") { place(a, c.in[2][0], w.ty + 2, O, 20); faceTo(a, w.tx, w.ty); a.pose = "talk"; a.add = []; a.doing = "fait marcher " + w.nom; } else { stand(a, c, 20); act(a, 1, 9, ["write", "idle", "drink"]); a.doing = "prépare la prochaine séance"; } });
     if (m.pause) for (const i of [0, 1]) A("pause" + i, i ? "ide" : "as", 201 + i * 17, !!i, "fait sa pause", ["Olivier", "Maude"][i], (a) => { stand(a, m.pause.spots.seats[i ? 2 : 1]); a.fixed = true; act(a, i, 7, ["drink", "talk", "listen", "read"]); if (a.pose === "read") a.add = ["phone"]; else { const o = extra.find((b) => b.key === "pause" + (1 - i)); if (o?.tx != null) faceTo(a, o.tx, o.ty); } });
+    if (m.patio) A("patio", null, 311 + S.garde.seed % 40, true, "prend l'air dans le patio", "", (a) => roam(a, m.patio.spots.flaner, 11, (b, i) => act(b, i, 8, ["phoneCall", "idle", "look"])));
+    if (m.familles) for (const i of [0, 1]) A("fam" + i, null, 341 + i * 19 + S.garde.seed % 30, !i, "attend des nouvelles d'un proche", "", (a) => { stand(a, m.familles.spots.seats[i]); a.fixed = true; act(a, i, 8, ["talk", "listen", "drink"]); const o = extra.find((b) => b.key === "fam" + (1 - i)); if (o?.tx != null) faceTo(a, o.tx, o.ty); });
     // Les visites, de jour : quelqu'un au chevet, qui parle, ou qui lit quand l'autre dort.
     const hr = (S.garde.start / 60) % 24; if (hr >= 9 && hr < 21) for (const [j, q] of H.places.filter((z) => z.ward).entries()) if (q.who && (h1(j * 3.1 + S.garde.seed) < .4 || q.ward === "pedia")) A("vis" + j, null, 230 + j * 23 + S.garde.seed % 50, h1(j) < .5, "", "", (a) => {
       const p = q.who, w = p && folk.get(p.id); a.hide = !(w && p.old && p.bed === q); if (a.hide) { a.tx = null; a.al = 0; return; } const work = S.open.some((T) => T.p === p && T.state === "doing"); w.visit = a; a.doing = "rend visite à " + p.nom; place(a, q.bed[0] - 6.4, q.bed[1] + (work ? 11 : 2.5), E); faceTo(a, w.tx, w.ty - 3); act(a, 1, w.sleeping ? 11 : 6, work ? ["idle"] : w.sleeping ? ["read", "idle", "listen"] : ["talk", "listen"]); if (a.pose === "read") a.add = ["paper"];
@@ -221,13 +230,15 @@ export const createVue = (gl) => {
 
   /* ---------- Le dessin ---------- */
   const pal = (o, cols) => { for (let j = 0; j < 8; j++) { const c = cols[j] || WHITE, q = o + (48 + j) * 4; R[q] = c[0]; R[q + 1] = c[1]; R[q + 2] = c[2]; R[q + 3] = 1; } }, solid = (o, hex) => pal(o, Array(8).fill(rgb(hex)));
-  const roomDim = (x, y) => { if (x < 0 || y < 0 || x > X1 || y > Y1) return 0; const r = Math.floor(y / 66); if (y - r * 66 > 47) return 2; return 2 + (dims.get(H.mods.find((q) => q.row === r && x >= q.x && x < q.x + q.w)) || 0); };
+  const roomDim = (x, y) => { if (x < 0) return 0; const m = H.modAt(x, y); return !m ? (floorZ(x, y) > 1 ? 2 : 0) : m.id === "patio" && y < m.y + 46 ? 0 : 2 + (y - m.y > 47 ? 0 : dims.get(m) || 0); };
   const row = (al, ink, fz, x, y) => { const o = gl.row(al, ink, fz); if (o >= 0) R[o + 227] = roomDim(x, y); return o; };
   const thing = (name, x, y, z, h, { hex = null, a = 1, sx = 1, sy = sx, sz = sx, nb = 1, sh = true, ink = 1, duo = null } = {}) => { const o = row(a, ink, floorZ(x, y), x, y); if (o < 0) return -1; writeRigid(R, o, x, y, z, h, sx, sy, sz, nb); if (hex) solid(o, hex); if (duo) pal(o, [WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, rgb(duo[1]), rgb(duo[0])]); gl.draw(name, o, sh); return o; };
   const HIDE = { crutches: /^(sit|lie|ride|recl)/, cane: /^(sit|lie|ride|recl)/, teddy: /^lie/ }, MARCHE = { walk: 1, limp: 1, crutch: 1, push: 1 };
+  // Le dossier est réglé selon l'endroit et l'état, pas selon ce que fait le patient : il ne se relève pas pour lire puis se rallonger.
+  const dos = (a) => { const p = a.p, b = p?.bed, v = p?.cardiac || p?.st === "bloc" || b?.tube != null || b?.kind === "radio" || b?.kind === "bloc" || (p?.info.grav === 4 && !p.stable) || SIGNS[p?.info.motif]?.out_ ? .1 : b?.fixed ? .3 : .5; return (a.dos = a.dos == null ? v : a.dos + clamp(v - a.dos, -.18 * dt, .18 * dt)); };
   const person = (a) => {
     if (a.hide || a.tx == null) return; settle(a); const z = floorZ(a.x, a.y); a.off = !vis(a.x, a.y, 18); if (a.off || a.al <= .02) { a.body.hx = a.x; a.body.hy = a.y; a.body.hz = z + 13; return; }
-    const A = a.act; A.seatZ = a.seatZ; A.bedZ = a.bedZ + (a.p?.choc && t - a.p.choc < .34 ? 1.5 * sin(PI * (t - a.p.choc) / .34) : 0); A.back = a.lying ? (/Out|Sleep/.test(a.pose) ? .15 : .55) : 0; A.grip = a.grip; A.tuck = a.lying && !!a.p?.bed?.ward && !a.p.belly && !a.p.cardiac; A.gaze = !a.lying && a.face ? clamp(wrap(Math.atan2(a.face.y - a.y, a.face.x - a.x) - a.h), -.9, .9) : null; if (a.hop) { A.hop = a.hop; a.hop = 0; }
+    const A = a.act; A.seatZ = a.seatZ; A.bedZ = a.bedZ + (a.p?.choc && t - a.p.choc < .34 ? 1.5 * sin(PI * (t - a.p.choc) / .34) : 0); A.back = a.lying ? dos(a) : 0; A.grip = a.grip; A.tuck = a.lying && !!a.p?.bed?.ward && !a.p.belly && !a.p.cardiac; A.gaze = !a.lying && a.face ? clamp(wrap(Math.atan2(a.face.y - a.y, a.face.x - a.x) - a.h), -.9, .9) : null; if (a.hop) { A.hop = a.hop; a.hop = 0; }
     let ps = a.pose; if (!MARCHE[ps] && !a.lying && !a.sitting && !a.grip && hyp(a.ex, a.ey) > 1.2) ps = "walk"; if (a.grip && MARCHE[ps]) ps = "walk"; if (ps === "idle" && a.add.includes("crutches")) ps = "crutchIdle";
     animate(a.body, A, ps, dt, a.back ? -a.moved : a.moved, /^(lie|sit|ride|recl)/.test(ps) ? (a.sitting ? a.held : null) : a.held);
     const o = row(a.al, 1, z, a.x, a.y); if (o < 0) return; pal(o, a.look.pal); writeBody(R, o, a.body, A, a.x, a.y, z, a.h); const add = a.add.filter((n) => !(HIDE[n] && HIDE[n].test(ps))); const duvet = A.tuck; if (a.lying && a.cover && !duvet) add.push("blanket"); if (duvet) thing("duvet", a.tx, a.ty, z, S_, { sz: 1 + .012 * sin(t * 1.9 + a.seed * 9), duo: [["#A9C8FA", "#BFE6D0", "#FFD9AE", "#D9C8F7"][Math.floor(a.seed * 4)], "#FFFFFF"] });
@@ -238,14 +249,14 @@ export const createVue = (gl) => {
   };
   const cartOf = (C, c) => {
     if (!vis(C.x, C.y, 22) || C.al <= .02) return; const model = c.wheel ? "wheelchair" : c.pro ? "stretcherPro" : "stretcher", z = floorZ(C.x, C.y), o = row(C.al, 1, z, C.x, C.y); if (o < 0) return; writeRigid(R, o, C.x, C.y, z, C.h, 1, 1, 1, rig[model].length);
-    if (c.wheel) turnBone(R, o, 1, rig.wheelchair[1], -C.wd / 2.9); else { const r = C.rider, b = r && !/Out|Sleep/.test(r.pose) ? .55 : r ? .15 : .28; C.bk = (C.bk ?? b) + (b - (C.bk ?? b)) * min(1, 3 * dt); turnBone(R, o, 1, rig[model][1], C.bk * .62); if (r?.drip) gl.draw("ivArm", o); if (!r && dirty.has(c)) gl.draw("sheetlump", o, false); } gl.draw(model, o);
+    if (c.wheel) turnBone(R, o, 1, rig.wheelchair[1], -C.wd / 2.9); else { const r = C.rider, b = r ? r.dos ?? .5 : .28; C.bk = (C.bk ?? b) + (b - (C.bk ?? b)) * min(1, 3 * dt); turnBone(R, o, 1, rig[model][1], C.bk * .62); if (r?.drip) gl.draw("ivArm", o); if (!r && dirty.has(c)) gl.draw("sheetlump", o, false); } gl.draw(model, o);
   };
   const vehicle = (v) => {
     if (!vis(v.x, v.y, 60)) return; const r = rig[v.model], o = gl.row(1, 1, 0); if (o < 0) return; writeRigid(R, o, v.x, v.y, v.vel > 4 ? .05 * sin(t * 23) : v.model === "car" ? 0 : .025 * sin(t * 31), v.h, 1, 1, 1, 8); for (const i of [1, 2]) turnBone(R, o, i, r[i], -v.wd / 4);
     if (r[3]) { const e = ease(v.open), f = (k) => (v.siren && v.vel > 2 ? ((t * 2.6 + k) % 1 < .5 ? 1.25 : .15) : .3); turnBone(R, o, 3, r[3], 0, 0, 1.75 * e); turnBone(R, o, 4, r[4], 0, 0, -1.75 * e); R[o + 233] = f(0); R[o + 234] = f(.5); } if (v.col) solid(o, v.col); gl.draw(v.model, o);
   };
   const door = (d) => {
-    const ax = d.ax === "x"; let near = 0; for (const a of all) if (a.moved > .02 && !a.lying && abs(a.x - d.x) < (ax ? 7 : 15) && abs(a.y - d.y) < (ax ? 13 : 8)) { near = 1; break; } if (!near) for (const C of carts.values()) if (C.v > .5 && hyp(C.x - d.x, C.y - d.y) < 19) { near = 1; break; } d.o += clamp(near - d.o, -1.7 * dt, 3.4 * dt); if (!vis(d.x, d.y)) return;
+    const ax = d.ax === "x"; let near = 0; for (const a of all) { if (a.moved < .02 || a.lying) continue; const p = ax ? a.y - d.y : a.x - d.x, q = abs(ax ? a.x - d.x : a.y - d.y); if (q > d.w / 2 + 1 || abs(p) > 11) continue; if (abs(p) < 4 || abs(ax ? sin(a.h) : cos(a.h)) > .75) { near = 1; break; } } if (!near) for (const C of carts.values()) if ((ax ? abs(C.x - d.x) < d.w / 2 + 2 && abs(C.y - d.y) < 13 && (C.y < d.y + 8 || abs(sin(C.h)) > .8) : abs(C.y - d.y) < 9 && abs(C.x - d.x) < 22) && (C.v > .5 || abs(ax ? C.y - d.y : C.x - d.x) < 11)) { near = 1; break; } d.o += clamp(near - d.o, -1.7 * dt, 3.4 * dt); if (!vis(d.x, d.y)) return;
     const two = d.w > 13, w = d.w / (two ? 2 : 1), e = ease(d.o); for (const s of two ? [-1, 1] : [1]) { const c = two ? s * (w / 2 + e * w * .93) : e * w * .93; thing(d.glass ? "glasspane" : "slab", d.x + (ax ? c : 0), d.y + (ax ? 0 : c), FL, ax ? PI / 2 : 0, { hex: d.glass ? "#BFEAF5" : "#FFD9A0", sx: w / 10 * .985, sy: .07, sz: .6, sh: false }); }
   };
   // Les scopes montrent les vraies constantes du patient ; les postes, leur travail ; une machine en panne clignote.
@@ -272,12 +283,13 @@ export const createVue = (gl) => {
       if (f < 1 && s.k > .02) thing("puddle" + j, s.x, s.y, FL + .02, s.seed, { hex: MUD[s.what], sx: s.k * 1.15, sy: s.k * .85, ...flat }); const e = s.done ? 1 - (now - s.done) / 8 : 1; if (f > .08 && e > .03) thing("puddle" + ((j + 1) % 3), s.x, s.y, FL + .012, 1 + s.seed, { hex: "#E4F5FB", a: .5 * e * min(1, f * 3), sx: s.r / 10 * 1.35, sy: s.r / 10, ...flat }); if (on || s.done) thing("wetsign", s.x - s.r - 2.6, s.y - 2, FL, .7);
     }
   };
-  const birds = Array.from({ length: 6 }, (_, i) => ({ x: 20 + i * 80, y: Y1 + 16 + i % 2 * 5, z: 0, h: 1, st: "sol", t: 2 + i * 3, i })), cherry = trees.filter((q) => q.m === "treeCherry");
+  const birds = Array.from({ length: 6 }, (_, i) => ({ x: 20 + i * 80, y: -60 - i % 2 * 5, z: 0, h: 1, st: "sol", t: 2 + i * 3, i }));
   const nature = () => {
-    for (const [i, q] of trees.entries()) { if (!vis(q.x, q.y, 34)) continue; const n = rig[q.m].length, o = gl.row(1, 1, 0), gust = .6 + .4 * sin(t * .31 + q.x * .02); if (o < 0) break; writeRigid(R, o, q.x, q.y, 0, i * 1.7, q.s, q.s, q.s, n); for (let b = 1; b < n; b++) turnBone(R, o, b, rig[q.m][b], .035 * gust * sin(t * 1.3 + i + b * 1.9), .04 * gust * sin(t * 1.05 + i * 1.3 + b * 2.3), 0, 1 + .012 * sin(t * 1.7 + b + i)); gl.draw(q.m, o, false); }
+    const { X1, Y0, Y1, trees } = H, cherry = trees.filter((q) => q.m === "treeCherry");
+    for (const [i, q] of trees.entries()) { if (!vis(q.x, q.y, 34)) continue; const n = rig[q.m].length, o = gl.row(1, 1, 0), gust = .6 + .4 * sin(t * .31 + q.x * .02); if (o < 0) break; R[o + 226] = q.z; writeRigid(R, o, q.x, q.y, q.z, i * 1.7, q.s, q.s, q.s, n); for (let b = 1; b < n; b++) turnBone(R, o, b, rig[q.m][b], .035 * gust * sin(t * 1.3 + i + b * 1.9), .04 * gust * sin(t * 1.05 + i * 1.3 + b * 2.3), 0, 1 + .012 * sin(t * 1.7 + b + i)); gl.draw(q.m, o); }
     for (const [i, q] of H.plants.entries()) if (vis(q.x, q.y)) { const o = thing("plant", q.x, q.y, FL, i, { nb: 2 }); if (o >= 0) turnBone(R, o, 1, rig.plant[1], .03 * sin(t * .9 + i), .03 * sin(t * .7 + i * 2)); }
     for (const b of birds) {
-      b.t -= dt; if (b.st === "sol") { if (b.t < 0) { b.st = "vol"; b.T = b.t = 6 + 4 * Math.random(); b.x0 = b.x; b.y0 = b.y; b.x1 = 10 + (X1 - 20) * Math.random(); b.y1 = Math.random() < .5 ? Y1 + 14 + 12 * Math.random() : -16 - 14 * Math.random(); b.h = Math.atan2(b.y1 - b.y0, b.x1 - b.x0); } } else { const u = 1 - max(0, b.t) / b.T, e = ease(u); b.x = b.x0 + (b.x1 - b.x0) * e; b.y = b.y0 + (b.y1 - b.y0) * e; b.z = 80 * sin(PI * u); if (b.t < 0) { b.st = "sol"; b.t = 4 + 9 * Math.random(); b.z = 0; } }
+      b.t -= dt; if (b.st === "sol") { if (b.t < 0) { b.st = "vol"; b.T = b.t = 6 + 4 * Math.random(); b.x0 = b.x; b.y0 = b.y; b.x1 = 10 + (X1 - 20) * Math.random(); b.y1 = Math.random() < .5 ? Y1 + 14 + 12 * Math.random() : Y0 - 16 - 14 * Math.random(); b.h = Math.atan2(b.y1 - b.y0, b.x1 - b.x0); } } else { const u = 1 - max(0, b.t) / b.T, e = ease(u); b.x = b.x0 + (b.x1 - b.x0) * e; b.y = b.y0 + (b.y1 - b.y0) * e; b.z = 80 * sin(PI * u); if (b.t < 0) { b.st = "sol"; b.t = 4 + 9 * Math.random(); b.z = 0; } }
       if (!vis(b.x, b.y, 50)) continue; const fl = b.st === "vol", o = gl.row(1, 1, 0), w = fl ? sin(t * 17 + b.i) * .9 : 1.25; if (o < 0) break; writeRigid(R, o, b.x, b.y, b.z + (fl ? 0 : max(0, sin(t * 5 + b.i)) * (sin(t * .9 + b.i * 2) > .5 ? .8 : 0)), b.h, 1.5, 1.5, 1.5, 3); turnBone(R, o, 1, rig.bird[1], 0, -w, 0, fl ? 1.5 : .8); turnBone(R, o, 2, rig.bird[2], 0, w, 0, fl ? 1.5 : .8); gl.draw("bird", o);
     }
     for (let i = 0; i < 18; i++) { const c = cherry[i % cherry.length], u = (t * .09 + i * .377) % 1, x = c.x + 9 * sin(i * 2.4) + 14 * u, y = c.y + 9 * sin(i * 3.9) + 4 * sin(t + i); if (vis(x, y)) thing("dot", x, y, max(.2, 24 * (1 - u)), t + i, { hex: "#FFB7CE", sx: .09, sy: .05, sz: .03, sh: false, ink: 0 }); }
@@ -285,38 +297,38 @@ export const createVue = (gl) => {
   };
 
   /* ---------- La lumière du soir, et ce qui change avec la garde ---------- */
-  const LAMPS = [[-15, -26, PI], [-15, 103, PI], [-15, 151, PI], [-15, 206, PI], [-101, -30, E], [-101, 62, E], [-101, 150, E], [-101, 236, E], ...[70, 190, 310, 430].map((x) => [x, Y1 + 17, S_]), ...[110, 250, 390].map((x) => [x, -15, N]), ...[40, 150].map((y) => [X1 + 16, y, E])];
   const JAUNE = [.62, .44, .17];
   const lumiere = () => {
-    const k = clamp(night * 1.5, 0, 1);
+    const k = clamp(night * 1.5, 0, 1), { X1, Y1 } = H;
     for (const [x, y, h] of LAMPS) if (vis(x, y, 40)) {
       const z = floorZ(x, y), o = thing("lamp", x, y, z, h + PI / 2, { nb: 2 }); if (o >= 0) R[o + 229] = .25 + .75 * k; if (k < .02) continue;
       const c = JAUNE.map((v) => v * k), px = x + cos(h) * 5, py = y + sin(h) * 5; gl.pool(px, py, max(z, .05) + .1, 30, 30, 0, c); gl.pool(px, py, max(z, .05) + .1, 13, 13, 0, c.map((v) => v * .5));
     }
-    if (k < .02) return; for (const y of [56, 122]) gl.pool(-6, y, 1.35, 26, 17, 0, [.5 * k, .42 * k, .26 * k]);
+    if (k < .02) return; for (const y of [59, 131]) gl.pool(-6, y, 1.35, 26, 17, 0, [.5 * k, .42 * k, .26 * k]);
     for (const v of [...cars, ...vehs]) { const ux = cos(v.h), uy = sin(v.h); if (v.model === "car" || v.vel > 1) gl.pool(v.x + ux * 48, v.y + uy * 48, .12, 32, 15, v.h, [.6 * k, .56 * k, .42 * k], 1); gl.pool(v.x - ux * 24, v.y - uy * 24, .12, 9, 10, 0, [.4 * k, .03 * k, .03 * k]); }
   };
   const gyro = () => { for (const v of vehs) if (v.siren && v.vel > 2) for (const s of [0, 1]) if ((t * 2.6 + s * .5) % 1 < .5) gl.pool(v.x + (s ? 12 : -12) * sin(v.h), v.y - (s ? 12 : -12) * cos(v.h), .14, 26, 26, 0, [.04, .16, .42].map((q) => q * (.45 + .55 * min(1, night * 1.5)))); };
   const situation = () => {
-    const P = (n, x, y, h, o) => (vis(x, y, 14) ? thing(n, x, y, floorZ(x, y), h, o) : -1), m = H.byId;
+    const { X1, Y1 } = H, P = (n, x, y, h, o) => (vis(x, y, 14) ? thing(n, x, y, floorZ(x, y), h, o) : -1), m = H.byId;
     if (decor === "verglas") {
       P("snowman", 41, Y1 + 24, PI * .75, { hex: "#EF4444", sx: 1.25 }); P("snowman", -20.5, 200, PI * .85, { hex: "#22A6C7" });
-      for (let i = 0; i < 70; i++) { const u = (t * (.07 + .03 * h1(i)) + h1(i * 3.3)) % 1, side = i % 5, x = (side < 3 ? -112 + 104 * h1(i * 7.1) : -5 + (X1 + 40) * h1(i * 7.1)) + 6 * sin(t * .7 + i), y = side < 3 ? -60 + 310 * h1(i * 5.3) : side === 3 ? Y1 + 5 + 34 * h1(i * 5.3) : -8 - 40 * h1(i * 5.3); if (vis(x, y, 50)) thing("dot", x, y, 80 * (1 - u), 0, { hex: "#FFFFFF", sx: .09, sh: false, ink: 0, a: min(1, 6 * u, 8 * (1 - u)) }); }
+      for (let i = 0; i < 70; i++) { const u = (t * (.07 + .03 * h1(i)) + h1(i * 3.3)) % 1, side = i % 5, x = (side < 3 ? -128 + 120 * h1(i * 7.1) : -5 + (X1 + 40) * h1(i * 7.1)) + 6 * sin(t * .7 + i), y = side < 3 ? -60 + 310 * h1(i * 5.3) : side === 3 ? Y1 + 5 + 34 * h1(i * 5.3) : -8 - 40 * h1(i * 5.3); if (vis(x, y, 50)) thing("dot", x, y, 80 * (1 - u), 0, { hex: "#FFFFFF", sx: .09, sh: false, ink: 0, a: min(1, 6 * u, 8 * (1 - u)) }); }
       for (const a of walkers) { const u = (t * .45 + a.seed) % 1, b = a.body; if (u < .5 && !a.off && b.hx != null) thing("dot", b.hx + cos(a.h) * (3 + 6 * u), b.hy + sin(a.h) * (3 + 6 * u), b.hz + 1 + 4 * u, 0, { hex: "#FFFFFF", sx: .1 + .35 * u, a: .5 * (1 - 2 * u), sh: false, ink: 0 }); }
     }
     if (decor === "canicule") for (const [x, y, h] of [[m.hall.x + 45, m.hall.y + 3.4, PI * .34], m.geria && [m.geria.x + 36.6, m.geria.y + 8, PI * .45], m.poste && [m.poste.x + 36.6, m.poste.y + 30, PI * .4]].filter(Boolean)) { const o = P("fan", x, y, h + .5 * sin(t * .5 + x), { nb: 3 }); if (o >= 0) turnBone(R, o, 2, rig.fan[2], 0, t * 17); }
     if (decor === "naissances" && m.mater) for (const [i, c] of ["#FFB3D1", "#A9D8F5", "#FFE08A"].entries()) { const o = P("balloon", m.mater.x + m.mater.w - 3.4 - i * 1.5, m.mater.y + 38 + (i % 2) * 2, i, { nb: 2, hex: c, sx: 1 + .08 * i }); if (o >= 0) turnBone(R, o, 1, rig.balloon[1], .1 * sin(t * .9 + i * 2), .14 * (i - 1) + .08 * sin(t * .7 + i)); }
-    for (const k in S.down) if (S.down[k] > now && m[k]) for (const s of [-1, 1]) P("cone", m[k].x + m[k].m.door + s * 5.5, m[k].y + 48.6, 0);
+    for (const k in S.down) if (S.down[k] > now && m[k]) for (const s of [-1, 1]) P("cone", m[k].x + m[k].m.door + s * 5.5, m[k].y + 49, 0);
   };
 
   // Là où la rangée du dessous est ouverte, le couloir ne reçoit pas l'ombre d'un mur.
-  const gaps = (m) => { const g = []; for (const q of H.mods) if (q.row === m.row + 1 && q.m.open) { const [a, b] = q.m.pass ? [q.x, q.x + q.w] : [q.x + q.m.door - 8.5, q.x + q.m.door + 8.5]; if (b > m.x && a < m.x + m.w && g.length < 4) g.push(a - m.x - 1.5, b - m.x + 1.5); } while (g.length < 4) g.push(0); return g; };
+  const gaps = (m) => { const g = []; for (const q of [H.byId.hall]) if (q.k === m.k && q.row === m.row + 1) { const [a, b] = [q.x + q.m.door - 8.5, q.x + q.m.door + 8.5]; if (b > m.x && a < m.x + m.w && g.length < 4) g.push(a - m.x - 1.5, b - m.x + 1.5); } while (g.length < 4) g.push(0); return g; };
   /* ---------- Une garde, puis une autre ---------- */
   /** Montre une garde. drop : les salles descendent se poser une à une. */
   const load = (sim, { fresh = true } = {}) => {
-    S = sim; H = S.H; folk = new Map(); visages.clear(); decor = S.garde.scenario; gl.snow = decor === "verglas" ? 1 : 0; carts = new Map(); extra = []; vehs = []; called = new Set(); all = []; doors = H.doors; dims = new Map(); mons = H.places.filter((q) => q.mon); desks = []; for (const k in mach) delete mach[k]; now = S.now; ready = false;
+    S = sim; H = S.H; poserBati(H); folk = new Map(); visages.clear(); decor = S.garde.scenario; gl.snow = decor === "verglas" ? 1 : 0; carts = new Map(); extra = []; vehs = []; called = new Set(); all = []; doors = H.doors; dims = new Map(); mons = H.places.filter((q) => q.mon); desks = []; for (const k in mach) delete mach[k]; now = S.now; ready = false;
     for (const m of H.mods) for (const q of m.m.props) if (q.t === "screen" && q.a[3] === "S") desks.push({ x: q.a[0] + m.x, y: q.a[1] + m.y + .42, z: FL + q.a[2] * 10 + 1.65, mod: m, im: H.places.find((z) => z.mod === m && z.tube != null) });
-    cast(); if (fresh) drop = 0; gl.layout = [{ m: "site", x: 0, y: 0, z: 0 }, ...H.mods.map((m) => ({ m: m.m.id, x: m.x, y: m.y, z: 0, in: true, mod: m, gap: gaps(m) }))];
+    LAMPS = [[-15, -26, PI], [-15, 111, PI], [-15, 163, PI], [-15, 232, PI], [-118, -30, E], [-118, 62, E], [-118, 160, E], [-118, 256, E], ...[70, 190, 310, 430].filter((x) => x < H.X1 + 20).map((x) => [x, H.Y1 + 17, S_]), ...[110, 250, 390].filter((x) => x < H.X1).map((x) => [x, H.Y0 - 15, N]), ...[40, 150, 260].map((y) => [H.X1 + 16, H.Y0 + y, E])];
+    cast(); if (fresh) drop = 0; gl.layout = [{ m: "site", x: 0, y: 0, z: 0 }, ...H.mods.map((m) => ({ m: m.m.id, x: m.x, y: m.y, z: 0, in: true, mod: m, px: m.x, rang: m.row, gap: gaps(m) })), ...H.decor.map((q) => ({ m: q.m, x: q.x, y: q.y, z: 0, in: true, px: q.x, rang: Math.max(0, q.y / 72), gap: q.gap }))];
   };
   /** Les événements du moteur, tels qu'on les voit : à passer à createSim. */
   const on = (k, o) => {
@@ -341,8 +353,8 @@ export const createVue = (gl) => {
     all = [...folk.values(), ...extra, ...pars, ...walkers]; for (const C of carts.values()) if (C.crew) all.push(...C.crew); all = all.filter((a) => a.tx != null && !a.hide); apart(all.filter((a) => a.r), [...carts.values()]);
     // La nuit, les chambres sont dans la pénombre ; on rallume quand un soignant y travaille.
     for (const m of H.mods) { const ward = night > .3 && H.places.some((q) => q.mod === m && q.ward), work = ward && all.some((a) => a.s && a.ty < m.y + 46 && a.ty > m.y && a.tx > m.x && a.tx < m.x + m.w), w = ward && !work ? .42 : S.down[m.id] > now ? .16 : 0, c = dims.get(m) || 0; dims.set(m, c + (w - c) * min(1, 3 * d)); }
-    for (const q of gl.layout) if (q.mod) { const u = clamp((drop - .02 * (q.mod.x / 20 + q.mod.row * 5)) / .55, 0, 1); q.dim = dims.get(q.mod); q.z = 90 * (1 - u) ** 3; q.hide = u <= 0; }
-    ready = true; gl.begin(); if (drop > 1.25) { for (const a of all) person(a); for (const C of carts.values()) cartOf(C, C.c); for (const q of doors) door(q); machines(); screens(); floors(); } for (const v of vehs) vehicle(v); for (const c of cars) vehicle(c); nature(); lumiere(); gyro(); if (drop > 1.25) situation();
+    for (const q of gl.layout) if (q.px != null) { const u = clamp((drop - .02 * (q.px / 20 + q.rang * 5)) / .55, 0, 1); q.dim = q.mod ? dims.get(q.mod) : 0; q.z = 90 * (1 - u) ** 3; q.hide = u <= 0; }
+    ready = true; gl.begin(); if (drop > 1.4) { for (const a of all) person(a); for (const C of carts.values()) cartOf(C, C.c); for (const q of doors) door(q); machines(); screens(); floors(); } for (const v of vehs) vehicle(v); for (const c of cars) vehicle(c); nature(); lumiere(); gyro(); if (drop > 1.4) situation();
   };
   /** Le portrait d'un soignant : la scène vide, un fond à la couleur du métier, la caméra sur le visage. */
   const portrait = (s, px) => {
@@ -351,5 +363,5 @@ export const createVue = (gl) => {
     const q = gl.row(1, 0, 0); writeRigid(R, q, X - 9, Y - 9, -20, PI / 4, 8, .1, 8); solid(q, { doc: "#CFE3F7", ide: "#BFEDE4", br: "#C9D8FB", ash: "#FFEDBE" }[s.role]); gl.draw("glow", q, false);
     const k = px / 12.5, z = 10.6 * a.look.scale; gl.render([px, px], { k, ox: px / 2, oy: px / 2 - (X - z) * k }, WHITE); const c = document.createElement("canvas"); c.width = c.height = px; c.getContext("2d").drawImage(gl.canvas, 0, 0); gl.layout = keep; gl.pr = pr; gl.snow = sn; gl.render([vw, vh], { k: 1, ox: 0, oy: 0 }, WHITE); return c;
   };
-  return { load, on, frame, portrait, say, get all() { return all; }, actorOf: (q) => folk.get(q.staff ? "s" + q.id : q.id), get t() { return t; }, set lively(v) { lively = v; }, get built() { return drop > 1.25; }, get carts() { return carts; }, get vehs() { return vehs; } };
+  return { load, on, frame, portrait, say, get all() { return all; }, actorOf: (q) => folk.get(q.staff ? "s" + q.id : q.id), get t() { return t; }, set lively(v) { lively = v; }, get built() { return drop > 1.4; }, get carts() { return carts; }, get vehs() { return vehs; } };
 };

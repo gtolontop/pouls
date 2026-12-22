@@ -32,6 +32,8 @@ montre ce que l'écart a coûté, quart d'heure par quart d'heure, et l'emploi d
 
 - **L'hôpital** se compose de salles, tirées et placées au hasard : accueil, tri, urgences, déchocage, imagerie, laboratoire,
   bloc, réveil, réanimation, étages, maternité, pédiatrie, dialyse, oncologie, rééducation, psychiatrie, pharmacie.
+  Deux à quatre ailes décalées, reliées par des galeries : les couloirs tournent et changent à chaque garde.
+- **Sur téléphone**, la partie se joue en paysage, en plein écran, avec la même scène que sur ordinateur.
 - **La garde** aussi est tirée au sort : neuf situations, trois affluences. Une graine redonne la même :
   `/?garde=12-normal`. Le décor suit : neige et souffle par verglas, ventilateurs par canicule, lampadaires la nuit.
 - **Pouls** reçoit les mêmes patients aux mêmes minutes et ne connaît pas la suite. À chaque événement, il choisit à la fois qui
@@ -44,9 +46,9 @@ ancienne, urgences vitales d'abord (`art/jeu.mjs`) :
 
 | | Premier arrivé, premier servi | Pouls | Gardes où Pouls fait mieux |
 |:-|-:|-:|-:|
-| Calme | 33,2 min | 30,4 min | 83 % |
-| Chargée | 36,1 min | 32,9 min | 85 % |
-| Saturée | 47,3 min | 43,1 min | 89 % |
+| Calme | 32,8 min | 30,5 min | 79 % |
+| Chargée | 34,6 min | 32,2 min | 83 % |
+| Saturée | 46,3 min | 42,7 min | 86 % |
 
 ## Les urgences, heure par heure
 
@@ -129,6 +131,7 @@ node art/jeu.mjs 200      # Pouls contre « premier arrivé, premier servi », s
 node art/reglage.mjs      # cherche de meilleurs poids pour Pouls, sur d'autres gardes
 node art/essai.mjs 72     # 72 minutes de jeu sans dessin (14 heures d'horloge) : personne ne reste coincé, durées des trajets
 node art/calibrage.mjs    # le modèle comparé à l'enquête Urgences 2023 de la DREES, ligne à ligne
+node art/plans.mjs        # le tirage des plans : tout y est, rien ne se chevauche, tout se rejoint
 node art/moteur.mjs       # le conseil de Pouls, et le temps qu'il lui faut
 ```
 

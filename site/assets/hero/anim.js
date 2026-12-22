@@ -115,15 +115,15 @@ const M = {
   ride: (p, t, a) => { seated(p, a, 3.4); p[G.LZ] = p[G.RZ_] = .9; p[G.CP] = -.06; hands(p, [.5, 1.3, -1.75]); breathe(p, t); glance(p, t, a.seed, .7); },
   rideLeg: (p, t, a) => { M.ride(p, t, a); p[G.RY] = 4.3; p[G.RZ_] = p[G.HZ] + 2.1; p[G.RPP] = -.4; },
   // Couché : tout le corps bascule autour du bassin ; le buste suit le dossier (a.back).
-  lie: (p, t, a) => { p[G.RP] = -PI / 2; const b = (a.back ?? .5); p[G.CP] = b * .62; p[G.HP] = 0; p[G.NP] = b * .25 + .1; breathe(p, t, 1.5); hands(p, [.35, .5, -2.9], [.35, .5, -2.9]); p[G.LP] = -.25 + .12 * max(0, sin(t * 1.1 + a.seed)); p[G.RPP] = -.25 - .1 * max(0, sin(t * .9 + a.seed + 2)); p[G.LX] = .25; p[G.RX] = -.25; const n = noise(t * .4, a.seed); p[G.NW] = .6 * ss(.3, .6, abs(n)) * Math.sign(n); },
-  lieHurt: (p, t, a) => { M.lie(p, t, a); hands(p, [-1.2, 1.4, -2.1], [-1.2, 1.5, -2.4]); p[G.NR] = .16 * sin(t * 1.7); p[G.EO] = .3; p[G.BR] = -.14; p[G.MO] = .5 * max(0, sin(t * 1.3)); p[G.LY] = .6 + .6 * max(0, sin(t * .8)); p[G.LZ] = .3 + .5 * max(0, sin(t * .8)); },
-  lieSleep: (p, t, a) => { M.lie(p, t, a); p[G.EO] = .03; p[G.NW] = .4; p[G.NR] = .12; p[G.MO] = .35 * (.5 + .5 * sin(t * 1.5)); p[G.CP] += .02 * sin(t * 1.5); },
+  lie: (p, t, a) => { p[G.RP] = -PI / 2; const b = (a.back ?? .5); p[G.CP] = b * .62; p[G.HP] = 0; p[G.NP] = b * .25 + .1; breathe(p, t, .8); hands(p, [.35, .5, -2.9], [.35, .5, -2.9]); p[G.LP] = -.25 + .12 * max(0, sin(t * 1.1 + a.seed)); p[G.RPP] = -.25 - .1 * max(0, sin(t * .9 + a.seed + 2)); p[G.LX] = .25; p[G.RX] = -.25; const n = noise(t * .4, a.seed); p[G.NW] = .6 * ss(.3, .6, abs(n)) * Math.sign(n); },
+  lieHurt: (p, t, a) => { M.lie(p, t, a); hands(p, [-1.2, 1.4, -2.1], [-1.2, 1.5, -2.4]); p[G.NR] = .07 * sin(t * .8); p[G.EO] = .3; p[G.BR] = -.14; p[G.MO] = .5 * max(0, sin(t * 1.3)); p[G.LY] = .6 + .5 * max(0, sin(t * .5)); p[G.LZ] = .3 + .4 * max(0, sin(t * .5)); },
+  lieSleep: (p, t, a) => { M.lie(p, t, a); p[G.EO] = .03; p[G.NW] = .4; p[G.NR] = .12; p[G.MO] = .35 * (.5 + .5 * sin(t * 1.5)); },
   lieOut: (p, t, a) => { M.lie(p, t, a); p[G.EO] = .03; p[G.NW] = .15; if (a.cpr) p[G.CP] += .05 * sin(t * 11.5); hands(p, [1.0, .1, -2.8]); },
-  liePhone: (p, t, a) => { M.lie(p, t, a); hands(p, null, [-.6, 2.2, -.9]); p[G.NW] = 0; p[G.NP] += .15; },
-  lieBaby: (p, t, a) => { M.lie(p, t, a); hands(p, [-1.1, 1.75, -1.75], [-1.3, 1.9, -2.1]); p[G.CP] += .25; p[G.NP] += .3 + .04 * sin(t * 1.2); p[G.NW] = .18; p[G.MO] = .25 + .2 * max(0, sin(t * .8)); p[G.BR] = .12; },
-  lieRead: (p, t, a) => { M.lie(p, t, a); hands(p, [-.6, 2.0, -1.35], [-.6, 2.0, -1.35]); p[G.NP] += .22; p[G.NW] = .1 * sin(t * 1.4); },
+  liePhone: (p, t, a) => { M.lie(p, t, a); hands(p, null, [-.6, 2.2, -.9]); p[G.NW] = 0; },
+  lieBaby: (p, t, a) => { M.lie(p, t, a); hands(p, [-1.1, 1.75, -1.75], [-1.3, 1.9, -2.1]); p[G.NP] += .12; p[G.NW] = .18; p[G.MO] = .25 + .2 * max(0, sin(t * .8)); p[G.BR] = .12; },
+  lieRead: (p, t, a) => { M.lie(p, t, a); hands(p, [-.6, 2.0, -1.35], [-.6, 2.0, -1.35]); p[G.NW] = .1 * sin(t * 1.4); },
   lieTalk: (p, t, a) => { M.lie(p, t, a); p[G.NW] = .75 * (a.toward ?? 1); p[G.MO] = max(0, sin(t * 11 + a.seed)) * ss(-.2, .2, sin(t * .9 + a.seed * 5)); hands(p, [.1, 1.2 + .5 * sin(t * 1.4), -2.2 + .5 * sin(t * 1.4)], null); },
-  lieLabor: (p, t, a) => { M.lie(p, t, a); const k = ss(-.2, .8, sin(t * .9)); hands(p, [.9, .7, -2.9 + .2 * k], [-1.0, 1.7, -2.5]); p[G.CP] += .28 * k; p[G.NP] += .22 * k; p[G.EO] = 1 - .85 * k; p[G.BR] = -.14 * k; p[G.MO] = .3 + .5 * k; p[G.LY] = p[G.RY] = 1.1; p[G.LZ] = p[G.RZ_] = 1.0; },
+  lieLabor: (p, t, a) => { M.lie(p, t, a); const k = ss(-.2, .8, sin(t * .9)); hands(p, [.9, .7, -2.9 + .2 * k], [-1.0, 1.7, -2.5]); p[G.CP] += .07 * k; p[G.EO] = 1 - .85 * k; p[G.BR] = -.14 * k; p[G.MO] = .3 + .5 * k; p[G.LY] = p[G.RY] = 1.1; p[G.LZ] = p[G.RZ_] = 1.0; },
   lieArm: (p, t, a) => { M.lie(p, t, a); hands(p, [.9, .9, -2.7], null); p[G.NW] = .5; },
 };
 const floor3 = (t, d) => { const k = Math.floor(t / d) % 3, n = (k + 1) % 3, u = ss(.75, 1, (t / d) % 1); return (k + (n - k) * u) - 1; };
@@ -141,7 +141,7 @@ export const animate = (b, a, pose, dt, moved, held) => {
   const u = b.sp / a.scale, S = clamp(2.2 + .095 * u, 2.0, 5.2), Du = u > 26 ? .42 : a.old ? .62 : .55; a.S = S; a.Du = Du;
   if (LOCO[pose]) b.ph = (((b.ph + moved / a.scale / (S / Du)) % 1) + 1) % 1;
   a.ph = b.ph;
-  if (b.name !== pose) { b.from.set(b.cur); if (!b.name) b.bt = 1; else b.bt = 0; b.bd = M[pose] && (pose.startsWith("lie") !== b.name.startsWith("lie")) ? .75 : (pose.startsWith("sit") !== b.name.startsWith("sit")) ? .5 : LOCO[pose] && LOCO[b.name] ? .2 : .32; b.name = pose; b.t = 0; }
+  if (b.name !== pose) { b.from.set(b.cur); if (!b.name) b.bt = 1; else b.bt = 0; b.bd = M[pose] && (pose.startsWith("lie") !== b.name.startsWith("lie")) ? .75 : pose.startsWith("lie") ? .9 : (pose.startsWith("sit") !== b.name.startsWith("sit")) ? .5 : LOCO[pose] && LOCO[b.name] ? .2 : .32; b.name = pose; b.t = 0; }
   b.gw = clamp((b.gw || 0) + (a.grip ? 1 : -1) * dt * 4, 0, 1); b.t += dt; b.bt = min(1, b.bt + dt / b.bd);
   const p = b.tgt; base(p); M[pose](p, b.t + a.seed * 10 * (pose === "call" || pose === "buy" ? 0 : 1), a);
   if (held && HOLDS[held]) HOLDS[held](p, b.t + a.seed * 10);
@@ -152,7 +152,7 @@ export const animate = (b, a, pose, dt, moved, held) => {
   if (a.hop > 0) { a.hop -= dt; const k = sin(PI * clamp(a.hop / .35, 0, 1)); p[G.HZ] += .5 * k; p[G.LZ] += .5 * k; p[G.RZ_] += .5 * k; }
   if (a.gaze != null && !pose.startsWith("lie")) p[G.NW] = clamp(a.gaze, -1.1, 1.1);
   b.blink -= dt; if (b.blink < 0) b.blink = 1.6 + Math.random() * 4; if (b.blink < .13) p[G.EO] = min(p[G.EO], .06);
-  if (b.bt < 1) { const e = b.bt * b.bt * (3 - 2 * b.bt), o = e + .06 * sin(PI * e) * (1 - e); for (let i = 0; i < NP; i++) b.cur[i] = b.from[i] + (p[i] - b.from[i]) * o; } else b.cur.set(p);
+  if (b.bt < 1) { const e = b.bt * b.bt * (3 - 2 * b.bt), o = pose.startsWith("lie") ? e : e + .06 * sin(PI * e) * (1 - e); for (let i = 0; i < NP; i++) b.cur[i] = b.from[i] + (p[i] - b.from[i]) * o; } else b.cur.set(p);
   // Se lever ou s'allonger : le bassin monte un peu au passage.
   if (b.bt < 1 && b.bd > .7) b.cur[G.HZ] += .6 * sin(PI * b.bt);
 };

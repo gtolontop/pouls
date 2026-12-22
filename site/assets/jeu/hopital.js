@@ -1,93 +1,117 @@
-// L'hôpital d'une garde : les modules de modules.js, posés au hasard d'une graine, puis les couloirs qui les relient.
-// Trois rangées de salles, chacune ouverte sur le couloir devant elle. L'entrée et les ambulances sont à l'ouest.
-import { MODULES, D, PITCH, AXIS } from "./modules.js";
+// L'hôpital d'une garde : des ailes posées au hasard d'une graine, chacune faite de rangées de salles (modules.js), décalées les
+// unes des autres et reliées par des galeries. Un couloir n'est donc jamais une ligne droite d'un bout à l'autre : il tourne.
+// L'entrée et les ambulances sont toujours à l'ouest, côté rue.
+import { MODULES, D, PITCH, AXIS, CORR } from "./modules.js";
 
-export const U = 20, COLS = 23, X1 = U * COLS, Y1 = PITCH * 3;
-export const FL = 1.21;
-export const BOUNDS = [-122, -62, X1 + 68, Y1 + 64], FRAME = [-10, -6, X1 + 6, Y1 + 2];
+export const FL = 1.21, GAL = CORR, STEP = PITCH / 2;
+/** Le terrain autour (art/build.py) : la rue à l'ouest, l'herbe ailleurs. */
+export const BOUNDS = [-139, -140, 620, 440];
 const N = -Math.PI / 2, S = Math.PI / 2, E = 0, O = Math.PI;
-/** La hauteur du sol : la rue, le trottoir (abaissé devant les ambulances), le bâtiment. */
+let bati = [];
+/** Dit où est le bâtiment : la hauteur du sol en dépend. */
+export const poserBati = (H) => { bati = H.rects; };
+const up = (v, a) => Math.max(0, Math.min(1, (v - a) / 1.2));
 export const floorZ = (x, y) => {
-  const up = (v, a) => Math.max(0, Math.min(1, (v - a) / 1.2)), west = y > -30 && y < 66 ? up(x, -7) : up(x, -17.2);
-  if (x < -60) return 1.2 * Math.min(up(x, -117.2), up(-x, 98.8)); return FL * (x < 1 ? west : Math.min(up(y, -6.2), up(-y, -Y1 - 6.2), up(-x, -X1 - 6.2)));
+  if (x < -78) return 1.2 * Math.min(up(x, -134.2), up(-x, 115.8)); if (x < 1) return FL * (y > -30 && y < 72 ? up(x, -7) : up(x, -17.2));
+  for (const [a, b, c, d] of bati) if (x > a - 1.4 && x < c + 1.4 && y > b - 1.4 && y < d + 1.4) return FL; return 0;
 };
 export const rng = (seed) => () => { seed = (seed + 0x6D2B79F5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
 
-// Ce qui est vivant dehors.
-export const trees = [], plants = [];
-{
-  const T = (m, x, y, s = 1) => trees.push({ m, x, y, s });
-  for (let i = 0, x = 12; x < X1 + 60; x += 36, i++) T(["treeRound", "treeTall", "treeCherry"][i % 3], x, -26 - (i % 2) * 7, .95 + .1 * (i % 3));
-  for (let i = 0, x = 20; x < X1 + 60; x += 40, i++) T(["treeCherry", "treeRound", "treeTall"][i % 3], x, Y1 + 28 + (i % 2) * 9, 1 + .08 * (i % 3));
-  for (let i = 0, y = 12; y < Y1 + 10; y += 38, i++) T(["treeTall", "treeCherry", "treeRound"][i % 3], X1 + 26 + (i % 2) * 8, y, 1.02);
-  T("treeCherry", -13.4, 178, .9); T("treeTall", -13.4, 224, .9); T("treeRound", -13.2, -52, .85);
-  for (let i = 0, x = 6; x < X1; x += 23, i++) if (i % 4 !== 3) T("bush", x, Y1 + 9, 1 + .15 * (i % 2));
-  for (let i = 0, y = 8; y < Y1; y += 25, i++) if (i % 3 !== 2) T("bush", X1 + 9, y, 1.05);
-  for (let i = 0, x = 8; x < X1; x += 27, i++) if (i % 3 !== 1) T("bush", x, -8, .95);
-  T("bush", -9, 146, .9); T("bush", -9, 168, 1);
-}
-
 /* ---------- Le tirage du plan ----------
-   Les urgences restent près de l'entrée ; tout le reste se mélange. Chaque rangée est remplie exactement. */
-const NEAR = ["urgA", "urgB", "dechoc", "logis"], REST = ["bloc", "rea", "cardio", "chir", "med", "mater", "pedia", "radio", "scan", "irm", "labo", "reveil", "geria", "psy", "dialyse", "onco", "consult", "kine", "poste", "pharma", "pause"];
-const units = (id) => MODULES[id].w / U;
+   Deux à quatre ailes, de trois ou quatre rangées ; chaque aile monte ou descend d'une demi-rangée par rapport à sa voisine. Les
+   urgences restent dans l'aile de l'entrée ou la suivante ; tout le reste se mélange. Chaque rangée est remplie exactement. */
+const NEAR = ["urgA", "urgB", "dechoc", "logis"], REST = ["bloc", "rea", "cardio", "chir", "med", "mater", "pedia", "radio", "scan", "irm", "labo", "reveil", "geria", "psy", "dialyse", "onco", "consult", "kine", "poste", "pharma", "pause"], PLUS = [[], ["reserve"], ["patio"], ["reserve", "familles"], ["patio", "familles"], ["patio", "reserve", "familles"]];
+const W = (id) => MODULES[id].w, sum = (l) => l.reduce((a, id) => a + W(id), 0), BASE = sum([...NEAR, ...REST, "hall", "tri", "sas"]);
 export const layout = (seed) => {
-  const r = rng(seed * 7919 + 13), shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const r = rng(seed * 7919 + 13), of = (a) => a[Math.floor(r() * a.length)], shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   for (;;) {
-    const c1 = 9 + Math.floor(r() * 5), c2 = 8 + Math.floor(r() * 6), slots = [{ row: 0, x: 0, n: COLS }, { row: 1, x: 3, n: c1 - 3 }, { row: 1, x: c1 + 1, n: COLS - 1 - c1 - 1 }, { row: 2, x: 0, n: c2 }, { row: 2, x: c2 + 1, n: COLS - 1 - c2 - 1 }];
-    // Le poste de soins vers le milieu, le bloc et son réveil voisins si possible ; un tirage qui ne tombe pas juste est refait.
-    const out = [{ id: "hall", row: 1, u: 0 }, { id: "passage", row: 1, u: c1 }, { id: "passage", row: 1, u: COLS - 1 }, { id: "passage", row: 2, u: c2 }, { id: "passage", row: 2, u: COLS - 1 }];
-    const near = shuffle(NEAR), pool = shuffle(REST), fill = slots.map((s) => ({ ...s, left: s.n, ids: [] }));
-    fill[1].ids.push("tri"); fill[1].left -= units("tri");      // le tri, juste à côté de l'accueil
-    for (const id of near) { const c = fill.filter((f, i) => (i === 0 || i === 1 || i === 3) && f.left - units(id) !== 1 && f.left >= units(id) && f.ids.reduce((a, q) => a + units(q), 0) < 8); const f = c[Math.floor(r() * c.length)]; if (f) { f.ids.push(id); f.left -= units(id); } else pool.push(id); }
-    for (const id of pool) { const c = fill.filter((f) => f.left >= units(id) && f.left - units(id) !== 1); const f = c[Math.floor(r() * c.length)]; if (!f) break; f.ids.push(id); f.left -= units(id); }
-    if (fill.some((f) => f.left)) continue;
-    for (const f of fill) { let u = f.x; for (const id of f.ids) { out.push({ id, row: f.row, u }); u += units(id); } }
-    return out;
+    const n = of([2, 3, 3, 3, 4]), B = []; for (let i = 0; i < n; i++) B.push({ w: i ? 20 * (3 + Math.floor(r() * 8)) : of([140, 160, 160, 180, 200]), rows: 3 + (r() < .45), y: 0 });
+    const extra = PLUS.find((l) => sum(l) + BASE === B.reduce((a, b) => a + b.w * b.rows, 0)); if (!extra) continue;
+    let x = 0; for (const [i, b] of B.entries()) { b.x = x; x += b.w + GAL; if (i) b.y = B[i - 1].y + (Math.abs(B[i - 1].y) > STEP / 2 && r() < .7 ? -Math.sign(B[i - 1].y) : of([-1, 1])) * STEP; }
+    const y0 = Math.min(...B.map((b) => b.y)), y1 = Math.max(...B.map((b) => b.y + b.rows * PITCH)); if (x - GAL + y1 - y0 > 790 || x - GAL < 300) continue;
+    for (let essai = 0; essai < 40; essai++) {
+      const F = []; for (const [k, b] of B.entries()) for (let q = 0; q < b.rows; q++) F.push({ k, q, left: b.w, ids: [], loin: b.x + Math.abs(b.y + (q - .5) * PITCH) });
+      const met = (f, id) => { f.ids.push(id); f.left -= W(id); }, va = (f, id) => f.left >= W(id) && f.left - W(id) !== 20; met(F[0], "sas"); met(F[1], "hall"); met(F[1], "tri");
+      let ok = true; for (const id of shuffle(NEAR)) { const c = F.filter((f) => va(f, id)).sort((a, b) => a.loin - b.loin).slice(0, 3); if (!c.length) { ok = false; break; } met(of(c), id); }
+      for (const id of ok ? shuffle([...REST, ...extra]).sort((a, b) => W(b) - W(a)) : []) { const c = F.filter((f) => va(f, id)); if (!c.length) { ok = false; break; } met(of(c), id); }
+      if (!ok || F.some((f) => f.left)) continue;
+      const mods = []; for (const f of F) { const b = B[f.k], fixe = f.k ? 0 : f.q === 0 ? 1 : f.q === 1 ? 2 : 0; let u = b.x; for (const id of [...f.ids.slice(0, fixe), ...shuffle(f.ids.slice(fixe))]) { mods.push({ id, k: f.k, row: f.q, x: u, y: b.y + f.q * PITCH }); u += W(id); } }
+      return { blocs: B, mods };
+    }
   }
 };
 
 /* ---------- L'hôpital prêt à vivre ---------- */
 export const build = (seed, plan = layout(seed)) => {
-  const mods = [], byId = {}, nodes = {}, edges = [], places = [], doors = [];
+  const mods = [], byId = {}, nodes = {}, edges = [], places = [], doors = [], B = plan.blocs, last = B[B.length - 1]; let passage = null;
   const node = (id, x, y) => { nodes[id] = [x, y]; return id; }, link = (a, b) => edges.push([a, b]);
-  const rows = [0, 1, 2].map((r) => [["w" + r, 7]]); for (const r of [0, 1, 2]) node("w" + r, 7, r * PITCH + AXIS);
-  for (const [i, q] of plan.entries()) {
-    const M = MODULES[q.id], ox = q.u * U, oy = q.row * PITCH, id = M.pass ? "pass" + i : q.id, n = node("n" + i, ox + M.door, oy + AXIS); rows[q.row].push([n, ox + M.door]);
-    const inst = { id, m: M, row: q.row, u: q.u, x: ox, y: oy, w: M.w, node: n, name: M.name }; mods.push(inst); byId[id] = inst;
-    if (M.pass || q.id === "hall") { const up = node("u" + i, ox + M.door, oy - PITCH + AXIS); rows[q.row - 1].push([up, ox + M.door]); link(up, n); }
-    const loc = (l) => ({ n, h: l.h, in: l.in.map(([x, y]) => [x + ox, y + oy]) }), W = ([x, y]) => [x + ox, y + oy], conv = (v) => (Array.isArray(v) ? v.map((z) => (z?.in ? loc(z) : W(z))) : v?.in ? loc(v) : v);
-    for (const p of M.places) { const o = { ...p, mod: inst, id: id + inst.m.places.indexOf(p) }; for (const k of Object.keys(o)) if (o[k]?.in) o[k] = loc(o[k]); for (const k of ["bed", "sit", "mon"]) if (o[k]) o[k] = W(o[k]); if (o.tube != null) o.tube += ox; o.name ||= M.name; places.push(o); }
-    inst.spots = Object.fromEntries(Object.entries(M.spots).map(([k, v]) => [k, conv(v)])); inst.seats = (M.seats || []).map((s) => ({ ...s, pos: W(s.pos), loc: loc(s.loc) })); inst.stands = (M.stands || []).map((s) => ({ ...s, pos: W(s.pos), loc: loc(s.loc) }));
-    if (!M.open) doors.push({ ax: "x", x: ox + M.door, y: oy + D, w: M.dw, glass: M.dw > 16 || /urg/.test(q.id), mod: inst, o: 0 });
+  const X1 = last.x + last.w, Y0 = Math.min(...B.map((b) => b.y)), Y1 = Math.max(...B.map((b) => b.y + b.rows * PITCH));
+  const rows = B.map((b) => Array.from({ length: b.rows }, () => [])); for (const q of [0, 1]) rows[0][q].push([node("w" + q, 7, q * PITCH + AXIS), 7]);
+  for (const [i, q] of plan.mods.entries()) {
+    const M = MODULES[q.id], ox = q.x, oy = q.y, id = q.id, R = rows[q.k][q.row], N_ = new Map();
+    const at = (x) => { const k = Math.round(x * 10); if (!N_.has(k)) { const n = node(`n${i}.${k}`, ox + x, oy + AXIS); N_.set(k, n); R.push([n, ox + x]); } return N_.get(k); }, n = at(M.door);
+    const inst = { id, m: M, row: q.row, k: q.k, x: ox, y: oy, w: M.w, node: n, name: M.name }; mods.push(inst); byId[id] = inst;
+    if (id === "hall") { const u = node("u" + i, ox + M.door, oy - PITCH + AXIS); rows[q.k][q.row - 1].push([u, ox + M.door]); link(u, n); passage = [u, n]; }
+    const loc = (l) => ({ n: at(l.nx ?? M.door), h: l.h, [l.roll ? "salle" : "m"]: M.open ? null : id, roll: l.roll, in: l.in.map(([x, y]) => [x + ox, y + oy]) }), P = ([x, y]) => [x + ox, y + oy], conv = (v) => (Array.isArray(v) ? v.map((z) => (z?.in ? loc(z) : P(z))) : v?.in ? loc(v) : v);
+    for (const p of M.places) { const o = { ...p, mod: inst, id: id + M.places.indexOf(p) }; for (const k of Object.keys(o)) if (o[k]?.in) o[k] = loc(o[k]); for (const k of ["bed", "sit", "mon"]) if (o[k]) o[k] = P(o[k]); if (o.tube != null) o.tube += ox; o.name ||= M.name; places.push(o); }
+    inst.spots = Object.fromEntries(Object.entries(M.spots).map(([k, v]) => [k, conv(v)])); inst.seats = (M.seats || []).map((s) => ({ ...s, pos: P(s.pos), loc: loc(s.loc) })); inst.stands = (M.stands || []).map((s) => ({ ...s, pos: P(s.pos), loc: loc(s.loc) }));
+    for (const d of M.doors) doors.push({ ax: "x", x: ox + d.x, y: oy + D, w: d.w, glass: d.w > 13.5 && M.places.some((z) => z.bed), mod: inst, o: 0 });
   }
-  for (const row of rows) { row.sort((a, b) => a[1] - b[1]); for (let i = 1; i < row.length; i++) if (row[i][0] !== row[i - 1][0]) link(row[i - 1][0], row[i][0]); }
-  // Dehors : la porte des ambulances au bout du couloir du haut, l'entrée au bout de celui du milieu.
-  node("amb", -8, AXIS); link("amb", "w0"); node("out", -10, PITCH + AXIS); link("out", "w1"); node("outS", -10, 206); node("outF", -10, 262); link("out", "outS"); link("outS", "outF"); node("ruN", -5, -62); link("amb", "ruN");
-  doors.push({ ax: "y", x: 0, y: AXIS, w: 17, glass: 1, o: 0 }, { ax: "y", x: 0, y: PITCH + AXIS, w: 17, glass: 1, o: 0 });
-  const ids = Object.keys(nodes), idx = Object.fromEntries(ids.map((k, i) => [k, i])), n = ids.length, dist = new Float64Array(n * n).fill(1e9), nxt = new Int16Array(n * n).fill(-1);
-  for (let i = 0; i < n; i++) { dist[i * n + i] = 0; nxt[i * n + i] = i; }
-  for (const [a, b] of edges) { const i = idx[a], j = idx[b], d = Math.hypot(nodes[a][0] - nodes[b][0], nodes[a][1] - nodes[b][1]); dist[i * n + j] = dist[j * n + i] = d; nxt[i * n + j] = j; nxt[j * n + i] = i; }
-  for (let m = 0; m < n; m++) for (let i = 0; i < n; i++) { const a = dist[i * n + m]; if (a > 1e8) continue; for (let j = 0; j < n; j++) if (a + dist[m * n + j] < dist[i * n + j]) { dist[i * n + j] = a + dist[m * n + j]; nxt[i * n + j] = nxt[i * n + m]; } }
+  /* Les galeries et les façades : des morceaux tout faits, mis bout à bout. */
+  const decor = [], rects = B.map((b) => [b.x, b.y, b.x + b.w, b.y + b.rows * PITCH]), galeries = [], plants = [], pose = (m, x, y, o = {}) => decor.push({ m, x, y, ...o });
+  const facade = (m, b) => { for (let x = 0; x < b.w; x += 20) pose(m, b.x + x, m === "fn20" ? b.y : b.y + b.rows * PITCH); }; for (const b of B) { facade("fn20", b); facade("fs20", b); }
+  for (let q = 0; q < B[0].rows; q++) { pose(q < 2 ? "foPorte" : "fo72", 0, q * PITCH); if (q > 1) plants.push([4, q * PITCH + 68]); } for (let q = 0; q < last.rows; q++) { pose("fe72", X1, last.y + q * PITCH); plants.push([X1 - 4, last.y + q * PITCH + 68]); }
+  for (let k = 0; k + 1 < B.length; k++) {
+    const a = B[k], b = B[k + 1], x = a.x + a.w, y0 = Math.min(a.y, b.y), a1 = a.y + a.rows * PITCH, b1 = b.y + b.rows * PITCH, y1 = Math.max(a1, b1), G = { x, y0, y1, cx: x + GAL / 2 }, at = new Map(); galeries.push(G); rects.push([x, y0, x + GAL, y1]);
+    for (let y = y0; y < y1; y += STEP) { if (y < a.y || y >= a1) pose("galF", x, y); if (y < b.y || y >= b1) pose("fe36", x + GAL, y); } for (let q = 0; q < a.rows; q++) { const y = a.y + q * PITCH; pose("galM", x, y); pose("galO", x, y + D, { gap: y + PITCH < y1 ? [-9, 99, 0, 0] : null }); }
+    pose("fn26", x, y0); pose("fs26", x, y1); pose("coin", x, y0); plants.push([x + 4.4, y0 + 20.5], [x + GAL - 4.4, y0 + 20.5]);
+    for (const [j, c] of [[k, a], [k + 1, b]]) for (let q = 0; q < c.rows; q++) { const y = c.y + q * PITCH + AXIS; if (!at.has(y)) at.set(y, node(`g${k}.${y}`, G.cx, y)); rows[j][q].push([at.get(y), G.cx]); }
+    const l = [...at].sort((p, q) => p[0] - q[0]); for (let i = 1; i < l.length; i++) link(l[i - 1][1], l[i][1]);
+  }
+  for (const row of rows.flat()) { row.sort((a, b) => a[1] - b[1]); for (let i = 1; i < row.length; i++) if (row[i][0] !== row[i - 1][0]) link(row[i - 1][0], row[i][0]); }
+  // Dehors : la porte des ambulances au bout du couloir du haut, l'entrée au bout du suivant.
+  node("amb", -8, AXIS); link("amb", "w0"); node("out", -10, PITCH + AXIS); link("out", "w1"); node("outS", -10, 222); node("outF", -10, 292); link("out", "outS"); link("outS", "outF");
+  doors.push({ ax: "y", x: 0, y: AXIS, w: 19, glass: 1, o: 0 }, { ax: "y", x: 0, y: PITCH + AXIS, w: 19, glass: 1, o: 0 });
+  // Deux tables de distances : à pied, et avec un brancard, qui ne coupe pas par la salle d'attente.
+  const ids = Object.keys(nodes), idx = Object.fromEntries(ids.map((k, i) => [k, i])), n = ids.length;
+  const table = (sauf) => {
+    const dist = new Float64Array(n * n).fill(1e9), nxt = new Int16Array(n * n).fill(-1); for (let i = 0; i < n; i++) { dist[i * n + i] = 0; nxt[i * n + i] = i; }
+    for (const [a, b] of edges) { if (sauf && sauf.includes(a) && sauf.includes(b)) continue; const i = idx[a], j = idx[b], d = Math.hypot(nodes[a][0] - nodes[b][0], nodes[a][1] - nodes[b][1]); dist[i * n + j] = dist[j * n + i] = d; nxt[i * n + j] = j; nxt[j * n + i] = i; }
+    for (let m = 0; m < n; m++) for (let i = 0; i < n; i++) { const a = dist[i * n + m]; if (a > 1e8) continue; for (let j = 0; j < n; j++) if (a + dist[m * n + j] < dist[i * n + j]) { dist[i * n + j] = a + dist[m * n + j]; nxt[i * n + j] = nxt[i * n + m]; } } return { dist, nxt };
+  }, pied = table(null), roule = table(passage), par = (a, b) => (a.roll && b.roll ? roule : pied);
   const seglen = (pts) => { let d = 0; for (let i = 1; i < pts.length; i++) d += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return d; };
   const inlen = (l) => (l.il ??= Math.hypot(l.in[0][0] - nodes[l.n][0], l.in[0][1] - nodes[l.n][1]) + seglen(l.in));
   /** La longueur d'un trajet, sans le tracer : c'est elle que le moteur et Pouls utilisent. */
-  const length = (a, b) => (a === b ? 0 : a.n === b.n ? local(a, b).len : inlen(a) + dist[idx[a.n] * n + idx[b.n]] + inlen(b));
-  // Dans une même salle, on ne ressort pas : on repart du dernier point commun.
+  const length = (a, b) => (a === b ? 0 : a.n === b.n ? local(a, b).len : a.m && a.m === b.m ? dedans(a, b).len : inlen(a) + par(a, b).dist[idx[a.n] * n + idx[b.n]] + inlen(b));
+  // D'une porte à l'autre d'une même salle, on passe par l'intérieur, au pied des lits.
+  const dedans = (a, b) => { const f = (l) => (l.in.length > 1 ? l.in.slice(1) : l.in), pts = [...f(a).slice().reverse(), ...f(b)]; return { pts, len: seglen(pts) }; };
+  // Par une même porte, on ne ressort pas : on repart du dernier point commun.
   const local = (a, b) => { let i = 0; while (i < a.in.length - 1 && i < b.in.length - 1 && a.in[i][0] === b.in[i][0] && a.in[i][1] === b.in[i][1]) i++; const pts = [...a.in.slice(Math.max(0, i ? i - 1 : 0)).reverse(), ...(i ? [] : [nodes[a.n]]), ...b.in.slice(i)]; return { pts, len: seglen(pts) }; };
   /** Le trajet, point par point ; hall : ceux qui sont dans un couloir, où chacun tient sa droite. */
   const route = (a, b) => {
     if (a === b) return { pts: [endOf(a)], hall: [false], len: 0 };
     if (a.n === b.n) { const q = local(a, b); return { pts: q.pts, hall: q.pts.map(() => false), len: q.len, n0: a.in.length - 1, n1: b.in.length }; }
-    const mid = []; for (let i = idx[a.n], j = idx[b.n]; ; i = nxt[i * n + j]) { mid.push(nodes[ids[i]]); if (i === j) break; }
+    if (a.m && a.m === b.m) { const q = dedans(a, b); return { pts: q.pts, hall: q.pts.map(() => false), len: q.len, dedans: true }; }
+    const { nxt } = par(a, b), mid = []; for (let i = idx[a.n], j = idx[b.n]; ; i = nxt[i * n + j]) { mid.push(nodes[ids[i]]); if (i === j) break; }
     const pts = [...a.in.slice().reverse(), ...mid, ...b.in]; return { pts, hall: pts.map((_, i) => i >= a.in.length && i < a.in.length + mid.length), len: seglen(pts), n0: a.in.length, n1: b.in.length };
   };
   const at = (nid, h, ...pts) => ({ n: nid, h, in: pts });
-  const west = { amb: at("amb", E, [-8, AXIS]), street: at("outF", N, [-10, 262]), exit: at("outF", S, [-10, 262]), staff: at("ruN", N, [-5, -62]), corr: [[12, AXIS - 4.6], [34, AXIS - 4.6], [56, AXIS - 4.6]].map((q) => at("w0", E, q)) };
-  const h = { seed, plan, mods, byId, nodes, places, doors, length, route, west, at, of: (k) => places.filter((p) => p.kind === k) };
+  const west = { amb: { ...at("amb", E, [-8, AXIS]), roll: true }, street: at("outF", N, [-10, 292]), exit: at("outF", S, [-10, 292]), corr: byId.sas.spots.bays };
+  /** La salle où tombe un point (couloir compris) ; un point est-il dans un couloir ? */
+  const modAt = (x, y) => mods.find((m) => x >= m.x && x < m.x + m.w && y >= m.y && y < m.y + PITCH) || null, hall = (x, y) => { if (x < 0) return true; const m = modAt(x, y); return !m || y - m.y > 47; };
+  const h = { seed, plan, mods, byId, nodes, places, doors, decor, rects, galeries, X1, Y0, Y1, modAt, hall, length, route, west, at, of: (k) => places.filter((p) => p.kind === k) };
   h.labels = mods.filter((m) => m.name).map((m) => ({ x: m.x + m.w / 2, y: m.y, text: m.name, col: m.m.col, mod: m }));
-  h.plants = mods.filter((m) => !m.m.open && m.w === 60).map((m) => [m.x + 3, m.y + 63.4]).concat([[56, PITCH + 3], [3.5, PITCH * 2 - 2.6]]).map(([x, y]) => ({ x, y }));
-  return h;
+  h.plants = [...plants, [byId.hall.x + 3.4, byId.hall.y + 14]].map(([x, y]) => ({ x, y })); h.frame = [-10, Y0 - 6, X1 + 6, Y1 + 4]; h.trees = jardin(h); return h;
+};
+/* ---------- Ce qui pousse : autour du bâtiment, dans ses recoins, et dans le patio ---------- */
+const jardin = (H) => {
+  const l = [], T = (m, x, y, s = 1, z = 0) => l.push({ m, x, y, s, z }), haut = (x) => Math.min(...H.rects.filter((q) => x > q[0] - 9 && x < q[2] + 9).map((q) => q[1]), H.Y1), bas = (x) => Math.max(...H.rects.filter((q) => x > q[0] - 12 && x < q[2] + 12).map((q) => q[3]), H.Y0), K = ["treeRound", "treeTall", "treeCherry"], X = H.X1;
+  for (let i = 0, x = 12; x < X + 60; x += 36, i++) { const y = x < X + 8 ? haut(x) : H.Y0; T(K[i % 3], x, y - 26 - (i % 2) * 7, .95 + .1 * (i % 3)); if (y > H.Y0 + 20) T(K[(i + 1) % 3], x + 9, y - 58, 1); }
+  for (let i = 0, x = 20; x < X + 60; x += 40, i++) T(K[(i + 2) % 3], x, (x < X + 12 ? bas(x) : H.Y1) + 28 + (i % 2) * 9, 1 + .08 * (i % 3));
+  for (let i = 0, y = H.Y0 + 12; y < H.Y1 + 10; y += 38, i++) T(K[(i + 1) % 3], X + 26 + (i % 2) * 8, y, 1.02);
+  T("treeCherry", -13.4, 206, .9); T("treeTall", -13.4, 256, .9); T("treeRound", -13.2, -52, .85); T("bush", -9, 170, .9); T("bush", -9, 192, 1);
+  for (let i = 0, x = 6; x < X; x += 23, i++) if (i % 4 !== 3) T("bush", x, bas(x) + 9, 1 + .15 * (i % 2)); for (let i = 0, x = 8; x < X; x += 27, i++) if (i % 3 !== 1) T("bush", x, haut(x) - 8, .95);
+  for (const m of H.mods) for (const [n, x, y, s] of m.m.trees || []) T(n, m.x + x, m.y + y, s, FL); return l;
 };
 export const endOf = (l) => l.in[l.in.length - 1];
 export const DIR = { N, S, E, O };

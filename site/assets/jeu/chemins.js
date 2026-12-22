@@ -1,5 +1,6 @@
 // Le chemin que l'on voit : la ligne brisée du moteur, décalée vers la droite dans les couloirs (chacun tient sa droite), puis
-// arrondie aux angles. Et le cap d'un brancard, qui entre dans une chambre en marche arrière.
+// arrondie aux angles. Et la manœuvre d'un brancard, poussé côté pieds : on le tire hors de sa place, on le tourne dans le
+// couloir, on le pousse la tête la première, on le tourne devant la porte, et on l'y pousse droit.
 import { endOf } from "./hopital.js";
 const hyp = Math.hypot, min = Math.min, clamp = (v, a, b) => Math.max(a, min(b, v));
 
@@ -27,8 +28,6 @@ export const buildPath = (H, mv, lane, rr, back = false) => {
   }
   p.push(Q[Q.length - 1]); bk.push(B[B.length - 1]); return measure({ p, b: bk });
 };
-/** Ajoute un début au chemin. */
-export const prepend = (P, pts) => { P.p.unshift(...pts); P.b.unshift(...pts.map(() => 0)); return measure(P); };
 /** À s unités du départ : [x, y, dx, dy, en arrière]. */
 export const locate = (P, s) => {
   if (P.p.length < 2) return [P.p[0][0], P.p[0][1], 0, 0, 0];
@@ -37,3 +36,36 @@ export const locate = (P, s) => {
 };
 /** Le cap d'un brancard : la moyenne de ce qu'il vient de faire et de ce qu'il va faire. Il pivote en roulant. */
 export const headAlong = (P, s) => { let x = 0, y = 0; for (let k = -2; k <= 2; k++) { const q = locate(P, clamp(s + k * 3.4, .01, P.len - .01)), g = (q[4] ? -1 : 1) * (1 + .02 * k); x += q[2] * g; y += q[3] * g; } return Math.atan2(y, x); };
+
+/* ---------- La manœuvre d'un brancard ----------
+   Une suite de poses { x, y, h (le côté des pieds), r (on le tire) } et ce que chacune coûte de temps : tourner sur place compte
+   comme rouler. avant : les points par lesquels il sort d'une ambulance. */
+const PI = Math.PI, TOUR = 11, QUAI = 3.5, wrap = (a) => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
+export const manoeuvre = (H, mv, lane, avant = null) => {
+  const r = H.route(mv.from, mv.to), Z = { p: [], h: [], b: [], c: [] }; let len = 0;
+  const add = (x, y, h, b = 0) => { const n = Z.p.length; if (n) { const [a, c] = Z.p[n - 1], d = hyp(x - a, y - c), g = Math.abs(wrap(h - Z.h[n - 1])); if (d < .02 && g < .01) return; len += Math.max(d, g / (PI / 2) * TOUR); } Z.p.push([x, y]); Z.h.push(h); Z.b.push(b); Z.c.push(len); };
+  const tourner = (h) => { const n = Z.p.length - 1, h0 = Z.h[n], g = wrap(h - h0); if (Math.abs(g) < .02) return; for (let k = 1; k <= 8; k++) { const u = k / 8; add(...Z.p[n], h0 + g * u * u * (3 - 2 * u)); } };
+  // Un bout de ligne droite : tiré (les pieds devant) en sortant, poussé (la tête devant) ensuite.
+  const droit = (a, b, tire) => { const dx = b[0] - a[0], dy = b[1] - a[1]; if (hyp(dx, dy) < .3) return; const h = Math.atan2(dy, dx) + (tire ? 0 : PI); if (!Z.p.length) add(a[0], a[1], h, tire ? 1 : 0); else tourner(h); add(b[0], b[1], h, tire ? 1 : 0); };
+  const mid = []; r.pts.forEach((q, i) => { if (i >= r.n0 && i < r.pts.length - r.n1) mid.push(q); }); const dedans = (q) => (q[0] < 0 ? q : [q[0], q[1] - QUAI]);
+  if (avant) { for (let i = 1; i < avant.length; i++) droit(avant[i - 1], avant[i], true); }
+  else { const s = [...mv.from.in].reverse(); for (let i = 1; i < s.length; i++) droit(s[i - 1], s[i], true); droit(s[s.length - 1], dedans(mid[0]), true); }
+  // Le couloir : les points alignés n'en font qu'un, chacun tient sa droite, les angles sont arrondis.
+  const L = [...(avant ? [avant[avant.length - 1]] : []), ...mid].filter((q, i, l) => !i || hyp(q[0] - l[i - 1][0], q[1] - l[i - 1][1]) > .3); const M = L.filter((q, i) => !i || i === L.length - 1 || Math.abs((q[0] - L[i - 1][0]) * (L[i + 1][1] - q[1]) - (q[1] - L[i - 1][1]) * (L[i + 1][0] - q[0])) > .01);
+  if (M.length > 1) {
+    const S = M.slice(1).map((q, i) => { const x = q[0] - M[i][0], y = q[1] - M[i][1], l = hyp(x, y); return { x: x / l, y: y / l, l, a: M[i], b: q }; }), n = S.length, dec = (s, q, k) => [q[0] - s.y * k, q[1] + s.x * k], Q = [];
+    for (let i = 1; i < n; i++) { const a = S[i - 1], b = S[i], cr = a.x * b.y - a.y * b.x, A = dec(a, a.b, lane), C = dec(b, b.a, lane), u = Math.abs(cr) > .2 ? ((C[0] - A[0]) * b.y - (C[1] - A[1]) * b.x) / cr : 0; Q.push([A[0] + a.x * u, A[1] + a.y * u]); }
+    const d0 = Z.p.length ? Z.p[Z.p.length - 1] : dedans(M[0]), d1 = dedans(M[M.length - 1]), cap = (s) => Math.atan2(s.y, s.x) + PI;
+    if (!Z.p.length) add(d0[0], d0[1], cap(S[0])); else tourner(cap(S[0]));
+    for (let i = 0; i < n; i++) {
+      const s = S[i], h = cap(s), pre = i ? 10 : 0, post = i < n - 1 ? 10 : 0, k = min(16, s.l * .4);
+      if (!i && (s.l > 26 || post)) add(...dec(s, [s.a[0] + s.x * k, s.a[1] + s.y * k], lane), h);
+      if (i === n - 1) { if (s.l > 26 || pre) add(...dec(s, [s.b[0] - s.x * k, s.b[1] - s.y * k], lane), h); add(d1[0], d1[1], h); }
+      else { const b = S[i + 1], q = Q[i], m = min(10, s.l * .45, b.l * .45), g = wrap(cap(b) - h), A = [q[0] - s.x * m, q[1] - s.y * m], C = [q[0] + b.x * m, q[1] + b.y * m]; for (let j = 0; j <= 10; j++) { const u = j / 10, v = 1 - u; add(v * v * A[0] + 2 * u * v * q[0] + u * u * C[0], v * v * A[1] + 2 * u * v * q[1] + u * u * C[1], h + g * u); } }
+    }
+  }
+  { const e = mv.to.in; let a = Z.p[Z.p.length - 1] || dedans(mid[0]); for (const q of e) { droit(a, q, false); a = q; } }
+  if (!Z.p.length) add(...endOf(mv.to), mv.to.h); Z.len = len; return Z;
+};
+/** Sa pose après s de chemin : [x, y, cap, on le tire]. */
+export const poseA = (Z, s) => { s = clamp(s, 0, Z.len); let i = 1; while (i < Z.p.length - 1 && Z.c[i] < s) i++; if (Z.p.length < 2) return [...Z.p[0], Z.h[0], 0]; const l = Z.c[i] - Z.c[i - 1] || 1e-6, u = clamp((s - Z.c[i - 1]) / l, 0, 1), [a, b] = Z.p[i - 1], [c, d] = Z.p[i]; return [a + (c - a) * u, b + (d - b) * u, Z.h[i - 1] + wrap(Z.h[i] - Z.h[i - 1]) * u, Z.b[i]]; };

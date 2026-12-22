@@ -4,7 +4,7 @@ import { createGL } from "../hero/gl.js";
 import { createVue, label, bref } from "./vue.js";
 import { createReperes, anchor } from "./reperes.js";
 import { tirer, SCENARIOS, NIVEAUX, DUREE } from "./garde.js";
-import { build, FRAME, X1, Y1, FL, floorZ } from "./hopital.js";
+import { build, FL, floorZ } from "./hopital.js";
 import { createSim, appliquer, NOMS } from "./moteur.js";
 import { pouls } from "./pouls.js";
 import { METIER, GRAV, svg } from "./icones.js";
@@ -12,7 +12,7 @@ import { fantome, tranches, page, hm, min1 } from "./bilan.js";
 import { jouer, son, basculer } from "./son.js";
 import { MOTIFS, triLevel } from "../hero/data.js";
 
-const V = "?v=43", RATE = .36, C30 = Math.cos(Math.PI / 6), clampv = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (u) => u * u * (3 - 2 * u), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const V = "?v=44", RATE = .36, C30 = Math.cos(Math.PI / 6), clampv = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (u) => u * u * (3 - 2 * u), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const mem = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("pouls-" + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem("pouls-" + k, JSON.stringify(v)); } catch {} } };
 const app = document.querySelector(".jeu"); if (app) start().catch((e) => { console.warn(e); app.classList.add("still"); });
 
@@ -32,18 +32,22 @@ async function start() {
 
   /* ---------- La caméra ---------- */
   const cam = { x: 0, y: 0, k: 2, user: false, to: null }, iso = (x, y, z = 0) => [(x - y) * C30, (x + y) / 2 - z];
-  const boxOf = ([a, b, c, d]) => { const l = [[a, b], [c, b], [a, d], [c, d]].map((q) => iso(...q)), u = l.map((q) => q[0]), v = l.map((q) => q[1]); return [Math.min(...u), Math.min(...v) - 12, Math.max(...u), Math.max(...v)]; }, ALL = boxOf(FRAME), LIM = boxOf([-60, -20, X1 + 20, Y1 + 20]);
-  let pad = [8, 8, 8, 8], kMin = 1; const jeuOn = () => etat === "jeu" || etat === "revoir";
+  const boxOf = ([a, b, c, d]) => { const l = [[a, b], [c, b], [a, d], [c, d]].map((q) => iso(...q)), u = l.map((q) => q[0]), v = l.map((q) => q[1]); return [Math.min(...u), Math.min(...v) - 12, Math.max(...u), Math.max(...v)]; };
+  let ALL = [0, 0, 1, 1], LIM = ALL; const cadre = () => { const [a, b, c, d] = H.frame; ALL = boxOf(H.frame); LIM = boxOf([a - 50, b - 16, c + 14, d + 18]); };
+  // Un téléphone se joue couché, comme un écran de PC : tenu debout, c'est la page qui se tourne (tourne). court : peu de hauteur.
+  let pad = [8, 8, 8, 8], kMin = 1, tourne = false, court = false; const tactile = matchMedia("(pointer: coarse)").matches; const jeuOn = () => etat === "jeu" || etat === "revoir";
   const mid = () => [pad[3] + (W - pad[3] - pad[1]) / 2, pad[0] + (Hh - pad[0] - pad[2]) / 2], toScreen = (x, y, z = 0) => { const [u, v] = iso(x, y, z), [cx, cy] = mid(); return [cx + (u - cam.x) * cam.k, cy + (v - cam.y) * cam.k]; };
   const fitK = () => Math.min((W - pad[1] - pad[3]) / (ALL[2] - ALL[0]), (Hh - pad[0] - pad[2]) / (ALL[3] - ALL[1])), clamp = () => { cam.k = clampv(cam.k, kMin, 14); cam.x = clampv(cam.x, LIM[0], LIM[2]); cam.y = clampv(cam.y, LIM[1], LIM[3]); };
-  const cadrer = (doux = false) => { const k = Math.max(fitK(), W < 760 ? 2.1 : 1), q = W < 760 ? iso(84, 84) : [(ALL[0] + ALL[2]) / 2, (ALL[1] + ALL[3]) / 2]; cam.user = false; if (doux) cam.to = { x: q[0], y: q[1], k }; else { [cam.x, cam.y] = q; cam.k = k; cam.to = null; } };
+  // En jeu, on s'ouvre assez près pour voir les gens, sur l'aile des urgences ; ailleurs, sur tout l'hôpital.
+  const cadrer = (doux = false) => { const f = fitK(), k = Math.max(f, jeuOn() ? (court ? 1.75 : 2.05) : 1), m = H.byId.hall, q = [(ALL[0] + ALL[2]) / 2, (ALL[1] + ALL[3]) / 2], z = iso(m.x + 105, m.y + 30), u = k > f * 1.02 ? .75 : 0; q[0] += (z[0] - q[0]) * u; q[1] += (z[1] - q[1]) * u; cam.user = false; if (doux) cam.to = { x: q[0], y: q[1], k }; else { [cam.x, cam.y] = q; cam.k = k; cam.to = null; } };
   const aller = (x, y, k = cam.k) => { const [u, v] = iso(x, y, 6); cam.to = { x: u, y: v, k }; };
   const FIN = [2, 1.5, 1]; let fin = 0, lent = 0, nb = 0; const pace = (ms) => { if (ms > 250) return; lent += ms; if (++nb < 90) return; if (lent / nb > 24 && fin < 2) gl.pr = FIN[++fin]; lent = nb = 0; };
   const mesurer = () => {
-    const r = scene.getBoundingClientRect(); if (r.width < 60 || r.height < 60) return; W = Math.round(r.width); Hh = Math.round(r.height); const mob = W < 760, on = jeuOn(); pad = on ? (mob ? [64, 6, 104, 6] : [66, W > 1080 && etat === "jeu" ? 262 : 10, 96, 10]) : etat === "vitrine" ? (mob ? [10, 6, 74, 6] : [8, 8, 8, 8]) : etat === "intro" ? (mob ? [6, 6, 380, 6] : [20, 14, 20, W > 1000 ? 470 : 14]) : [66, 10, 20, 10];
+    const grand = app.classList.contains("plein"), tour = grand && tactile && innerHeight > innerWidth && innerWidth < 760; if (tour !== tourne) { tourne = tour; app.classList.toggle("tourne", tour); } app.style.width = tour ? innerHeight + "px" : ""; app.style.height = tour ? innerWidth + "px" : "";
+    const w0 = scene.clientWidth, h0 = scene.clientHeight; if (w0 < 60 || h0 < 60) return; W = w0; Hh = h0; court = grand && Hh < 520; const mob = W < 760 && !court, on = jeuOn(); pad = on ? (court ? [48, 6, 54, 6] : mob ? [64, 6, 104, 6] : [66, W > 1080 && etat === "jeu" ? 262 : 10, 96, 10]) : etat === "vitrine" ? (mob ? [10, 6, 74, 6] : [8, 8, 8, 8]) : etat === "intro" ? (mob ? [6, 6, 380, 6] : [20, 14, 20, court ? 400 : W > 1000 ? 470 : 14]) : [66, 10, 20, 10];
     kMin = Math.max(.5, fitK() * .85); const d = Math.min(2, devicePixelRatio || 1); ov.width = W * d; ov.height = Hh * d; if (!cam.user && etat !== "vitrine") cadrer(); clamp();
   };
-  new ResizeObserver(mesurer).observe(scene);
+  new ResizeObserver(mesurer).observe(scene); addEventListener("resize", mesurer);
   const vis = (x, y, m = 30) => { const [a, b] = toScreen(x, y, 6), p = m * cam.k; return a > -p && a < W + p && b > -p && b < Hh + p * 1.4; };
   const NUIT = [[0, .66, .72, .98], [5, .68, .74, .98], [7, 1, .93, .88], [9, 1, 1, 1], [17.5, 1, 1, 1], [19.5, 1, .9, .84], [21.5, .74, .76, .98], [24, .66, .72, .98]];
   const jour = () => { const h = (((garde.start + S.now) / 60) % 24 + 24) % 24; for (let i = 1; i < NUIT.length; i++) if (h <= NUIT[i][0]) { const a = NUIT[i - 1], b = NUIT[i], u = (h - a[0]) / (b[0] - a[0]); return [1, 2, 3].map((j) => a[j] + (b[j] - a[j]) * u); } return [1, 1, 1]; };
@@ -61,7 +65,7 @@ async function start() {
     if (k === "worse") { annonce(`L'état de ${n} s'aggrave`, "orange", p); jouer("mal"); } if (k === "late") { annonce(`${n} : prise en charge trop tardive`, "rouge", p); jouer("mal"); } if (k === "psa") { annonce(`${n} est parti${p.info.f ? "e" : ""} sans être soigné${p.info.f ? "e" : ""}`, "orange", p); jouer("mal"); } if (k === "baby") { annonce(`Naissance en maternité : ${n} a accouché`, "vert", p); jouer("bebe"); }
     if (k === "panne") annonce(o.on ? `<b>${esc(o.mod.name)}</b> en panne` : `<b>${esc(o.mod.name)}</b> réparé`, o.on ? "orange" : "vert");
   };
-  const poser = (seed, niveau, { fresh = true, force = null } = {}) => { garde = tirer(seed, niveau, force); H = build(seed); S = null; const s = createSim(garde, H, { on: evt }); S = s; vue.load(s, { fresh: fresh && !calm }); sel = hov = null; portraits = new Map(); chips = []; courbe = [0]; file.length = 0; annT = 0; traits = []; ncmd = 0; duel = null; E.mom.classList.remove("on"); return s; };
+  const poser = (seed, niveau, { fresh = true, force = null } = {}) => { garde = tirer(seed, niveau, force); H = build(seed); cadre(); S = null; const s = createSim(garde, H, { on: evt }); S = s; vue.load(s, { fresh: fresh && !calm }); sel = hov = null; portraits = new Map(); chips = []; courbe = [0]; file.length = 0; annT = 0; traits = []; ncmd = 0; duel = null; E.mom.classList.remove("on"); return s; };
   // Ce que Pouls décide, au moment où il le décide : un trait, de celui qui part à celui qui l'attend.
   let traits = [], ncmd = 0, duel = null; const ordresDe = () => { const t = performance.now() / 1000; for (; ncmd < S.cmds.length; ncmd++) { const c = S.cmds[ncmd]; if (c.by === "pouls" && c.k === "a" && etat !== "jeu") traits.push({ s: c.S, T: c.T, t }); } traits = traits.filter((q) => t - q.t < 1.7); };
   const vitrine = (fresh = true) => { etat = "vitrine"; app.dataset.etat = etat; seedV = (seedV * 7 + 13) % 9973; poser(seedV, "normal", { fresh: false }); vue.lively = false; S.policy = pouls(); S.advance(14 + 30 * Math.random()); ncmd = S.cmds.length; vue.load(S, { fresh }); vue.lively = true; vitesse = 1; cam.user = false; cam.to = null; plan_ = null; planT = 0; mesurer(); cam.k = Math.max(fitK() * .97, 1.5); cam.x = (ALL[0] + ALL[2]) / 2; cam.y = (ALL[1] + ALL[3]) / 2; fermer(); };
@@ -69,6 +73,8 @@ async function start() {
   /* ---------- Les écrans ---------- */
   const carte = (html, cls = "") => { E.carte.className = "carte " + cls; E.carte.innerHTML = html; app.classList.add("voilee"); E.carte.scrollTop = 0; E.carte.querySelector(".b1")?.focus({ preventScroll: true }); }, fermer = () => { app.classList.remove("voilee"); choix(null); };
   const plein = (on) => { app.classList.toggle("plein", on); document.documentElement.classList.toggle("jeu-plein", on); son.actif = on; mesurer(); };
+  // Sur un téléphone : le plein écran et le mode paysage quand le navigateur le permet ; sinon la page se tourne toute seule.
+  const ecran = async (on) => { if (!tactile) return; try { if (on) { await document.documentElement.requestFullscreen?.({ navigationUI: "hide" }); await screen.orientation?.lock?.("landscape"); } else if (document.fullscreenElement) await document.exitFullscreen(); } catch {} mesurer(); };
   const jour_ = () => { const d = new Date(); return ((d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate()) * 97) % 8999 + 1; }, passe = (g) => mem.get("gardes", []).find((q) => q.k === g.seed + g.niveau); let defi = 0;
   let choisi = { seed: 1, niveau: mem.get("niveau", "calme"), force: null };
   const intro = (seed = Math.floor(Math.random() * 8999) + 1, niveau = choisi.niveau, fresh = true) => {
@@ -78,10 +84,11 @@ async function start() {
       <ul class="regle"><li>${svg("bell")}<span>Une bulle est une tâche qui attend quelqu'un.</span></li><li>${svg("move")}<span>Touchez-la, puis choisissez qui envoyer.</span></li><li>${svg("coche")}<span>À la fin, Pouls rejoue la même garde à votre place.</span></li></ul><footer><button class="b1" data-a="partir">Prendre la garde</button><button data-a="neuve">${svg("des")}Autre garde</button></footer>`, "intro");
   };
   const partir = () => {
+    if (!document.fullscreenElement) ecran(true);
     fermer(); etat = "jeu"; app.dataset.etat = etat; mem.set("niveau", garde.niveau); if (garde.seul.length) S.policy = pouls(garde.seul); vitesse = 1; ordres = 0; courbe = [0]; tuto = mem.get("tuto", 0) ? 9 : 0; tutoT = 0; faireEquipe(); vit(1); mesurer(); cadrer(); jouer("debut"); const h2 = build(garde.seed); setTimeout(() => { fant = fantome(garde, h2); }, 900);
     history.replaceState(null, "", `?garde=${garde.seed}-${garde.niveau}`);
   };
-  const quitter = () => { plein(false); history.replaceState(null, "", location.pathname); vitrine(); };
+  const quitter = () => { ecran(false); plein(false); history.replaceState(null, "", location.pathname); vitrine(); };
   let resultat = null; const attendre = () => new Promise((r) => setTimeout(r));
   const finir = async () => {
     etat = "bilan"; app.dataset.etat = etat; choix(null); jouer("fin"); const moi = S, vous = moi.score(); carte(`<header><small>Fin de garde</small><h2>Pouls rejoue votre garde</h2><p>Mêmes patients, mêmes minutes.</p></header><div class="jauge"><i></i></div>`, "calcul"); const j = E.carte.querySelector(".jauge i"); await attendre();
@@ -124,9 +131,9 @@ async function start() {
   const choix = (T) => {
     if (!T || etat !== "jeu") { E.choix.classList.remove("on"); return; } const eq = S.staff.filter((s) => s.role === T.role), l = S.staff.filter((s) => s.role === T.role).map((s) => ({ s, t: eta(T, s) })).sort((a, b) => a.t - b.t);
     E.choix.innerHTML = `<h3>${NOMS[T.kind]}<small>${esc(T.p ? T.p.nom : T.place ? T.place.name : "Dans le couloir")}${T.mate ? ` · il faut aussi ${T.mate.role === "doc" ? "un médecin" : "un infirmier"}` : ""}</small></h3>${T.by ? `<p>${esc(T.by.nom)} s'en occupe.</p>` : ""}`; for (const { s, t } of l) { const b = document.createElement("button"), c = document.createElement("canvas"); c.width = c.height = 88; const p = portraits.get(s.id); if (p) c.getContext("2d").drawImage(p, 0, 0); b.style.setProperty("--m", METIER[s.role].c); b.append(c); b.insertAdjacentHTML("beforeend", `<span><b>${esc(s.nom)}</b><small>${T.by === s ? "déjà prévu" : coupe(T, s) ? `laisse ${esc(s.cur.p.nom)} en plan` : S.freeOf(s) ? "libre" : s.queue.length ? `${s.queue.length + 1} tâches avant` : "finit d'abord sa tâche"}</small></span><time>${min_(t)}</time>`); const x = T.by === s || T.hurry ? null : perte(T, s, eq); if (x) b.insertAdjacentHTML("beforeend", `<em>${esc(x.o.p.nom)} attendra ${x.m} min de plus</em>`); b.disabled = T.by === s; b.addEventListener("click", (e) => envoyer(T, s, e.shiftKey)); E.choix.append(b); }
-    if (T.by) { const b = document.createElement("button"); b.className = "rl"; b.textContent = "Remettre à faire"; b.addEventListener("click", () => { S.drop(T); jouer("tap"); choisir(null); }); E.choix.append(b); } E.choix.classList.add("on"); if (W < 760) { const q = anchor(vue, T); if (q) { const [u, v] = iso(...q); cam.to = { x: u, y: v + (E.choix.offsetHeight + 80 - 104) / 2 / Math.max(cam.k, 2.6), k: Math.max(cam.k, 2.6) }; } } placer();
+    if (T.by) { const b = document.createElement("button"); b.className = "rl"; b.textContent = "Remettre à faire"; b.addEventListener("click", () => { S.drop(T); jouer("tap"); choisir(null); }); E.choix.append(b); } E.choix.classList.add("on"); if (court) { const q = anchor(vue, T); if (q) { const [x, y] = toScreen(...q); if (x > W - 270 || x < 40 || y < 80 || y > Hh - 80) { const [u, v] = iso(...q), k = Math.max(cam.k, 2.4); cam.to = { x: u + 125 / k, y: v, k }; } } } else if (W < 760) { const q = anchor(vue, T); if (q) { const [u, v] = iso(...q); cam.to = { x: u, y: v + (E.choix.offsetHeight + 80 - 104) / 2 / Math.max(cam.k, 2.6), k: Math.max(cam.k, 2.6) }; } } placer();
   };
-  const placer = () => { if (!sel?.sig || !E.choix.classList.contains("on") || W < 760) return; const q = rep.where(sel); if (!q) return; const w = E.choix.offsetWidth, h = E.choix.offsetHeight, x = q.x + 26 + w > W - 8 ? q.x - 26 - w : q.x + 26, y = clampv(q.y - 30, pad[0], Math.max(pad[0], Hh - pad[2] - h - 6)); E.choix.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`; };
+  const placer = () => { if (!sel?.sig || !E.choix.classList.contains("on") || W < 760 || court) { if (court) E.choix.style.transform = ""; return; } const q = rep.where(sel); if (!q) return; const w = E.choix.offsetWidth, h = E.choix.offsetHeight, x = q.x + 26 + w > W - 8 ? q.x - 26 - w : q.x + 26, y = clampv(q.y - 30, pad[0], Math.max(pad[0], Hh - pad[2] - h - 6)); E.choix.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`; };
   const choisir = (o) => { sel = o; choix(o?.sig ? o : null); if (o?.sig && tuto === 0) tuto = 1; };
   const envoyer = (T, s, front = false) => {
     if (!S.assign(T, s, { front, coupe: coupe(T, s) })) { jouer("no"); return false; } ordres++; jouer("go"); const a = vue.actorOf(s); if (a) { a.hop = .35; if (s.queue.length && Math.random() < .5) vue.say(a, "Ensuite, d'accord", 1.6); else if (Math.random() < .5) vue.say(a, ["J'y vais", "Tout de suite", "C'est parti"][Math.floor(Math.random() * 3)], 1.4); } if (tuto === 1) tuto = 2, tutoT = 0; if (sel === T) choisir(null); return true;
@@ -150,7 +157,7 @@ async function start() {
   };
 
   /* ---------- Les gestes ---------- */
-  const doigts = new Map(), rel = (e) => { const r = scene.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }; let drag = null;
+  const doigts = new Map(), rel = (e) => { if (tourne) return [e.clientY, innerWidth - e.clientX]; const r = scene.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }; let drag = null;
   const zoom = (sx, sy, k) => { const [cx, cy] = mid(), wx = cam.x + (sx - cx) / cam.k, wy = cam.y + (sy - cy) / cam.k; cam.k = clampv(k, kMin, 14); cam.x = wx - (sx - cx) / cam.k; cam.y = wy - (sy - cy) / cam.k; cam.user = true; cam.to = null; clamp(); };
   const quelqu = (sx, sy, m) => { let b = null, bd = m; for (const a of vue.all) { if (a.off || a.al < .4) continue; const q = a.body, [hx, hy] = toScreen(q.hx ?? a.x, q.hy ?? a.y, q.hz ?? 14), [x, y] = toScreen(a.x, a.y, FL), u = clampv(((sx - x) * (hx - x) + (sy - y) * (hy - y)) / ((hx - x) ** 2 + (hy - y) ** 2 || 1), 0, 1), d = Math.hypot(x + (hx - x) * u - sx, y + (hy - y) * u - sy); if (d < bd) { bd = d; b = a; } } return b && (b.s || b.p || b); };
   const debut = (bouge = 0) => { const l = [...doigts.values()]; drag = { bouge, x: cam.x, y: cam.y, k: cam.k, p: l.map((q) => [...q]) }; if (l.length === 2) { drag.d = Math.hypot(l[0][0] - l[1][0], l[0][1] - l[1][1]); drag.m = [(l[0][0] + l[1][0]) / 2, (l[0][1] + l[1][1]) / 2]; drag.bouge = 99; } };
@@ -168,8 +175,8 @@ async function start() {
   scene.addEventListener("wheel", (e) => { if (etat === "vitrine" && !e.ctrlKey) return; e.preventDefault(); zoom(...rel(e), cam.k * Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0014))); }, { passive: false }); scene.addEventListener("dblclick", (e) => { if (!rep.at(...rel(e))) zoom(...rel(e), cam.k * 1.6); });
   const vit = (v) => { vitesse = v; for (const b of app.querySelectorAll(".vit button")) b.classList.toggle("on", +b.dataset.v === v); app.classList.toggle("arret", !v); }; let avant = 1; const pause = () => { if (vitesse) { avant = vitesse; vit(0); } else vit(avant || 1); jouer("tap"); };
   const lien = async (b) => { const u = `${location.origin}${location.pathname}?garde=${garde.seed}-${garde.niveau}&defi=${Math.round(resultat.vous.wait * 10) / 10}`; try { await navigator.clipboard.writeText(u); } catch {} const s = b.querySelector("span"); if (s) { s.textContent = "Lien copié"; setTimeout(() => (s.textContent = "Lancer un défi"), 1800); } };
-  const suite = (sens = 1) => { const l = S.open.filter((T) => T.state === "open" && !T.by && !garde.seul.includes(T.role)).sort(tri); if (!l.length || etat !== "jeu") return; const T = l[(l.indexOf(sel) + (sens > 0 ? 1 : l.length - 1)) % l.length], q = anchor(vue, T); choisir(T); if (q && W >= 760) aller(q[0], q[1]); };
-  const FAIRE = { suite: () => { jouer("tap"); suite(); }, jour: () => { jouer("tap"); defi = 0; intro(jour_(), "normal"); }, moment: (b) => moment(+b.dataset.i), suivre, jouer: () => { son.actif = true; jouer("tap"); intro(); }, autre: () => vitrine(true), partir, neuve: () => { jouer("tap"); defi = 0; intro(undefined, garde.niveau); }, encore: () => intro(garde.seed, garde.niveau), revoir, quitter: () => (etat === "revoir" ? (revue = null, duel = null, E.mom.classList.remove("on"), montrer()) : quitter()), son: (b) => { b.innerHTML = svg(basculer() ? "son" : "muet"); }, lien };
+  const suite = (sens = 1) => { const l = S.open.filter((T) => T.state === "open" && !T.by && !garde.seul.includes(T.role)).sort(tri); if (!l.length || etat !== "jeu") return; const T = l[(l.indexOf(sel) + (sens > 0 ? 1 : l.length - 1)) % l.length], q = anchor(vue, T); choisir(T); if (q && W >= 760 && !court) aller(q[0], q[1]); };
+  const FAIRE = { suite: () => { jouer("tap"); suite(); }, jour: () => { jouer("tap"); defi = 0; intro(jour_(), "normal"); }, moment: (b) => moment(+b.dataset.i), suivre, jouer: () => { son.actif = true; jouer("tap"); ecran(true); intro(); }, autre: () => vitrine(true), partir, neuve: () => { jouer("tap"); defi = 0; intro(undefined, garde.niveau); }, encore: () => intro(garde.seed, garde.niveau), revoir, quitter: () => (etat === "revoir" ? (revue = null, duel = null, E.mom.classList.remove("on"), montrer()) : quitter()), son: (b) => { b.innerHTML = svg(basculer() ? "son" : "muet"); }, lien };
   app.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.a) FAIRE[b.dataset.a]?.(b); else if (b.dataset.v) { vit(+b.dataset.v); jouer("tap"); } else if (b.dataset.n) { jouer("tap"); intro(garde.seed, b.dataset.n, false); } });
   addEventListener("keydown", (e) => {
     if (!app.classList.contains("plein") || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key; if (k === "Escape") { if (sel) choisir(null); else if (jeuOn() && vitesse) pause(); else if (etat === "revoir") FAIRE.quitter(); else if (etat === "bilan" || etat === "intro") quitter(); return; } if (!jeuOn()) return;

@@ -13,7 +13,9 @@ const V = { doc: 58, ide: 58, br: 58, ash: 52, cart: 48, run: 88, pt: 38, crew: 
 export const POIDS = [1, 1, 1.6, 3.2, 7];
 export const LIMITE = [0, 0, 75, 28, 7];                          // au-delà, l'état s'aggrave (ou la prise en charge vitale est en retard)
 export const NOMS = { tri: "Trier", bilan: "Installer et prélever", exam: "Examiner", rea: "Réanimer", syn: "Donner les résultats", soin: "Soigner", move: "Emmener", back: "Ramener", bloc: "Opérer", lit: "Installer au lit", bell: "Répondre à la sonnette", arret: "Arrêt cardiaque", nais: "Accouchement", plug: "Brancher", unplug: "Débrancher", consult: "Consultation", kine: "Emmener en rééducation", clean: "Désinfecter", spill: "Nettoyer le sol" };
-const pushLoc = (l) => { const [x, y] = endOf(l), d = l.in[0]; return l.h === 0 ? { n: l.n, h: 0, in: [d, [x - 13.4, y + 8.6], [x - 13.4, y]] } : { n: l.n, h: l.h, in: [d, [x + 6.2, y + 16], [x + 6.2, y - 13.4], [x, y - 13.4]] }; };
+// Où se tient celui qui pousse : aux pieds du brancard, face à lui. C'est aussi le côté de la porte.
+export const BRAS = 12.4;
+const pushLoc = (l) => { const [x, y] = endOf(l), H = l.h === 0; return { n: l.n, m: l.salle, h: H ? Math.PI : -Math.PI / 2, in: H ? [[x + BRAS, y + 9], [x + BRAS, y]] : [[x, y + 26], [x, y + BRAS]] }; };
 const plc = (l) => (l.push ??= pushLoc(l));
 
 export const createSim = (garde, H, { vue = false, on = () => {} } = {}) => {
@@ -33,7 +35,7 @@ export const createSim = (garde, H, { vue = false, on = () => {} } = {}) => {
   const cut = (a) => {
     const m = a.mv; if (!m) return; a.mv = null; if (now >= m.t1) return; const r = H.route(m.from, m.to); let d = r.len * (now - m.t0) / (m.t1 - m.t0), i = 1; for (; i < r.pts.length; i++) { const s = Math.hypot(r.pts[i][0] - r.pts[i - 1][0], r.pts[i][1] - r.pts[i - 1][1]); if (d <= s || i === r.pts.length - 1) { const u = s ? Math.min(1, d / s) : 1, q = [r.pts[i - 1][0] + (r.pts[i][0] - r.pts[i - 1][0]) * u, r.pts[i - 1][1] + (r.pts[i][1] - r.pts[i - 1][1]) * u]; a.at = where(m, r, i, q); return; } d -= s; }
   };
-  const where = (m, r, i, q) => { if (m.from.n === m.to.n) return { n: m.to.n, h: m.to.h, in: [m.to.in[0], q] }; const n0 = r.n0, k = r.pts.length - r.n1; if (i < n0) return { n: m.from.n, h: 0, in: [...r.pts.slice(i, n0).reverse(), q] }; if (i < k) { const p = r.pts[i]; let id = null; for (const z in H.nodes) if (H.nodes[z] === p) { id = z; break; } return { n: id, h: 0, in: [q] }; } return { n: m.to.n, h: 0, in: [...r.pts.slice(k, i), q] }; };
+  const where = (m, r, i, q) => { if (r.dedans) return { n: m.to.n, m: m.to.m, h: m.to.h, in: [m.to.in[0], q] }; if (m.from.n === m.to.n) return { n: m.to.n, h: m.to.h, in: [m.to.in[0], q] }; const n0 = r.n0, k = r.pts.length - r.n1; if (i < n0) return { n: m.from.n, h: 0, in: [...r.pts.slice(i, n0).reverse(), q] }; if (i < k) { const p = r.pts[i]; let id = null; for (const z in H.nodes) if (H.nodes[z] === p) { id = z; break; } return { n: id, h: 0, in: [q] }; } return { n: m.to.n, h: 0, in: [...r.pts.slice(k, i), q] }; };
 
   /* ---------- L'attente ---------- */
   const mark = (p) => { const d = now - p.tm; p.tm = now; if (d > 0 && waiting(p)) { p.wait += d; p.ww += d * POIDS[p.grav]; } };
@@ -90,11 +92,12 @@ export const createSim = (garde, H, { vue = false, on = () => {} } = {}) => {
     if (p.info.patience < Infinity) at(now + Math.max(35, p.info.patience * .42), () => { if (p.seen || !p.on_ || p.place || p.moving || p.act) return; p.gone_ = true; for (const T of [...open]) if (T.p === p) abandon(T); if (p.tq) { p.tq.who = null; p.tq = null; callTri(); } const i = needs.findIndex((n) => n.p === p); if (i >= 0) needs.splice(i, 1); quit(p, "psa"); unseat(p); on("psa", p); run(leave(p)); });
     if (LIMITE[p.info.grav]) at(now + LIMITE[p.info.grav], () => { if (p.seen || !p.on_) return; if (p.info.grav === 4) { ds.late++; p.late = true; on("late", p); return; } mark(p); p.grav++; p.worse = true; ds.worse++; dirty = true; on("worse", p); });
   };
+  let sasT = 0, retour = 0;      // deux équipages ne partent pas au même instant, l'un dans l'autre
   function* ambulance(ev) {
     const p = patient(ev.i, { known: true, amb: true, st: "amb", at: H.west.amb }), C = { pro: true, id: ++aid, at: H.west.amb, h: 0, rider: null, crew: ev.i.grav === 4 ? "smur" : ev.burst || ev.i.seed % 2 < 1 ? "vsav" : "ambulance" }; ds.arr++; carts.push(C); lieOn(p, C); p.slow = 1; p.doing = "arrive en ambulance"; on("amb", { p, C }); watch(p);
-    const n = { p, kind: "box", t: now, id: ++seq, sig: signal() }; needs.push(n); allot(); let spot = null; const drive = function* (loc, v) { mark(p); p.moving = true; const d = go(C, loc, v); p.at = loc; yield d; C.mv = null; mark(p); p.moving = false; };
-    if (!n.q) { spot = H.west.corr.find((c) => !occ.get(c)) || H.west.corr[0]; occ.set(spot, p); p.need = "box"; p.doing = "attend une place, sur le brancard des secours"; yield* drive(spot, V.crew); if (!n.sig.on) yield n.sig; mark(p); p.need = null; if (occ.get(spot) === p) occ.delete(spot); }
-    const q = (p.place = n.q); yield* drive(q.side, V.crew); p.moving = true; yield .5; mark(p); p.moving = false; C.rider = null; lieOn(p, q.cartOf); run((function* () { yield .3; yield go(C, H.west.amb, V.crew); C.mv = null; C.gone = true; on("ambOut", C); })()); yield* care(p);
+    const n = { p, kind: "box", t: now, id: ++seq, sig: signal() }; needs.push(n); allot(); let spot = null; const drive = function* (loc, v) { const d0 = Math.max(0, sasT - now); sasT = now + d0 + 1; if (d0) yield d0; mark(p); p.moving = true; const d = go(C, loc, v); p.at = loc; yield d; C.mv = null; mark(p); p.moving = false; };
+    if (!n.q) { spot = H.west.corr.find((c) => !occ.get(c)) || H.west.corr[H.west.corr.length - 1]; occ.set(spot, p); p.need = "box"; p.doing = "attend une place, sur le brancard des secours"; yield* drive(spot, V.crew); if (!n.sig.on) yield n.sig; mark(p); p.need = null; if (occ.get(spot) === p) occ.delete(spot); }
+    const q = (p.place = n.q); yield* drive(q.side, V.crew); p.moving = true; yield .5; mark(p); p.moving = false; C.rider = null; lieOn(p, q.cartOf); run((function* () { yield .3; const fin = now + H.length(C.at, H.west.amb) / V.crew, d1 = Math.max(0, retour + 1.2 - fin); retour = fin + d1; if (d1) yield d1; yield go(C, H.west.amb, V.crew); C.mv = null; C.gone = true; on("ambOut", C); })()); yield* care(p);
   }
   // Dans un box : l'infirmière et le médecin, dans l'ordre que l'on veut ; les examens ; la décision ; le soin ; la suite.
   function* care(p, deja = 0) {
@@ -143,7 +146,7 @@ export const createSim = (garde, H, { vue = false, on = () => {} } = {}) => {
       mark(p); p.on_ = false; p.busy = false; p.cardiac = false; p.grav = 2; p.doing = "est stabilisé" + e(p); })()); },
     sortie: (ev) => { const l = lying().filter((p) => p.old); if (!l.length) return; const p = l[Math.floor(ev.u * l.length)], q = p.bed; p.busy = true; run((function* () { p.doing = "rentre à la maison"; yield 2; p.lie = false; p.bed = null; p.at = q.pat; p.inn = false; free(q); yield* leave(p); })()); },
     kine: (ev) => { const q = H.of("kine")[0], l = lying().filter((p) => p.old); if (!l.length || q.who) return; const p = l[Math.floor(ev.u * l.length)], b = p.bed; p.busy = true; p.on_ = true; p.tm = now; q.who = p; run((function* () { p.doing = "attend de partir en rééducation"; const T = task("kine", "br", p, 0, { place: b, dest: q, wheel: true, est: 3 + Math.round(H.length(b.pat, q.pat) / V.cart) }); yield T.sig; p.act++; p.doing = "refait quelques pas"; yield 22; mark(p); p.act--; const B = task("back", "br", p, 0, { place: q, dest: b, wheel: true, est: 2 + Math.round(H.length(b.pat, q.pat) / V.cart) }); yield B.sig; mark(p); p.on_ = false; q.who = null; p.busy = false; p.doing = "se repose"; })()); },
-    spill: (ev) => { const ms = H.mods.filter((m) => !m.m.pass), m = ms[Math.floor(ev.u * ms.length)], y = m.y + 56 + 3 * (ev.v - .5), x = m.x + 8 + (m.w - 16) * ev.v, s = { id: ++aid, x, y, what: ev.what, r: 2.6 + 1.6 * ev.v, seed: ev.u * 99, t0: now }; spills.push(s); run((function* () { s.T = task("spill", "ash", null, 3, { spill: s, loc: H.at(m.node, -Math.PI / 2, [x + .5, y + 6.2]) }); yield s.T.sig; s.done = now; yield 8; spills.splice(spills.indexOf(s), 1); })()); },
+    spill: (ev) => { const ms = H.mods.filter((m) => m.id !== 'sas'), m = ms[Math.floor(ev.u * ms.length)], y = m.y + 59 + 4 * (ev.v - .5), x = m.x + 8 + (m.w - 16) * ev.v, s = { id: ++aid, x, y, what: ev.what, r: 2.6 + 1.6 * ev.v, seed: ev.u * 99, t0: now }; spills.push(s); run((function* () { s.T = task("spill", "ash", null, 3, { spill: s, loc: H.at(m.node, -Math.PI / 2, [x + .5, y + 6.2]) }); yield s.T.sig; s.done = now; yield 8; spills.splice(spills.indexOf(s), 1); })()); },
     panne: (ev) => { down[ev.mod] = now + ev.m; on("panne", { mod: H.byId[ev.mod], on: true }); at(now + ev.m, () => { on("panne", { mod: H.byId[ev.mod], on: false }); allot(); }); },
   };
 
@@ -161,7 +164,7 @@ export const createSim = (garde, H, { vue = false, on = () => {} } = {}) => {
   function* work(s, T) {
     const p = T.p, v = T.hurry ? V.run : V[s.role]; let loc = locFor(T);
     if (T.kind === "tri") {
-      callTri(); swapTri(p); if (!p.tq) { yield* walk(s, H.at(H.byId.tri.node, 0, [H.byId.tri.x + 20, H.byId.tri.y + 50]), v); seg(s, "wait", T); while (!p.tq) { swapTri(p); yield .5; } }
+      callTri(); swapTri(p); if (!p.tq) { yield* walk(s, H.at(H.byId.tri.node, 0, [H.byId.tri.x + 20, H.byId.tri.y + 52]), v); seg(s, "wait", T); while (!p.tq) { swapTri(p); yield .5; } }
       const q = p.tq; T.place = q; yield* walk(s, q.ide, v); if (!T.here.on) { T.state = "called"; seg(s, "wait", T); yield T.here; } begin(T, s); yield T.dur; p.tq = null; q.who = null; p.grav = Math.max(p.grav, p.info.grav); end(s, T); callTri(); return;
     }
     if (T.role === "br") return yield* porter(s, T);

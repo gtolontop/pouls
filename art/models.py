@@ -394,6 +394,8 @@ def stretcher(name, frame, matt, pad, high=.62):
     for x in (-.335, .335): tube([(x, -.5, h - .04), (x, -.46, h + .22), (x, .16, h + .22), (x, .2, h - .04)], .017, 0, MET, u=8); tube([(x, -.44, h + .1), (x, .14, h + .1)], .011, 0, MET, u=6)
     for x in (-.2, .2): tube([(x, .9, h - .08), (x, 1.02, h + .12), (x, 1.05, h + .2)], .018, 0, MET2, u=8)
     tube([(-.2, 1.05, h + .2), (.2, 1.05, h + .2)], .024, 0, "#2B3A4E", u=8)
+    for x in (-.2, .2): tube([(x, -.88, h - .08), (x, -1.0, h + .12), (x, -1.03, h + .24)], .018, 0, MET2, u=8)      # et une barre aux pieds : c'est de là qu'on pousse
+    tube([(-.2, -1.03, h + .24), (.2, -1.03, h + .24)], .024, 0, "#2B3A4E", u=8)
     RIG[name] = [[0, 0, 0], [0, .08, h]]
 stretcher("stretcher", "#CBD5DE", "#6FC3DA", "#FFFFFF")
 stretcher("stretcherPro", "#F2B632", "#2B3A4E", "#FFFFFF", .6)      # celui des ambulances : jaune et noir
