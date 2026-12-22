@@ -950,6 +950,96 @@ ball((.085, -.15, .578), (.014, .01, .014), B["hips"], "#2B8F8A", NOINK, u=9, v=
 for n, s in SIDES: ring((s * SX, 0, SHO - .285), .0565, .006, B["fore" + n], "#DDF3EF", NOINK, u=18, v=5, s=(1, 1, 2.4))
 model("gloves")
 for n, s in SIDES: ball((s * SX, 0, SHO - HAND), (.05, .054, .06), B["fore" + n], "#BFE3F2", u=14, v=10); ball((s * (SX - .034), -.032, SHO - HAND + .018), (.021, .023, .031), B["fore" + n], "#BFE3F2", u=10, v=7); ring((s * SX, 0, SHO - HAND + .042), .044, .006, B["fore" + n], "#9CCFE4", NOINK, u=16, v=5)
+# ---------------------------------------------------------------- ce qui manquait aux soins et à la salle d'attente
+GR_, BOIS_, ROUGE_ = "#C9D3DC", "#E9C99A", "#E5484D"
+# 1. La couverture de survie, sur les épaules : 0,46 m de large, jusqu'aux hanches ; dorée, l'envers argent. Se lit à toute échelle.
+model("survie"); loft([(.905, .098, .09), (.862, .152, .126), (.8, .2, .152), (.68, .212, .172), (.54, .222, .186), (.42, .236, .2), (.36, .23, .194)], spine, "#F2B632", GLOSS, u=30, a0=math.radians(24), a1=math.radians(336), thick=-.012)
+for z, r in ((.78, .204), (.64, .217), (.5, .228)): loft([(z - .006, r, r * .8), (z + .006, r, r * .8)], spine, "#FFE08A", NOINK, u=30, a0=math.radians(30), a1=math.radians(330))
+# 2. Le bébé en écharpe contre soi : la tête 0,13 m, le tissu 0,2 x 0,24 m, les bretelles. Case « objet » pour le tissu.
+model("porteBebe"); ball((0, -.165, .7), (.112, .095, .125), B["chest"], "prop", u=20, v=13); ball((0, -.205, .845), .066, B["chest"], "skin", u=18, v=12); ball((0, -.196, .868), (.069, .066, .055), B["chest"], "accent", u=18, v=10); ball((0, -.235, .92), .014, B["chest"], WHITE, NOINK, u=8, v=6)
+for s in (1, -1): tube(courbe([(s * .07, -.17, .79), (s * .1, -.1, .875), (s * .1, .02, .9), (s * .05, .13, .8)], 3), (.02, .009), B["chest"], "prop", u=9); ball((s * .12, -.14, .6), (.03, .05, .03), B["chest"], "skin", u=10, v=7)
+# 3. L'insufflateur : le masque 0,08, le ballon 0,1 x 0,17, le réservoir. Main droite ; la gauche tient le masque (pose « insuffle »).
+held("bavu", lambda x, y, z, b: (ball((x, y - .03, z), (.055, .085, .055), b, "#5DB9A0", GLOSS, u=18, v=11), cyl((x, y - .125, z), .02, .04, b, GR_, axis="y", u=12, bevel=.003), cyl((x, y - .165, z), .05, .045, b, "#BFEFE0", GLOSS, axis="y", u=18, r2=.03, bevel=.006), ball((x, y + .085, z), (.035, .05, .035), b, "#DDF3EF", u=14, v=9)), turn=True)
+# 4. Les palettes du défibrillateur : une par main, 0,1 x 0,07 m, la poignée, le fil qui part.
+model("palettes")
+for n, s in SIDES: x = s * SX; box((x, -.03, HZ - .075), (.1, .075, .024), B["fore" + n], "#2B3A4E", bevel=.01); box((x, -.03, HZ - .089), (.086, .06, .006), B["fore" + n], GR_, GLOSS, .002); cyl((x, -.03, HZ - .035), .017, .06, B["fore" + n], ROUGE_, u=12); tube(courbe([(x, .0, HZ - .06), (x + s * .05, .05, HZ + .02), (x + s * .03, .06, HZ + .14)], 3), .006, B["fore" + n], "#2B3A4E", NOINK, u=6)
+# 5. Le rouleau de bande et son pan qui pend : r 0,034, large 0,075, le pan 0,13 m.
+held("bandeRoll", lambda x, y, z, b: (cyl((x, y - .045, z), .034, .075, b, "#FBFAF6", axis="x", u=18, bevel=.006), cyl((x, y - .045, z), .012, .079, b, "#D9CFB8", NOINK, axis="x", u=10, bevel=0), box((x, y - .078, z - .062), (.07, .005, .13), b, "#FBFAF6", bevel=.001)))
+# 6. La bassine à plâtre, sur son trépied : 0,36 m, l'eau blanchie ; os 0, on la pose à droite du soignant, le bord à 0,62 m.
+model("bassine"); loft([(.5, .1, .1), (.52, .13, .13), (.6, .165, .165), (.62, .172, .172)], 0, "#5BB7E5", u=26, thick=-.01); cyl((0, 0, .505), .11, .012, 0, "#5BB7E5", u=22, bevel=.002); cyl((0, 0, .592), .155, .006, 0, "#F2F5F2", NOINK, u=24, bevel=0); ring((0, 0, .622), .172, .011, 0, "#8FD0F0", u=28, v=7)
+for k in range(3): a = k * 2 * pi / 3 + .5; tube([(math.cos(a) * .09, math.sin(a) * .09, .5), (math.cos(a) * .19, math.sin(a) * .19, .01)], .013, 0, MET2, u=8)
+RIG["bassine"] = [[0, 0, 0]]
+# 7. Le porte-aiguille et son fil : la pince 0,13 m, le fil bleu 0,2 m vers le patient (gros : 5 mm, sinon on ne le voit pas).
+held("aiguille", lambda x, y, z, b: (tube([(x, y - .02, z), (x, y - .13, z - .01)], [.011, .006], b, GR_, u=8), *[ring((x + s * .017, y + .008, z), .017, .005, b, GR_, NOINK, u=12, v=5) for s in (1, -1)], tube(courbe([(x, y - .13, z - .01), (x + .02, y - .16, z - .06), (x + .01, y - .17, z - .14), (x + .03, y - .15, z - .2)], 3), .005, b, "#2C6FD1", NOINK, u=5)), turn=True)
+# 8. La poire du tensiomètre et son cadran : la poire 0,05 x 0,08, le cadran 0,07.
+held("poire", lambda x, y, z, b: (ball((x, y - .03, z - .02), (.028, .028, .046), b, "#2B3A4E", u=14, v=9), cyl((x, y - .055, z + .055), .038, .02, b, WHITE, axis="y", u=18, bevel=.004), box((x + .008, y - .0665, z + .062), (.004, .003, .03), b, ROUGE_, NOINK, 0, rot=(0, .6, 0)), tube(courbe([(x, y - .03, z + .02), (x - .05, y - .05, z + .06), (x - .1, y - .1, z + .03)], 3), .006, b, "#2B3A4E", NOINK, u=6)))
+# 9. L'abaisse-langue, main gauche : 0,16 x 0,024 m ; plus large que nature.
+held("spatule", lambda x, y, z, b: (box((x, y - .09, z), (.024, .16, .008), b, BOIS_, bevel=.003), ball((x, y - .17, z), (.012, .01, .004), b, BOIS_, u=10, v=6)), "L", turn=True)
+# 10. Le marteau à réflexes : le manche 0,18 m, la tête triangulaire rouge 0,07.
+held("marteau", lambda x, y, z, b: (tube([(x, y + .01, z), (x, y - .15, z)], .008, b, GR_, u=8), cyl((x, y - .155, z), .034, .026, b, ROUGE_, axis="x", u=3, bevel=.006)), turn=True)
+# 11. Le drap de transfert, sous le patient : 0,62 x 1,5 m, quatre poignées. Os 0 ; il suit l'étape « glisse ».
+model("drapT"); box((0, 0, .012), (.62, 1.5, .018), 0, "#FF9F5A", bevel=.006)
+for s in (1, -1):
+    for y in (-.45, .05, .5): tube(courbe([(s * .3, y - .07, .014), (s * .37, y - .04, .03), (s * .37, y + .04, .03), (s * .3, y + .07, .014)], 3), .011, 0, "#2B3A4E", u=7)
+RIG["drapT"] = [[0, 0, 0]]
+# 12. Le tricot : deux aiguilles 0,2 m, un pan rayé qui pend, la pelote sur les genoux (os du bassin).
+held("tricot", lambda x, y, z, b: (*[tube([(x + s * .02, y - .02, z), (x + .08 - s * .05, y - .14, z + .06)], .006, b, "#B9783C", u=6) for s in (1, -1)], box((x + .05, y - .08, z - .055), (.12, .012, .12), b, "accent", bevel=.004), *[box((x + .05, y - .0875, z - .03 - .035 * k), (.12, .003, .012), b, WHITE, NOINK, 0) for k in range(2)]), turn=False)
+ball((.02, -.19, .6), .05, B["hips"], "accent", u=16, v=11)
+# 13. La robe et la jupe assises : le tronc de cône de la robe debout se retourne quand les cuisses montent. Ici, un fourreau autour des deux cuisses, qui retombe aux genoux.
+_assise = lambda p: (B["thighL"], B["shinL"], ss(KNEE + .05, KNEE - .03, p.z)) if p.x > 0 else (B["thighR"], B["shinR"], ss(KNEE + .05, KNEE - .03, p.z))
+for nom, col in (("dressSit", "top"), ("skirtSit", "bottom")):
+    model(nom); loft([(.575, .178, .15), (.52, .186, .156), (.46, .186, .15), (.42, .17, .12)], B["hips"], col, u=26)
+    loft([(.5, .172, .108), (.46, .182, .114), (.4, .186, .114), (.34, .188, .112), (.3, .19, .111), (.27, .191, .112), (.24, .194, .115), (.2, .199, .121), (.168, .203, .126), (.158, .196, .119)], _assise, col, u=30)
+    if nom == "dressSit": loft([(.186, .2045, .1275), (.198, .2025, .1255)], _assise, "accent", NOINK, u=30)
+# 14. Une jambe à lame : la cuisse vêtue, l'emboîture, la lame de carbone, le patin. Remplace « legs » (la jambe gauche reste).
+model("legsLame"); pelvis("bottom")
+tube([(HX, 0, HIP - .01), (HX, 0, KNEE), (HX, 0, .09)], [.082, .072, .06], bend(B["thighL"], B["shinL"], KNEE, .05), "bottom", u=14); tube([(-HX, 0, HIP - .01), (-HX, 0, .36), (-HX, 0, .3)], [.082, .08, .084], B["thighR"], "bottom", u=14)
+ball((-HX, -.0, .285), (.06, .06, .05), B["shinR"], "#2B3A4E", u=16, v=10); tube(courbe([(-HX, .0, .26), (-HX, .02, .2), (-HX, .055, .13), (-HX, .03, .06)], 3), (.034, .012), B["shinR"], "accent", u=10); box((-HX, -.03, .022), (.075, .19, .034), B["footR"], "#2B3A4E", bevel=.014)
+_n = len(CUR); shoes(); CUR[:] = CUR[:_n] + [q for q in CUR[_n:] if q[1] != B["footR"]]
+# 15. La canne blanche : 1,05 m, l'embout rouge ; main droite, elle balaie devant (pose « canneBlanche »).
+held("canneB", lambda x, y, z, b: (tube([(x, y - .02, z + .03), (x, y + .5, z - .6)], .0115, b, WHITE, u=8), tube([(x, y + .5, z - .6), (x, y + .585, z - .7)], .0135, b, ROUGE_, u=8), tube([(x, y - .035, z + .045), (x, y + .035, z - .035)], .018, b, "#2B3A4E", u=9)))
+# ---------------------------------------------------------------- les visages, les silhouettes, les métiers
+model("mouthZ")                                                      # les dents serrées : un zigzag, aux pics de la douleur
+tube([face(a, e, 1.002) for a, e in ((-12, -17), (-8, -14.6), (-4, -18.2), (0, -15), (4, -18.2), (8, -14.6), (12, -17))], .0085, B["mouth"], "#7A2E33", NOINK, u=6)
+model("caneG"); tube(courbe([(SX, -.06, HZ - .012), (SX, -.03, HZ + .003), (SX, .02, HZ + .002), (SX, .045, HZ - .03), (SX + .003, .035, HZ - .12), (SX + .01, .0, HZ - .5)], 3), .0135, fore("L"), "#9C6B3A", u=9); cyl((SX + .0105, -.002, HZ - .51), .018, .035, fore("L"), "#2B3A4E", u=10)
+held("pavillon", lambda x, y, z, b: (cyl((x, y - .055, z), .032, .018, b, "#C9D3DC", GLOSS, axis="y", u=18, bevel=.004), cyl((x, y - .066, z), .024, .005, b, "#7E8FA0", NOINK, axis="y", u=16, bevel=0), tube(courbe([(x, y - .045, z + .01), (x + .02, y - .03, z + .07), (x + .05, y + .03, z + .11), (x + .03, y + .1, z + .1)], 3), .009, b, "#1D3A5C", NOINK, u=6)))
+model("aides")                                                       # deux appareils auditifs, de couleur vive : la coque derrière l'oreille, le fil
+for _, s in SIDES: tube(courbe([(s * .262, .035, HC - .04), (s * .272, .05, HC + .01), (s * .262, .03, HC + .045), (s * .258, -.005, HC + .035)], 3), [.013, .017, .017, .012, .009, .007], B["head"], "#E64C9B", u=9); ball((s * .266, -.012, HC - .012), .013, B["head"], "#E64C9B", NOINK, u=9, v=7)
+model("kippa"); ball((0, .055, HC + .175), (.135, .135, .075), B["head"], "accent", u=24, v=12, rot=(math.radians(-14), 0, 0)); ring((0, .06, HC + .182), .128, .007, B["head"], WHITE, NOINK, u=26, v=6, rot=(math.radians(-14), 0, 0))
+model("turban")                                                      # cinq tours d'étoffe, croisés sur le front
+scalp(1.09, .03, .012, .07, "accent", .4, .3, creux=0)
+for k in range(5): ring((0, .012 + .012 * k, HC + .115 + .038 * k), .238 - .026 * k - .004 * k * k, .038, B["head"], "accent", u=28, v=8, s=(1, .98, 1), rot=(math.radians(-12 - 3 * k), math.radians(9 if k % 2 else -9), 0))
+model("bob"); scalp(1.09, .03, .012, .085, "accent", .3, .25, creux=0); _bo = (1.1, .03, .012, .085, .3, .25)
+def _aile():
+    L, r = lisiere(*_bo); nappe([[tuple(c + d for c, d in zip(sur(q, e, r, .03, .012, k), (0, 0, -h))) for q, e in L] for k, h in ((.99, -.004), (1.1, .018), (1.23, .05), (1.225, .062), (1.08, .032), (.97, .012))], B["head"], "accent", bouts=False)
+_aile(); bord(*_bo, WHITE, .006, .012, .05, NOINK)
+model("hairPuff"); scalp(1.045, .02, creux=0)                          # les cheveux crépus remontés en deux temps, un bandeau
+for i in range(16):
+    a = i * 2.399963; z = 1 - (i + .5) / 16 * 1.5; q = math.sqrt(max(0, 1 - z * z)); ball((math.cos(a) * q * .095, .05 + math.sin(a) * q * .09, HC + .29 + z * .075), .06, B["head"], "hair", u=10, v=7)
+bord(1.06, .02, .03, .07, .5, .3, "accent", .012, .026)
+model("toque"); bord(1.06, .02, .012, .1, .2, .1, WHITE, .016, .05, .1); cyl((0, .02, HC + .235), .205, .1, B["head"], WHITE, u=28, r2=.2, bevel=.01)
+for i in range(9): a = 2 * pi * i / 9; ball((math.sin(a) * .15, .02 - math.cos(a) * .15, HC + .335), (.095, .095, .08), B["head"], WHITE, u=14, v=9)
+ball((0, .02, HC + .37), (.15, .15, .075), B["head"], WHITE, u=18, v=10)
+model("casqueC"); _cc = (1.15, .035, .012, .08, .3, .2); scalp(*_cc[:4], "#FFC93C", _cc[4], _cc[5], creux=0); bord(*_cc, "#F0B429", .014, .014); visiere(*_cc, "#FFC93C", 52, .08, .012, .014)      # le casque de chantier
+for x in (-.05, 0, .05): tube([(x, -.02 - .24 * math.sin(math.radians(q)), HC + .038 + .262 * math.cos(math.radians(q)) - .1 * abs(x)) for q in range(-50, 51, 10)], (.01, .008), B["head"], "#F0B429", NOINK, u=7)
+model("tablier")                                                     # le tablier du cuisinier, de l'artisan
+loft([(.315, .222, .192), (.42, .206, .178), (.52, .182, .156), (.56, .18, .152)], _jupe, WHITE, u=18, a0=math.radians(-78), a1=math.radians(78), thick=-.008); loft([(.55, .18, .152), (.66, .177, .15), (.78, .172, .142)], spine, WHITE, u=14, a0=math.radians(-42), a1=math.radians(42), thick=-.008)
+loft([(.535, .186, .158), (.56, .186, .158)], spine, "#DCE4EB", NOINK, u=26); tube(courbe([(.1, -.125, .78), (.088, -.07, .885), (0, .085, .915), (-.088, -.07, .885), (-.1, -.125, .78)], 4), .008, B["chest"], "#DCE4EB", NOINK, u=6)
+model("dossard"); piece(0, .7, .2, .17, B["chest"], WHITE, .008, n=10)      # le dossard du coureur : 42
+for P in ([(-.012, .745), (-.055, .69), (-.012, .69)], [(-.025, .72), (-.025, .665)], [(.018, .735), (.035, .748), (.052, .735), (.048, .715), (.018, .667), (.055, .667)]): tube([(lambda q: (q[0], q[1] - .012, q[2]))(sur_corps(x, z, .004)) for x, z in P], .0075, B["chest"], "#E5484D", NOINK, u=6)
+model("sacCube"); box((0, .27, .68), (.36, .25, .36), B["chest"], "accent", bevel=.03, seg=3); box((0, .4, .7), (.25, .012, .15), B["chest"], WHITE, NOINK, .004); box((0, .27, .815), (.366, .256, .014), B["chest"], WHITE, NOINK, .002)      # le sac cubique du livreur
+for s in (1, -1): tube(courbe([(s * .1, .14, .85), (s * .1, .06, .9), (s * .103, -.05, .878), (s * .1, -.13, .79), (s * .118, -.118, .68), (s * .152, -.05, .6), (s * .14, .12, .57)], 3), (.015, .009), B["chest"], "#2B3A4E", u=8)
+model("handsP")                                                      # la main droite est une prothèse : la coque sombre, la bague, trois doigts
+ball((SX, 0, SHO - HAND), (.053, .057, .062), B["foreL"], "skin", u=12, v=8); ball((SX - .034, -.032, SHO - HAND + .018), (.018, .02, .028), B["foreL"], "skin", u=8, v=6)
+tube([(-SX, 0, SHO - .2), (-SX, 0, SHO - .26), (-SX, 0, SHO - .295)], [.062, .058, .045], B["foreR"], "#2B3A4E", u=14); ring((-SX, 0, SHO - .285), .047, .008, B["foreR"], "#5BB7E5", GLOSS, u=16, v=6); ball((-SX, 0, SHO - .325), (.043, .046, .04), B["foreR"], "#46525E", u=12, v=8)
+for x, y in ((-.02, -.012), (.018, -.012), (0, .02)): tube(courbe([(-SX + x, y, SHO - .345), (-SX + x * 1.2, y - .016, SHO - .375), (-SX + x, y - .04, SHO - .392)], 3), .012, B["foreR"], "#5B6B7D", u=8)
+def tache(L, c):
+    """Une plage de couleur à même la peau du visage : des pastilles qui se fondent."""
+    for a, e, r in L: ball(face(a, e, .985), (r, .012, r * 1.05), B["head"], c, NOINK, u=16, v=8, rot=(math.radians(-e), 0, math.radians(a)))
+model("vitiligo"); tache([(33, 24, .042), (24, 27, .03), (-31, -19, .036), (-24, -25, .028), (3, -31, .03)], "#FCE9DA"); [ball((s * SX, -.04, SHO - HAND - .012), (.036, .03, .036), B["fore" + n], "#FCE9DA", NOINK, u=10, v=7) for n, s in SIDES]
+model("tacheVin"); tache([(-39, -5, .04), (-44, 6, .034), (-36, -16, .03), (-48, -4, .034), (-41, 17, .024)], "#C4607A")
+model("cicatrice"); ligne([face(29, 34, 1.004), face(33, 24, 1.004), face(35, 14, 1.004), face(39, -2, 1.004)], .0055, B["head"], "#F2A79C", 3, 6); [ligne([face(a - 3.4, e, 1.007), face(a + 3.4, e + 2, 1.007)], .0035, B["head"], "#F2A79C", 0, 5) for a, e in ((31, 28), (34, 18), (37, 5))]
+model("dentaire"); tube([face(a, -15.4 - 3.4 * math.cos(math.radians(a * 7)), 1.006) for a in range(-10, 11, 4)], (.0085, .005), B["mouth"], WHITE, NOINK, u=6); [ball(face(a, -15.4 - 3.4 * math.cos(math.radians(a * 7)), 1.02), .0055, B["mouth"], "#5BB7E5", NOINK, u=7, v=5) for a in range(-9, 10, 6)]
 # ---------------------------------------------------------------- l'export
 def rgb(h): h = h.lstrip("#"); return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
 bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get()
