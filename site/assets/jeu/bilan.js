@@ -27,16 +27,16 @@ const instant = (garde, H, cmds, auto, q, vous, libre, vu) => {
   const S = rejouer(garde, H, cmds, { until: best.t, auto }), n = S.cmds.length; S.policy = pouls(); let l = []; for (let k = 0; k < 12 && !l.length; k++) {
     l = S.cmds.slice(n).filter((c) => c.k === "a" && !vu.has(c.key) && !garde.seul.includes(c.T.role)).map((c) => { const u = vous.get(c.key) || { go: null, by: null }; return { c, u, x: valeur(S, c.T) }; }).filter(({ c, u }) => u.by !== c.s || u.go == null || u.go - c.t > 2.5 + S.travel(c.S.at, c.T)); if (!l.length) S.advance(S.now + .25);
   }
-  if (!l.length) return null; const { c, u } = l.sort((a, b) => b.x - a.x)[0], T = c.T, g = libre[c.s].find(([, a, b]) => c.t >= a && c.t < b);
+  if (!l.length) return null; const { c, u } = l.sort((a, b) => b.x - a.x)[0], T = c.T; c.trajet = S.travel(S.pos(c.S), T); const g = libre[c.s].find(([, a, b]) => c.t >= a && c.t < b);
   return { t: c.t, d: q.d, key: c.key, s: c.s, by: u.by, texte: phrase(S, c, u, g?.[0] === "idle") };
 };
 const lieu = (n) => { const m = n.match(/^(.+), lit (\d)$/); if (m) return `le lit ${m[2]} en ${m[1].toLowerCase()}`; const b = n.toLowerCase(); return /^(box|bloc)/.test(b) ? "le " + b : /^réveil/.test(b) ? "la place de " + b : "la salle de " + b; };
 const court = (n) => n.split(" ")[0];
 const phrase = (S, c, u, libre) => {
   const T = c.T, p = T.p, box = S.needs.filter((n) => n.kind === "box").length, quoi = p ? `${INF[T.kind]} ${p.nom}` : T.kind === "clean" ? `désinfecter ${lieu(T.place.name)}` : "nettoyer le sol", w = Math.round(S.now - T.t0), pl = (n, a, b) => `${n} ${n > 1 ? b : a}`;
-  const r = T.hurry || p?.grav === 4 ? "chaque minute compte" : T.mate?.state === "wait" ? "un collègue attendait déjà sur place" : T.kind === "clean" && box ? `${pl(box, "patient attendait", "patients attendaient")} un box` : p?.grav === 3 ? "un cas grave" : box && T.place && /box|sauv/.test(T.place.kind) ? `son box devait servir à ${pl(box, "autre patient", "autres patients")}` : w > 8 ? `${p ? "qui attendait" : "à refaire"} depuis ${w} min` : `${c.S.f ? "elle" : "il"} était à deux pas`;
+  const r = T.hurry || p?.grav === 4 ? "chaque minute compte" : T.mate?.state === "wait" ? "un collègue attendait déjà sur place" : T.kind === "clean" && box ? `${pl(box, "patient attendait", "patients attendaient")} un box` : p?.grav === 3 ? "un cas grave" : box && T.place && /box|sauv/.test(T.place.kind) ? `son box devait servir à ${pl(box, "autre patient", "autres patients")}` : w > 8 ? `${p ? "qui attendait" : "à refaire"} depuis ${w} min` : c.trajet < 2 ? `${c.S.f ? "elle" : "il"} était à deux pas` : "";
   const n = u.go == null ? 0 : Math.round(u.go - c.t), vous = u.go == null ? "Personne n'y est allé." : u.by === c.s ? `Vous, ${n} min plus tard.` : `Vous avez envoyé ${court(u.nom)}${n > 1 ? `, ${n} min plus tard` : ""}.`;
-  return `Pouls envoyait ${court(c.S.nom)} ${quoi} : ${r}. ${vous}${libre && n > 2 ? ` ${court(c.S.nom)} était libre.` : ""}`;
+  return `Pouls envoyait ${court(c.S.nom)} ${quoi}${r ? " : " + r : ""}. ${vous}${libre && n > 2 ? ` ${court(c.S.nom)} était libre.` : ""}`;
 };
 const parts = (S) => { const o = { walk: 0, act: 0, wait: 0, idle: 0 }; let n = 0; for (const s of S.staff) for (const g of s.log) { const d = (g.t1 ?? S.now) - g.t0; o[g.k] += d; n += d; } for (const k in o) o[k] = Math.round(100 * o[k] / n); return o; };
 
