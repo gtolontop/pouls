@@ -29,7 +29,7 @@ export const trees = [], plants = [];
 
 /* ---------- Le tirage du plan ----------
    Les urgences restent près de l'entrée ; tout le reste se mélange. Chaque rangée est remplie exactement. */
-const NEAR = ["tri", "urgA", "urgB", "dechoc", "logis"], REST = ["bloc", "rea", "cardio", "chir", "med", "mater", "pedia", "radio", "scan", "irm", "labo", "reveil", "geria", "psy", "dialyse", "onco", "consult", "kine", "poste", "pharma", "pause"];
+const NEAR = ["urgA", "urgB", "dechoc", "logis"], REST = ["bloc", "rea", "cardio", "chir", "med", "mater", "pedia", "radio", "scan", "irm", "labo", "reveil", "geria", "psy", "dialyse", "onco", "consult", "kine", "poste", "pharma", "pause"];
 const units = (id) => MODULES[id].w / U;
 export const layout = (seed) => {
   const r = rng(seed * 7919 + 13), shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -38,6 +38,7 @@ export const layout = (seed) => {
     // Le poste de soins vers le milieu, le bloc et son réveil voisins si possible ; un tirage qui ne tombe pas juste est refait.
     const out = [{ id: "hall", row: 1, u: 0 }, { id: "passage", row: 1, u: c1 }, { id: "passage", row: 1, u: COLS - 1 }, { id: "passage", row: 2, u: c2 }, { id: "passage", row: 2, u: COLS - 1 }];
     const near = shuffle(NEAR), pool = shuffle(REST), fill = slots.map((s) => ({ ...s, left: s.n, ids: [] }));
+    fill[1].ids.push("tri"); fill[1].left -= units("tri");      // le tri, juste à côté de l'accueil
     for (const id of near) { const c = fill.filter((f, i) => (i === 0 || i === 1 || i === 3) && f.left - units(id) !== 1 && f.left >= units(id) && f.ids.reduce((a, q) => a + units(q), 0) < 8); const f = c[Math.floor(r() * c.length)]; if (f) { f.ids.push(id); f.left -= units(id); } else pool.push(id); }
     for (const id of pool) { const c = fill.filter((f) => f.left >= units(id) && f.left - units(id) !== 1); const f = c[Math.floor(r() * c.length)]; if (!f) break; f.ids.push(id); f.left -= units(id); }
     if (fill.some((f) => f.left)) continue;

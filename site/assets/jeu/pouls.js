@@ -3,7 +3,7 @@
 import { POIDS } from "./moteur.js";
 
 // Réglé par art/jeu.mjs sur des centaines de gardes, puis vérifié sur d'autres.
-export const K = { age: 0.021, dur: 0.143, c0: 0.959, back: 3.069, clean: 5.405, syn: 0.686, exam: 0.229, tri: 0.325, bed: 1.09, bell: 11.246, spill: 0.125, ship: 0.221, mate: 4.814, hold: 0.953, box: 0.772, soin: 3.608, bilan: 0.435, tot: 1.803, spt: 1.404, rea: 3.14 };
+export const K = { age: 0.021, dur: 0.114, c0: 1.181, back: 4.572, clean: 4.836, syn: 1.101, exam: 0.228, tri: 0.323, bed: 0.717, bell: 12.312, spill: 0.117, ship: 0.312, mate: 5.79, hold: 0.911, box: 1.044, soin: 4.638, bilan: 0.464, tot: 2.922, spt: 0.731, rea: 7.387 };
 const kindK = { back: "back", syn: "syn", exam: "exam", tri: "tri", lit: "bed", bell: "bell", unplug: "bell", plug: "bell", move: "ship", soin: "soin", bilan: "bilan", rea: "rea", arret: "rea", nais: "rea" };
 // Ce qu'il reste à faire à un patient avant que son box se libère : finir ceux qui sont près de la sortie vide la salle d'attente.
 const reste = (p, T) => { const i = p.info; if (T.kind === "soin" || T.final) return 1; if (T.kind === "syn") return i.hosp ? 2.5 : 2; return 3 + (i.bio ? 1 : 0) + (i.radio ? 1.5 : 0) + (i.scan ? 1.5 : 0) + (i.hosp ? 1 : 0); };
@@ -21,10 +21,10 @@ export const valeur = (S, T, k = K) => {
 };
 /** Pouls : chaque tâche va à celui qui y sera le plus tôt, même s'il finit d'abord autre chose ; les plus utiles d'abord. */
 export const pouls = (roles = null, k = K) => (S) => {
-  // Une urgence vitale détourne celui qui n'a pas encore commencé autre chose.
+  // Une urgence vitale détourne celui qui n'a pas encore commencé autre chose, ou fait laisser un soin qui peut attendre.
   for (const q of S.open) if (q.hurry && q.state === "open" && !q.by && (!roles || roles.includes(q.role))) {
-    let b = null; for (const s of S.staff) if (s.role === q.role && !s.pushing && (S.freeOf(s) || (s.cur && s.cur.state === "go" && !s.cur.hurry))) { const c = S.travel(S.pos(s), q); if (!b || c < b.c) b = { s, c }; }
-    if (!b) continue; if (b.s.cur) S.drop(b.s.cur); S.assign(q, b.s, { by: "pouls", front: true });
+    let b = null; for (const s of S.staff) if (s.role === q.role && !s.pushing && (S.freeOf(s) || S.coupable(s) || (s.cur && s.cur.state === "go" && !s.cur.hurry))) { const x = S.coupable(s), c = S.travel(S.pos(s), q) + (x ? 1.5 + .4 * (S.now - s.cur.t1) : 0); if (!b || c < b.c) b = { s, c, x }; }
+    if (!b) continue; if (b.s.cur && !b.x) S.drop(b.s.cur); S.assign(q, b.s, { by: "pouls", front: true, coupe: b.x });
   }
   for (const role of ["doc", "ide", "br", "ash"]) {
     if (roles && !roles.includes(role)) continue; const team = S.staff.filter((s) => s.role === role), idle = team.filter(S.freeOf); if (!idle.length) continue;

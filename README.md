@@ -33,20 +33,20 @@ montre ce que l'écart a coûté, quart d'heure par quart d'heure, et l'emploi d
 - **L'hôpital** se compose de salles, tirées et placées au hasard : accueil, tri, urgences, déchocage, imagerie, laboratoire,
   bloc, réveil, réanimation, étages, maternité, pédiatrie, dialyse, oncologie, rééducation, psychiatrie, pharmacie.
 - **La garde** aussi est tirée au sort : neuf situations, trois affluences. Une graine redonne la même :
-  `/?garde=12-normal`.
+  `/?garde=12-normal`. Le décor suit : neige et souffle par verglas, ventilateurs par canicule, lampadaires la nuit.
 - **Pouls** reçoit les mêmes patients aux mêmes minutes et ne connaît pas la suite. À chaque événement, il choisit à la fois qui
   part et pour quelle tâche : gravité, attente, trajet, ce que la tâche débloque.
 - **Le temps est exact** : le moteur ne dessine rien, il se rejoue à l'identique, si bien que « vous jusqu'à 9 h 15, Pouls
-  ensuite » se calcule vraiment.
+  ensuite » se calcule vraiment. Chaque ligne du bilan rouvre la scène à cet instant, avec votre choix et celui de Pouls.
 
 Attente moyenne par patient sur 200 gardes par affluence, contre une équipe qui réagit aussitôt et prend toujours la tâche la plus
 ancienne, urgences vitales d'abord (`art/jeu.mjs`) :
 
 | | Premier arrivé, premier servi | Pouls | Gardes où Pouls fait mieux |
 |:-|-:|-:|-:|
-| Calme | 36,7 min | 33,2 min | 84 % |
-| Chargée | 42,7 min | 37,6 min | 87 % |
-| Saturée | 46,6 min | 41,0 min | 86 % |
+| Calme | 33,2 min | 30,4 min | 83 % |
+| Chargée | 36,1 min | 32,9 min | 85 % |
+| Saturée | 47,3 min | 43,1 min | 89 % |
 
 ## Les urgences, heure par heure
 

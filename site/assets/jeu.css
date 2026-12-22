@@ -13,6 +13,7 @@
 .jeu button{border:0;background:none;color:var(--ink);font:500 14px/1 var(--font);cursor:pointer;transition:background .15s,color .15s}
 .jeu button:focus-visible{outline:2px solid var(--cyan-deep);outline-offset:-2px}
 .jeu svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.jeu .suite,.moment{display:none}.jeu .suite{background:#fff}
 .jeu .b1{display:inline-flex;align-items:center;justify-content:center;gap:9px;height:46px;padding:0 24px;background:var(--ink);color:#fff;font-weight:600}
 .jeu .b1:hover{background:var(--cyan);color:var(--ink)}
 
@@ -25,7 +26,7 @@
 .vitrine .b1+button:hover{color:var(--ink);background:#F3F7FA}
 .jeu:not([data-etat=vitrine]) .vitrine{display:none}
 [data-etat=vitrine] .tl,[data-etat=vitrine] .tr,.liste,.equipe,[data-etat=intro] .tl,[data-etat=intro] .tr,[data-etat=bilan] .tl,[data-etat=bilan] .tr{opacity:0;pointer-events:none;transform:translateY(-10px)}
-[data-etat=jeu] .liste,[data-etat=jeu] .equipe{opacity:1;pointer-events:auto;transform:none}
+[data-etat=jeu] .liste,[data-etat=jeu] .equipe,[data-etat=revoir] .equipe{opacity:1;pointer-events:auto;transform:none}
 
 /* En haut : l'heure et l'allure, puis le duel. */
 .tl{top:var(--in);left:var(--in);display:flex;height:48px}
@@ -68,7 +69,7 @@
 
 /* L'équipe : un portrait, ce qu'il fait, où il en est. */
 .equipe{left:50%;bottom:var(--in);display:flex;transform:translate(-50%,20px)!important;max-width:calc(100% - 2 * var(--in));overflow-x:auto;scrollbar-width:none}
-[data-etat=jeu] .equipe{transform:translate(-50%,0)!important}
+[data-etat=jeu] .equipe,[data-etat=revoir] .equipe{transform:translate(-50%,0)!important}
 .chip{position:relative;display:flex;align-items:center;gap:10px;width:152px;height:64px;padding:0 10px 0 0;text-align:left;flex:1 0 118px;min-width:0;border-left:1px solid var(--soft)!important}
 .chip:first-child{border:0!important}
 .chip canvas,.choix canvas{width:44px;height:64px;object-fit:cover;background:color-mix(in oklab,var(--m),#fff 78%);flex:none;border-bottom:3px solid var(--m)}
@@ -97,6 +98,8 @@
 .choix b{font-weight:600;font-size:13.5px;line-height:1.1}
 .choix small{font-size:12px;line-height:1.1;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .choix time{font:600 13px/1 var(--font)}
+.choix button:has(em){height:auto;flex-wrap:wrap;row-gap:0}.choix button:has(em) canvas{align-self:stretch}
+.choix em{flex:1 0 100%;margin-top:-1px;padding:6px 14px 7px;border-top:1px dashed var(--line);font:500 12px/1.2 var(--font);color:#B45309}
 .choix button:hover:not(:disabled){background:#EEF9FC}
 .choix button:disabled{opacity:.45;cursor:default}
 .choix .rl{justify-content:center;padding:0;height:38px;color:var(--mute)}
@@ -115,7 +118,11 @@
 .annonce.on{transform:translate(-50%,0)}
 .annonce b{font-weight:600}
 .annonce.rouge{background:var(--alert)}.annonce.orange{background:#B45309}.annonce.vert{background:#15803D}
-.jeu:not([data-etat=jeu]) .annonce{display:none}
+.jeu:not([data-etat=jeu],[data-etat=revoir]) .annonce{display:none}
+.moment{left:50%;bottom:86px;transform:translateX(-50%);width:min(620px,calc(100% - 2 * var(--in)));flex-wrap:wrap;border-top:3px solid var(--cyan)}
+.moment.on{display:flex}
+.moment p{flex:1 0 100%;padding:16px 20px;font-size:16px;line-height:1.45;color:var(--text)}.moment p b{font:700 17px/1 var(--title);color:var(--ink);margin-right:6px}
+.jeu .moment button{height:46px;padding:0 20px}.moment .b1+button:hover{background:#F3F7FA}
 .astuce{left:50%;bottom:92px;transform:translate(-50%,8px);padding:12px 18px;font-size:14.5px;line-height:1.35;color:var(--text);opacity:0;pointer-events:none;max-width:min(560px,calc(100% - 20px));border-bottom:3px solid var(--cyan)}
 .astuce b{color:var(--ink);font-weight:600}
 [data-etat=jeu] .astuce.on{opacity:1;transform:translate(-50%,0)}
@@ -141,8 +148,11 @@
 .regle li{display:flex;gap:12px;align-items:center}
 .regle svg{color:var(--cyan-deep)}
 .carte footer{display:flex;flex-wrap:wrap;gap:0;padding:0;margin:0;justify-content:flex-start}
-.carte footer button{display:inline-flex;align-items:center;justify-content:center;gap:9px;height:54px;padding:0 20px}
+.jeu .carte footer button{display:inline-flex;align-items:center;justify-content:center;gap:9px;height:54px;padding:0 20px}
 .carte footer button:not(.b1):hover{background:#F3F7FA}
+.quand{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.jeu .quand button{color:var(--cyan-deep);font-size:14px;padding:4px 0}.jeu .quand button:hover{color:var(--ink)}
+.rec{margin-top:10px;font-size:14px}.rec b,.defi b{color:var(--ink);font-weight:600}.defi{margin-top:6px}
 .intro footer{margin:0 -32px!important;border-top:1px solid var(--line)}
 .intro footer .b1{flex:1}
 .carte.calcul{place-self:center;width:min(440px,calc(100% - 20px));padding:32px}
@@ -170,7 +180,8 @@
 .bilan thead td{font:400 14px/1 var(--font)}
 .bilan td.pas{color:var(--alert)}
 .moments{list-style:none}
-.moments li{display:grid;grid-template-columns:72px 1fr auto;gap:20px;align-items:baseline;padding:15px 0;border-top:1px solid var(--line)}
+.jeu .moments button{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;box-shadow:inset 0 0 0 1px var(--line)}.jeu .moments button svg{width:14px;height:14px}.jeu .moments button:hover{background:var(--ink);color:#fff}
+.moments li{display:grid;grid-template-columns:72px 1fr auto auto;gap:20px;align-items:baseline;padding:15px 0;border-top:1px solid var(--line)}
 .moments time{font:700 17px/1.3 var(--title)}
 .moments p{font-size:15.5px;line-height:1.45}
 .moments b{font:700 17px/1.3 var(--title);white-space:nowrap}
@@ -191,7 +202,7 @@
 .note{margin:26px 0 20px;font-size:13.5px;color:var(--mute)!important;max-width:78ch}
 .bilan footer{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line)!important}
 
-@media (max-width:1080px){.liste{display:none}}
+@media (max-width:1080px){.liste{display:none}.jeu[data-etat=jeu] .suite{display:block;right:var(--in);bottom:86px;height:40px;padding:0 16px;font-weight:600}.jeu.rien .suite{font-weight:400;color:var(--mute)}}
 @media (max-width:760px){
   .jeu{--in:6px}
   .vitrine{right:0;height:auto;padding:0;gap:0;flex-wrap:wrap}
@@ -199,22 +210,22 @@
   .vitrine .b1{flex:1}.vitrine .b1+button{margin:0}
   .heure{width:78px;padding:0 10px}.heure b{font-size:17px}
   .vit button{min-width:32px;padding:0 4px;font-size:13px}.vit button[data-v="4"]{display:none}
-  .sc{padding:0 9px;min-width:0}.sc b{font-size:16px}.sc small{font-size:11px}.sc.n{display:none}.sc.moi{min-width:0}.sc.moi small{font-size:0}.sc.moi small::before{content:"Vous";font-size:11px}
+  .sc{padding:0 9px;min-width:0}.sc b{font-size:16px}.sc small{font-size:11px}.sc.n{display:none}.sc.pire.mal{display:flex}.tr:has(.mal) [data-a=son]{display:none}.sc.moi{min-width:0}.sc.moi small{font-size:0}.sc.moi small::before{content:"Vous";font-size:11px}
   .tr .ic{width:36px}
   .tl,.tr{height:46px}
   .annonce{top:58px;white-space:normal;line-height:1.35;padding:11px 14px;width:calc(100% - 12px);font-size:13.5px;transform:translate(-50%,-130px);display:block}
   .fiche{top:58px;max-width:210px}
   .equipe{left:var(--in);right:var(--in);max-width:none;transform:translateY(20px)!important}
-  [data-etat=jeu] .equipe{transform:none!important}
+  [data-etat=jeu] .equipe,[data-etat=revoir] .equipe{transform:none!important}
   .chip{flex:0 0 116px;height:66px;gap:8px}.chip canvas{width:36px;height:66px}.chip .av{left:36px}
   .choix{top:auto;left:var(--in);right:var(--in);bottom:80px;width:auto;transform:none!important}
-  .astuce{bottom:82px;width:calc(100% - 12px)}
+  .astuce{bottom:132px;width:calc(100% - 12px)}
   .carte.intro{margin:0 auto;justify-self:center;align-self:end;margin-bottom:10px;padding:22px 20px 0}.intro footer{margin:0 -20px!important}
   .carte h2{font-size:28px}.regle{margin:14px 0 18px;padding-top:14px}
   .cols{grid-template-columns:1fr}
-  .moments li{grid-template-columns:1fr auto;gap:4px 12px}.moments p{grid-column:1/-1;order:3}
+  .moments li{grid-template-columns:1fr auto;gap:6px 12px}.moments p{grid-column:1/-1;order:3}.moments button{order:4;justify-self:start}.moment{bottom:80px}.moment button{flex:1}
   .heures{margin-left:84px}.qui{grid-template-columns:84px 1fr}.cle{width:84px;font-size:11.5px!important}
-  .bilan footer{display:grid;grid-template-columns:repeat(3,1fr);margin:0 -20px}.bilan footer button{padding:0 6px;height:50px;font-size:13.5px;gap:7px}.bilan footer .b1{grid-column:1/-1}
+  .bilan footer{display:grid;grid-template-columns:repeat(3,1fr);margin:0 -20px}.jeu .bilan footer button{padding:0 6px;height:50px;font-size:13.5px;gap:7px}.bilan footer .b1{grid-column:1/-1}
 }
 @media (max-height:560px){.carte.intro{padding-top:18px}.regle{display:none}.liste ol{max-height:calc(100vh - 210px);overflow:hidden}}
 @media (prefers-reduced-motion:reduce){.pan,.annonce,.voile{transition:none}.liste li{animation:none}}

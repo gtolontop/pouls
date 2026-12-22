@@ -21,7 +21,7 @@ void main(){ vec3 g = aP / vec3(50., 50., 400.), n = normalize(aN.xyz); vL = g; 
   else gl_Position = clip(g, 0.); }`;
 const FS_SET = `#version 300 es
 precision highp float;
-in vec3 vL; in vec3 vW; in vec3 vN; in vec4 vC; in vec3 vD; flat in vec2 vF; uniform sampler2D uL; uniform vec4 uB; uniform vec4 uA; uniform vec4 uGap; uniform float uFade; uniform bool uInk; uniform vec3 uNight; out vec4 o;
+in vec3 vL; in vec3 vW; in vec3 vN; in vec4 vC; in vec3 vD; flat in vec2 vF; uniform sampler2D uL; uniform vec4 uB; uniform vec4 uA; uniform vec4 uGap; uniform float uFade; uniform bool uInk; uniform vec3 uNight; uniform float uSnow; out vec4 o;
 const vec3 L = vec3(-.314, .591, .743), H = vec3(.1586, .7019, .6944);
 float gap(float x, vec2 g){ return smoothstep(g.x, g.x + 3., x) * (1. - smoothstep(g.y - 3., g.y, x)); }
 vec3 light(vec2 p){ if (uFade == 0.) p.y = min(p.y, mix(64.8, 53., max(gap(p.x, uGap.xy), gap(p.x, uGap.zw)))); vec2 e = min(p - uB.xy, uB.zw - p); return mix(vec3(1.), texture(uL, mix(uA.xy, uA.zw, clamp((p - uB.xy) / (uB.zw - uB.xy), .003, .997))).rgb * 1.0851, uFade > 0. ? smoothstep(0., uFade, min(e.x, e.y)) : 1.); }
@@ -35,6 +35,7 @@ void main(){
     if (f == 4) { vec2 i = 2. * (abs(fract((q - .5 * w) * .5) - .5) - abs(fract((q + .5 * w) * .5) - .5)) / w; c = mix(c, vD, .5 - .5 * i.x * i.y); }
     else { float r = floor(q.y), k = f == 5 ? 4. : 1., x = q.x / k + (f == 5 ? .5 * mod(r, 2.) : 0.), g = max(line(fract(q.y + .5) - .5, w.y, .02), line((fract(x + .5) - .5) * k, w.x, .02)); if (f == 5) c *= .97 + .06 * fract(sin(floor(x) * 12.9 + r * 78.2) * 43758.5); c = mix(c, vD, g * min(1., .06 / max(w.x, w.y) + .25)); }
   }
+  if (uSnow > 0. && n.z > .7) { float d = sin(p.x * .11 + 2. * sin(p.y * .05)) * sin(p.y * .13 + 1.7 * sin(p.x * .07)), r = p.x < -61. && p.x > -98. ? .30 + .25 * smoothstep(.55, 1., abs(sin((p.x + 80.) * .26))) : smoothstep(-1., -.35, d) * .55 + .42; vec2 e = min(p - uB.xy, uB.zw - p); r = mix(.9, r, smoothstep(4., 46., min(e.x, e.y))); c = mix(c, vec3(.95, .975, 1.) * mix(vec3(.80, .86, .86), vec3(1.), smoothstep(.66, 1., uNight.x)), uSnow * r); }      // la neige, tassée sur la route
   if (n.z > .7 && vL.z < 1.75) { o = vec4(min(c * light(p), 1.) * uNight, 1.); return; }
   float t = smoothstep(-.12, .55, dot(n, L)); c *= mix(vec3(.80, .82, .91), vec3(1.03, 1.01, .985), t);
   if (n.z < .5) { float h = vL.z - (vW.x > -1.5 ? 1.2 : 0.); c *= mix(mix(vec3(1.), light(p + n.xy * 1.6), .55), vec3(1.), smoothstep(0., 7., h)); }   // le pied des murs et des meubles prend l'ombre du sol
@@ -96,7 +97,7 @@ void main(){
 }`;
 const FS_M = `#version 300 es
 precision highp float;
-in vec3 vN; in vec3 vC; flat in float vF; flat in float vA; flat in float vG; flat in float vZ; flat in float vI; uniform bool uInk; uniform vec3 uNight; out vec4 o;
+in vec3 vN; in vec3 vC; flat in float vF; flat in float vA; flat in float vG; flat in float vZ; flat in float vI; uniform bool uInk; uniform vec3 uNight; uniform float uSnow; out vec4 o;
 const vec3 L = vec3(-.314, .591, .743), H = vec3(.1586, .7019, .6944);
 void main(){ vec3 N_ = mix(uNight, vec3(1., .975, .93), vI * .78 * step(uNight.x, .995));
   float al = 1.; if (vA < .995) { ivec2 q = ivec2(gl_FragCoord.xy) & 3; int k = q.x ^ q.y; float b = float(((k & 1) << 3) | ((q.y & 1) << 2) | (k & 2) | ((q.y & 2) >> 1)); al = vA + (b / 15. - .5) * .24 * step(.02, vA); if (al <= .01) discard; }      // le fondu : la couverture du MSAA, plus fine qu'une trame
@@ -105,6 +106,7 @@ void main(){ vec3 N_ = mix(uNight, vec3(1., .975, .93), vI * .78 * step(uNight.x
   if (f == 1) { o = vec4(mix(vC * .45, min(vC * 1.12 + .04, 1.), vG), al); return; }
   vec3 n = normalize(vN); float t = smoothstep(-.12, .55, dot(n, L));
   vec3 c = vC * mix(vec3(.70, .73, .86), vec3(1.03, 1.01, .985), t) + vC * .07 * max(n.z, 0.);
+  if (vI < .5) c = mix(c, vec3(.95, .975, 1.) * mix(.86, 1., t) * mix(vec3(.80, .86, .86), vec3(1.), smoothstep(.66, 1., uNight.x)), uSnow * .92 * smoothstep(.42, .78, n.z));
   if (f == 2) c += .34 * smoothstep(.93, .975, dot(n, normalize(H + vec3(.2, 0., .1))));
   o = vec4(min(c, 1.) * N_ * vZ, al);
 }`;
@@ -113,6 +115,14 @@ const VS_S = COMMON + SKIN + `
 void main(){ vec3 g = skin() * vec4(aP * .01, 1.); vec4 p = T(56); float h = max(0., g.z - p.z); gl_Position = clip(vec3(g.x + .4226 * h, g.y - .7954 * h, p.z), .4); }`;
 const FS_S = `#version 300 es
 precision mediump float; uniform float uA; out vec4 o; void main(){ o = vec4(.10, .12, .30, 1.) * uA; }`;
+
+// Une lumière au sol : une tache douce, qui s'ajoute à ce qu'elle éclaire. Lampadaires, phares, gyrophares.
+const VS_P = COMMON + `
+uniform vec4 uO; uniform vec4 uS; out vec2 vU; const vec2 Q[4] = vec2[4](vec2(-1.), vec2(1., -1.), vec2(-1., 1.), vec2(1.));
+void main(){ vec2 q = Q[gl_VertexID], r = q * uS.xy; vU = q; gl_Position = clip(uO.xyz + vec3(r.x * uS.z - r.y * uS.w, r.x * uS.w + r.y * uS.z, 0.), .3); }`;
+const FS_P = `#version 300 es
+precision mediump float; in vec2 vU; uniform vec4 uD; out vec4 o;
+void main(){ vec2 q = vU; if (uD.w > .5) { float u = q.x * .5 + .5; q = vec2(q.x, q.y / (.25 + .75 * u)); } float r = max(0., 1. - dot(q, q)); o = vec4(uD.rgb * r * r * (uD.w > .5 ? 1.5 - .5 * (q.x + 1.) : 1.), 0.); }`;
 
 const bitmap = async (url, raw) => { const r = await fetch(url); if (!r.ok) throw new Error(url); return createImageBitmap(await r.blob(), raw ? { colorSpaceConversion: "none", premultiplyAlpha: "none" } : {}); };
 const inflate = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(url); return new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(); };
@@ -131,7 +141,7 @@ export async function createGL(canvas, base, ver = "", kit = false) {
     const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const nm = gl.getActiveUniform(p, i).name; u[nm] = gl.getUniformLocation(p, nm); }
     return { p, u };
   };
-  const pSet = prog(VS_SET, FS_SET), pScr = prog(VS_SCR, FS_SCR), pM = prog(VS_M, FS_M), pS = prog(VS_S, FS_S);
+  const pSet = prog(VS_SET, FS_SET), pScr = prog(VS_SCR, FS_SCR), pM = prog(VS_M, FS_M), pS = prog(VS_S, FS_S), pP = prog(VS_P, FS_P);
   const [meta, sbuf, lib, buf, limg] = await Promise.all([
     fetch(base + (kit ? "kit.json" : "set.json") + ver).then((r) => r.json()), inflate(base + (kit ? "kit.bin.gz" : "set.bin.gz") + ver), fetch(base + "models.json" + ver).then((r) => r.json()), inflate(base + "models.bin.gz" + ver), bitmap(base + (kit ? "kit.webp" : "light.webp") + ver)]);
   if (!kit) meta.mods = { tout: { parts: meta.parts, light: meta.light, uv: [0, 0, 1, 1] } };
@@ -167,14 +177,16 @@ export async function createGL(canvas, base, ver = "", kit = false) {
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, rt); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, ROWW, MAXROWS);
   for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
 
-  let W = 0, H = 0, dpr = 1, nrow = 0, used = [], scr = [];
+  let W = 0, H = 0, dpr = 1, nrow = 0, used = [], scr = [], pools = [];
   return {
-    lib, rows, pr: 2, canvas, get size() { return [W, H]; },
+    lib, rows, pr: 2, snow: 0, canvas, get size() { return [W, H]; },
     /** Les salles posées : { m: son modèle, x, y, z, in: à l'intérieur (éclairée la nuit), dim: de 0 (allumée) à 1 (noire) }. */
     layout: kit ? [] : [{ m: "tout", x: 0, y: 0, z: 0 }],
     /** Un écran : son bord bas au centre (x, y, z), sa taille, son genre (1 scope, 2 poste, 3 scanner) et ce qu'il montre. */
     screen(x, y, z, w, h, type, ...d) { scr.push([x, y, z, w, h, type, d]); },
-    begin() { nrow = 0; scr = []; for (const m of used) m.rows.length = 0; used = []; },
+    /** Une lumière au sol en (x, y, z), de demi-axes a et b, tournée de h ; phare : elle s'évase vers l'avant. */
+    pool(x, y, z, a, b, h, rgb, phare = 0) { pools.push([x, y, z, a, b, Math.cos(h), Math.sin(h), rgb, phare]); },
+    begin() { nrow = 0; scr = []; pools = []; for (const m of used) m.rows.length = 0; used = []; },
     /** Réserve une ligne ; rend son décalage dans rows. */
     row(alpha = 1, ink = 1, floor = 0) {
       if (nrow >= MAXROWS) return -1;
@@ -188,17 +200,18 @@ export async function createGL(canvas, base, ver = "", kit = false) {
       const d = this.pr;
       if (view[0] !== W || view[1] !== H || d !== dpr) { W = view[0]; H = view[1]; dpr = d; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
       gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.stencilMask(255); gl.depthMask(true); gl.clearColor(.725 * night[0], .89 * night[1], .627 * night[2], 1); gl.clearDepth(1); gl.clearStencil(0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+      gl.stencilMask(255); gl.depthMask(true); const sn = this.snow, nn = Math.max(0, Math.min(1, (night[0] - .66) / .34)), nu = nn * nn * (3 - 2 * nn), cl = [.725, .89, .627].map((v, i) => (v + ([.95, .975, 1][i] * ([.80, .86, .86][i] * (1 - nu) + nu) - v) * sn * .9) * night[i]); gl.clearColor(...cl, 1); gl.clearDepth(1); gl.clearStencil(0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST);
       const use = (P) => { gl.useProgram(P.p); gl.uniform4f(P.u.uCam, cam.k, cam.ox, cam.oy, 0); gl.uniform2f(P.u.uView, W, H); if (P.u.uNight) gl.uniform3fv(P.u.uNight, night); };
       // Le décor, seulement ce qui est à l'écran.
       const a0 = -cam.ox / cam.k, a1 = (W - cam.ox) / cam.k, b0 = -cam.oy / cam.k, b1 = (H - cam.oy) / cam.k, ink = Math.max(.6, Math.min(1.7, .3 * cam.k)), seen = [];
       for (const q of this.layout) if (!q.hide) { const M = meta.mods[q.m], du = (q.x - q.y) * .8660254, dv = (q.x + q.y) / 2 - (q.z || 0), l = M.parts.filter(({ u }) => u[2] + du > a0 && u[0] + du < a1 && u[3] + dv > b0 && u[1] + dv < b1); if (l.length) seen.push([q, M, l]); }
       const out = night, inn = night[0] > .995 ? night : [1, .975, .93].map((v, i) => night[i] + (v - night[i]) * .78);
-      const set = (glass) => { for (const [q, M, l] of seen) { let on = false; for (const g of l) if ((g.n === "glass") === glass) { if (!on) { on = true; const k = 1 - (q.dim || 0), night = q.in ? inn : out; gl.uniform3f(pSet.u.uOff, q.x, q.y, q.z || 0); gl.uniform4f(pSet.u.uB, ...M.light); gl.uniform4f(pSet.u.uA, ...M.uv); gl.uniform4f(pSet.u.uGap, ...(q.gap || [0, 0, 0, 0])); gl.uniform1f(pSet.u.uFade, q.m === "tout" || q.m === "site" ? 14 : 0); gl.uniform3f(pSet.u.uNight, night[0] * k, night[1] * k, night[2] * (1 - (q.dim || 0) * .8)); } gl.drawElements(gl.TRIANGLES, g.c, gl.UNSIGNED_INT, g.i * 4); } } };
+      const set = (glass) => { for (const [q, M, l] of seen) { let on = false; for (const g of l) if ((g.n === "glass") === glass) { if (!on) { on = true; const k = 1 - (q.dim || 0), night = q.in ? inn : out; gl.uniform3f(pSet.u.uOff, q.x, q.y, q.z || 0); gl.uniform4f(pSet.u.uB, ...M.light); gl.uniform4f(pSet.u.uA, ...M.uv); gl.uniform4f(pSet.u.uGap, ...(q.gap || [0, 0, 0, 0])); gl.uniform1f(pSet.u.uFade, q.m === "tout" || q.m === "site" ? 14 : 0); gl.uniform1f(pSet.u.uSnow, q.m === "site" ? sn : 0); gl.uniform3f(pSet.u.uNight, night[0] * k, night[1] * k, night[2] * (1 - (q.dim || 0) * .8)); } gl.drawElements(gl.TRIANGLES, g.c, gl.UNSIGNED_INT, g.i * 4); } } };
       gl.enable(gl.CULL_FACE); gl.frontFace(gl.CW); gl.cullFace(gl.BACK); use(pSet); gl.uniform1i(pSet.u.uL, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, lt); gl.uniform1i(pSet.u.uInk, 0); gl.bindVertexArray(sv); set(false);
       gl.uniform1i(pSet.u.uInk, 1); gl.uniform1f(pSet.u.uPx, ink); gl.cullFace(gl.FRONT); set(false); gl.disable(gl.CULL_FACE);
       if (scr.length) { use(pScr); gl.bindVertexArray(ev); for (const [x, y, z, w, h, t, d] of scr) { gl.uniform4f(pScr.u.uO, x, y, z, 0); gl.uniform4f(pScr.u.uS, w, h, t, 0); gl.uniform4f(pScr.u.uD, d[0] || 0, d[1] || 0, d[2] || 0, d[3] || 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } }
+      if (pools.length) { use(pP); gl.bindVertexArray(ev); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); for (const [x, y, z, a, b, c, s, k, f] of pools) { gl.uniform4f(pP.u.uO, x, y, z, 0); gl.uniform4f(pP.u.uS, a, b, c, s); gl.uniform4f(pP.u.uD, k[0], k[1], k[2], f); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } gl.depthMask(true); gl.disable(gl.BLEND); }
       if (!nrow) return;
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, rt); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ROWW, nrow, gl.RGBA, gl.FLOAT, rows);
       // Les exemplaires de chaque modèle, d'abord ceux qui font de l'ombre.
@@ -211,7 +224,7 @@ export async function createGL(canvas, base, ver = "", kit = false) {
       use(pS); gl.uniform1i(pS.u.uR, 2); gl.uniform1f(pS.u.uA, .24); all("sh");
       gl.disable(gl.STENCIL_TEST); gl.disable(gl.BLEND); gl.depthMask(true);
       gl.enable(gl.CULL_FACE); gl.frontFace(gl.CW);
-      use(pM); gl.uniform1i(pM.u.uR, 2); gl.uniform1i(pM.u.uInk, 0); gl.cullFace(gl.BACK); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); all("cnt");
+      use(pM); gl.uniform1i(pM.u.uR, 2); gl.uniform1f(pM.u.uSnow, sn); gl.uniform1i(pM.u.uInk, 0); gl.cullFace(gl.BACK); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); all("cnt");
       // Le trait d'encre : la coque un peu gonflée, vue de dos.
       gl.uniform1i(pM.u.uInk, 1); gl.uniform1f(pM.u.uPx, ink); gl.cullFace(gl.FRONT); all("cnt"); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
       // Les vitres, par-dessus.

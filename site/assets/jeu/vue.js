@@ -38,7 +38,7 @@ const LIBRE = { doc: [["type", []], ["read", ["tablet"]], ["drink", ["cup"]], ["
 export const createVue = (gl) => {
   setPivots(gl.lib); const R = gl.rows, rig = gl.lib.rigs;
   let S = null, H = null, folk = new Map(), carts = new Map(), extra = [], doors = [], vehs = [], called = new Set(), t = 0, dt = 0, now = 0, night = 0, vis = () => true, dims = new Map(), drop = 9, lively = true, ready = false, all = [], dirty = new Set(), desks = [], mons = [];
-  let cars = [], nextCar = 3, walkers = [], nextWalk = 2; const mach = {};
+  let cars = [], nextCar = 3, walkers = [], nextWalk = 2; const mach = {}; let decor = "";
 
   /* ---------- Un corps qui suit sa cible ---------- */
   const actor = (key, look, seed, o = {}) => ({ key, look, seed, body: newBody(), act: { ...look, seed, cough: 0, hop: 0 }, x: 0, y: 0, h: S_, ex: 0, ey: 0, sx: 0, sy: 0, ox: 0, oy: 0, lx: 0, ly: 0, al: 0, rate: .36, moved: 0, r: look.kid ? 1.9 : 2.4, ...o });
@@ -95,16 +95,24 @@ export const createVue = (gl) => {
       if (T && T.state === "doing") {
         const e = now - T.t1, f = clamp(e / (T.dur || 1), 0, 1); a.fixed = true; a.doing = label(T); let [, pose, add] = GESTES[T.kind]?.find((q) => f <= q[0]) || [1, "idle", []];
         if (T.kind === "soin") { const q = SOINS[p.info.motif] || "care"; pose = f < .12 || f > .85 ? "talk" : q; add = pose === "inject" ? ["syringe"] : pose === "care" ? ["gloves"] : []; }
-        if (T.kind === "rea" || T.kind === "arret") { const cpr = T.kind === "arret" || p.info.motif === 15; pose = s.role === "doc" ? (f > .8 ? "talk" : cpr ? "cpr" : "exam") : Math.floor(e / 2.2) % 2 ? "drip" : "inject"; add = pose === "inject" ? ["syringe"] : pose === "cpr" ? ["gloves"] : []; if (cpr && f < .8) p.cpr = t; }
+        if (T.kind === "arret") {
+          // On masse, on s'écarte, on choque, et on recommence. Le tracé repart vers la fin.
+          const c = (t - (T.vt ??= t)) % 6.5, n = Math.floor((t - T.vt) / 6.5), doc = s.role === "doc"; pose = f > .85 ? "talk" : c > 4.4 && c < 5.5 ? (doc ? "listen" : "type") : doc ? "cpr" : c < 2.2 ? "inject" : "drip"; add = pose === "inject" ? ["syringe"] : ["gloves"]; if (pose === "cpr") p.cpr = t; if (!doc) a.oy = 10.5;
+          if (f < .85) { if (!doc && c > 4.4 && T.dit !== n) { T.dit = n; say(a, "On s'écarte… choc !", 1.3, "bad"); } if (doc && c > 5 && c < 5.1) p.choc = t; }
+        } else if (T.kind === "rea") { const cpr = p.info.motif === 15; pose = s.role === "doc" ? (f > .8 ? "talk" : cpr ? "cpr" : "exam") : Math.floor(e / 2.2) % 2 ? "drip" : "inject"; add = pose === "inject" ? ["syringe"] : pose === "cpr" ? ["gloves"] : []; if (cpr && f < .8) p.cpr = t; }
         if (T.kind === "bloc") add = ["scrubcap", "mask", "gloves", "apron", ...add]; a.pose = pose; a.add = add;
         if (w && !["write", "type"].includes(pose)) {
-          a.face = w; const dx = w.tx - a.tx, dy = w.ty - a.ty, d = hyp(dx, dy), want = pose === "cpr" ? 4.7 : !p.lie || T.place?.fixed || ["talk", "listen", "read"].includes(pose) ? 0 : 5.3; if (want && d > want && d < 11) { a.ox = dx / d * (d - want); a.oy = dy / d * (d - want) * .6; } faceTo(a, w.tx, w.ty);
+          a.face = w; const dx = w.tx - a.tx, dy = w.ty - a.ty, d = hyp(dx, dy), want = pose === "cpr" ? 4.7 : T.kind === "arret" ? 0 : !p.lie || T.place?.fixed || ["talk", "listen", "read"].includes(pose) ? 0 : 5.3; if (want && d > want && d < 11) { a.ox = dx / d * (d - want); a.oy = dy / d * (d - want) * .6; } faceTo(a, w.tx, w.ty);
         }
       } else if (T) {
         a.pose = "idle"; a.doing = label(T); if (T.state === "wait") { a.doing = "attend un collègue : " + label(T); a.pose = "listen"; if (w) faceTo(a, w.tx, w.ty); } if (T.state === "called") { a.doing = "appelle " + p.nom; a.pose = "read"; a.add = ["tablet"]; }
       } else { const desk = s.role !== "br" && s.role !== "ash" && s.hi < 3 && s.home, q = pick(a, 1, 9, LIBRE[s.role]); a.pose = desk && h1(Math.floor(t / 11) + a.seed) < .6 ? "type" : q[0] === "type" && !desk ? "idle" : q[0]; a.add = a.pose === q[0] ? q[1] : []; }
     }
     if (s.role === "ash") mopping(s, a, T);
+    // Le chariot d'urgence : poussé en courant, puis garé contre le lit.
+    if (T?.kind === "arret" && s.role === "ide") {
+      const mv = !!s.mv, tx = mv ? a.x + cos(a.h) * 5.6 : a.tx + 3.2, ty = mv ? a.y + sin(a.h) * 5.6 : a.ty + 2.5, q = (a.kart ??= { x: tx, y: ty, h: a.h, al: 0 }), u = min(1, (mv ? 16 : 5) * dt); q.x += (tx - q.x) * u; q.y += (ty - q.y) * u; if (hyp(tx - q.x, ty - q.y) > 14) { q.x = tx; q.y = ty; } q.h = wrap(q.h + wrap((mv ? a.h : S_) - q.h) * u); q.al = min(1, q.al + 3 * dt); if (mv) a.pose = "push";
+    } else if (a.kart && (a.kart.al -= 2 * dt) <= 0) a.kart = null;
   };
 
   /* ---------- Le ménage ----------
@@ -135,7 +143,7 @@ export const createVue = (gl) => {
     const C = p.cart && carts.get(p.cart.id), acts = p.acts?.state === "doing" ? p.acts : null, by = acts?.by && folk.get("s" + acts.by.id); a.add = add;
     if (p.bed || (p.lie && C)) {
       let x, y, h, z; if (p.bed) { [x, y] = p.bed.bed; h = p.bed.h; z = p.bed.z; if (p.bed.tube != null && p.bed.busy === p) x = scanX(p.bed); } else { x = C.x + cos(C.h) * .5; y = C.y + sin(C.h) * .5; h = C.h; z = C.pro ? 6.4 : 6.6; }
-      a.fixed = a.lying = a.on = true; a.r = 0; place(a, x, y, h, 120); if (!p.bed) { a.ex *= .8; a.ey *= .8; a.h = a.th; } a.bedZ = z; a.gown = p.old || p.inn || (i.grav > 1 && !!(F.bilan || F.rea)) || p.st === "bloc" || p.st === "lit"; a.cover = p.bed ? p.bed.kind !== "radio" && p.bed.kind !== "bloc" : a.gown;
+      a.fixed = a.lying = a.on = true; a.r = 0; place(a, x, y, h, 120); if (!p.bed) { a.ex *= .8; a.ey *= .8; a.h = a.th; } a.bedZ = z; a.gown = p.old || p.inn || (i.grav > 1 && !!(F.bilan || F.rea)) || p.st === "bloc" || p.st === "lit"; a.cover = p.cardiac ? false : p.bed ? p.bed.kind !== "radio" && p.bed.kind !== "bloc" : a.gown;
       const u = h1(Math.floor(t / 13 + a.seed * 5) + a.seed), out = (sg.out_ && !p.stable && p.st !== "lit" && !p.old) || p.cardiac || p.st === "bloc" || p.bed?.kind === "reveil";
       a.pose = out ? "lieOut" : p.belly && p.st === "lit" ? "lieLabor" : p.baby != null && now - p.baby < 30 ? "lieBaby" : acts ? (["exam", "syn", "lit", "bell"].includes(acts.kind) ? "lieTalk" : "lieArm") : sg.hurt && !ok && !p.old ? "lieHurt" : p.moving ? "lie" : p.inn ? (!p.bell && u < (nuit ? .93 : .38) ? "lieSleep" : a.visit ? "lieTalk" : u < .6 ? "lieRead" : u < .78 ? "liePhone" : "lie") : sg.sleepy || (p.wait > 25 && u < .4) ? "lieSleep" : u < .35 && i.grav < 3 ? "liePhone" : "lie";
       if (a.pose === "lieRead") add.push("paper"); if (a.pose === "liePhone") add.push("phone"); a.sleeping = a.pose === "lieSleep"; a.act.cpr = p.cpr && t - p.cpr < .3; const q = by || a.visit; if (q) a.act.toward = q.tx > a.tx ? 1 : -1;
@@ -219,11 +227,13 @@ export const createVue = (gl) => {
   const HIDE = { crutches: /^(sit|lie|ride|recl)/, cane: /^(sit|lie|ride|recl)/, teddy: /^lie/ }, MARCHE = { walk: 1, limp: 1, crutch: 1, push: 1 };
   const person = (a) => {
     if (a.hide || a.tx == null) return; settle(a); const z = floorZ(a.x, a.y); a.off = !vis(a.x, a.y, 18); if (a.off || a.al <= .02) { a.body.hx = a.x; a.body.hy = a.y; a.body.hz = z + 13; return; }
-    const A = a.act; A.seatZ = a.seatZ; A.bedZ = a.bedZ; A.back = a.lying ? (/Out|Sleep/.test(a.pose) ? .15 : .55) : 0; A.grip = a.grip; A.tuck = a.lying && !!a.p?.bed?.ward && !a.p.belly; A.gaze = !a.lying && a.face ? clamp(wrap(Math.atan2(a.face.y - a.y, a.face.x - a.x) - a.h), -.9, .9) : null; if (a.hop) { A.hop = a.hop; a.hop = 0; }
+    const A = a.act; A.seatZ = a.seatZ; A.bedZ = a.bedZ + (a.p?.choc && t - a.p.choc < .34 ? 1.5 * sin(PI * (t - a.p.choc) / .34) : 0); A.back = a.lying ? (/Out|Sleep/.test(a.pose) ? .15 : .55) : 0; A.grip = a.grip; A.tuck = a.lying && !!a.p?.bed?.ward && !a.p.belly && !a.p.cardiac; A.gaze = !a.lying && a.face ? clamp(wrap(Math.atan2(a.face.y - a.y, a.face.x - a.x) - a.h), -.9, .9) : null; if (a.hop) { A.hop = a.hop; a.hop = 0; }
     let ps = a.pose; if (!MARCHE[ps] && !a.lying && !a.sitting && !a.grip && hyp(a.ex, a.ey) > 1.2) ps = "walk"; if (a.grip && MARCHE[ps]) ps = "walk"; if (ps === "idle" && a.add.includes("crutches")) ps = "crutchIdle";
     animate(a.body, A, ps, dt, a.back ? -a.moved : a.moved, /^(lie|sit|ride|recl)/.test(ps) ? (a.sitting ? a.held : null) : a.held);
     const o = row(a.al, 1, z, a.x, a.y); if (o < 0) return; pal(o, a.look.pal); writeBody(R, o, a.body, A, a.x, a.y, z, a.h); const add = a.add.filter((n) => !(HIDE[n] && HIDE[n].test(ps))); const duvet = A.tuck; if (a.lying && a.cover && !duvet) add.push("blanket"); if (duvet) thing("duvet", a.tx, a.ty, z, S_, { sz: 1 + .012 * sin(t * 1.9 + a.seed * 9), duo: [["#A9C8FA", "#BFE6D0", "#FFD9AE", "#D9C8F7"][Math.floor(a.seed * 4)], "#FFFFFF"] });
+    if (decor === "grippe" && !a.look.kid && !a.lying && (a.s || a.p || a.run) && a.seed > .25 && !add.includes("mask")) add.push("mask"); if (!a.role && !a.gown && !a.lying && ((decor === "match" && a.seed < .7) || (decor === "verglas" && a.x < -4))) add.push("scarf");
     let w = dress(a.look, { gown: a.gown, add }); if (add.includes("scrubcap")) w = w.filter((n) => !/^(hair|calot|veil|coat|tunic|stetho|sleeves)/.test(n)); for (const m of w) gl.draw(m, o); gl.draw(a.body.cur[G.MO] > .3 ? "mouthO" : "mouth", o, false);
+    if (a.kart) { const q = a.kart; thing("crash", q.x, q.y, floorZ(q.x, q.y), q.h + PI / 2, { a: q.al }); }
     if (a.mop && !a.mop.hide) { const m = a.mop; thing("mopbucket", m.x, m.y, floorZ(m.x, m.y), (m.h ?? a.h) + PI); const q = row(1, 1, FL, m.x, m.y); if (q >= 0) { writeStick(R, q, m.f, m.top, a.h + PI / 2 + (m.wy || 0)); gl.draw("mopstick", q); } }
   };
   const cartOf = (C, c) => {
@@ -242,7 +252,7 @@ export const createVue = (gl) => {
   const screens = () => {
     for (const q of mons) {
       const p = q.who, F = p?.fl || {}; if (!p || !(p.bed === q || (p.cart && !p.moving)) || !(p.old || F.bilan || F.rea || p.st === "bloc" || q.kind === "reveil" || p.cardiac) || !vis(q.mon[0], q.mon[1])) continue;
-      if (!p.vit) { let k = 0; p.vit = vitals(p.info, () => h1(p.info.seed + k++)); } if (p.stable) p.vit.tx.stable = true; if (F.soin) p.vit.tx.pain = true; live(p.vit, dt * .4); const flat = p.cardiac || (p.info.motif === 15 && !p.stable && !p.old), hr = flat ? 0 : Math.round(p.vit.hr + 1.5 * sin(t * .3 + p.id));
+      if (!p.vit) { let k = 0; p.vit = vitals(p.info, () => h1(p.info.seed + k++)); } if (p.stable) p.vit.tx.stable = true; if (F.soin) p.vit.tx.pain = true; live(p.vit, dt * .4); const ar = p.acts?.kind === "arret" ? p.acts : null, flat = (p.cardiac && !(ar && now - ar.t1 > ar.dur * .85)) || (p.info.motif === 15 && !p.stable && !p.old), hr = flat ? 0 : Math.round(p.vit.hr + 1.5 * sin(t * .3 + p.id));
       gl.screen(q.mon[0], q.mon[1] + .8, FL + 12, 4.8, 3.6, 1, t, hr / 60, hr, flat ? 71 : Math.round(min(100, p.vit.spo2 + .4 * sin(t * .17 + p.id))));
     }
     for (const [i, d] of desks.entries()) if (vis(d.x, d.y)) { if (S.down[d.mod.id] > now) { if (t % 1.2 < .8) thing("glow", d.x, d.y, d.z + .6, S_, { hex: "#EF4444", sx: .12, sy: .02, sz: .12, sh: false, ink: 0 }); } else gl.screen(d.x, d.y, d.z, 4.4, 2.6, d.im ? 3 : 2, t, d.im?.busy ? 1 : 0, 0, i * 3.7); }
@@ -274,19 +284,44 @@ export const createVue = (gl) => {
     const P = H.byId.pedia, o = P ? thing("balloon", P.x + 38, P.y + 30, FL, 1, { nb: 2, hex: "#F4796B" }) : -1; if (o >= 0) turnBone(R, o, 1, rig.balloon[1], .12 * sin(t * .9), .1 * sin(t * .7 + 1));
   };
 
+  /* ---------- La lumière du soir, et ce qui change avec la garde ---------- */
+  const LAMPS = [[-15, -26, PI], [-15, 103, PI], [-15, 151, PI], [-15, 206, PI], [-101, -30, E], [-101, 62, E], [-101, 150, E], [-101, 236, E], ...[70, 190, 310, 430].map((x) => [x, Y1 + 17, S_]), ...[110, 250, 390].map((x) => [x, -15, N]), ...[40, 150].map((y) => [X1 + 16, y, E])];
+  const JAUNE = [.62, .44, .17];
+  const lumiere = () => {
+    const k = clamp(night * 1.5, 0, 1);
+    for (const [x, y, h] of LAMPS) if (vis(x, y, 40)) {
+      const z = floorZ(x, y), o = thing("lamp", x, y, z, h + PI / 2, { nb: 2 }); if (o >= 0) R[o + 229] = .25 + .75 * k; if (k < .02) continue;
+      const c = JAUNE.map((v) => v * k), px = x + cos(h) * 5, py = y + sin(h) * 5; gl.pool(px, py, max(z, .05) + .1, 30, 30, 0, c); gl.pool(px, py, max(z, .05) + .1, 13, 13, 0, c.map((v) => v * .5));
+    }
+    if (k < .02) return; for (const y of [56, 122]) gl.pool(-6, y, 1.35, 26, 17, 0, [.5 * k, .42 * k, .26 * k]);
+    for (const v of [...cars, ...vehs]) { const ux = cos(v.h), uy = sin(v.h); if (v.model === "car" || v.vel > 1) gl.pool(v.x + ux * 48, v.y + uy * 48, .12, 32, 15, v.h, [.6 * k, .56 * k, .42 * k], 1); gl.pool(v.x - ux * 24, v.y - uy * 24, .12, 9, 10, 0, [.4 * k, .03 * k, .03 * k]); }
+  };
+  const gyro = () => { for (const v of vehs) if (v.siren && v.vel > 2) for (const s of [0, 1]) if ((t * 2.6 + s * .5) % 1 < .5) gl.pool(v.x + (s ? 12 : -12) * sin(v.h), v.y - (s ? 12 : -12) * cos(v.h), .14, 26, 26, 0, [.04, .16, .42].map((q) => q * (.45 + .55 * min(1, night * 1.5)))); };
+  const situation = () => {
+    const P = (n, x, y, h, o) => (vis(x, y, 14) ? thing(n, x, y, floorZ(x, y), h, o) : -1), m = H.byId;
+    if (decor === "verglas") {
+      P("snowman", 41, Y1 + 24, PI * .75, { hex: "#EF4444", sx: 1.25 }); P("snowman", -20.5, 200, PI * .85, { hex: "#22A6C7" });
+      for (let i = 0; i < 70; i++) { const u = (t * (.07 + .03 * h1(i)) + h1(i * 3.3)) % 1, side = i % 5, x = (side < 3 ? -112 + 104 * h1(i * 7.1) : -5 + (X1 + 40) * h1(i * 7.1)) + 6 * sin(t * .7 + i), y = side < 3 ? -60 + 310 * h1(i * 5.3) : side === 3 ? Y1 + 5 + 34 * h1(i * 5.3) : -8 - 40 * h1(i * 5.3); if (vis(x, y, 50)) thing("dot", x, y, 80 * (1 - u), 0, { hex: "#FFFFFF", sx: .09, sh: false, ink: 0, a: min(1, 6 * u, 8 * (1 - u)) }); }
+      for (const a of walkers) { const u = (t * .45 + a.seed) % 1, b = a.body; if (u < .5 && !a.off && b.hx != null) thing("dot", b.hx + cos(a.h) * (3 + 6 * u), b.hy + sin(a.h) * (3 + 6 * u), b.hz + 1 + 4 * u, 0, { hex: "#FFFFFF", sx: .1 + .35 * u, a: .5 * (1 - 2 * u), sh: false, ink: 0 }); }
+    }
+    if (decor === "canicule") for (const [x, y, h] of [[m.hall.x + 45, m.hall.y + 3.4, PI * .34], m.geria && [m.geria.x + 36.6, m.geria.y + 8, PI * .45], m.poste && [m.poste.x + 36.6, m.poste.y + 30, PI * .4]].filter(Boolean)) { const o = P("fan", x, y, h + .5 * sin(t * .5 + x), { nb: 3 }); if (o >= 0) turnBone(R, o, 2, rig.fan[2], 0, t * 17); }
+    if (decor === "naissances" && m.mater) for (const [i, c] of ["#FFB3D1", "#A9D8F5", "#FFE08A"].entries()) { const o = P("balloon", m.mater.x + m.mater.w - 3.4 - i * 1.5, m.mater.y + 38 + (i % 2) * 2, i, { nb: 2, hex: c, sx: 1 + .08 * i }); if (o >= 0) turnBone(R, o, 1, rig.balloon[1], .1 * sin(t * .9 + i * 2), .14 * (i - 1) + .08 * sin(t * .7 + i)); }
+    for (const k in S.down) if (S.down[k] > now && m[k]) for (const s of [-1, 1]) P("cone", m[k].x + m[k].m.door + s * 5.5, m[k].y + 48.6, 0);
+  };
+
   // Là où la rangée du dessous est ouverte, le couloir ne reçoit pas l'ombre d'un mur.
   const gaps = (m) => { const g = []; for (const q of H.mods) if (q.row === m.row + 1 && q.m.open) { const [a, b] = q.m.pass ? [q.x, q.x + q.w] : [q.x + q.m.door - 8.5, q.x + q.m.door + 8.5]; if (b > m.x && a < m.x + m.w && g.length < 4) g.push(a - m.x - 1.5, b - m.x + 1.5); } while (g.length < 4) g.push(0); return g; };
   /* ---------- Une garde, puis une autre ---------- */
   /** Montre une garde. drop : les salles descendent se poser une à une. */
   const load = (sim, { fresh = true } = {}) => {
-    S = sim; H = S.H; folk = new Map(); visages.clear(); carts = new Map(); extra = []; vehs = []; called = new Set(); all = []; doors = H.doors; dims = new Map(); mons = H.places.filter((q) => q.mon); desks = []; for (const k in mach) delete mach[k]; now = S.now; ready = false;
+    S = sim; H = S.H; folk = new Map(); visages.clear(); decor = S.garde.scenario; gl.snow = decor === "verglas" ? 1 : 0; carts = new Map(); extra = []; vehs = []; called = new Set(); all = []; doors = H.doors; dims = new Map(); mons = H.places.filter((q) => q.mon); desks = []; for (const k in mach) delete mach[k]; now = S.now; ready = false;
     for (const m of H.mods) for (const q of m.m.props) if (q.t === "screen" && q.a[3] === "S") desks.push({ x: q.a[0] + m.x, y: q.a[1] + m.y + .42, z: FL + q.a[2] * 10 + 1.65, mod: m, im: H.places.find((z) => z.mod === m && z.tube != null) });
     cast(); if (fresh) drop = 0; gl.layout = [{ m: "site", x: 0, y: 0, z: 0 }, ...H.mods.map((m) => ({ m: m.m.id, x: m.x, y: m.y, z: 0, in: true, mod: m, gap: gaps(m) }))];
   };
   /** Les événements du moteur, tels qu'on les voit : à passer à createSim. */
   const on = (k, o) => {
     if (k === "done" && o.p) (o.p.fl ??= {})[o.kind] = 1; if (!S || !lively) return; const p = o?.pt ? o : o?.p, a = p && folk.get(p.id), s = o?.by && folk.get("s" + o.by.id);
-    if (k === "begin" && s && DIT[o.kind] && h1(o.id * 3.7) < .42) say(s, DIT[o.kind][Math.floor(h1(o.id) * DIT[o.kind].length)], 2.4); if (k === "psa" && a) say(a, "Je rentre, tant pis.", 4, "bad"); if (k === "worse" && a) say(a, "Je ne me sens pas bien…", 4, "bad"); if (k === "baby" && a) say(a, p.info.seed % 2 < 1 ? "C'est une fille !" : "C'est un garçon !", 5, "good");
+    if (k === "begin" && s && DIT[o.kind] && h1(o.id * 3.7) < .42) say(s, DIT[o.kind][Math.floor(h1(o.id) * DIT[o.kind].length)], 2.4); if (k === "coupe" && a) say(a, "Et moi ?", 2.4, "bad"); if (k === "psa" && a) say(a, "Je rentre, tant pis.", 4, "bad"); if (k === "worse" && a) say(a, "Je ne me sens pas bien…", 4, "bad"); if (k === "baby" && a) say(a, p.info.seed % 2 < 1 ? "C'est une fille !" : "C'est un garçon !", 5, "good");
     if (k === "amb") { const v = vehs.find((q) => !q.C && q.ev.i === p.info); if (v) { v.C = o.C; o.C.bay = v.bay; } }
   };
   let chatK = 0; const chat = () => {
@@ -307,14 +342,14 @@ export const createVue = (gl) => {
     // La nuit, les chambres sont dans la pénombre ; on rallume quand un soignant y travaille.
     for (const m of H.mods) { const ward = night > .3 && H.places.some((q) => q.mod === m && q.ward), work = ward && all.some((a) => a.s && a.ty < m.y + 46 && a.ty > m.y && a.tx > m.x && a.tx < m.x + m.w), w = ward && !work ? .42 : S.down[m.id] > now ? .16 : 0, c = dims.get(m) || 0; dims.set(m, c + (w - c) * min(1, 3 * d)); }
     for (const q of gl.layout) if (q.mod) { const u = clamp((drop - .02 * (q.mod.x / 20 + q.mod.row * 5)) / .55, 0, 1); q.dim = dims.get(q.mod); q.z = 90 * (1 - u) ** 3; q.hide = u <= 0; }
-    ready = true; gl.begin(); if (drop > 1.25) { for (const a of all) person(a); for (const C of carts.values()) cartOf(C, C.c); for (const q of doors) door(q); machines(); screens(); floors(); } for (const v of vehs) vehicle(v); for (const c of cars) vehicle(c); nature();
+    ready = true; gl.begin(); if (drop > 1.25) { for (const a of all) person(a); for (const C of carts.values()) cartOf(C, C.c); for (const q of doors) door(q); machines(); screens(); floors(); } for (const v of vehs) vehicle(v); for (const c of cars) vehicle(c); nature(); lumiere(); gyro(); if (drop > 1.25) situation();
   };
   /** Le portrait d'un soignant : la scène vide, un fond à la couleur du métier, la caméra sur le visage. */
   const portrait = (s, px) => {
-    const a = folk.get("s" + s.id); if (!a) return null; const X = 700, Y = 700, keep = gl.layout, pr = gl.pr, [vw, vh] = gl.size, body = newBody(), A = { ...a.look, seed: a.seed, cough: 0, hop: 0 }; gl.layout = []; gl.pr = 1; gl.begin();
+    const a = folk.get("s" + s.id); if (!a) return null; const X = 700, Y = 700, keep = gl.layout, pr = gl.pr, sn = gl.snow, [vw, vh] = gl.size, body = newBody(), A = { ...a.look, seed: a.seed, cough: 0, hop: 0 }; gl.layout = []; gl.pr = 1; gl.snow = 0; gl.begin();
     animate(body, A, "sit", .4, 0, null); animate(body, A, "idle", .6, 0, null); const o = gl.row(1, 1, 0); pal(o, a.look.pal); writeBody(R, o, body, A, X, Y, 0, PI / 4); for (const m of dress(a.look, {})) gl.draw(m, o, false); gl.draw("mouth", o, false);
     const q = gl.row(1, 0, 0); writeRigid(R, q, X - 9, Y - 9, -20, PI / 4, 8, .1, 8); solid(q, { doc: "#CFE3F7", ide: "#BFEDE4", br: "#C9D8FB", ash: "#FFEDBE" }[s.role]); gl.draw("glow", q, false);
-    const k = px / 12.5, z = 10.6 * a.look.scale; gl.render([px, px], { k, ox: px / 2, oy: px / 2 - (X - z) * k }, WHITE); const c = document.createElement("canvas"); c.width = c.height = px; c.getContext("2d").drawImage(gl.canvas, 0, 0); gl.layout = keep; gl.pr = pr; gl.render([vw, vh], { k: 1, ox: 0, oy: 0 }, WHITE); return c;
+    const k = px / 12.5, z = 10.6 * a.look.scale; gl.render([px, px], { k, ox: px / 2, oy: px / 2 - (X - z) * k }, WHITE); const c = document.createElement("canvas"); c.width = c.height = px; c.getContext("2d").drawImage(gl.canvas, 0, 0); gl.layout = keep; gl.pr = pr; gl.snow = sn; gl.render([vw, vh], { k: 1, ox: 0, oy: 0 }, WHITE); return c;
   };
   return { load, on, frame, portrait, say, get all() { return all; }, actorOf: (q) => folk.get(q.staff ? "s" + q.id : q.id), get t() { return t; }, set lively(v) { lively = v; }, get built() { return drop > 1.25; }, get carts() { return carts; }, get vehs() { return vehs; } };
 };
