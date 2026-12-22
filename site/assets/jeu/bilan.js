@@ -1,6 +1,5 @@
 // Le bilan d'une garde : vous, puis Pouls, sur les mêmes patients aux mêmes minutes. Tout est rejoué par le moteur, rien n'est
 // estimé : pour savoir ce qu'a coûté un quart d'heure, on rejoue vos ordres jusque-là, puis on laisse Pouls finir la garde.
-import { DUREE } from "./garde.js";
 import { rejouer } from "./moteur.js";
 import { pouls, valeur } from "./pouls.js";
 import { METIER, svg } from "./icones.js";
@@ -9,21 +8,21 @@ const INF = { tri: "trier", bilan: "installer", exam: "examiner", rea: "réanime
 
 export const hm = (m) => { m = Math.floor(((m % 1440) + 1440) % 1440); return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
 export const min1 = (v) => (Math.abs(v) < 10 ? (Math.round(v * 10) / 10).toFixed(1).replace(".", ",").replace(",0", "") : String(Math.round(v)));
-const PAS = 15, esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 /** L'attente moyenne minute par minute, quand Pouls tient la garde. */
-export const fantome = (garde, H) => { const S = rejouer(garde, H, [], { until: 0, auto: pouls() }), c = [0]; for (let t = 1; t <= DUREE; t++) { S.advance(t); c.push(S.score().wait); } return { S, c }; };
-/** Ce qu'ont coûté vos ordres, quart d'heure par quart d'heure, en minutes d'attente par patient. Un générateur : la page respire entre deux. */
+export const fantome = (garde, H) => { const S = rejouer(garde, H, [], { until: 0, auto: pouls() }), c = [0]; for (let t = 1; t <= garde.duree; t++) { S.advance(t); c.push(S.score().wait); } return { S, c }; };
+/** Ce qu'ont coûté vos ordres, par douzième de garde (un quart d'heure sur trois heures), en minutes d'attente par patient. Un générateur : la page respire entre deux. */
 export function* tranches(garde, H, cmds, seul) {
-  const auto = seul.length ? pouls(seul) : null, V = []; for (let T = 0; T <= DUREE; T += PAS) { V.push(rejouer(garde, H, cmds, { T0: T, policy: pouls(), auto }).score().wait); yield V.length / (DUREE / PAS + 1); }
+  const PAS = garde.duree / 12, auto = seul.length ? pouls(seul) : null, V = []; for (let T = 0; T <= garde.duree; T += PAS) { V.push(rejouer(garde, H, cmds, { T0: T, policy: pouls(), auto }).score().wait); yield V.length / 13; }
   const l = V.slice(1).map((v, i) => ({ a: i * PAS, b: (i + 1) * PAS, d: v - V[i], v: V[i] })), vu = new Set(), fins = []; if (!cmds.length && !seul.length) return { l, fins };
-  // Les trois pires quarts d'heure : on y cherche l'instant précis, puis ce que Pouls ordonnait là où vous en étiez.
-  const U = rejouer(garde, H, cmds, { auto }), sort = new Map([...U.done, ...U.open].map((T) => [T.key, { go: T.t1 ?? T.go ?? null, by: T.by?.id ?? null, nom: T.by?.nom }])), libre = U.staff.map((s) => s.log.map((g) => [g.k, g.t0, g.t1 ?? DUREE]));
+  // Les trois pires tranches : on y cherche l'instant précis, puis ce que Pouls ordonnait là où vous en étiez.
+  const U = rejouer(garde, H, cmds, { auto }), sort = new Map([...U.done, ...U.open].map((T) => [T.key, { go: T.t1 ?? T.go ?? null, by: T.by?.id ?? null, nom: T.by?.nom }])), libre = U.staff.map((s) => s.log.map((g) => [g.k, g.t0, g.t1 ?? garde.duree]));
   for (const q of l.filter((z) => z.d > .15).sort((x, y) => y.d - x.d).slice(0, 5)) { if (fins.length === 3) break; const f = instant(garde, H, cmds, auto, q, sort, libre, vu); if (f) { vu.add(f.key); fins.push(f); } yield 1; }
   return { l, fins: fins.sort((x, y) => y.d - x.d) };
 }
 const instant = (garde, H, cmds, auto, q, vous, libre, vu) => {
-  let p = q.v, best = null; for (let t = q.a + 2.5; t <= q.b + .01; t += 2.5) { const v = rejouer(garde, H, cmds, { T0: t, policy: pouls(), auto }).score().wait; if (!best || v - p > best.d) best = { t: t - 2.5, d: v - p }; p = v; }
+  const u6 = (q.b - q.a) / 6; let p = q.v, best = null; for (let t = q.a + u6; t <= q.b + .01; t += u6) { const v = rejouer(garde, H, cmds, { T0: t, policy: pouls(), auto }).score().wait; if (!best || v - p > best.d) best = { t: t - u6, d: v - p }; p = v; }
   const S = rejouer(garde, H, cmds, { until: best.t, auto }), n = S.cmds.length; S.policy = pouls(); let l = []; for (let k = 0; k < 12 && !l.length; k++) {
     l = S.cmds.slice(n).filter((c) => c.k === "a" && !vu.has(c.key) && !garde.seul.includes(c.T.role)).map((c) => { const u = vous.get(c.key) || { go: null, by: null }; return { c, u, x: valeur(S, c.T) }; }).filter(({ c, u }) => u.by !== c.s || u.go == null || u.go - c.t > 2.5 + S.travel(c.S.at, c.T)); if (!l.length) S.advance(S.now + .25);
   }
@@ -44,8 +43,8 @@ const courbe = (vous, lui) => {
   const W = 560, H = 150, M = Math.max(4, ...vous, ...lui) * 1.08, x = (i, n) => (i / (n - 1) * W).toFixed(1), y = (v) => (H - v / M * H).toFixed(1), p = (l) => l.map((v, i) => `${i ? "L" : "M"}${x(i, l.length)} ${y(v)}`).join(""), aire = `${p(vous)}${lui.map((v, i) => `L${x(lui.length - 1 - i, lui.length)} ${y(lui[lui.length - 1 - i])}`).join("")}Z`;
   return `<svg class="courbe" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Attente moyenne par patient au fil de la garde, vous et Pouls"><path class="aire" d="${aire}"/><path class="v" d="${p(vous)}"/><path class="l" d="${p(lui)}"/></svg>`;
 };
-const ligne = (s) => s.log.map((g) => { const a = g.t0 / DUREE * 100, w = ((g.t1 ?? DUREE) - g.t0) / DUREE * 100; return w < .12 || g.k === "idle" ? "" : `<i class="${g.k}" style="left:${a.toFixed(2)}%;width:${w.toFixed(2)}%"${g.T && w > .8 ? ` title="${esc((g.k === "walk" ? "va : " : g.k === "wait" ? "attend : " : "") + VERBE[g.T.kind] + (g.T.p ? " " + g.T.p.nom : ""))}"` : ""}></i>`; }).join("");
-const agenda = (A, B, start) => `<div class="heures"><span>${hm(start)}</span><span>${hm(start + 60)}</span><span>${hm(start + 120)}</span><span>${hm(start + 180)}</span></div>` + A.staff.map((s, i) => `<div class="qui" style="--m:${METIER[s.role].c}"><b>${esc(s.nom)}</b><div><div class="l v">${ligne(s)}</div><div class="l p">${ligne(B.staff[i])}</div></div></div>`).join("");
+const ligne = (s, DUREE) => s.log.map((g) => { const a = g.t0 / DUREE * 100, w = ((g.t1 ?? DUREE) - g.t0) / DUREE * 100; return w < .12 || g.k === "idle" ? "" : `<i class="${g.k}" style="left:${a.toFixed(2)}%;width:${w.toFixed(2)}%"${g.T && w > .8 ? ` title="${esc((g.k === "walk" ? "va : " : g.k === "wait" ? "attend : " : "") + VERBE[g.T.kind] + (g.T.p ? " " + g.T.p.nom : ""))}"` : ""}></i>`; }).join("");
+const agenda = (A, B, { start, duree: D }) => `<div class="heures">${[0, 1, 2, 3].map((i) => `<span>${hm(start + D * i / 3)}</span>`).join("")}</div>` + A.staff.map((s, i) => `<div class="qui" style="--m:${METIER[s.role].c}"><b>${esc(s.nom)}</b><div><div class="l v">${ligne(s, D)}</div><div class="l p">${ligne(B.staff[i], D)}</div></div></div>`).join("");
 
 /** Le bilan complet, en HTML. stats : vos gardes précédentes. */
 export const page = ({ garde, S, F, vous, lui, fins, stats, courbes, defi }) => {
@@ -53,11 +52,11 @@ export const page = ({ garde, S, F, vous, lui, fins, stats, courbes, defi }) => 
   const mieux = g < -.5, retard = vous.late - lui.late, mal = vous.worse - lui.worse, grave = mieux && (retard > 0 || mal > 1);
   const titre = grave ? "Moins d'attente, mais <em>les plus graves ont payé.</em>" : g > .5 ? `Pouls fait gagner <em>${min1(g)}&nbsp;min</em> à chaque patient.` : g < -.5 ? `Vous battez Pouls de <em>${min1(-g)}&nbsp;min</em> par patient.` : "Égalité avec Pouls.";
   const sous = grave ? `${min1(-g)} min de moins par patient, et ${retard > 0 ? `${retard} urgence${retard > 1 ? "s" : ""} vitale${retard > 1 ? "s" : ""} en retard` : `${mal} patients aggravés`} de plus. Pouls fait passer les plus graves d'abord.` : g > .5 ? `Sur la même garde, c'est ${Math.round(vous.total - lui.total) > 0 ? `${Math.round(vous.total - lui.total).toLocaleString("fr-FR")} minutes d'attente en moins au total` : "moins d'attente pour chacun"}.` : g < -.5 ? "Bien joué. Pouls décide sans connaître la suite : il ne gagne pas toutes les gardes." : "Mêmes patients, même équipe, même résultat à une demi-minute près.";
-  return `<header><small>${hm(garde.start)} – ${hm(garde.start + DUREE)}, fin de garde</small><h2>${titre}</h2><p>${sous}</p>${defi ? `<p class="defi">Le défi était de ${min1(defi)} min par patient : ${vous.wait <= defi ? "<b>relevé.</b>" : `il vous manque ${min1(vous.wait - defi)} min.`}</p>` : ""}</header>
+  return `<header><small>${hm(garde.start)} – ${hm(garde.start + garde.duree)}, fin de garde</small><h2>${titre}</h2><p>${sous}</p>${defi ? `<p class="defi">Le défi était de ${min1(defi)} min par patient : ${vous.wait <= defi ? "<b>relevé.</b>" : `il vous manque ${min1(vous.wait - defi)} min.`}</p>` : ""}</header>
   <div class="cols"><section><h3>Attente par patient</h3><div class="grand"><div><b>${min1(vous.wait)}<span> min</span></b><small>vous</small></div><div class="p"><b>${min1(lui.wait)}<span> min</span></b><small>Pouls</small></div></div>${courbe(...courbes)}</section>
   <section><h3>La même garde</h3><table><thead><tr><th></th><td>Vous</td><td>Pouls</td></tr></thead><tbody>${r("Rentrés chez eux, soignés", vous.out, lui.out, false)}${r("Aggravés pendant l'attente", vous.worse, lui.worse)}${r("Urgences vitales en retard", vous.late, lui.late)}${r("Partis sans soins", vous.psa, lui.psa)}${r("Temps de l'équipe en soin", pv.act + " %", pl.act + " %", false).replace(/class="(bon|pas)"/, pv.act === pl.act ? "" : `class="${pv.act > pl.act ? "bon" : "pas"}"`)}${r("Temps libre", pv.idle + " %", pl.idle + " %").replace(/class="(bon|pas)"/, "")}</tbody></table></section></div>
   ${fins.length ? `<section><h3>Ce qui a coûté le plus</h3><ol class="moments">${fins.map((q, i) => `<li><time>${hm(garde.start + q.t)}</time><p>${esc(q.texte)}</p><b>+${min1(q.d)} min<small> par patient</small></b><button data-a="moment" data-i="${i}">${svg("play")}Revoir</button></li>`).join("")}</ol></section>` : ""}
-  <section><h3>L'emploi du temps de chacun <span class="leg"><i class="act"></i>en soin <i class="walk"></i>en route <i class="wait"></i>attend quelqu'un</span></h3><div class="agenda"><p class="cle"><span>en haut, vous</span><span>en bas, Pouls</span></p>${agenda(S, F.S, garde.start)}</div></section>
+  <section><h3>L'emploi du temps de chacun <span class="leg"><i class="act"></i>en soin <i class="walk"></i>en route <i class="wait"></i>attend quelqu'un</span></h3><div class="agenda"><p class="cle"><span>en haut, vous</span><span>en bas, Pouls</span></p>${agenda(S, F.S, garde)}</div></section>
   <p class="note">${stats.n > 1 ? `Sur vos ${stats.n} gardes, Pouls fait ${stats.m >= 0 ? "gagner" : "perdre"} ${min1(Math.abs(stats.m))} min par patient en moyenne. ` : ""}Pouls reçoit les mêmes patients aux mêmes minutes et ne connaît pas la suite. Les durées et les arrivées sont simulées.</p>
   <footer><button class="b1" data-a="revoir">${svg("play")}Voir Pouls jouer cette garde</button><button data-a="encore">${svg("revoir")}Rejouer</button><button data-a="neuve">${svg("des")}Autre garde</button><button data-a="lien">${svg("lien")}<span>Lancer un défi</span></button></footer>`;
 };

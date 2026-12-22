@@ -54,6 +54,8 @@ export const dress = (L, { gown = false, add = [] } = {}) => {
   for (const n of add) if (n && !w.includes(n)) w.push(n);
   // Sous un bandage, pas de houppe qui dépasse.
   if (w.includes("bandHead")) for (let i = 0; i < w.length; i++) if (/^hair(Quiff|Afro|Bun|Side|Short)$/.test(w[i])) w[i] = "hairBuzz"; else if (w[i] === "calot" || w[i] === "cap") w[i] = "";
+  // Sous une casquette, les cheveux sont plaqués.
+  if (w.includes("cap")) for (let i = 0; i < w.length; i++) if (/^hair(Quiff|Afro|Bun|Side|Short)$/.test(w[i])) w[i] = "hairBuzz";
   return w.filter(Boolean).includes("castLeg") && w.includes("splint") ? w.filter((n) => n && n !== "splint") : w.filter(Boolean);
 };
 

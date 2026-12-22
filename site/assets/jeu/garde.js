@@ -1,27 +1,29 @@
-// Une garde : trois heures d'hôpital tirées d'une graine. Qui arrive, quand, avec quoi ; l'équipe ; les imprévus.
+// Une garde : trois heures (une seule en express) d'hôpital tirées d'une graine. Qui arrive, quand, avec quoi ; l'équipe ; les imprévus.
 // Tout est tiré d'avance : le joueur et Pouls reçoivent exactement les mêmes patients, aux mêmes minutes.
 import { draw } from "../hero/engine.js";
 import { MOTIFS, TRAUMA } from "../hero/data.js";
 import { rng } from "./hopital.js";
 
 export const DUREE = 180;
-// L'équipe et l'affluence. ed : patients des urgences ; la : ceux qui arrivent à la relève ; deja : ceux qui sont déjà en box, et où ils en sont ; amb : part en ambulance ; seul : ce que Pouls garde à sa charge.
+// L'équipe et l'affluence. file : les tâches que l'on peut mettre en attente derrière celle en cours, par personne. ed : patients des urgences ; la : ceux qui arrivent à la relève ; deja : ceux qui sont déjà en box, et où ils en sont ; amb : part en ambulance ; seul : ce que Pouls garde à sa charge.
 export const NIVEAUX = {
-  calme: { nom: "Calme", ed: 11, la: 1, deja: [2, 0], amb: .25, doc: 2, ide: 3, br: 1, ash: 1, bell: 4, cs: 2, seul: ["ash"] },
-  normal: { nom: "Chargée", ed: 17, la: 2, deja: [2, 1, 0], amb: .3, doc: 2, ide: 4, br: 2, ash: 2, bell: 7, cs: 2, seul: [] },
-  dur: { nom: "Saturée", ed: 25, la: 4, deja: [2, 1, 2, 0], amb: .35, doc: 2, ide: 4, br: 2, ash: 2, bell: 9, cs: 3, seul: [] },
+  express: { nom: "Express", duree: 60, file: 1, ed: 12, la: 2, deja: [2, 2, 1, 2, 0], amb: .3, doc: 2, ide: 3, br: 2, ash: 1, bell: 3, cs: 1, seul: ["ash"] },
+  calme: { nom: "Calme", file: 2, ed: 11, la: 1, deja: [2, 0], amb: .25, doc: 2, ide: 3, br: 1, ash: 1, bell: 4, cs: 2, seul: ["ash"] },
+  normal: { nom: "Chargée", file: 1, ed: 17, la: 2, deja: [2, 1, 0], amb: .3, doc: 2, ide: 4, br: 2, ash: 2, bell: 7, cs: 2, seul: [] },
+  dur: { nom: "Saturée", file: 1, ed: 25, la: 4, deja: [2, 1, 2, 0], amb: .35, doc: 2, ide: 4, br: 2, ash: 2, bell: 9, cs: 3, seul: [] },
+  crise: { nom: "Crise", file: 1, ed: 32, la: 5, deja: [2, 1, 2, 0], amb: .45, doc: 2, ide: 4, br: 2, ash: 2, bell: 10, cs: 3, arrets: 2, seul: [] },
 };
 const P = (nom, texte, o = {}) => ({ nom, texte, ...o });
 export const SCENARIOS = {
   ordinaire: P("Journée ordinaire", "Rien d'annoncé. Pour l'instant."),
-  car: P("Accident de car", "Six blessés d'un coup, dans la première heure.", { burst: [35, 6, 19] }),
+  car: P("Accident de car", "Des blessés arrivent tous ensemble, en début de garde.", { burst: [35, 6, 19] }),
   grippe: P("Épidémie de grippe", "Une vague de fièvres et de toux.", { more: 1.25, motifs: [5, 12, 7] }),
   canicule: P("Canicule", "Malaises et déshydratations, surtout des anciens.", { more: 1.15, motifs: [6, 22, 7], age: 74 }),
   verglas: P("Verglas", "Des chutes, des fractures, et de la boue dans les couloirs.", { more: 1.1, motifs: [0, 9, 18, 4], spills: 4 }),
-  scanner: P("Scanner en panne", "Le scanner s'arrête une heure. Personne ne sait quand au juste.", { panne: "scan" }),
-  naissances: P("Naissances", "Trois futures mamans, le même après-midi.", { births: 3 }),
+  scanner: P("Scanner en panne", "Le scanner va s'arrêter. Personne ne sait quand au juste.", { panne: "scan" }),
+  naissances: P("Naissances", "Trois futures mamans, presque en même temps.", { births: 3 }),
   match: P("Soir de match", "Des plaies, des entorses, des esprits échauffés.", { motifs: [1, 0, 8, 13], start: 20 }),
-  absents: P("Équipe réduite", "Une infirmière et un brancardier manquent à l'appel.", { minus: { ide: 1, br: 1 } }),
+  absents: P("Équipe réduite", "Des collègues manquent à l'appel.", { minus: { ide: 1, br: 1 } }),
 };
 const NAMES = [["Léo", "Lina"], ["Noé", "Inès"], ["Adam", "Jade"], ["Malo", "Zoé"], ["Sami", "Rose"], ["Hugo", "Nour"], ["Tom", "Lou"], ["Ilyès", "Mia"], ["Jules", "Anna"], ["Marius", "Alma"]];
 const LAST = ["Petit", "Benali", "Moreau", "Diallo", "Garcia", "Nguyen", "Leroy", "Rossi", "Faure", "Traoré", "Lambert", "Haddad", "Girard", "Costa", "Marchand", "Kaya", "Dubois", "Mercier", "Roux", "Blanc", "Colin", "Perrin", "Aubry", "Vidal", "Meunier", "Lopez", "Brun", "Schmitt", "Caron", "Renard"];
@@ -49,10 +51,16 @@ export const tirer = (seed, niveau = "normal", force = null) => {
   if (C.panne) evs.push({ t: 25 + 20 * r(), k: "panne", mod: C.panne, m: 50 + 25 * r() });
   for (let j = 0; j < 6; j++) evs.push({ t: 6 + (j + r()) * 24, k: "sortie", u: r() });
   if (r() < .7) evs.push({ t: 20 + 110 * r(), k: "kine", u: r() });
+  for (let j = 0; j < (N.arrets || 0); j++) evs.push({ t: 25 + 70 * j + 40 * r(), k: "arret", u: r() });
+  // En express, la même garde se resserre : moins de monde dans les étages, tout s'enchaîne plus vite.
+  const D = N.duree || DUREE; if (D < DUREE) {
+    const f = (D - 5) / (DUREE - 5), max = { sortie: 2, spill: C.spills ? 4 : 1, dialyse: 1, onco: 1 }, vu = {}, l = evs.filter((e) => { const k = e.burst ? "burst" : e.k; vu[k] = (vu[k] || 0) + 1; return vu[k] <= (k === "burst" ? 4 : max[k] ?? 99); });
+    let b = 0; evs.length = 0; for (const e of l) { e.t = e.burst ? 12 + b++ * 1.6 : e.t > 5 ? 5 + (e.t - 5) * f : e.t; if (e.m) e.m *= f; evs.push(e); }
+  }
   evs.sort((a, b) => a.t - b.t);
-  const staff = []; for (const role of ["doc", "ide", "br", "ash"]) for (let k = 0; k < N[role] - (C.minus?.[role] || 0); k++) staff.push({ role, nom: EQUIPE[role][k], f: !!FEM[role][k], seed: 3 + staff.length * 17.3 + (seed % 97) });
+  const staff = []; for (const role of ["doc", "ide", "br", "ash"]) for (let k = 0; k < Math.max(1, N[role] - (C.minus?.[role] || 0)); k++) staff.push({ role, nom: EQUIPE[role][k], f: !!FEM[role][k], seed: 3 + staff.length * 17.3 + (seed % 97) });
   // Ceux qui sont déjà dans les étages.
   const inn = Array.from({ length: 30 }, (_, k) => ({ u: r(), i: who({ age: 25 + Math.round(65 * r()), f: r() < .5, grav: r() < .8 ? 1 : 2, motif: pick([5, 7, 4, 22, 24, 6]), fe: 1, fr: 1 }) }));
-  return { seed, niveau, scenario: sc, start, evs, staff, inn, seul: N.seul };
+  return { seed, niveau, duree: D, scenario: sc, start, evs, staff, inn, seul: N.seul };
 };
 export { MOTIFS, TRAUMA };

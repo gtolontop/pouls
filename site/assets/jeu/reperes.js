@@ -47,7 +47,8 @@ export const createReperes = (g2) => {
       let x = x0, y = y0; if (!took && !doing) y -= 1.6 * Math.abs(sin(t * 2.4 + T.id)) * (vital ? 2.4 : 1);
       // Hors de l'écran : la bulle se range au bord, avec une flèche.
       const pd = v.pad, out = jeu && !took && (x < pd[3] || x > W - pd[1] || y < pd[0] || y > H - pd[2]); let ang = 0; if (out) { const X = Math.max(pd[3] + r + 6, Math.min(W - pd[1] - r - 6, x)), Y = Math.max(pd[0] + r + 6, Math.min(H - pd[2] - r - 6, y)); ang = Math.atan2(y - Y, x - X); x = X; y = Y; } else if (x < -40 || x > W + 40 || y < -40 || y > H + 40) continue;
-      const dim = (selS && T.role !== selS.role) || (selT && selT !== T) || (selS && took) ? .42 : 1, wait = S.now - T.t0, lim = LIMITE[T.p?.grav] || 30; g2.globalAlpha = dim * inn; g2.save(); g2.translate(x, y); g2.scale(.6 + .4 * inn, .6 + .4 * inn);
+      const dim = (selS && T.role !== selS.role) || (selT && selT !== T) || (selS && took) ? .42 : v.cible && v.cible !== T ? .3 : 1, wait = S.now - T.t0, lim = LIMITE[T.p?.grav] || 30; g2.globalAlpha = dim * inn; g2.save(); g2.translate(x, y); g2.scale(.6 + .4 * inn, .6 + .4 * inn);
+      if (v.cible === T && !out) for (const z of [0, .5]) { const u = (t * .8 + z) % 1; g2.globalAlpha = 1 - u; g2.strokeStyle = "#22D3EE"; g2.lineWidth = 4; g2.beginPath(); g2.arc(0, 0, r * (1.1 + 1.3 * u), 0, 7); g2.stroke(); g2.globalAlpha = dim * inn; }
       if (vital && !doing) { const u = (t * 1.3) % 1; g2.fillStyle = `rgba(239,68,68,${.35 * (1 - u)})`; g2.beginPath(); g2.arc(0, 0, r * (1 + .9 * u), 0, 7); g2.fill(); }
       const full = !took && !doing; g2.fillStyle = full ? M.c : "#fff"; g2.strokeStyle = full ? "#fff" : M.c; g2.lineWidth = full ? 2.5 : 1.6; if (out) { g2.beginPath(); g2.arc(0, 0, r, 0, 7); g2.moveTo(Math.cos(ang) * (r + 7), Math.sin(ang) * (r + 7)); g2.lineTo(Math.cos(ang + .5) * (r + 1), Math.sin(ang + .5) * (r + 1)); g2.lineTo(Math.cos(ang - .5) * (r + 1), Math.sin(ang - .5) * (r + 1)); g2.closePath(); } else drop(0, 0, r); if (full) { g2.stroke(); g2.fill(); } else { g2.fill(); g2.stroke(); }
       if (full && jeu) { const f = Math.min(1, wait / lim); g2.strokeStyle = f > .75 ? "#EF4444" : f > .45 ? "#FB923C" : M.t === "#fff" ? "rgba(255,255,255,.85)" : "rgba(10,22,40,.7)"; g2.lineWidth = 2.4; g2.beginPath(); g2.arc(0, 0, r - 2.6, -PI / 2, -PI / 2 + 2 * PI * f); g2.stroke(); }
@@ -56,8 +57,20 @@ export const createReperes = (g2) => {
       g2.restore(); g2.globalAlpha = 1; bulles.push({ x, y, w: r, h: r }); hits.push({ T, x, y, r: Math.max(r + 5, 15) });
     }
     for (const [a, x, y] of dits) speech(a, x, y, k);
-    for (const q of v.traits || []) { const e = t - q.t; lien(v, q.s, q.T, ease(e / .55), e < 1.1 ? 1 : Math.max(0, 1 - (e - 1.1) / .5), "#0891B2"); }
+    for (const q of v.traits || []) { const e = t - q.t; lien(v, q.s, q.T, ease(e / (q.c ? .3 : .55)), e < (q.c ? .45 : 1.1) ? 1 : Math.max(0, 1 - (e - (q.c ? .45 : 1.1)) / .5), q.c || "#0891B2"); }
+    for (const q of v.effets || []) effet(q, t - q.t, toScreen(...q.o), Math.max(11, Math.min(19, 7 + k * 3)), v.calme, v.pad);
     if (v.duel?.T) { const { T, s, v: autre } = v.duel, u = ease(((t - (v.duel.t ??= t)) - .6) / .9); if (u > 0) { if (autre) lien(v, autre, T, u, 1, INK, "Vous : " + autre.nom.split(" ")[0], true); lien(v, s, T, u, 1, "#0891B2", "Pouls : " + s.nom.split(" ")[0]); } }
+  };
+  // Ce qui vient de réussir ou de rater, là où c'est arrivé : une onde, des éclats, et un mot quand un patient est en jeu.
+  const effet = (q, e, [x, y], R, calme, pd) => {
+    if (e < 0) return; const u = Math.min(1, e / .6), f = 1 - u, fort = q.mot ? 1.7 : 1; y -= R * 1.6 + 5; g2.save(); g2.lineCap = "round";
+    if (!calme && f > 0) {
+      g2.globalAlpha = f; g2.strokeStyle = q.c; g2.lineWidth = 1 + 4 * f; g2.beginPath(); g2.arc(x, y, R * (.7 + 1.5 * fort * ease(u)), 0, 7); g2.stroke();
+      if (!q.mal) for (let i = 0; i < 8; i++) { const a = i / 8 * 2 * PI + q.a, d0 = R * (1 + 1.3 * fort * ease(u)), d1 = d0 + R * .6 * f; g2.strokeStyle = i % 2 ? q.c : "#FFCB47"; g2.lineWidth = 3; g2.beginPath(); g2.moveTo(x + Math.cos(a) * d0, y + Math.sin(a) * d0); g2.lineTo(x + Math.cos(a) * d1, y + Math.sin(a) * d1); g2.stroke(); }
+    }
+    if (!q.mot) { const s = calme ? 1 : 1 + .35 * sin(PI * Math.min(1, e / .28)); g2.globalAlpha = e < .5 ? 1 : Math.max(0, 1 - (e - .5) / .3); g2.fillStyle = q.c; g2.strokeStyle = "#fff"; g2.lineWidth = 2; g2.beginPath(); g2.arc(x, y, R * .7 * s, 0, 7); g2.fill(); g2.stroke(); icon("coche", x, y, R * s, "#fff", 3.4); }
+    else { const s = calme ? 1 : .6 + .4 * ease(e / .18) + .12 * sin(PI * Math.min(1, e / .3)); g2.globalAlpha = Math.min(1, e / .1) * (e < 1.7 ? 1 : Math.max(0, 1 - (e - 1.7) / .4)); g2.font = '700 15px "Space Grotesk",sans-serif'; const w = g2.measureText(q.mot).width + 44; g2.translate(Math.max(pd[3] + w / 2 + 6, Math.min(W - pd[1] - w / 2 - 6, x)), Math.max(pd[0] + 60, Math.min(H - pd[2] - 66, y - R - 10 - (calme ? 0 : 16 * ease(e / 1.4))))); g2.scale(s, s); g2.fillStyle = q.c; g2.fillRect(-w / 2, -15, w, 30); icon(q.mal ? "x" : "coche", -w / 2 + 18, 0, 16, "#fff", 3); g2.fillStyle = "#fff"; g2.textAlign = "left"; g2.textBaseline = "middle"; g2.fillText(q.mot, -w / 2 + 32, .5); }
+    g2.restore();
   };
   // Un ordre de Pouls : un trait qui part du soignant et rejoint la tâche. En arrêt sur image, il reste, avec un nom.
   const lien = (v, s, T, u, f, col, nom, bas) => {

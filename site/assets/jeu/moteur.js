@@ -4,7 +4,6 @@
 // Le temps est en minutes depuis le début de la garde. Chaque patient suit un scénario (une fonction génératrice) qui ouvre des
 // tâches ; une tâche attend qu'on lui envoie quelqu'un. Qui envoyer, et dans quel ordre : c'est tout le jeu.
 import { CARE, DETAIL, TRAUMA } from "../hero/data.js";
-import { DUREE } from "./garde.js";
 import { endOf } from "./hopital.js";
 
 // Les vitesses, en unités (10 cm) par minute de jeu. Le plan est compact : un trajet y prend les minutes qu'il prendrait
@@ -64,7 +63,7 @@ export const createSim = (garde, H, { vue = false, on = () => {} } = {}) => {
 
   /* ---------- Les gens ---------- */
   const patient = (i, o = {}) => { const p = { pt: true, id: ++aid, info: i, grav: i.grav, nom: i.nom, c0: now, tm: now, wait: 0, ww: 0, open: 0, act: 0, need: null, moving: false, on_: true, lie: false, sit: null, st: "in", ...o }; pts.push(p); return p; };
-  const quit = (p, how) => { mark(p); p.on_ = false; p.end = now; p.how = how; if (how === "home") ds.out++; if (how === "psa") ds.psa++; if (how === "reo") ds.reo++; };
+  const quit = (p, how) => { mark(p); p.on_ = false; p.end = now; p.how = how; if (how === "home") { ds.out++; on("home", p); } if (how === "psa") ds.psa++; if (how === "reo") ds.reo++; };
   function* leave(p) { p.sit = null; p.lie = false; p.doing = "rentre chez " + (p.info.f ? "elle" : "lui"); yield* walk(p, H.west.exit, V.pt); p.gone = true; }
   function* step(p, loc, v = V.pt) { mark(p); p.moving = true; p.sit = null; p.lie = false; yield* walk(p, loc, v * (p.slow || 1)); mark(p); p.moving = false; }
   const seatOf = (p) => { const s = H.byId.hall.seats.concat(H.byId.hall.stands).find((q) => !occ.get(q)); if (s) occ.set(s, p); return s || H.byId.hall.stands[p.id % 5]; };
@@ -229,7 +228,7 @@ export const createSim = (garde, H, { vue = false, on = () => {} } = {}) => {
 /** Donne à une garde les ordres d'une autre, jusqu'à la minute T. */
 export const appliquer = (S, cmds, T) => { for (const c of cmds) { if (c.t > T) break; S.advance(c.t); const q = S.task(c.key); if (!q) continue; if (c.k === "a") S.assign(q, S.staff[c.s], { front: c.front, by: c.by, coupe: c.coupe }); else S.drop(q); } S.advance(T); };
 /** Rejoue des ordres donnés ; jusqu'à T0 ceux du joueur, ensuite Pouls (ou personne). */
-export const rejouer = (garde, H, cmds, { until = DUREE, T0 = Infinity, policy = null, auto = null } = {}) => {
+export const rejouer = (garde, H, cmds, { until = garde.duree, T0 = Infinity, policy = null, auto = null } = {}) => {
   const S = createSim(garde, H); if (auto) S.policy = auto;
   appliquer(S, cmds, Math.min(T0, until)); if (T0 < until) S.policy = policy; S.advance(until); return S;
 };
