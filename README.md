@@ -89,13 +89,32 @@ site/                  le site, en HTML, CSS et JS, sans build
 │   ├── anim.js  cast.js       les poses et la marche ; les tenues et les soins visibles
 │   └── gl.js                  le rendu WebGL 2
 ├── assets/art/            ce que Blender produit : décor et modèles en maillages, lumière du sol
+├── assets/img/            les images des pages, prises dans le vrai moteur ; l'image de partage
+├── assets/                style.css (toutes les pages), jeu.css, page.js, polices, icônes
 ├── urgences/              la page des urgences seules
-└── assets/                style.css, jeu.css, app.js, page.js, polices, logo
-art/                   les sources Blender et les essais
+├── mentions-legales/  confidentialite/  404.html
+└── robots.txt  sitemap.xml
+art/                   les sources Blender (maillage.py nettoie et allège les modèles) et les essais
 building/              le journal du chantier, en captures (index.html)
 brand/                 logo, badge et charte graphique
 deploy/                serveur du site, service systemd, mise en ligne
 ```
+
+## Les pages
+
+Toutes partagent la même barre, le même pied de page et `style.css`. Sans build : la barre et le pied sont recopiés dans chaque
+fichier, une modification se reporte donc dans les cinq.
+
+- **Accueil** : le jeu, la méthode, le parcours d'un patient, les résultats, les urgences, un projet, les questions, le contact.
+  Les chiffres viennent de `art/jeu.mjs` ; s'ils changent, reporter le tableau, les trois grands chiffres et la garde n° 31.
+- **Urgences** : le service simulé, son mode d'emploi, l'écart avec l'enquête (`art/calibrage.mjs`) et les limites.
+- **Contact** : aucune adresse n'est publiée, donc aucun formulaire. Quand elle existe, un commentaire dans `index.html` dit quoi
+  remplacer ; reporter ensuite l'adresse dans les mentions légales et la page Confidentialité.
+- **Mentions légales** : l'identité de l'éditeur reste à compléter.
+- **Confidentialité** : décrit les trois clés que le jeu garde dans le navigateur. Une nouvelle clé s'y ajoute.
+
+Sur l'accueil, la caméra filme seule ce que Pouls décide (`cinema` dans `partie.js`) : elle suit un soignant jusqu'à son geste,
+puis passe au suivant, avec une vue d'ensemble de temps en temps. La souris reprend la main ; au doigt, la page défile.
 
 ## Lancer le site
 

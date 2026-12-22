@@ -4,34 +4,49 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Pouls, le jumeau numérique de l'hôpital</title>
-  <meta name="description" content="Pouls simule votre hôpital et chiffre le temps d'attente que chaque décision fait gagner, avant de la prendre.">
+  <meta name="description" content="Pouls simule un hôpital, patient par patient, et chiffre le temps d'attente que chaque décision fait gagner avant de la prendre.">
+  <link rel="canonical" href="https://hopital.votrefacade.com/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Pouls">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:title" content="Pouls, le jumeau numérique de l'hôpital">
+  <meta property="og:description" content="Pouls simule un hôpital, patient par patient, et chiffre le temps d'attente que chaque décision fait gagner avant de la prendre.">
+  <meta property="og:url" content="https://hopital.votrefacade.com/">
+  <meta property="og:image" content="https://hopital.votrefacade.com/assets/img/partage.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="L'hôpital simulé de Pouls, vu de haut : urgences, scanner, bloc et chambres.">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#FFFFFF">
-  <link rel="icon" href="/assets/favicon.svg?v=16" type="image/svg+xml">
+  <link rel="icon" href="/assets/favicon.svg?v=49" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=49">
   <link rel="preload" href="/assets/fonts/space-grotesk-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/style.css?v=48">
-  <link rel="stylesheet" href="/assets/jeu.css?v=48">
-  <script src="/assets/app.js?v=16" defer></script>
-  <script type="module" src="/assets/page.js?v=48"></script>
-  <script type="module" src="/assets/jeu/partie.js?v=48"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=49">
+  <link rel="stylesheet" href="/assets/jeu.css?v=49">
+  <script type="module" src="/assets/page.js?v=49"></script>
+  <script type="module" src="/assets/jeu/partie.js?v=49"></script>
 </head>
-<body class="white">
+<body>
+  <a class="saut" href="#contenu">Aller au contenu</a>
   <header class="bar">
-    <a class="logo" href="/" aria-label="Pouls">
+    <a class="logo" href="/" aria-label="Pouls, accueil">
       <svg viewBox="0 0 96 48" fill="none" aria-hidden="true"><path d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke="#22D3EE" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path class="blip" pathLength="1" d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <span>POULS</span>
     </a>
-    <nav class="links"><a href="#comment">Comment ça marche</a><a href="#produit">Le produit</a></nav>
-    <a class="btn" href="#contact">Demander une démo <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a>
-    <button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false"><span></span></button>
-    <nav class="drop">
+    <nav class="links" aria-label="Principal"><a href="#comment">Comment ça marche</a><a href="#resultats">Résultats</a><a href="#questions">Questions</a><a href="#contact">Contact</a></nav>
+    <a class="btn" href="/urgences/">Voir les urgences <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a>
+    <button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span></button>
+    <nav class="drop" id="menu" aria-label="Menu">
       <a href="#comment">Comment ça marche</a>
-      <a href="#produit">Le produit</a>
-      <a class="btn" href="#contact">Demander une démo</a>
+      <a href="#resultats">Résultats</a>
+      <a href="#questions">Questions</a>
+      <a href="#contact">Contact</a>
+      <a class="btn" href="/urgences/">Voir les urgences</a>
     </nav>
   </header>
 
-  <main>
+  <main id="contenu">
     <section class="hero">
       <div class="pitch">
         <h1 class="in fit" style="--d:.1s"><span>Simulez votre hôpital</span> <span><em>avant</em> de le changer.</span></h1>
@@ -46,37 +61,91 @@
       </div>
     </section>
 
-    <section class="tiles" id="comment" aria-label="Comment fonctionne Pouls">
-      <figure class="tile"><div class="bp" data-bp="modeliser"></div><figcaption><b>Modéliser</b><span>Vos services, vos lits, vos équipes.</span></figcaption></figure>
-      <figure class="tile"><div class="bp" data-bp="simuler"></div><figcaption><b>Simuler</b><span>Une journée de patients en quelques secondes.</span></figcaption></figure>
-      <figure class="tile"><div class="bp" data-bp="comparer"></div><figcaption><b>Comparer</b><span>Deux organisations, côte à côte.</span></figcaption></figure>
-      <figure class="tile"><div class="bp" data-bp="decider"></div><figcaption><b>Décider</b><span>Le changement qui fait vraiment gagner du temps.</span></figcaption></figure>
+    <section class="bande" id="comment">
+      <div class="tete"><h2>Essayez une décision avant de la prendre.</h2><p>Un soignant de plus le soir, un scanner en panne, un car accidenté : Pouls fait vivre la situation à un hôpital simulé, puis compte les minutes.</p></div>
+      <ol class="cases">
+        <li class="case"><div class="vue"><img src="/assets/img/modeliser-1280.webp" srcset="/assets/img/modeliser-640.webp 640w, /assets/img/modeliser-1280.webp 1280w" sizes="(max-width: 760px) 92vw, 640px" width="1280" height="960" loading="lazy" decoding="async" alt="Un hôpital simulé entier, vu de haut : une trentaine de salles reliées par des couloirs, entourées d'arbres."></div><div class="txt"><h3>Modéliser</h3><p>Les services, les lits, les soignants et les couloirs. Une distance à parcourir est du temps perdu, elle compte aussi.</p></div></li>
+        <li class="case"><div class="vue"><img src="/assets/img/simuler-1280.webp" srcset="/assets/img/simuler-640.webp 640w, /assets/img/simuler-1280.webp 1280w" sizes="(max-width: 760px) 92vw, 640px" width="1280" height="960" loading="lazy" decoding="async" alt="L'accueil, la salle d'attente, le tri et les chambres de l'hôpital simulé, en pleine activité."></div><div class="txt"><h3>Simuler</h3><p>Des journées entières, patient par patient, avec les pics d'arrivées et les urgences vitales. Quelques secondes suffisent.</p></div></li>
+        <li class="case"><div class="vue"><img src="/assets/img/comparer-1280.webp" srcset="/assets/img/comparer-640.webp 640w, /assets/img/comparer-1280.webp 1280w" sizes="(max-width: 760px) 92vw, 640px" width="1280" height="960" loading="lazy" decoding="async" alt="La même salle d'attente au même instant, deux fois. À gauche, les patients sont servis dans l'ordre d'arrivée ; à droite, Pouls décide et moins de monde attend."><div class="duel"><span>Premier arrivé<b>47 min</b></span><span>Avec Pouls<b>43 min</b></span></div></div><div class="txt"><h3>Comparer</h3><p>Mêmes patients, mêmes minutes, deux façons de décider. Ici la garde n° 31 : même salle d'attente, au même instant.</p></div></li>
+        <li class="case"><div class="vue"><img src="/assets/img/decider-1280.webp" srcset="/assets/img/decider-640.webp 640w, /assets/img/decider-1280.webp 1280w" sizes="(max-width: 760px) 92vw, 640px" width="1280" height="960" loading="lazy" decoding="async" alt="La fiche de Pouls, posée sur le service d'urgences simulé : il propose un renfort et en chiffre le gain et le coût."></div><div class="txt"><h3>Décider</h3><p>Pouls propose le changement le plus utile, avec son heure, son gain en minutes et son coût. La décision reste la vôtre.</p></div></li>
+      </ol>
     </section>
 
-    <section class="proof" id="produit" aria-label="Attente aux urgences, actuel contre scénario">
-      <div class="proof-num"><b>−63</b><span>minutes d'attente aux urgences<small>Exemple de simulation sur 24 h</small></span></div>
-      <div class="legend"><span class="k now">Aujourd'hui</span><span class="k sc">Avec le scénario</span></div>
-      <svg class="proof-chart" viewBox="0 0 1200 360" preserveAspectRatio="none" aria-hidden="true">
-        <path class="grid" d="M0 90H1200M0 180H1200M0 270H1200M300 0V360M600 0V360M900 0V360"/>
-        <path class="now" pathLength="1" d="M0 320 C120 316 200 300 280 280 S420 200 520 140 S660 60 760 64 S940 150 1040 220 L1200 250"/>
-        <path class="sc" pathLength="1" d="M0 322 C120 320 200 312 280 302 S420 262 520 232 S660 196 760 200 S940 250 1040 284 L1200 296"/>
-      </svg>
-      <div class="proof-axis"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>24 h</span></div>
+    <section class="bande" id="simule">
+      <div class="tete"><h2>Chaque patient suit son parcours.</h2><p>Chacun a un âge, un motif et un niveau de gravité. À chaque étape, il attend quelqu'un : c'est là que naît l'attente.</p></div>
+      <ol class="cases trois">
+        <li class="case"><div class="vue"><img src="/assets/img/arriver.webp" width="840" height="630" loading="lazy" decoding="async" alt="Des équipes d'ambulance alignées dans le sas avec leurs brancards."></div><div class="txt"><h3>Arriver</h3><p>À pied, ou en ambulance avec son équipage.</p></div></li>
+        <li class="case"><div class="vue"><img src="/assets/img/trier.webp" width="840" height="630" loading="lazy" decoding="async" alt="Une infirmière évalue un patient assis dans la salle de tri."></div><div class="txt"><h3>Être trié</h3><p>Une infirmière évalue la gravité. Elle décide de l'ordre.</p></div></li>
+        <li class="case"><div class="vue"><img src="/assets/img/attendre.webp" width="840" height="630" loading="lazy" decoding="async" alt="Une dizaine de personnes assises dans la salle d'attente, face à l'accueil."></div><div class="txt"><h3>Attendre</h3><p>Si tous les box sont pris, l'état peut s'aggraver.</p></div></li>
+        <li class="case"><div class="vue"><img src="/assets/img/examiner.webp" width="840" height="630" loading="lazy" decoding="async" alt="Un médecin en blouse examine un patient allongé dans un box, un proche à côté."></div><div class="txt"><h3>Être examiné</h3><p>Un box, un médecin, une prise de sang.</p></div></li>
+        <li class="case"><div class="vue"><img src="/assets/img/imager.webp" width="840" height="630" loading="lazy" decoding="async" alt="Un patient allongé dans l'anneau du scanner, un manipulateur devant sa console."></div><div class="txt"><h3>Passer un scanner</h3><p>Il faut un brancardier à l'aller et au retour.</p></div></li>
+        <li class="case"><div class="vue"><img src="/assets/img/monter.webp" width="840" height="630" loading="lazy" decoding="async" alt="Une soignante au chevet de deux patients dans une chambre d'étage."></div><div class="txt"><h3>Monter ou rentrer</h3><p>Un lit d'étage se libère, ou c'est le retour chez soi.</p></div></li>
+      </ol>
     </section>
 
-    <section class="ask" id="contact">
-      <h2>Voyons votre hôpital.</h2>
-      <form class="demo" data-to="">
-        <input name="email" type="email" autocomplete="email" placeholder="E-mail professionnel" aria-label="E-mail professionnel" required>
-        <button class="btn" type="submit">Demander une démo <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></button>
-        <p class="note" role="status"></p>
-      </form>
+    <section class="bande" id="resultats">
+      <div class="tete"><h2>Plus l'hôpital sature, plus l'ordre compte.</h2><p>Mille gardes simulées, 200 par affluence, jouées deux fois : une équipe qui prend toujours la tâche la plus ancienne, puis la même équipe dirigée par Pouls.</p></div>
+      <dl class="chiffres">
+        <div><dt>d'attente par patient lors d'une garde de crise : 54 min au lieu de 60, sans personne de plus.</dt><dd>−6 min</dd></div>
+        <div><dt>urgence vitale prise en charge trop tard par garde de crise, au lieu de 2,5.</dt><dd>0,7</dd></div>
+        <div><dt>des gardes de crise où Pouls fait mieux. En garde express, c'est 75 %.</dt><dd>93 %</dd></div>
+      </dl>
+      <table class="tab essai">
+        <caption>Attente moyenne par patient, selon l'affluence</caption>
+        <thead><tr><th scope="col">Affluence</th><th scope="col">Premier arrivé, premier servi</th><th scope="col">Pouls</th><th scope="col">Gardes où Pouls fait mieux</th></tr></thead>
+        <tbody>
+            <tr><th scope="row">Express<small>une heure, 14 patients</small></th><td data-l="Premier arrivé, premier servi"><span class="barre" style="--v:18"><i></i>18 min</span></td><td data-l="Pouls"><span class="barre p" style="--v:17"><i></i>17 min</span></td><td data-l="Gardes où Pouls fait mieux">75 %</td></tr>
+            <tr><th scope="row">Calme<small>trois heures, 18 patients</small></th><td data-l="Premier arrivé, premier servi"><span class="barre" style="--v:31.3"><i></i>31,3 min</span></td><td data-l="Pouls"><span class="barre p" style="--v:28.9"><i></i>28,9 min</span></td><td data-l="Gardes où Pouls fait mieux">81 %</td></tr>
+            <tr><th scope="row">Chargée<small>trois heures, 24 patients</small></th><td data-l="Premier arrivé, premier servi"><span class="barre" style="--v:34.6"><i></i>34,6 min</span></td><td data-l="Pouls"><span class="barre p" style="--v:32.2"><i></i>32,2 min</span></td><td data-l="Gardes où Pouls fait mieux">83 %</td></tr>
+            <tr><th scope="row">Saturée<small>trois heures, 34 patients</small></th><td data-l="Premier arrivé, premier servi"><span class="barre" style="--v:46.3"><i></i>46,3 min</span></td><td data-l="Pouls"><span class="barre p" style="--v:42.7"><i></i>42,7 min</span></td><td data-l="Gardes où Pouls fait mieux">86 %</td></tr>
+            <tr><th scope="row">Crise<small>trois heures, 41 patients</small></th><td data-l="Premier arrivé, premier servi"><span class="barre" style="--v:60"><i></i>60 min</span></td><td data-l="Pouls"><span class="barre p" style="--v:54"><i></i>54 min</span></td><td data-l="Gardes où Pouls fait mieux">93 %</td></tr>
+        </tbody>
+      </table>
+      <p class="source">Ce sont des gardes simulées, pas des mesures faites dans un hôpital. Dans les deux cas, les urgences vitales passent d'abord et l'équipe ne connaît pas la suite. Une urgence vitale est comptée trop tard au-delà de 7 minutes.</p>
+      <div class="btns"><a class="btn" href="/?garde=31-dur">Jouer la garde n° 31 <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a></div>
+    </section>
+
+    <div class="large"><picture><source media="(max-width: 760px)" srcset="/assets/img/urgences-tel.webp" width="900" height="700"><img src="/assets/img/urgences-1920.webp" width="1920" height="900" loading="lazy" decoding="async" alt="Le service d'urgences simulé, vu de haut : accueil, tri, box, déchocage, radio et scanner."></picture></div>
+    <section class="bande" id="urgences">
+      <div class="tete"><h2>Un service d'urgences, calé sur l'enquête nationale.</h2><p>Arrivées, âges, motifs, gravité et hospitalisations suivent l'enquête menée par la DREES en 2023 auprès de 719 services. Changez l'équipe, l'attente réagit.</p></div>
+      <div class="btns"><a class="btn" href="/urgences/">Ouvrir le service <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a><a class="btn alt" href="/urgences/#mesures">Voir l'écart avec l'enquête</a></div>
+    </section>
+
+    <section class="bande" id="projet">
+      <div class="tete"><h2>Du modèle à votre hôpital.</h2><p>La même méthode s'applique à un établissement réel. Elle commence par une question, pas par un logiciel.</p></div>
+      <ol class="pas">
+        <li><h3>Votre question</h3><p>« Faut-il un médecin de plus le soir ? » « Que se passe-t-il si nous fermons six lits ? » Une décision précise, à chiffrer.</p></li>
+        <li><h3>Vos chiffres</h3><p>Arrivées par heure, équipes, lits, délais mesurés. Des totaux et des répartitions suffisent, sans nom de patient.</p></li>
+        <li><h3>Le calage</h3><p>Le modèle est réglé jusqu'à retrouver vos délais actuels. S'il ne les retrouve pas, ses réponses ne valent rien.</p></li>
+        <li><h3>La comparaison</h3><p>Chaque option reçoit les mêmes patients. Vous lisez l'attente, les départs sans soins et le coût, côte à côte.</p></li>
+      </ol>
+    </section>
+
+    <section class="bande" id="questions">
+      <div class="tete"><h2>Ce que Pouls ne fait pas, et le reste.</h2></div>
+      <div class="faq">
+        <details><summary>Ces résultats viennent-ils d'un hôpital réel ?</summary><p>Non. Ils comparent deux façons de conduire la même garde simulée. Dans le jeu, les motifs, les âges et les gravités suivent des données publiques ; les effectifs, la durée des gestes et les distances sont des hypothèses.</p></details>
+        <details><summary>Pouls prédit-il ce qui va arriver demain ?</summary><p>Non. Il ne sait pas qui poussera la porte. Il dit ce qu'un changement donne, en moyenne, face à des journées qui ressemblent aux vôtres.</p></details>
+        <details><summary>Pouls pose-t-il un diagnostic ?</summary><p>Non. Il aide à organiser : qui va où, et quand. Ce n'est pas un outil médical, et il ne donne aucun avis sur un patient.</p></details>
+        <details><summary>Qu'est-ce qui n'est pas simulé ?</summary><p>Les décès, les transferts vers un autre hôpital et la surveillance en unité de courte durée, qui ne sert ici qu'à attendre un lit. Les durées des gestes et les coûts sont des hypothèses.</p></details>
+        <details><summary>Le jeu et Pouls suivent-ils les mêmes règles ?</summary><p>Oui. Pouls reçoit les mêmes patients aux mêmes minutes que vous, avec la même équipe, et ne connaît pas la suite. À la fin de votre garde, il la rejoue et vous montre où l'écart s'est creusé.</p></details>
+        <details><summary>Que faut-il pour voir la simulation ?</summary><p>Un navigateur récent, sur ordinateur ou téléphone. Tout se calcule sur votre appareil : rien à installer, pas de compte.</p></details>
+      </div>
+    </section>
+
+    <section class="bande ask" id="contact">
+      <h2>Et votre hôpital ?</h2>
+      <!-- Quand une adresse de contact existe : remplacer le paragraphe par <a class="btn" href="mailto:…">Demander une démonstration</a>, puis mettre à jour les mentions légales et la page Confidentialité. -->
+      <div>
+        <p>Les demandes de démonstration ne sont pas encore ouvertes : aucune adresse de contact n'est publiée pour l'instant. La simulation, elle, est entièrement en accès libre.</p>
+        <div class="btns"><a class="btn" href="/?garde=12-express" data-jouer>Jouer une garde <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a><a class="btn alt" href="/urgences/">Régler les urgences</a></div>
+      </div>
     </section>
   </main>
 
   <footer class="site">
-    <a class="logo" href="/" aria-label="Pouls"><svg viewBox="0 0 96 48" fill="none" aria-hidden="true"><path d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke="#22D3EE" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>POULS</span></a>
-    <nav><a href="/urgences/">Les urgences, heure par heure</a><a href="/mentions-legales/">Mentions légales</a><a href="/confidentialite/">Confidentialité</a><span>© <span class="year">2026</span></span></nav>
+    <a class="logo" href="/" aria-label="Pouls, accueil"><svg viewBox="0 0 96 48" fill="none" aria-hidden="true"><path d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke="#22D3EE" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>POULS</span></a>
+    <nav aria-label="Pied de page"><a href="/">Le jeu</a><a href="/urgences/">Les urgences, heure par heure</a><a href="/mentions-legales/">Mentions légales</a><a href="/confidentialite/">Confidentialité</a><span>© <span class="year">2026</span> Pouls</span></nav>
   </footer>
 </body>
 </html>

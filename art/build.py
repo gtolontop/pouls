@@ -11,9 +11,11 @@
 #
 # Repères. Le jeu : x vers le bas à droite de l'écran, y vers le bas à gauche, z vers le haut ; une unité de jeu
 # vaut 10 cm. Blender : X = x / 10, Y = -y / 10, Z en mètres. Ce qui bouge est dans art/models.py.
-import bpy, bmesh, gzip, json, math, os, struct, sys
+import bpy, bmesh, json, math, os, struct, sys
 import numpy as np
 from mathutils import Vector, Matrix
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from maillage import confondues, niveaux, paquet, sommets, triangles
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 def arg(name, default):
@@ -750,44 +752,61 @@ def vider():
 
 # ---------------------------------------------------------------- l'export du décor
 # Un sommet, 20 octets : x, y (int16, 1/50 d'unité), z (int16, 1/400), motif (0 mat, 1 lumineux, 2 brillant, 4 damier, 5 lames,
-# 6 dalles) et trait d'encre (0 non, 1 fin, 2 plein, 3 non : un sol), normale int8 × 3 + taille du motif, couleur RVB + opacité, seconde couleur.
+# 6 dalles) et trait d'encre (0 non, 1 fin, 2 plein, 3 non : un sol, 4 plein, et posé comme un sol), normale int8 × 3 + taille du motif, couleur RVB + opacité, seconde
+# couleur + épaisseur du morceau (1/32 d'unité).
 def rgb(h): h = h.lstrip("#"); return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
 FLAT = ("chaussee", "trottoir", "ligne", "passage", "sol ", "aire")
+VUE = np.array((1., -1., 1.))                                         # vers la caméra, en repère Blender ; elle ne tourne jamais
 def decor():
-    bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get()
-    cells = {}
+    """Rend les sommets, les indices, les morceaux. Un morceau, à chaque détail : où il commence, ses faces vues de face, puis ses faces
+    de dos qui font le trait. Le reste ne se verrait jamais : il n'est pas exporté."""
+    bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); objs = []
     for o in list(col_main.objects) + list(col_glass.objects):
-        ev = o.evaluated_get(dg); me = ev.to_mesh()
+        me = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
         if not me.polygons: continue
-        me.calc_loop_triangles(); mt = o.material_slots[0].material; flat = o.name.startswith(FLAT); dims = sorted(o.dimensions)
-        ink = 3 if flat else 0 if mt["f"] == 1 or o.name.startswith(("texte", "filet")) else 2 if dims[1] > .1 else 1 if dims[1] > .022 else 0
-        c0, c1 = rgb(mt["c"]), rgb(mt.get("c2", mt["c"])); size = round(mt.get("s", 0) * 100); M = o.matrix_world; N3 = M.to_3x3().inverted().transposed()
-        c = M @ (sum((Vector(q) for q in o.bound_box), Vector()) / 8)
-        key = "glass" if mt["a"] < 1 else "sol" if flat and max(o.dimensions) > 12 else (int(c.x / U // 80), int(-c.y / U // 80))
-        vb, ib, seen = cells.setdefault(key, (bytearray(), [], {})); nor = me.corner_normals; seen.clear()
-        big = o.name.startswith("chaussee") or o.name.startswith("trottoir") or o.name.startswith("bordure")
-        for t in me.loop_triangles:
-            if flat and (N3 @ t.normal).z < .5 and not big: continue
-            tri = []
-            for li in t.loops:
-                p = M @ me.vertices[me.loops[li].vertex_index].co; n = (N3 @ nor[li].vector).normalized()
-                k = (round(p.x / U * 50), round(-p.y / U * 50), round(p.z / U * 400), round(n.x * 127), round(-n.y * 127), round(n.z * 127))
-                if k not in seen: seen[k] = len(vb) // 20; vb += struct.pack("<hhhBB bbbB BBBB BBBB", *k[:3], mt["f"], ink, *k[3:], min(255, size), *c0, round(mt["a"] * 255), *c1, 0)
-                tri.append(seen[k])
-            if len(set(tri)) == 3: ib += [tri[0], tri[2], tri[1]]
-        ev.to_mesh_clear()
+        me.calc_loop_triangles(); objs.append((o, me, np.array(o.matrix_world)))
+    # Deux faces confondues : la plus petite avance de quatre millimètres
+    for _ in range(3):
+        F = []
+        for o, me, M in objs:
+            V, T = sommets(me) @ M[:3, :3].T + M[:3, 3], triangles(me); a = V[T]; n = np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]); mt = o.material_slots[0].material
+            F.append((V / U, T[n @ VUE > 1e-9], mt["c"], (o.name.startswith(FLAT), mt["a"] < 1)))
+        pousse = confondues(F)
+        for i, n in pousse.items(): objs[i][2][:3, 3] += n * .04 * U
+        print("  faces confondues", len(pousse))
+        if not pousse: break
+    cells = {}                                                        # de très loin, le décor perd ses détails mais garde ses formes : des boîtes dont les arêtes cassées portent le trait
+    for (o, me, M), (e, niv) in zip(objs, niveaux([(q[1], 1) for q in objs], U, (0, .08, .08))):
+        mt = o.material_slots[0].material; flat = o.name.startswith(FLAT); dims = sorted(o.dimensions)
+        ink = 3 if flat else 4 if o.name.startswith("socle") else 0 if mt["f"] == 1 or o.name.startswith(("texte", "filet")) else 2 if dims[1] > .1 else 1 if dims[1] > .022 else 0
+        c0, c1 = rgb(mt["c"]), rgb(mt.get("c2", mt["c"])); size = round(mt.get("s", 0) * 100); N3 = np.linalg.inv(M[:3, :3]).T
+        c = M @ np.array((*(sum((Vector(q) for q in o.bound_box), Vector()) / 8), 1))
+        key = "glass" if mt["a"] < 1 else "sol" if flat and max(o.dimensions) > 12 else (int(c[0] / U // 80), int(-c[1] / U // 80))
+        vb, ibs, _ = cells.setdefault(key, (bytearray(), [([], []) for _ in niv], 0)); seen = {}
+        big = o.name.startswith(("chaussee", "trottoir", "bordure"))
+        for j, L_ in enumerate(niv if not flat and mt["a"] == 1 else [niv[0]] * len(niv)):
+            P3 = L_[0] * U @ M[:3, :3].T + M[:3, 3]; C3 = np.where(((G := np.cross(P3[:, 1] - P3[:, 0], P3[:, 2] - P3[:, 0])) @ VUE > 0)[:, None, None], L_[1], L_[3]) @ N3.T; C3 /= np.linalg.norm(C3, axis=2)[:, :, None] + 1e-12; G /= np.linalg.norm(G, axis=1)[:, None] + 1e-12
+            for P, N, g in zip(P3.tolist(), C3.tolist(), G):
+                face = g @ VUE > 1e-6
+                if flat and g[2] < .5 and not big: continue
+                if not face and (ink in (0, 3) or mt["a"] < 1): continue
+                if not face and o.name.startswith("tranche") and g[2] < -.4: continue      # sous la tranche d'un mur, le trait serait plus fin qu'un pixel : des pointillés
+                tri = []
+                for p, n in zip(P, N):
+                    k = (round(p[0] / U * 50), round(-p[1] / U * 50), round(p[2] / U * 400), round(n[0] * 127), round(-n[1] * 127), round(n[2] * 127))
+                    if k not in seen: seen[k] = len(vb) // 20; vb += struct.pack("<hhhBB bbbB BBBB BBBB", *k[:3], mt["f"], ink, *k[3:], min(255, size), *c0, round(mt["a"] * 255), *c1, min(255, round(e * 32)))
+                    tri.append(seen[k])
+                if len(set(tri)) == 3: ibs[j][0 if face else 1].extend((tri[0], tri[2], tri[1]))
+    for _, me, _ in objs: bpy.data.meshes.remove(me)
     raw, parts, v0, idx = bytearray(), [], 0, []
-    for key, (vb, ib, _) in cells.items():
+    for key, (vb, ibs, _) in cells.items():
         xs = [struct.unpack_from("<hhh", vb, i) for i in range(0, len(vb), 20)]
-        bb = [min(q[0] for q in xs) / 50, min(q[1] for q in xs) / 50, max(q[0] for q in xs) / 50, max(q[1] for q in xs) / 50, max(q[2] for q in xs) / 400]
-        parts.append({"n": key if isinstance(key, str) else "", "i": len(idx), "c": len(ib), "b": bb}); idx += [v0 + i for i in ib]; v0 += len(vb) // 20; raw += vb
+        bb = [min(q[0] for q in xs) / 50, min(q[1] for q in xs) / 50, max(q[0] for q in xs) / 50, max(q[1] for q in xs) / 50, max(q[2] for q in xs) / 400]; l = []
+        for f, k in ibs:
+            if l and (f, k) == ibs[len(l) - 1]: l.append(l[-1]); continue
+            l.append([len(idx), len(f), len(k)]); idx += [v0 + i for i in f + k]
+        parts.append({"n": key if isinstance(key, str) else "", "l": l, "b": bb}); v0 += len(vb) // 20; raw += vb
     return raw, idx, parts, v0
-
-def paquet(raw, nv, idx):
-    """Rangé par colonnes, en écarts : dix fois plus léger une fois compressé. gl.js (deplie) le remet en sommets."""
-    zz = lambda a: (a << 1) ^ (a >> 63); V = np.frombuffer(bytes(raw), np.uint8).reshape(nv, 20); P = V[:, :6].copy().view("<i2").astype(np.int64); d = np.diff(P, axis=0, prepend=np.zeros((1, 3), np.int64)).astype(np.int16).astype(np.int64)
-    p = zz(d).astype("<u2"); i = zz(np.diff(np.array(idx, np.int64), prepend=0)).astype("<u4")
-    return gzip.compress(b"".join([p.view(np.uint8).reshape(nv, 6).T.tobytes(), V[:, 6:].T.tobytes(), i.view(np.uint8).reshape(-1, 4).T.tobytes()]), 9, mtime=0)
 
 # ---------------------------------------------------------------- la lumière des sols
 def lumiere(BX0, BY0, BX1, BY1, PX, path, samples=SAMPLES):
@@ -828,7 +847,7 @@ else:
             for a in M["ombres"]: box(a[0], a[1], FL, a[2], a[3], WALL_H + CAP + FL, CREAM, 0, name="ombre")
             for o in col_shade.objects: o.visible_camera = False
         raw, idx, parts, v0 = decor(); jumeau = vus.setdefault(bytes(raw), len(alli))      # deux salles identiques partagent leur maillage
-        for q in parts: q["i"] += jumeau
+        for q in parts: q["l"] = [[i + jumeau, *n] for i, *n in q["l"]]
         if jumeau == len(alli): alli += [nv + i for i in idx]; nv += v0; allv += raw
         b = M["light"]; mods[name] = {"parts": parts, "light": b, "px": M["px"]}
         if "--no-light" not in argv: lumiere(*[float(v) for v in b], M["px"], os.path.join(HERE, "out", "kit", name + ".png"))

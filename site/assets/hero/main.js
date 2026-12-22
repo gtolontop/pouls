@@ -15,7 +15,7 @@ function still() { app.classList.add("still"); const i = new Image(); i.src = "/
 
 async function start() {
   const plan = app.querySelector(".plan"), cv = plan.querySelector("canvas.gl"), ov = plan.querySelector("canvas.ov"), g2 = ov.getContext("2d"), $ = (s) => app.querySelector(s);
-  const params = new URLSearchParams(location.search), gl = await createGL(cv, "/assets/art/", "?v=48"); if (!gl) return still();
+  const params = new URLSearchParams(location.search), gl = await createGL(cv, "/assets/art/", "?v=49"); if (!gl) return still();
   setPivots(gl.lib);
   const toasts = [], S = createSim({ toast: (msg, kind) => { toasts.push({ msg, kind }); if (toasts.length > 3) toasts.splice(1, 1); }, sched: SCHED() });
   // Le service tourne déjà quand on arrive : deux heures jouées d'avance, à grands pas, puis le rythme normal.
@@ -29,12 +29,11 @@ async function start() {
   const clamp = () => { cam.k = Math.max(kMin, Math.min(13, cam.k)); cam.x = Math.max(LIM[0], Math.min(LIM[2], cam.x)); cam.y = Math.max(LIM[1], Math.min(LIM[3], cam.y)); };
   const toScreen = (x, y, z) => { const [u, v] = iso(x, y, z); return [cam.cx + (u - cam.x) * cam.k, cam.cy + (v - cam.y) * cam.k]; };
   // La finesse du rendu : deux points par pixel, même sur un écran simple ; on baisse d'un cran si la machine ne suit pas.
-  const FIN = [2, 1.5, 1]; let fin = 0, slow = 0, cnt = 0; const pace = (ms) => { if (ms > 250) return; slow += ms; if (++cnt < 90) return; if (slow / cnt > 25 && fin < 2) gl.pr = FIN[++fin]; slow = cnt = 0; };
+  const FIN = [2, 1.5]; let fin = 0, slow = 0, cnt = 0; const pace = (ms) => { if (ms > 250) return; slow += ms; if (++cnt < 90) return; if (slow / cnt > 25 && fin < 1) gl.pr = FIN[++fin]; slow = cnt = 0; };
   const resize = () => {
     const r = plan.getBoundingClientRect(); if (r.width < 60 || r.height < 60) return; W = Math.round(r.width); H = Math.round(r.height);
-    const mob = W < 760, rel = (s) => $(s).getBoundingClientRect(), top = rel(".hud.tl").bottom - r.top + 4, bot = (W < 1100 ? rel(".pouls") : rel(".team")).top - r.top - 4, h = Math.max(140, bot - top);
-    cam.cx = W / 2; cam.cy = !mob ? H / 2 + 6 : bot - top > 120 ? (top + bot) / 2 : H / 2; const b = box(mob ? L.FRAME_SM : L.FRAME), all = box(L.FRAME); kMin = Math.min(W / (all[2] - all[0]), H / (all[3] - all[1])) * .92; gl.pr = FIN[fin];
-    if (!cam.user) { cam.k = mob ? Math.max((W - 10) / (b[2] - b[0]), h / (b[3] - b[1])) : Math.min((W - 20) / (b[2] - b[0]), (H - 6) / (b[3] - b[1])); cam.x = (b[0] + b[2]) / 2; cam.y = (b[1] + b[3]) / 2; } clamp();
+    const mob = W < 760; cam.cx = W / 2; cam.cy = mob ? H / 2 : H / 2 + 6; const b = box(mob ? L.FRAME_SM : L.FRAME), all = box(L.FRAME); kMin = Math.min(W / (all[2] - all[0]), H / (all[3] - all[1])) * .92; gl.pr = FIN[fin];
+    if (!cam.user) { cam.k = mob ? Math.max((W - 10) / (b[2] - b[0]), H / (b[3] - b[1])) : Math.min((W - 20) / (b[2] - b[0]), (H - 6) / (b[3] - b[1])); cam.x = (b[0] + b[2]) / 2; cam.y = (b[1] + b[3]) / 2; } clamp();
     const d = Math.min(2, devicePixelRatio || 1); ov.width = W * d; ov.height = H * d;
   };
   const zoomAt = (sx, sy, k) => { const wx = cam.x + (sx - cam.cx) / cam.k, wy = cam.y + (sy - cam.cy) / cam.k; cam.k = Math.max(kMin, Math.min(13, k)); cam.x = wx - (sx - cam.cx) / cam.k; cam.y = wy - (sy - cam.cy) / cam.k; cam.user = true; clamp(); };
@@ -194,8 +193,8 @@ async function start() {
     else {
       w = what(adv);
       if (adv.st === "show") {
-        s = adv.d > 0 ? "Blocage prévu" : "Économie possible"; const ps = adv.psaB - adv.psaC >= .5 ? ` et ${Math.round(adv.psaB)} départs sans soins` : "", span = `de ${hh(adv.start)} à ${hh(adv.start + adv.len)}`;
-        m = adv.d > 0 ? `Goulot : ${why[adv.role]}. Sans changement, ${fmt(adv.baseW)} d'attente ${span}${ps}.` : adv.role === "uhcd" ? `L'UHCD restera vide ${span}.` : `Les ${NAME[adv.role][1]} auront peu à faire ${span}.`;
+        s = adv.d > 0 ? "Blocage prévu" : "Économie possible"; const ps = adv.psaB - adv.psaC >= .5 ? ` et ${Math.round(adv.psaB)} départ${Math.round(adv.psaB) > 1 ? "s" : ""} sans soins` : "", span = `de ${hh(adv.start)} à ${hh(adv.start + adv.len)}`;
+        m = adv.d > 0 ? `Goulot : ${why[adv.role].replace(/ : (.)/, (_, c) => ". " + c.toUpperCase())}. Sans changement, ${fmt(adv.baseW)} d'attente ${span}${ps}.` : adv.role === "uhcd" ? `L'UHCD restera vide ${span}.` : `Les ${NAME[adv.role][1]} auront peu à faire ${span}.`;
         num = adv.d > 0 ? `−${Math.round(adv.gain)} min · +${euros(adv.cost)}` : `${adv.gain < -.5 ? "+" + Math.round(-adv.gain) + " min · " : ""}−${euros(-adv.cost)}`; act = true;
       } else { const got = measured(); s = adv.st === "done" ? "Résultat" : "Appliqué"; m = `Prévu : ${fmt(adv.baseW)} sans, ${fmt(adv.candW)} avec.`; num = got == null ? "Mesure en cours" : `${adv.st === "done" ? "Mesuré" : "Mesuré pour l'instant"} : ${fmt(got)}`; }
     }
@@ -208,7 +207,7 @@ async function start() {
   const repEl = $(".rep"); let repT = 0;
   const report = () => {
     const d = S.newDay(); if (!d.arr) return;
-    const rows = [["Patients arrivés", String(d.arr)], ["Attente moyenne avant médecin", d.seen ? fmt(d.w / d.seen) : "—"], ["Partis sans soins", String(d.psa)], ["Réorientés vers la ville", String(d.reo)], ["Aggravés en salle d'attente", String(d.late)], ["Hospitalisés", `${d.hosp}${d.uhcd ? ` (dont ${d.uhcd} passés par l'UHCD)` : ""}`], ["Heure la plus dure", `${hh(d.worstH)} · ${fmt(d.worst)}`], ["Coût de l'équipe", euros(d.cost)]];
+    const rows = [["Patients arrivés", String(d.arr)], ["Attente moyenne avant médecin", d.seen ? fmt(d.w / d.seen) : "aucune"], ["Partis sans soins", String(d.psa)], ["Réorientés vers la ville", String(d.reo)], ["Aggravés en salle d'attente", String(d.late)], ["Hospitalisés", `${d.hosp}${d.uhcd ? ` (dont ${d.uhcd} passés par l'UHCD)` : ""}`], ["Heure la plus dure", `${hh(d.worstH)} · ${fmt(d.worst)}`], ["Coût de l'équipe", euros(d.cost)]];
     repEl.querySelector(".rh").textContent = `Bilan, de ${hm(d.from)} à 08:00`; repEl.querySelector(".rb").replaceChildren(...rows.map(([a, b]) => { const r = document.createElement("p"), x = document.createElement("span"), y = document.createElement("b"); x.textContent = a; y.textContent = b; r.append(x, y); return r; })); repEl.classList.add("on"); repT = 14;
   };
   repEl.querySelector("button").addEventListener("click", () => repEl.classList.remove("on"));

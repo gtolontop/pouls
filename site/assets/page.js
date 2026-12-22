@@ -1,9 +1,14 @@
 // La page autour de la scène : le menu, et les titres dont chaque ligne remplit sa colonne.
 const bar = document.querySelector(".bar"), mb = document.querySelector(".menu-btn");
 if (mb) {
-  mb.addEventListener("click", () => mb.setAttribute("aria-expanded", bar.classList.toggle("open")));
-  for (const a of bar.querySelectorAll(".drop a")) a.addEventListener("click", () => { bar.classList.remove("open"); mb.setAttribute("aria-expanded", false); });
+  const menu = (on) => { bar.classList.toggle("open", on); mb.setAttribute("aria-expanded", on); };
+  mb.addEventListener("click", () => menu(!bar.classList.contains("open")));
+  for (const a of bar.querySelectorAll(".drop a")) a.addEventListener("click", () => menu(false));
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && bar.classList.contains("open")) { menu(false); mb.focus(); } });
+  addEventListener("click", (e) => { if (!bar.contains(e.target)) menu(false); });
 }
+// L'année du pied de page.
+for (const el of document.querySelectorAll(".year")) el.textContent = new Date().getFullYear();
 // Titre et description : deux lignes chacun. La plus longue remplit exactement sa colonne, l'autre est élargie par
 // l'espacement des lettres, pas par des trous entre les mots.
 const fit = () => {

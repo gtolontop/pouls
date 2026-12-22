@@ -2,60 +2,75 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Un service d'urgences en temps réel · Pouls</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Les urgences, heure par heure · Pouls</title>
   <meta name="description" content="Un service d'urgences simulé patient par patient, calé sur l'enquête nationale de 2023. Changez l'équipe, regardez l'attente.">
+  <link rel="canonical" href="https://hopital.votrefacade.com/urgences/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Pouls">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:title" content="Les urgences, heure par heure · Pouls">
+  <meta property="og:description" content="Un service d'urgences simulé patient par patient, calé sur l'enquête nationale de 2023. Changez l'équipe, regardez l'attente.">
+  <meta property="og:url" content="https://hopital.votrefacade.com/urgences/">
+  <meta property="og:image" content="https://hopital.votrefacade.com/assets/img/partage.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="L'hôpital simulé de Pouls, vu de haut : urgences, scanner, bloc et chambres.">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#FFFFFF">
-  <link rel="icon" href="/assets/favicon.svg?v=16" type="image/svg+xml">
+  <link rel="icon" href="/assets/favicon.svg?v=49" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=49">
   <link rel="preload" href="/assets/fonts/space-grotesk-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/style.css?v=48">
-  <script src="/assets/app.js?v=16" defer></script>
-  <script type="module" src="/assets/page.js?v=48"></script>
-  <script type="module" src="/assets/hero/main.js?v=48"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=49">
+  <script type="module" src="/assets/page.js?v=49"></script>
+  <script type="module" src="/assets/hero/main.js?v=49"></script>
 </head>
-<body class="white">
+<body>
+  <a class="saut" href="#contenu">Aller au contenu</a>
   <header class="bar">
-    <a class="logo" href="/" aria-label="Pouls">
+    <a class="logo" href="/" aria-label="Pouls, accueil">
       <svg viewBox="0 0 96 48" fill="none" aria-hidden="true"><path d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke="#22D3EE" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path class="blip" pathLength="1" d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <span>POULS</span>
     </a>
-    <nav class="links"><a href="/#comment">Comment ça marche</a><a href="/#produit">Le produit</a></nav>
-    <a class="btn" href="/#contact">Demander une démo <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a>
-    <button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false"><span></span></button>
-    <nav class="drop">
+    <nav class="links" aria-label="Principal"><a href="/#comment">Comment ça marche</a><a href="/#resultats">Résultats</a><a href="/#questions">Questions</a><a href="/#contact">Contact</a></nav>
+    <a class="btn" href="/?garde=12-express">Jouer une garde <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a>
+    <button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span></button>
+    <nav class="drop" id="menu" aria-label="Menu">
       <a href="/#comment">Comment ça marche</a>
-      <a href="/#produit">Le produit</a>
-      <a class="btn" href="/#contact">Demander une démo</a>
+      <a href="/#resultats">Résultats</a>
+      <a href="/#questions">Questions</a>
+      <a href="/#contact">Contact</a>
+      <a class="btn" href="/?garde=12-express">Jouer une garde</a>
     </nav>
   </header>
 
-  <main>
+  <main id="contenu">
     <section class="hero seul">
       <h1 class="in">Un service d'urgences, calé sur l'enquête nationale.</h1>
-      <div class="app in" style="--d:.3s" aria-label="Les urgences en jeu : réglez l'équipe, Pouls vous conseille">
+      <div class="app in" style="--d:.3s" role="group" aria-label="Les urgences simulées : réglez l'équipe, Pouls vous conseille">
         <div class="plan"><canvas class="gl"></canvas><canvas class="ov"></canvas></div>
         <div class="hud tl">
           <div class="clock"><small>mardi</small><b>16:00</b></div>
           <div class="spd"><button data-s="0" aria-label="Pause"><svg viewBox="0 0 10 10"><path d="M2.5 1.5v7M7.5 1.5v7"/></svg></button><button data-s="r" aria-label="Temps réel : une seconde pour une seconde">1:1</button><button data-s="1" class="on" aria-label="Douze fois plus vite">×12</button><button data-s="3" aria-label="Trente-six fois plus vite">×36</button><button data-s="8" aria-label="Quatre-vingt-seize fois plus vite">×96</button></div>
         </div>
         <div class="hud tr">
-          <div class="st"><small>Attente<span class="lg"> avant médecin</span></small><b class="kpi">—</b></div>
+          <div class="st"><small>Attente<span class="lg"> avant médecin</span></small><b class="kpi">…</b></div>
           <div class="st n"><small>En attente</small><b class="q">0</b></div>
           <div class="st p"><small>Partis<span class="lg"> sans soins</span></small><b class="psa">0</b></div>
-          <div class="st n"><small>Lits d'étage</small><b class="aval">—</b></div>
+          <div class="st n"><small>Lits d'étage</small><b class="aval">…</b></div>
         </div>
         <div class="hud zm"><button data-z="+" aria-label="Zoomer">+</button><button data-z="-" aria-label="Dézoomer">−</button></div>
         <div class="hud toast" role="status"></div>
         <div class="hud pcard" aria-live="polite"></div>
         <div class="hud rep"><p class="rh"></p><div class="rb"></div><button>Continuer</button></div>
         <div class="hud bl team">
-          <div class="role" data-r="doc"><small><span class="lg">Médecins</span><span class="sm">Méd.</span></small><div class="ctl"><button class="m" aria-label="Un médecin de moins">−</button><b>1</b><button class="p" aria-label="Un médecin de plus">+</button></div><div class="day" aria-hidden="true"></div></div>
-          <div class="role" data-r="ide"><small><span class="lg">Infirmières</span><span class="sm">IDE</span></small><div class="ctl"><button class="m" aria-label="Une infirmière de box de moins">−</button><b>1</b><button class="p" aria-label="Une infirmière de box de plus">+</button></div><div class="day" aria-hidden="true"></div></div>
-          <div class="role" data-r="iao"><small><span class="lg">Accueil</span><span class="sm">IOA</span></small><div class="ctl"><button class="m" aria-label="Une infirmière d'accueil de moins">−</button><b>1</b><button class="p" aria-label="Une infirmière d'accueil de plus">+</button></div><div class="day" aria-hidden="true"></div></div>
-          <div class="role" data-r="br"><small><span class="lg">Brancardiers</span><span class="sm">Branc.</span></small><div class="ctl"><button class="m" aria-label="Un brancardier de moins">−</button><b>1</b><button class="p" aria-label="Un brancardier de plus">+</button></div><div class="day" aria-hidden="true"></div></div>
-          <div class="role u" data-r="uhcd"><small><span class="lg">Lits d'UHCD</span><span class="sm">UHCD</span></small><div class="ctl"><button class="m" aria-label="Fermer l'UHCD">−</button><b>0</b><button class="p" aria-label="Ouvrir l'UHCD">+</button></div><div class="day" aria-hidden="true"></div></div>
-          <div class="cost"><small>Équipe sur 24 h</small><b>0 €</b></div>
+          <div class="role" data-r="doc"><small><span>Médecins</span></small><div class="ctl"><button class="m" aria-label="Un médecin de moins">−</button><b>1</b><button class="p" aria-label="Un médecin de plus">+</button></div><div class="day" aria-hidden="true"></div></div>
+          <div class="role" data-r="ide"><small><span>Infirmières</span></small><div class="ctl"><button class="m" aria-label="Une infirmière de box de moins">−</button><b>1</b><button class="p" aria-label="Une infirmière de box de plus">+</button></div><div class="day" aria-hidden="true"></div></div>
+          <div class="role" data-r="iao"><small><span>Accueil</span></small><div class="ctl"><button class="m" aria-label="Une infirmière d'accueil de moins">−</button><b>1</b><button class="p" aria-label="Une infirmière d'accueil de plus">+</button></div><div class="day" aria-hidden="true"></div></div>
+          <div class="role" data-r="br"><small><span>Brancardiers</span></small><div class="ctl"><button class="m" aria-label="Un brancardier de moins">−</button><b>1</b><button class="p" aria-label="Un brancardier de plus">+</button></div><div class="day" aria-hidden="true"></div></div>
+          <div class="role u" data-r="uhcd"><small><span>Lits d'UHCD</span></small><div class="ctl"><button class="m" aria-label="Fermer l'UHCD">−</button><b>0</b><button class="p" aria-label="Ouvrir l'UHCD">+</button></div><div class="day" aria-hidden="true"></div></div>
+          <div class="cost"><small>Équipe sur 24 h</small><b>0 €</b></div>
         </div>
         <div class="hud br pouls" aria-live="polite">
           <div class="ph"><svg viewBox="0 0 96 48" fill="none" aria-hidden="true"><path d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke="#22D3EE" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Pouls</b><span class="pst"></span></div>
@@ -65,11 +80,50 @@
         </div>
       </div>
     </section>
+
+    <section class="bande" id="lire">
+      <div class="tete"><h2>Changez une chose, regardez l'attente.</h2><p>Le service simulé reçoit 62 patients par jour. Il n'en représente aucun en particulier.</p></div>
+      <div class="trio">
+        <div><h3>Réglez l'équipe</h3><p>Ajoutez ou retirez un médecin, une infirmière, un brancardier, ou ouvrez les lits d'UHCD, l'unité où l'on attend une place dans les étages.</p></div>
+        <div><h3>Touchez quelqu'un</h3><p>Sa fiche dit qui il est, ce qu'il fait et pourquoi. La couleur au-dessus d'un patient donne sa gravité, du vert au rouge.</p></div>
+        <div><h3>Écoutez Pouls</h3><p>Il rejoue les douze heures à venir avec chaque renfort possible, puis propose le plus utile. Appliquez : il compare sa prévision à l'attente mesurée.</p></div>
+      </div>
+    </section>
+
+    <section class="bande" id="mesures">
+      <div class="tete"><h2>Le modèle face à l'enquête.</h2><p>300 jours simulés, comparés aux services mesurés par la DREES en 2023. Les écarts sont affichés, y compris les moins bons.</p></div>
+      <table class="tab mesures">
+        <caption>Ce que donne le modèle, ce que donne l'enquête</caption>
+        <thead><tr><th scope="col">Mesure</th><th scope="col">Pouls</th><th scope="col">Enquête</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Tri sévère, intermédiaire, léger</th><td>11,8 / 40,5 / 47,7 %</td><td>11,2 / 37,8 / 51,1 %</td></tr>
+          <tr><th scope="row">Moins de 15 ans, 65 ans et plus</th><td>21,6 / 23,7 %</td><td>23 / 22 %</td></tr>
+          <tr><th scope="row">Patients hospitalisés</th><td>15,9 %</td><td>16,1 %</td></tr>
+          <tr><th scope="row">Partis sans attendre les soins</th><td>4,5 %</td><td>3,4 %</td></tr>
+          <tr><th scope="row">De l'enregistrement au tri, médiane</th><td>6 min</td><td>8 min</td></tr>
+          <tr><th scope="row">Du tri à la prise en charge, médiane</th><td>26 min</td><td>16 min</td></tr>
+          <tr><th scope="row">Durée de passage, retour à domicile</th><td>2 h 24</td><td>2 h 16</td></tr>
+          <tr><th scope="row">Durée de passage, hospitalisés</th><td>3 h 43</td><td>4 h 20</td></tr>
+          <tr><th scope="row">Recherche d'un lit d'étage, médiane</th><td>15 min</td><td>10 min</td></tr>
+        </tbody>
+      </table>
+      <p class="source">Les durées de passage et la recherche d'un lit se comparent aux services de 41 à 80 passages par jour quand l'enquête les donne. Sources : DREES, Études et Résultats <a href="https://drees.solidarites-sante.gouv.fr/publications-communique-de-presse/etudes-et-resultats/250319_ER_urgences-la-moitie-des-patients-y-restent-plus-de-trois-heures-en-2023">n° 1334</a>, <a href="https://drees.solidarites-sante.gouv.fr/publications-communique-de-presse/etudes-et-resultats/260602-urgences-duree-de-passage-augmente-en-dix-ans-patients-parcours-longs">n° 1372</a> et <a href="https://drees.solidarites-sante.gouv.fr/publications-communique-de-presse/etudes-et-resultats/260602-attente-urgences-durees-contrastees">n° 1373</a>. Tri : <a href="https://www.sfmu.org/upload/referentielsSFMU/2019%2012%2006%20FRENCH%20pour%20PDF%20A4%20V1.2%20site.pdf">grille FRENCH de la SFMU</a>. Score d'alerte : <a href="https://www.rcp.ac.uk/media/a4ibkkbf/news2-final-report_0_0.pdf">NEWS2</a>, en anglais.</p>
+    </section>
+
+    <section class="bande" id="limites">
+      <div class="tete"><h2>Ce qui est mesuré, ce qui est supposé.</h2></div>
+      <div class="trio">
+        <div><h3>Mesuré</h3><p>Modes d'arrivée, répartition jour et nuit, âges, motifs principaux, niveaux de tri, examens, hospitalisations, départs sans soins, délais à chaque étape.</p></div>
+        <div><h3>Supposé</h3><p>Durée de chaque geste, effectifs, coûts, effet du jour de la semaine, évolution des constantes. Réglés pour que l'ensemble retombe sur les mesures.</p></div>
+        <div><h3>Absent</h3><p>Les décès, les transferts vers un autre hôpital, la surveillance en UHCD. Ce n'est pas un outil médical.</p></div>
+      </div>
+      <div class="btns"><a class="btn" href="/?garde=12-express">Jouer une garde <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a><a class="btn alt" href="/#resultats">Voir les résultats de Pouls</a></div>
+    </section>
   </main>
 
   <footer class="site">
-    <a class="logo" href="/" aria-label="Pouls"><svg viewBox="0 0 96 48" fill="none" aria-hidden="true"><path d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke="#22D3EE" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>POULS</span></a>
-    <nav><a href="/mentions-legales/">Mentions légales</a><a href="/confidentialite/">Confidentialité</a><span>© <span class="year">2026</span></span></nav>
+    <a class="logo" href="/" aria-label="Pouls, accueil"><svg viewBox="0 0 96 48" fill="none" aria-hidden="true"><path d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke="#22D3EE" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>POULS</span></a>
+    <nav aria-label="Pied de page"><a href="/">Le jeu</a><a href="/urgences/">Les urgences, heure par heure</a><a href="/mentions-legales/">Mentions légales</a><a href="/confidentialite/">Confidentialité</a><span>© <span class="year">2026</span> Pouls</span></nav>
   </footer>
 </body>
 </html>

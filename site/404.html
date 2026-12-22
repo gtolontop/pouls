@@ -2,30 +2,49 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Page introuvable · Pouls</title>
+  <meta name="description" content="Cette page n'existe pas ou a été déplacée.">
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#F3F7FA">
-  <link rel="icon" href="/assets/favicon.svg?v=6" type="image/svg+xml">
-  <link rel="stylesheet" href="/assets/style.css?v=6">
-  <script src="/assets/app.js?v=6" defer></script>
+  <meta name="theme-color" content="#FFFFFF">
+  <link rel="icon" href="/assets/favicon.svg?v=49" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=49">
+  <link rel="preload" href="/assets/fonts/space-grotesk-bold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/style.css?v=49">
+  <script type="module" src="/assets/page.js?v=49"></script>
 </head>
 <body>
-  <div class="sheet">
-    <a class="sheet-logo" href="/" aria-label="Pouls"><img src="/assets/logo.svg?v=6" width="180" height="44" alt="Pouls"></a>
-    <article class="doc short">
+  <a class="saut" href="#contenu">Aller au contenu</a>
+  <header class="bar">
+    <a class="logo" href="/" aria-label="Pouls, accueil">
+      <svg viewBox="0 0 96 48" fill="none" aria-hidden="true"><path d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke="#22D3EE" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path class="blip" pathLength="1" d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>POULS</span>
+    </a>
+    <nav class="links" aria-label="Principal"><a href="/#comment">Comment ça marche</a><a href="/#resultats">Résultats</a><a href="/#questions">Questions</a><a href="/#contact">Contact</a></nav>
+    <a class="btn" href="/urgences/">Voir les urgences <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a>
+    <button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span></button>
+    <nav class="drop" id="menu" aria-label="Menu">
+      <a href="/#comment">Comment ça marche</a>
+      <a href="/#resultats">Résultats</a>
+      <a href="/#questions">Questions</a>
+      <a href="/#contact">Contact</a>
+      <a class="btn" href="/urgences/">Voir les urgences</a>
+    </nav>
+  </header>
+
+  <main class="doc perdu" id="contenu">
+    <div>
       <h1>Pas de pouls ici.</h1>
       <p>Cette page n'existe pas ou a été déplacée.</p>
-      <a class="btn" href="/">Retour à l'accueil
-        <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </a>
-    </article>
-    <svg class="pulse" viewBox="0 0 96 48" aria-hidden="true"><path pathLength="1" d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40"/></svg>
-    <footer>
-      <span>© <span class="year">2026</span> Pouls</span>
-      <a href="/mentions-legales/">Mentions légales</a>
-      <a href="/confidentialite/">Confidentialité</a>
-    </footer>
-  </div>
+      <div class="btns"><a class="btn" href="/">Retour à l'accueil <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a><a class="btn alt" href="/urgences/">Voir les urgences</a></div>
+    </div>
+    <img src="/assets/img/perdu.webp" width="1120" height="840" alt="Une salle d'opération vide, lampes au-dessus des deux tables.">
+  </main>
+
+  <footer class="site">
+    <a class="logo" href="/" aria-label="Pouls, accueil"><svg viewBox="0 0 96 48" fill="none" aria-hidden="true"><path d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke="#22D3EE" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>POULS</span></a>
+    <nav aria-label="Pied de page"><a href="/">Le jeu</a><a href="/urgences/">Les urgences, heure par heure</a><a href="/mentions-legales/">Mentions légales</a><a href="/confidentialite/">Confidentialité</a><span>© <span class="year">2026</span> Pouls</span></nav>
+  </footer>
 </body>
 </html>

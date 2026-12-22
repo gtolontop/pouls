@@ -8,11 +8,13 @@
 # Repères : Blender, en mètres. Un personnage regarde -Y, sa gauche est en +X. À l'export, tout passe dans le
 # repère du jeu : x = X, y = -Y, z = Z, une unité = 10 cm (le sens des triangles est retourné avec y).
 #
-# Un sommet, 20 octets : position int16 × 3 (millimètres) + 2 vides, normale int8 × 3 + matière,
+# Un sommet, 20 octets : position int16 × 3 (millimètres) + épaisseur du morceau (1/1000 d'unité), normale int8 × 3 + matière,
 # os A, os B, poids de B, objet (1) ou personne (0), couleur RVB + case de palette (255 = la couleur du sommet).
-import bpy, bmesh, gzip, json, math, os, struct, sys
+import bpy, bmesh, json, math, os, struct, sys
 import numpy as np
 from mathutils import Vector, Matrix
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from maillage import confondues, niveaux, paquet, sommets, triangles
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 def arg(name, default):
@@ -838,41 +840,50 @@ for n, s in SIDES: ring((s * SX, 0, SHO - .285), .0565, .006, B["fore" + n], "#D
 model("gloves")
 for n, s in SIDES: ball((s * SX, 0, SHO - HAND), (.05, .054, .06), B["fore" + n], "#BFE3F2", u=14, v=10); ball((s * (SX - .034), -.032, SHO - HAND + .018), (.021, .023, .031), B["fore" + n], "#BFE3F2", u=10, v=7); ring((s * SX, 0, SHO - HAND + .042), .044, .006, B["fore" + n], "#9CCFE4", NOINK, u=16, v=5)
 # ---------------------------------------------------------------- l'export
-def paquet(raw, nv, idx):
-    """Rangé par colonnes, en écarts : dix fois plus léger une fois compressé. gl.js (deplie) le remet en sommets."""
-    zz = lambda a: (a << 1) ^ (a >> 63); V = np.frombuffer(bytes(raw), np.uint8).reshape(nv, 20); P = V[:, :6].copy().view("<i2").astype(np.int64); d = np.diff(P, axis=0, prepend=np.zeros((1, 3), np.int64)).astype(np.int16).astype(np.int64)
-    p = zz(d).astype("<u2"); i = zz(np.diff(np.array(idx, np.int64), prepend=0)).astype("<u4")
-    return gzip.compress(b"".join([p.view(np.uint8).reshape(nv, 6).T.tobytes(), V[:, 6:].T.tobytes(), i.view(np.uint8).reshape(-1, 4).T.tobytes()]), 9, mtime=0)
 def rgb(h): h = h.lstrip("#"); return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
 bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get()
 vbuf, ibuf, index = bytearray(), [], {}
-nv = 0
+nv, tous = 0, []
 for name, parts in MODELS.items():
-    i0, v0 = len(ibuf), nv; seen = {}; objet = int(name in RIG and name not in ("duvet", "baby"))      # un objet montre aussi ses traits intérieurs
-    for o, bone, color, flag in parts:
-        ev = o.evaluated_get(dg); me = ev.to_mesh(); me.calc_loop_triangles()
-        col = [255, 255, 255, SLOTS.index(color)] if color in SLOTS else rgb(color) + [255]
-        nor = me.corner_normals; loops = me.loops; seen.clear()
-        for t in me.loop_triangles:
+    objet = name in RIG and name not in ("duvet", "baby")              # un objet montre aussi ses traits intérieurs
+    for i, (o, bone, color, flag) in enumerate(parts):
+        me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); me.calc_loop_triangles(); tous.append([name, i, me, bone, color, flag, objet, np.zeros(3, np.float32)])
+# Deux faces confondues, sur le même os : la plus petite avance de trois millimètres
+for _ in range(3):
+    pousse = confondues([((sommets(q[2]) + q[7]) * 10, triangles(q[2]), str(q[4]), (q[0], q[1] if callable(q[3]) else -1 - q[3])) for q in tous])
+    for i, n in pousse.items(): tous[i][7] += (n * .003).astype(np.float32)
+    print("  faces confondues", len(pousse))
+    if not pousse: break
+niv = niveaux([(q[2], 1 if q[6] else .7) for q in tous], .1)
+# Un modèle, à chaque détail : où commencent ses triangles, combien, puis de même ceux de son trait (souvent les premiers des précédents).
+for name in MODELS:
+    v0, lods = nv, [([], [], []) for _ in range(3)]
+    for (nom, _, me, bone, color, flag, objet, dp), (e, L3) in zip(tous, niv):
+        if nom != name: continue
+        col = [255, 255, 255, SLOTS.index(color)] if color in SLOTS else rgb(color) + [255]; dp = Vector(dp.tolist()); seen = {}
+        def triangle(P, N, S_, ou):
+            global nv
             tri = []
-            for li in t.loops:
-                p = me.vertices[loops[li].vertex_index].co; n = nor[li].vector
-                pos = (round(p.x * 1000), round(-p.y * 1000), round(p.z * 1000)); nn = (round(n.x * 127), round(-n.y * 127), round(n.z * 127))
-                key = pos + nn
+            for q, n, src in zip(P, N, S_):
+                q = Vector(q) * .1 + dp; key = (round(q.x * 1000), round(-q.y * 1000), round(q.z * 1000), round(n[0] * 127), round(-n[1] * 127), round(n[2] * 127))
                 if key not in seen:
-                    b = bone(p) if callable(bone) else (bone, bone, 0)
-                    vbuf += struct.pack("<hhhh bbb B BBBB BBBB", *pos, 0, *nn, flag, b[0], b[1], round(max(0, min(1, b[2])) * 255), objet, *col)
+                    p = me.vertices[src].co; b = bone(p) if callable(bone) else (bone, bone, 0)
+                    vbuf.extend(struct.pack("<hhhh bbb B BBBB BBBB", *key[:3], min(32767, round(e * 1000)), *key[3:], flag, b[0], b[1], round(max(0, min(1, b[2])) * 255), int(objet), *col))
                     seen[key] = nv; nv += 1
                 tri.append(seen[key])
-            if len(set(tri)) == 3: ibuf += [tri[0] - v0, tri[2] - v0, tri[1] - v0]      # y retourné : l'ordre aussi
-        ev.to_mesh_clear()
+            if len(set(tri)) == 3: ou.extend((tri[0] - v0, tri[2] - v0, tri[1] - v0))      # y retourné : l'ordre aussi
+        for l, L_ in zip(lods, L3):
+            for P, N, S_, E in zip(*(q.tolist() for q in L_)):
+                triangle(P, N, S_, l[flag in (GLOW, NOINK)])
+                if flag not in (GLOW, NOINK): triangle(P, E, S_, l[2])
     assert nv - v0 < 65536, name
-    index[name] = [v0, nv - v0, i0, len(ibuf) - i0]
+    index[name] = [v0, nv - v0]
+    for a, b, t in lods: i0 = len(ibuf); index[name] += [i0, len(a) + len(b), i0 if t == a else i0 + len(a) + len(b), len(t)]; ibuf += a + b + ([] if t == a else t)
 flip = lambda p: [round(p[0] * 10, 3), round(-p[1] * 10, 3), round(p[2] * 10, 3)]
 os.makedirs(OUT, exist_ok=True)
 if len(ibuf) % 2: ibuf.append(0)
 with open(os.path.join(OUT, "models.bin.gz"), "wb") as f: f.write(paquet(vbuf, nv, ibuf))
 json.dump({"verts": nv, "stride": 20, "indices": len(ibuf), "slots": SLOTS, "bones": BONES, "pivots": {k: flip(v) for k, v in PIV.items()}, "rigs": {k: [flip(p) for p in v] for k, v in RIG.items()}, "models": index}, open(os.path.join(OUT, "models.json"), "w"), separators=(",", ":"))
 print("MODELES", len(index), "sommets", nv, "triangles", len(ibuf) // 3, "octets", len(vbuf) + 2 * len(ibuf))
-for k, v in index.items(): print(f"  {k:14s} {v[3] // 3:6d} tri")
+for k, v in index.items(): print(f"  {k:14s} {v[3] // 3:6d} {v[7] // 3:6d} {v[11] // 3:6d} tri")
 if "--save" in argv: bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(arg("--save", "models.blend")))
