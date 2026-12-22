@@ -6,6 +6,7 @@ import { rgb, dress, lookOf, SIGNS, malDe, repart, teinter } from "../hero/cast.
 import { motifDe } from "./textes.js";
 import { vitals, live } from "../hero/data.js";
 import { floorZ, poserBati, FL, endOf } from "./hopital.js";
+import { villeDe, createDehors } from "./ville.js";
 import { BRAS, gravVue } from "./moteur.js";
 import { AXIS } from "./modules.js";
 import { buildPath, locate, headAlong, manoeuvre, poseA, capMarche, allure } from "./chemins.js";
@@ -68,7 +69,7 @@ const LIBRE = { doc: [["type", []], ["read", ["tablet"]], ["souffleCafe", ["cup"
 export const createVue = (gl) => {
   setPivots(gl.lib); const R = gl.rows, rig = gl.lib.rigs;
   let S = null, H = null, folk = new Map(), carts = new Map(), extra = [], choses = [], doors = [], vehs = [], called = new Set(), t = 0, tr = 0, dt = 0, now = 0, night = 0, vis = () => true, dims = new Map(), drop = 9, lively = true, ready = false, all = [], dirty = new Set(), desks = [], mons = [], quais = new Map(), saut = true;
-  let taxi = null, prochainTaxi = 9, dense = false, montres = 0, mobiles = []; let pars = [], cadence = .36, LAMPS = [], cars = [], nextCar = 3, walkers = [], nextWalk = 2; const mach = {}; let decor = "";
+  let dense = false, montres = 0, mobiles = []; let pars = [], cadence = .36, VILLE = null, dehors = null; const mach = {}; let decor = "";
 
   /* ---------- Un corps qui suit sa cible ---------- */
   const actor = (key, look, seed, o = {}) => ({ key, look, seed, body: newBody(), act: { ...look, seed, cough: 0, hop: 0 }, x: 0, y: 0, h: S_, ex: 0, ey: 0, sx: 0, sy: 0, ox: 0, oy: 0, lx: 0, ly: 0, al: 0, rate: .36, moved: 0, r: look.kid ? 1.9 : 2.4, ...o });
@@ -461,14 +462,8 @@ export const createVue = (gl) => {
   };
 
   /* ---------- Les secours, la rue ---------- */
-  const BAYS = [[-21, 0], [-47, 0], [-73, 0]], COLORS = ["#F4796B", "#5BB7E5", "#FFCB47", "#8FCF7A", "#FFFFFF", "#B7A3E8", "#5D7FC9"];
-  const rescue = (ev) => { const b = BAYS.find((q) => !vehs.some((v) => v.bay === q && !v.left)); if (!b) return; const g = ev.i.grav; vehs.push({ model: g === 4 ? "smur" : ev.burst || ev.i.seed % 2 < 1 ? "vsav" : "ambulance", bay: b, t0: ev.t, ev, siren: g > 2 || ev.burst, h: N, wd: 0, open: 0, C: null }); };
-  const drive = (v) => {
-    const [bx, by] = v.bay, px = v.x, py = v.y; if (v.C?.gone && v.out == null) v.out = now + .5; else if (!v.C && v.out == null && now > v.t0 + 40) v.out = now;
-    if (v.out == null || now < v.out) { const u = clamp((now - v.t0 + 3) / 2.7, 0, 1), e = 1 - (1 - u) ** 2, k = ease((170 - (330 + (by - 330) * e)) / (170 - by)); v.y = 330 + (by - 330) * e; v.x = -91 + (bx + 91) * k; v.want = u >= 1 && v.out == null ? 1 : 0; }
-    else { const u = clamp((now - v.out) / 3, 0, 1), e = u * u; v.want = 0; v.y = by + (-190 - by) * e; v.x = bx + (-91 - bx) * ease((by - v.y) / 90); v.left = u > .35; if (u >= 1) v.dead = true; }
-    const d = px == null ? 0 : hyp(v.x - px, v.y - py); if (d > .01) v.h = wrap(v.h + clamp(wrap(Math.atan2(v.y - py, v.x - px) - v.h), -2.5 * dt, 2.5 * dt)); v.wd += d; v.vel = dt ? d / dt : 0; v.open += clamp(v.want - v.open, -1.8 * dt, 1.8 * dt);
-  };
+  // Le trajet des ambulances, les voitures et les passants sont dans ville.js.
+  const rescue = (ev) => { const b = VILLE.quais.find((q) => !vehs.some((v) => v.bay === q && !v.left)); if (!b) return; const g = ev.i.grav; vehs.push({ model: g === 4 ? "smur" : ev.burst || ev.i.seed % 2 < 1 ? "vsav" : "ambulance", bay: b, t0: ev.t, ev, siren: g > 2 || ev.burst, h: N, wd: 0, open: 0, C: null }); };
   const crewOf = (C, c) => {
     const role = { vsav: "sp", smur: "smur" }[c.crew] || "amb", ux = cos(C.h), uy = sin(C.h), go = (C.go = C.v > .5 ? .35 : max(0, (C.go || 0) - dt)) > 0, busy = c.rider && !c.mv; C.crew ||= Array.from({ length: role === "smur" ? 3 : 2 }, (_, i) => actor("c" + c.id + i, lookOf(c.id * 7.3 + i * 31, { role, f: h1(c.id + i) < .5, age: 34, vie: true }), h1(c.id + i * .37), { own: true, nom: "", role }));
     // Le premier pousse, aux pieds. Le deuxième marche à la tête, côté mur : le côté du couloir reste libre pour ceux qui viennent en face ; le troisième
@@ -479,21 +474,7 @@ export const createVue = (gl) => {
       a.add = []; place(a, C.x + ux * f - uy * sd, C.y + uy * f + ux * sd, i && (C.rev || !go) ? C.h : C.h + PI, 160); a.turn = i ? 7 : 14; a.grip = null; a.ox = a.oy = 0; a.tenait = a.prise; a.prise = false; a.fixed = i === 0; a.back = i === 0 && C.rev; if (!i) { C.pusher = a; if (go || !busy) a.grip = barre(C, false); } a.pose = i === 0 ? (go ? "push" : busy ? pick(a, 1, 9, ["pushIdle", "pushIdle", "cross"]) : "pushIdle") : go ? "walk" : busy ? pick(a, 1, 7, ["talk", "write", "cross", "listen"]) : "idle"; if (a.pose === "write") a.add = ["clipboard"]; if (!go && i) faceTo(a, C.x - ux * 5, C.y - uy * 5); if (C.rider) C.last = C.rider; else if (!i && !go && C.last?.gl != null) { a.grip = null; tirer(a, C.last, 1); } a.doing = { sp: "pompier", smur: "équipe du SMUR", amb: "ambulancier" }[role] + (busy ? ", attend une place" : "");
     });
   };
-  const street = () => {
-    if ((nextCar -= dt) < 0) { nextCar = 5 + 11 * Math.random(); const d = Math.random() < .5; if (cars.length < 4) cars.push({ model: "car", x: d ? -109 : -97, y: d ? -240 : 390, h: d ? S_ : N, v: 62 + 26 * Math.random(), wd: 0, open: 0, col: COLORS[Math.floor(Math.random() * 7)] }); }
-    for (const c of cars) { const g = c.h > 0 ? 1 : -1; let v = c.v; for (const o of [...cars, ...vehs, ...(taxi ? [taxi] : [])]) if (o !== c && abs(o.x - c.x) < 14 && (o.y - c.y) * g > 0 && (o.y - c.y) * g < 70) v = min(v, (o.v ?? o.vel) * .8); c.y += g * v * dt; c.wd += v * dt; c.vel = v; } cars = cars.filter((c) => c.y > -250 && c.y < 400);
-    if ((nextWalk -= dt) < 0) { nextWalk = 5 + 11 * Math.random(); const s = Math.random() * 999, up = Math.random() < .5, u = Math.random(); if (walkers.length < 5) walkers.push(actor("w" + s, lookOf(s, { age: u < .15 ? 9 : u > .85 ? 80 : 20 + 45 * Math.random(), f: Math.random() < .5, vie: true, nuit: night > .5, decor }), s % 1, { own: true, fond: .8, up, v: 12 + 6 * Math.random(), wx: -128 + 6 * Math.random(), wy: up ? 330 : -110, doing: "passe dans la rue", nom: "", pose: "walk", add: u > .85 && h1(s + 3) < .6 ? ["cane"] : h1(s) < .4 ? ["bag"] : [], held: u <= .85 && h1(s) < .4 ? "bag" : null })); { const w = walkers.at(-1), tr = w?.look.trait; if (w && !w.vu) { w.vu = true; if (/^(fauteuil|canne)$/.test(tr)) { w.add = []; w.held = null; w.v = 10; if (tr === "fauteuil") { w.pose = "propulse"; w.sitting = true; w.seatZ = 4.7; w.sup = "Fsoi"; } } else if (w.add.includes("cane")) { w.pose = "canne"; w.v = 8; } else if (!w.look.kid && u < .19) { w.add = ["porteBebe"]; w.held = null; } } } }
-    for (const a of walkers) { a.wy += (a.up ? -1 : 1) * a.v * dt; a.al = min(1, a.al + dt); place(a, a.wx, a.wy, a.up ? N : S_, 40); } walkers = walkers.filter((a) => a.wy > -120 && a.wy < 335);
-  };
 
-  /* ---------- Le taxi ----------
-     Il quitte la chaussée, s'arrête devant l'entrée, quelqu'un descend ou monte, il repart. Jamais quand des brancards attendent dehors. */
-  const ARRET = [-34, 172], taxis = () => {
-    if (!taxi) { if ((prochainTaxi -= dt) > 0 || cars.length > 3) return; const h = (S.garde.start + now) / 60 % 24; prochainTaxi = (h > 21 || h < 7 ? 70 : 26) + 22 * h1(now + S.garde.seed); for (const C of carts.values()) if (C.x != null && C.x < -4) return; taxi = { model: "car", x: -97, y: 390, h: N, v: 0, vel: 60, wd: 0, open: 0, col: "#FFCB47", s: 0, arr: 0, P: courbe([[-97, 390], [-97, 262], [-60, 214], [ARRET[0], 200], [ARRET[0], ARRET[1]]]) }; return; }
-    const c = taxi, L = c.P.len, reste = L - c.s; if (c.arr && (c.arr -= dt) > 0) { c.vel = 0; if (!c.pose && c.arr < 4) { c.pose = true; foule.descend([ARRET[0] + 9, ARRET[1] - 2]); } return; } if (c.arr && c.arr <= 0) { c.arr = 0; c.part = true; c.P = courbe([[ARRET[0], ARRET[1]], [ARRET[0], 140], [-60, 112], [-97, 70], [-97, -240]]); c.s = 0; c.vel = 4; return; }
-    const but = c.part ? 66 : clamp(reste * 1.1, 5, 60); let v = but; for (const o of cars) if (abs(o.x - c.x) < 14 && c.y - o.y > 0 && c.y - o.y < 56 && o.h < 0) v = min(v, o.vel * .8); c.vel += clamp(v - c.vel, -60 * dt, 34 * dt); c.s = min(L, c.s + c.vel * dt); c.wd += c.vel * dt; const z = locate(c.P, c.s), w = locate(c.P, min(L, c.s + 6)); c.x = z[0]; c.y = z[1]; c.h = wrap(c.h + clamp(wrap((L - c.s < 6 ? Math.atan2(z[3], z[2]) : Math.atan2(w[1] - z[1], w[0] - z[0])) - c.h), -2.2 * dt, 2.2 * dt));
-    if (c.s >= L - .3) { if (c.part) taxi = null; else c.arr = 6.5; }
-  };
   /** Une ligne brisée, arrondie. */
   const courbe = (Q) => { const p = [Q[0]]; for (let i = 1; i < Q.length - 1; i++) { const [a, b] = Q[i - 1], [x, y] = Q[i], [c, d] = Q[i + 1], la = hyp(a - x, b - y), lb = hyp(c - x, d - y), m = min(26, la * .48, lb * .48), A = [x + (a - x) / la * m, y + (b - y) / la * m], C = [x + (c - x) / lb * m, y + (d - y) / lb * m]; for (let k = 0; k <= 8; k++) { const u = k / 8, v = 1 - u; p.push([v * v * A[0] + 2 * u * v * x + u * u * C[0], v * v * A[1] + 2 * u * v * y + u * u * C[1]]); } } p.push(Q.at(-1)); const c = [0]; for (let i = 1; i < p.length; i++) c.push(c[i - 1] + hyp(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return { p, c, b: p.map(() => 0), len: c.at(-1) }; };
   const enseigne = (c) => { if (vis(c.x, c.y, 40)) thing("slab", c.x, c.y, 15.4, c.h, { hex: "#FFFFFF", sx: .5, sy: .2, sz: .22 }); };
@@ -579,7 +560,7 @@ export const createVue = (gl) => {
 
   /* ---------- Le dessin ---------- */
   const pal = (o, cols) => { for (let j = 0; j < 8; j++) { const c = cols[j] || WHITE, q = o + (48 + j) * 4; R[q] = c[0]; R[q + 1] = c[1]; R[q + 2] = c[2]; R[q + 3] = 1; } }, solid = (o, hex) => pal(o, Array(8).fill(rgb(hex)));
-  const roomDim = (x, y) => { if (x < 0) return 0; const m = H.modAt(x, y); return !m ? (floorZ(x, y) > 1 ? 2 + gl.hall : 0) : m.id === "patio" && y < m.y + 46 ? 0 : 2 + (y - m.y > 47 ? gl.hall : dims.get(m) || 0); };
+  const roomDim = (x, y) => { if (x < 0) return 0; const m = H.modAt(x, y); return !m ? (H.rects.some((q) => x > q[0] && x < q[2] && y > q[1] && y < q[3]) ? 2 + gl.hall : 0) : m.id === "patio" && y < m.y + 46 ? 0 : 2 + (y - m.y > 47 ? gl.hall : dims.get(m) || 0); };
   const row = (al, ink, fz, x, y) => { const o = gl.row(al, ink, fz); if (o >= 0) R[o + 227] = roomDim(x, y); return o; };
   const thing = (name, x, y, z, h, { hex = null, a = 1, sx = 1, sy = sx, sz = sx, nb = 1, sh = true, ink = 1, duo = null } = {}) => { const o = row(a, ink, floorZ(x, y), x, y); if (o < 0) return -1; writeRigid(R, o, x, y, z, h, sx, sy, sz, nb); if (hex) solid(o, hex); if (duo) pal(o, [WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, rgb(duo[1]), rgb(duo[0])]); gl.draw(name, o, sh); return o; };
   const HIDE = { crutches: /^(sit|lie|ride|recl)/, cane: /^(sit|lie|ride|recl)/, teddy: /^lie/, haricot: /^(sitPhone|sitRead|liePhone|lieRead|sitCoudes|sitEtire)/, sachet: /^(sitPhone|sitRead|lie)/, solaires: /^lie/, mouchoir: /^(sitPhone|sitRead|lie)/, caneG: /^(sit|lie|ride|recl)/, survie: /^(sit|lie|ride|recl|prop)/, canneB: /^(sit|lie|ride|recl|prop)/, sacCube: /^(sit|lie|ride|recl|prop)/, backpack: /^(ride|prop)/ }, MARCHE = { walk: 1, court: 1, canneBlanche: 1, porter: 1, limp: 1, crutch: 1, push: 1, cloche: 1, traine: 1, petit: 1, raide: 1, canne: 1, roule: 1, avion: 1 };
@@ -651,7 +632,7 @@ export const createVue = (gl) => {
     if (c.wheel) turnBone(R, o, 1, rig.wheelchair[1], -C.wd / 2.9); else { const r = C.rider, b = r ? r.dos ?? .5 : .28; C.bk = (C.bk ?? b) + (b - (C.bk ?? b)) * min(1, 3 * dt); turnBone(R, o, 1, rig[model][1], C.bk * .62); roulettes(R, o, rig[model], C); if (r?.drip) potence(C, o, model, z); if (!r && dirty.has(c)) gl.draw("sheetlump", o, false); } gl.draw(model, o);
   };
   const vehicle = (v) => {
-    if (!vis(v.x, v.y, 60)) return; const r = rig[v.model], o = gl.row(1, 1, 0); if (o < 0) return; writeRigid(R, o, v.x, v.y, v.vel > 4 ? .05 * sin(t * 23) : v.model === "car" ? 0 : .025 * sin(t * 31), v.h, 1, 1, 1, 8); for (const i of [1, 2]) turnBone(R, o, i, r[i], -v.wd / 4);
+    if (!vis(v.x, v.y, 60)) return; const r = rig[v.model], o = gl.row(v.al ?? 1, 1, 0); if (o < 0) return; writeRigid(R, o, v.x, v.y, v.vel > 4 ? .05 * sin(t * 23) : v.model === "car" ? 0 : .025 * sin(t * 31), v.h, 1, 1, 1, 8); for (const i of [1, 2]) turnBone(R, o, i, r[i], -v.wd / 4);
     if (r[3]) { const e = ease(v.open), f = (k) => (v.siren && v.vel > 2 ? ((t * 2.6 + k) % 1 < .5 ? 1.25 : .15) : .3); turnBone(R, o, 3, r[3], 0, 0, 1.75 * e); turnBone(R, o, 4, r[4], 0, 0, -1.75 * e); R[o + 233] = f(0); R[o + 234] = f(.5); } if (v.col) solid(o, v.col); gl.draw(v.model, o);
   };
   const door = (d) => {
@@ -685,18 +666,11 @@ export const createVue = (gl) => {
       if (f < 1 && s.k > .02) thing("puddle" + j, s.x, s.y, FL + .02, s.seed, { hex: MUD[s.what], sx: s.k * 1.15, sy: s.k * .85, ...flat }); const e = s.done ? 1 - (now - s.done) / 8 : 1; if (f > .08 && e > .03) thing("puddle" + ((j + 1) % 3), s.x, s.y, FL + .012, 1 + s.seed, { hex: "#E4F5FB", a: .5 * e * min(1, f * 3), sx: s.r / 10 * 1.35, sy: s.r / 10, ...flat }); if (on || s.done) thing("wetsign", s.x - s.r - 2.6, s.y - 2, FL, .7);
     }
   };
-  const birds = Array.from({ length: 6 }, (_, i) => ({ x: null, y: 0, z: 0, h: 1, st: "sol", t: 2 + i * 3, i }));
-  // Un pigeon se pose dehors, jamais sur un toit absent : assez loin de tous les murs, ni sur la chaussée.
-  const dehors = (x, y) => H.rects.every(([a, b, c, d]) => x < a - 9 || x > c + 9 || y < b - 9 || y > d + 9), perchoir = () => { for (let k = 0; k < 20; k++) { const u = Math.random(), x = 10 + (H.X1 - 20) * Math.random(), y = u < .45 ? H.Y1 + 14 + 14 * Math.random() : u < .9 ? H.Y0 - 14 - 16 * Math.random() : 200 + 30 * Math.random(), X = u < .9 ? x : -11 - 4 * Math.random(); if (dehors(X, y)) return [X, y]; } return [30, H.Y0 - 30]; }, survol = (b) => { for (let k = 0; k < 14; k++) { const [x, y] = perchoir(), l = Math.hypot(x - b.x, y - b.y); let bon = l > 12; for (let u = 1; bon && u < 12; u++) bon = dehors(b.x + (x - b.x) * u / 12, b.y + (y - b.y) * u / 12); if (bon) return [x, y]; } return null; };
   const nature = () => {
-    const { trees } = H, cherry = trees.filter((q) => q.m === "treeCherry");
+    const { X1, Y0, Y1, trees } = H, cherry = VILLE.cerisiers;
     for (const [i, q] of trees.entries()) { if (!vis(q.x, q.y, 34)) continue; const n = rig[q.m].length, o = gl.row(1, 1, 0), gust = .6 + .4 * sin(t * .31 + q.x * .02); if (o < 0) break; R[o + 226] = q.z; writeRigid(R, o, q.x, q.y, q.z, i * 1.7, q.s, q.s, q.s, n); for (let b = 1; b < n; b++) turnBone(R, o, b, rig[q.m][b], .035 * gust * sin(t * 1.3 + i + b * 1.9), .04 * gust * sin(t * 1.05 + i * 1.3 + b * 2.3), 0, 1 + .012 * sin(t * 1.7 + b + i)); gl.draw(q.m, o); }
     for (const [i, q] of H.plants.entries()) if (vis(q.x, q.y)) { const o = thing("plant", q.x, q.y, FL, i, { nb: 2 }); if (o >= 0) turnBone(R, o, 1, rig.plant[1], .03 * sin(t * .9 + i), .03 * sin(t * .7 + i * 2)); }
-    for (const b of birds) {
-      if (b.x == null) [b.x, b.y] = perchoir(); b.t -= dt; if (b.st === "sol") { const vers = b.t < 0 && survol(b); if (b.t < 0 && !vers) b.t = 3; if (vers) { b.x0 = b.x; b.y0 = b.y; [b.x1, b.y1] = vers; b.st = "vol"; b.T = b.t = 2.5 + Math.hypot(b.x1 - b.x0, b.y1 - b.y0) / 45; b.h = Math.atan2(b.y1 - b.y0, b.x1 - b.x0); } } else { const u = 1 - max(0, b.t) / b.T, e = ease(u); b.x = b.x0 + (b.x1 - b.x0) * e; b.y = b.y0 + (b.y1 - b.y0) * e; b.z = 20 * min(1, 1.5 * sin(PI * u)); if (b.t < 0) { b.st = "sol"; b.t = 4 + 9 * Math.random(); b.z = 0; } }
-      if (!vis(b.x, b.y, 50)) continue; const fl = b.st === "vol", o = gl.row(1, 1, 0), w = fl ? sin(t * 17 + b.i) * .9 : 1.25; if (o < 0) break; writeRigid(R, o, b.x, b.y, b.z + (fl ? 0 : max(0, sin(t * 5 + b.i)) * (sin(t * .9 + b.i * 2) > .5 ? .8 : 0)), b.h, 1.5, 1.5, 1.5, 3); turnBone(R, o, 1, rig.bird[1], 0, -w, 0, fl ? 1.5 : .8); turnBone(R, o, 2, rig.bird[2], 0, w, 0, fl ? 1.5 : .8); gl.draw("bird", o);
-    }
-    for (let i = 0; i < 18; i++) { const c = cherry[i % cherry.length], u = (t * .09 + i * .377) % 1, x = c.x + 9 * sin(i * 2.4) + 14 * u, y = c.y + 9 * sin(i * 3.9) + 4 * sin(t + i); if (vis(x, y)) thing("dot", x, y, max(.2, 24 * (1 - u)), t + i, { hex: "#FFB7CE", sx: .09, sy: .05, sz: .03, sh: false, ink: 0 }); }
+    for (let i = 0; i < 18 && cherry.length; i++) { const c = cherry[i * 7 % cherry.length], u = (t * .09 + i * .377) % 1, x = c[0] + 9 * sin(i * 2.4) + 14 * u, y = c[1] + 9 * sin(i * 3.9) + 4 * sin(t + i); if (vis(x, y)) thing("dot", x, y, max(.2, 24 * (1 - u)), t + i, { hex: "#FFB7CE", sx: .09, sy: .05, sz: .03, sh: false, ink: 0 }); }
     const P = H.byId.pedia, T_ = P && foule.meuble(P, "toys"), o = T_ ? thing("balloon", T_[0] - 1.6, T_[1] + 2.6, FL, 1, { nb: 2, hex: "#F4796B" }) : -1; if (o >= 0) turnBone(R, o, 1, rig.balloon[1], .12 * sin(t * .9), .1 * sin(t * .7 + 1));
   };
 
@@ -704,12 +678,9 @@ export const createVue = (gl) => {
   const JAUNE = [.62, .44, .17];
   const lumiere = () => {
     const k = clamp(night * 1.5, 0, 1), { X1, Y1 } = H;
-    for (const [x, y, h] of LAMPS) if (vis(x, y, 40)) {
-      const z = floorZ(x, y), o = thing("lamp", x, y, z, h + PI / 2, { nb: 2 }); if (o >= 0) R[o + 229] = .25 + .75 * k; if (k < .02) continue;
-      const c = JAUNE.map((v) => v * k), px = x + cos(h) * 5, py = y + sin(h) * 5; gl.pool(px, py, max(z, .05) + .1, 30, 30, 0, c); gl.pool(px, py, max(z, .05) + .1, 13, 13, 0, c.map((v) => v * .5));
-    }
-    if (k < .02) return; for (const y of [59, 131]) gl.pool(-6, y, 1.35, 26, 17, 0, [.5 * k, .42 * k, .26 * k]);
-    for (const v of [...cars, ...vehs, ...(taxi ? [taxi] : [])]) { const ux = cos(v.h), uy = sin(v.h); if (v.model === "car" || v.vel > 1) gl.pool(v.x + ux * 48, v.y + uy * 48, .12, 32, 15, v.h, [.6 * k, .56 * k, .42 * k], 1); gl.pool(v.x - ux * 24, v.y - uy * 24, .12, 9, 10, 0, [.4 * k, .03 * k, .03 * k]); }
+    dehors.eclairer(k);
+    if (k < .02) return; for (const d of H.doors) if (d.x === 0) gl.pool(-6, d.y, 1.35, 26, 17, 0, [.5 * k, .42 * k, .26 * k]);
+    for (const v of [...dehors.autos, ...vehs]) { const ux = cos(v.h), uy = sin(v.h); if (v.model === "car" || v.vel > 1) gl.pool(v.x + ux * 48, v.y + uy * 48, .12, 32, 15, v.h, [.6 * k, .56 * k, .42 * k], 1); gl.pool(v.x - ux * 24, v.y - uy * 24, .12, 9, 10, 0, [.4 * k, .03 * k, .03 * k]); }
   };
   // Les veilleuses de secours : une lueur fixe au pied d'une porte sur deux, et son témoin vert au-dessus.
   const veilleuses = () => {
@@ -720,9 +691,9 @@ export const createVue = (gl) => {
   const situation = () => {
     const { X1, Y1 } = H, P = (n, x, y, h, o) => (vis(x, y, 14) ? thing(n, x, y, floorZ(x, y), h, o) : -1), m = H.byId;
     if (decor === "verglas") {
-      P("snowman", 41, Y1 + 24, PI * .75, { hex: "#EF4444", sx: 1.25 }); P("snowman", -20.5, 200, PI * .85, { hex: "#22A6C7" });
-      for (let i = 0; i < 70; i++) { const u = (t * (.07 + .03 * h1(i)) + h1(i * 3.3)) % 1, side = i % 5, x = (side < 3 ? -128 + 120 * h1(i * 7.1) : -5 + (X1 + 40) * h1(i * 7.1)) + 6 * sin(t * .7 + i), y = side < 3 ? -60 + 310 * h1(i * 5.3) : side === 3 ? Y1 + 5 + 34 * h1(i * 5.3) : -8 - 40 * h1(i * 5.3); if (vis(x, y, 50)) thing("dot", x, y, 80 * (1 - u), 0, { hex: "#FFFFFF", sx: .09, sh: false, ink: 0, a: min(1, 6 * u, 8 * (1 - u)) }); }
-      for (const a of walkers) { const u = (t * .45 + a.seed) % 1, b = a.body; if (u < .5 && !a.off && b.hx != null) thing("dot", b.hx + cos(a.h) * (3 + 6 * u), b.hy + sin(a.h) * (3 + 6 * u), b.hz + 1 + 4 * u, 0, { hex: "#FFFFFF", sx: .1 + .35 * u, a: .5 * (1 - 2 * u), sh: false, ink: 0 }); }
+      for (const [i, [x, y]] of VILLE.bonhommes.entries()) P("snowman", x, y, PI * (.75 + .1 * (i % 2)), { hex: ["#EF4444", "#22A6C7", "#F2B632"][i % 3], sx: i ? 1 : 1.25 });
+      const [a, b, c, e] = VILLE.bornes; for (let i = 0; i < 260; i++) { const u = (t * (.07 + .03 * h1(i)) + h1(i * 3.3)) % 1, x = a + (c - a) * h1(i * 7.1) + 6 * sin(t * .7 + i), y = b + (e - b) * h1(i * 5.3); if (vis(x, y, 50) && !H.rects.some((q) => x > q[0] - 80 * (1 - u) && x < q[2] + 4 && y > q[1] - 80 * (1 - u) && y < q[3] + 4)) thing("dot", x, y, 80 * (1 - u), 0, { hex: "#FFFFFF", sx: .09, sh: false, ink: 0, a: min(1, 6 * u, 8 * (1 - u)) }); }
+      for (const a of dehors.passants) { const u = (t * .45 + a.seed) % 1, b = a.body; if (u < .5 && !a.off && b.hx != null) thing("dot", b.hx + cos(a.h) * (3 + 6 * u), b.hy + sin(a.h) * (3 + 6 * u), b.hz + 1 + 4 * u, 0, { hex: "#FFFFFF", sx: .1 + .35 * u, a: .5 * (1 - 2 * u), sh: false, ink: 0 }); }
     }
     if (decor === "canicule") for (const [x, y, h] of [m.geria, m.poste, m.med, m.chir, m.pause].filter(Boolean).slice(0, 3).map((z) => { const c = foule.pan(z, z.x + z.w); return c && [c[0], c[1], N - .5]; }).filter(Boolean)) { const o = P("fan", x, y, h + .5 * sin(t * .5 + x), { nb: 3 }); if (o >= 0) turnBone(R, o, 2, rig.fan[2], 0, t * 17); }
     if (decor === "naissances" && m.mater) for (const [i, c] of ["#FFB3D1", "#A9D8F5", "#FFE08A"].entries()) { const o = P("balloon", (foule.pan(m.mater, m.mater.x + m.mater.w)?.[0] ?? m.mater.x + m.mater.w - 4) + 2 - i * 1.7, m.mater.y + 41.4 - (i % 2) * 1.4, i, { nb: 2, hex: c, sx: 1 + .08 * i }); if (o >= 0) turnBone(R, o, 1, rig.balloon[1], .1 * sin(t * .9 + i * 2), .14 * (i - 1) + .08 * sin(t * .7 + i)); }
@@ -739,12 +710,11 @@ export const createVue = (gl) => {
   /* ---------- Une garde, puis une autre ---------- */
   /** Montre une garde. drop : les salles descendent se poser une à une. */
   const load = (sim, { fresh = true } = {}) => {
-    S = sim; H = S.H; poserBati(H); folk = new Map(); visages.clear(); sortes.clear(); now = S.now; decor = S.garde.scenario; gl.snow = decor === "verglas" ? 1 : 0; carts = new Map(); extra = []; vehs = []; called = new Set(); all = []; doors = H.doors; dims = new Map(); mons = H.places.filter((q) => q.mon); quais.clear();
+    S = sim; H = S.H; poserBati(H, (VILLE = villeDe(H)).sol); folk = new Map(); visages.clear(); sortes.clear(); now = S.now; decor = S.garde.scenario; gl.snow = decor === "verglas" ? 1 : 0; carts = new Map(); extra = []; vehs = []; called = new Set(); all = []; doors = H.doors; dims = new Map(); mons = H.places.filter((q) => q.mon); quais.clear();
     // À quai : entre le brancard et le lit, plus d'écart que celui des barrières.
     for (const q of H.places) if (q.side && q.bed) { const [x, y] = endOf(q.side), ux = cos(q.h), uy = sin(q.h), l = (q.bed[0] - x) * uy - (q.bed[1] - y) * ux, m = 3.5 + (q.tube != null ? 2.6 : { radio: 3, bloc: 2.8 }[q.kind] || (q.fixed ? 4.6 : 3.5)), k = Math.sign(l) * max(0, abs(l) - m); quais.set(q.side, [uy * k, -ux * k, q.h]); if (q.fixed && q.ward) quais.set(q.pat, [1.8, -.8, S_]); } desks = []; for (const k in mach) delete mach[k]; now = S.now; ready = false;
     for (const m of H.mods) for (const q of m.m.props) if (q.t === "screen" && q.a[3] === "S") desks.push({ x: q.a[0] + m.x, y: q.a[1] + m.y + .42, z: FL + q.a[2] * 10 + 1.65, mod: m, im: H.places.find((z) => z.mod === m && z.tube != null) });
-    LAMPS = [[-15, -26, PI], [-15, 111, PI], [-15, 163, PI], [-15, 232, PI], [-118, -30, E], [-118, 62, E], [-118, 160, E], [-118, 256, E], ...[70, 190, 310, 430].filter((x) => x < H.X1 + 20).map((x) => [x, H.Y1 + 17, S_]), ...[110, 250, 390].filter((x) => x < H.X1).map((x) => [x, H.Y0 - 15, N]), ...[40, 150, 260].map((y) => [H.X1 + 16, H.Y0 + y, E])];
-    for (const b of birds) b.x = null; taxi = null; prochainTaxi = 9; cast(); foule.load(); drop = fresh ? 0 : 9; gl.layout = [{ m: "site", x: 0, y: 0, z: 0 }, ...H.mods.map((m) => ({ m: m.m.id, x: m.x, y: m.y, z: 0, in: true, mod: m, px: m.x, rang: m.row, gap: gaps(m) })), ...H.decor.map((q) => ({ m: q.m, x: q.x, y: q.y, z: 0, in: true, px: q.x, rang: Math.max(0, q.y / 72), gap: q.gap }))];
+    dehors = createDehors(VILLE, S.garde.evs, { gl, R, rig, actor, place, lookOf, thing, assis, vis: (x, y, m) => vis(x, y, m), os: turnBone, rigide: writeRigid, pal, solid, rgb, decor }); cast(); foule.load(); drop = fresh ? 0 : 9; gl.ville = VILLE; gl.sec = decor === "canicule" ? 1 : 0; gl.layout = [...H.mods.map((m) => ({ m: m.m.id, x: m.x, y: m.y, z: 0, in: true, mod: m, px: m.x, rang: m.row, gap: gaps(m) })), ...H.decor.map((q) => ({ m: q.m, x: q.x, y: q.y, z: 0, in: true, px: q.x, rang: Math.max(0, q.y / 72), gap: q.gap }))];
   };
   /** Les événements du moteur, tels qu'on les voit : à passer à createSim. */
   const on = (k, o) => {
@@ -756,20 +726,20 @@ export const createVue = (gl) => {
   /** Une image. d : les secondes écoulées ; view.vis(x, y, marge) dit ce qui est à l'écran, view.night l'obscurité, view.rate les minutes par seconde, view.reel les secondes du joueur. */
   const frame = (d, view) => {
     dt = d; t += d; tr += view.reel ?? d; cadence = view.rate || .36; drop += d; vis = view.vis; saut = !ready || S.now - now > 3 * d * (view.rate || .36) + .05; now = saut ? S.now : min(S.now, max(now + d * cadence, S.now - .2 * cadence)); /* en accéléré, le moteur avance d'un coup et l'image par tranches : chacune prend sa part du chemin */ night = view.night; dirty = new Set(); for (const q of H.places) if (q.dirty && q.cartOf) dirty.add(q.cartOf);
-    for (const ev of S.garde.evs) if (ev.k === "amb" && ev.t - now < 3.1 && ev.t > now - .1 && !called.has(ev)) { called.add(ev); rescue(ev); }
+    for (const ev of S.garde.evs) if (ev.k === "amb" && dehors.arrive.get(ev) - now < 4.3 && ev.t > now - .1 && !called.has(ev)) { called.add(ev); rescue(ev); }
     // Dans l'ordre : ce qui roule, ceux qui poussent, ceux que l'on pousse, puis tous les autres.
     for (const c of S.carts) { let C = carts.get(c.id); if (!C) carts.set(c.id, (C = { h: c.at.h, al: c.pro || c.wheel ? 0 : 1, L: c.wheel ? 1 : 7, R: c.wheel ? 3 : 3.4, pro: c.pro, wheel: c.wheel, wd: 0, jx: 0, jy: 0, c })); if (c.wheel && C.x == null) { const q = folk.get("s" + c.pusher?.id)?.roue; if (q) { C.x = q.x; C.y = q.y; C.h = q.h; C.al = 1; C.wd = q.wd; } } C.bay ??= c.bay; if (c.pro && !C.bay && C.x == null && (c.at === H.west.amb || c.mv?.from === H.west.amb)) C.rue = c.id % 4 < 2 ? [-42, 53.6] : [-64, 65]; /* plus de place pour son ambulance : il arrive du trottoir */ C.pusher = null; }
     for (const [id, C] of carts) { const on_ = !C.c.gone && S.carts.includes(C.c); if (on_) { rolling(C.c, C); if (C.pro) crewOf(C, C.c); } else { C.v = 0; C.rider = null; } C.fin = on_ ? 0 : (C.fin || 0) + d; if (on_ || !C.wheel || C.fin > 1.1) C.al = clamp(C.al + (on_ ? 3 : -3) * d, 0, 1); for (const a of C.crew || []) a.al = C.al; if (!on_ && !C.al) carts.delete(id); }
     for (const s of S.staff) { let a = folk.get("s" + s.id); if (!a) folk.set("s" + s.id, (a = actor("s" + s.id, visage(s), h1(s.seed), { s, role: s.role, nom: s.nom, al: 1 }))); a.rate = view.rate; staffer(s, a); a.act.mal = s.off === "malaise" ? "vertige" : null; if (s.off === "malaise") a.add = ["cernes"]; if (s.off) a.doing = s.off === "malaise" ? "se repose après un malaise" : "a dû s'absenter"; a.al = clamp(a.al + (s.dehors ? -2.5 : 3) * d, 0, 1); }
     pars = []; for (const p of S.pts) { let a = folk.get(p.id); if (p.gone) continue; if (!a) folk.set(p.id, (a = actor(p.id, lookOf(p.info.seed, { age: p.info.age, f: p.info.f, vie: true, nuit: soir(), decor: p.old ? "" : decor, motif: p.info.motif }), h1(p.info.seed), { p, f: p.info.f, nom: p.nom, al: ready ? 0 : 1 }))); a.rate = view.rate; patient(p, a); a.visit = null; a.al = min(1, a.al + 2.5 * d); if ((p.info.age < 15 || p.info.adulte || p.info.porte) && !p.old && p.st !== "lit" && p.st !== "bloc") { pars.push(parent(p, a)); if (p.info.adulte?.qui === "parents") pars.push(second(p, a)); } }
-    for (const [k, a] of folk) if (a.p?.gone && (a.al -= 2.5 * d) <= 0) folk.delete(k); for (const a of extra) { if (!a.enScene) a.run(a); a.suite?.(); } foule.pas(); for (const a of extra) { a.al = a.fin || a.efface ? max(0, a.al - 2.5 * d) : min(1, a.al + 2 * d); if (a.fin && !a.al) a.mort = true; } if (extra.some((a) => a.mort)) extra = extra.filter((a) => !a.mort); street(); taxis(); for (const v of vehs) drive(v); vehs = vehs.filter((v) => !v.dead);
-    all = [...folk.values(), ...extra, ...pars, ...walkers]; for (const C of carts.values()) if (C.crew) all.push(...C.crew); all = all.filter((a) => a.tx != null && !a.hide); dense = montres > 55; montres = 0; mobiles = all.filter((a) => a.moved >= .02 && !a.lying); apart(all.filter((a) => a.r), [...carts.values()]);
+    for (const [k, a] of folk) if (a.p?.gone && (a.al -= 2.5 * d) <= 0) folk.delete(k); for (const a of extra) { if (!a.enScene) a.run(a); a.suite?.(); } foule.pas(); for (const a of extra) { a.al = a.fin || a.efface ? max(0, a.al - 2.5 * d) : min(1, a.al + 2 * d); if (a.fin && !a.al) a.mort = true; } if (extra.some((a) => a.mort)) extra = extra.filter((a) => !a.mort); dehors.step(d, now, vehs, night); vehs = vehs.filter((v) => !v.dead);
+    all = [...folk.values(), ...extra, ...pars, ...dehors.gens]; for (const C of carts.values()) if (C.crew) all.push(...C.crew); all = all.filter((a) => a.tx != null && !a.hide); dense = montres > 55; montres = 0; mobiles = all.filter((a) => a.moved >= .02 && !a.lying); apart(all.filter((a) => a.r), [...carts.values()]);
     // La nuit, les chambres sont dans la pénombre ; on rallume quand un soignant y travaille.
     // Coupure de courant : tout l'intérieur baisse, couloirs compris ; restent les veilleuses, et les salles qui ont leur groupe de secours.
     const coupure = S.down.info > now && S.down.radio > now; gl.hall += ((coupure ? .46 : 0) - gl.hall) * min(1, 3 * d); if (gl.hall < .003) gl.hall = 0;
     for (const m of H.mods) { const ward = night > .3 && H.places.some((q) => q.mod === m && q.ward), work = ward && all.some((a) => a.s && a.ty < m.y + 46 && a.ty > m.y && a.tx > m.x && a.tx < m.x + m.w), noir = coupure && !/^(rea|dechoc|bloc|reveil)/.test(m.id), w = noir ? .55 : ward && !work ? .42 : S.down[m.id] > now ? .16 : 0, c = dims.get(m) || 0; dims.set(m, c + (w - c) * min(1, 3 * d)); }
     for (const q of gl.layout) if (q.px != null) { const u = clamp((drop - .02 * (q.px / 20 + q.rang * 5)) / .55, 0, 1); q.dim = q.mod ? dims.get(q.mod) : 0; q.z = 90 * (1 - u) ** 3; q.hide = u <= 0; }
-    ready = true; gl.begin(); if (drop > 1.4) { for (const a of all) person(a); for (const C of carts.values()) cartOf(C, C.c); for (const q of doors) door(q); machines(); screens(); floors(); maison(); } for (const v of vehs) vehicle(v); for (const c of cars) vehicle(c); if (taxi) vehicle(taxi); if (taxi) enseigne(taxi); nature(); lumiere(); veilleuses(); gyro(); if (drop > 1.4) situation();
+    gl.temps = t; ready = true; gl.begin(); if (drop > 1.4) { for (const a of all) person(a); for (const C of carts.values()) cartOf(C, C.c); for (const q of doors) door(q); machines(); screens(); floors(); maison(); } for (const v of vehs) vehicle(v); for (const c of dehors.autos) vehicle(c); dehors.dessiner(); nature(); lumiere(); veilleuses(); gyro(); if (drop > 1.4) situation();
   };
   /** Le portrait d'un soignant : la scène vide, un fond à la couleur du métier, la caméra sur le visage. */
   const portrait = (s, px) => {
@@ -778,5 +748,5 @@ export const createVue = (gl) => {
     const q = gl.row(1, 0, 0); writeRigid(R, q, X - 9, Y - 9, -20, PI / 4, 8, .1, 8); solid(q, { doc: "#CFE3F7", ide: "#BFEDE4", br: "#C9D8FB", ash: "#FFEDBE" }[s.role]); gl.draw("glow", q, false);
     const k = px / 12.5, z = 10.6 * a.look.scale; gl.render([px, px], { k, ox: px / 2, oy: px / 2 - (X - z) * k }, WHITE); const c = document.createElement("canvas"); c.width = c.height = px; c.getContext("2d").drawImage(gl.canvas, 0, 0); gl.layout = keep; gl.pr = pr; gl.snow = sn; gl.render([vw, vh], { k: 1, ox: 0, oy: 0 }, WHITE); return c;
   };
-  return { load, on, frame, portrait, say, murmure, get tr() { return tr; }, set parole(f) { parole = f; }, get all() { return all; }, actorOf: (q) => folk.get(q.staff ? "s" + q.id : q.id), get t() { return t; }, get lively() { return lively; }, set lively(v) { lively = v; }, get built() { return drop > 1.4; }, get carts() { return carts; }, get vehs() { return vehs; }, get foule() { return foule; } };
+  return { load, on, frame, portrait, say, murmure, get tr() { return tr; }, set parole(f) { parole = f; }, get all() { return all; }, actorOf: (q) => folk.get(q.staff ? "s" + q.id : q.id), get t() { return t; }, get lively() { return lively; }, set lively(v) { lively = v; }, get built() { return drop > 1.4; }, get carts() { return carts; }, get vehs() { return vehs; }, get dehors() { return dehors; }, get foule() { return foule; } };
 };

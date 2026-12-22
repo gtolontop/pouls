@@ -5,6 +5,7 @@ import { createVue, label, bref, DIT, DIT_E, GEMIT } from "./vue.js";
 import { createReperes, anchor } from "./reperes.js";
 import { tirer, SCENARIOS, NIVEAUX } from "./garde.js";
 import { build, layout, FL, floorZ } from "./hopital.js";
+import { villeDe } from "./ville.js";
 import { createSim, appliquer, nomDe, gravVue } from "./moteur.js";
 import { ageDit, lignes, parleur } from "./contexte.js";
 import { pouls } from "./pouls.js";
@@ -40,11 +41,12 @@ async function start() {
   /* ---------- La caméra ---------- */
   const cam = { x: 0, y: 0, k: 2, user: false, to: null }, iso = (x, y, z = 0) => [(x - y) * C30, (x + y) / 2 - z];
   const boxOf = ([a, b, c, d]) => { const l = [[a, b], [c, b], [a, d], [c, d]].map((q) => iso(...q)), u = l.map((q) => q[0]), v = l.map((q) => q[1]); return [Math.min(...u), Math.min(...v) - 12, Math.max(...u), Math.max(...v)]; };
-  let ALL = [0, 0, 1, 1], LIM = ALL; const cadre = () => { const [a, b, c, d] = H.frame; ALL = boxOf(H.frame); LIM = boxOf([a - 50, b - 16, c + 14, d + 18]); };
+  // La ville est une maquette (ville.js) : la caméra ne quitte pas son plateau, et le recul s'arrête quand on la voit entière.
+  let ALL = [0, 0, 1, 1], LIM = [0, 0, 1, 1], TOUT = ALL; const cadre = () => { const [a, b, c, d] = villeDe(H).bornes; ALL = boxOf(H.frame); LIM = [a + 30, b + 30, c - 30, d - 30]; TOUT = boxOf([a, b, c, d]); TOUT[1] -= 70; };
   // Un téléphone se joue couché, comme un écran de PC : tenu debout, c'est la page qui se tourne (tourne). court : peu de hauteur.
   let pad = [8, 8, 8, 8], kMin = 1, tourne = false, court = false; const tactile = matchMedia("(pointer: coarse)").matches; const jeuOn = () => etat === "jeu" || etat === "revoir";
   const mid = () => [pad[3] + (W - pad[3] - pad[1]) / 2, pad[0] + (Hh - pad[0] - pad[2]) / 2], toScreen = (x, y, z = 0) => { const [u, v] = iso(x, y, z), [cx, cy] = mid(); return [cx + (u - cam.x) * cam.k, cy + (v - cam.y) * cam.k]; };
-  const fitK = () => Math.min((W - pad[1] - pad[3]) / (ALL[2] - ALL[0]), (Hh - pad[0] - pad[2]) / (ALL[3] - ALL[1])), clamp = () => { cam.k = clampv(cam.k, kMin, 14); cam.x = clampv(cam.x, LIM[0], LIM[2]); cam.y = clampv(cam.y, LIM[1], LIM[3]); };
+  const fitK = () => Math.min((W - pad[1] - pad[3]) / (ALL[2] - ALL[0]), (Hh - pad[0] - pad[2]) / (ALL[3] - ALL[1])), clamp = () => { cam.k = clampv(cam.k, kMin, 14); const p = cam.y + 6, d = cam.x / C30 / 2, [x, y] = [clampv(p + d, LIM[0], LIM[2]), clampv(p - d, LIM[1], LIM[3])]; if (x !== p + d || y !== p - d) [cam.x, cam.y] = iso(x, y, 6); };
   // En jeu, on s'ouvre assez près pour voir les gens, sur l'aile des urgences ; ailleurs, sur tout l'hôpital.
   const cadrer = (doux = false) => { const f = fitK(), k = Math.max(f, jeuOn() ? (court ? 1.75 : 2.05) : 1), m = H.byId.hall, q = [(ALL[0] + ALL[2]) / 2, (ALL[1] + ALL[3]) / 2], z = iso(m.x + 105, m.y + 30), u = k > f * 1.02 ? .75 : 0; q[0] += (z[0] - q[0]) * u; q[1] += (z[1] - q[1]) * u; cam.user = false; if (doux) cam.to = { x: q[0], y: q[1], k }; else { [cam.x, cam.y] = q; cam.k = k; cam.to = null; } };
   const aller = (x, y, k = cam.k) => { const [u, v] = iso(x, y, 6); cam.to = { x: u, y: v, k }; };
@@ -53,7 +55,7 @@ async function start() {
   const mesurer = () => {
     const grand = app.classList.contains("plein"), tour = grand && tactile && innerHeight > innerWidth && innerWidth < 760; if (tour !== tourne) { tourne = tour; app.classList.toggle("tourne", tour); } app.style.width = tour ? innerHeight + "px" : ""; app.style.height = tour ? innerWidth + "px" : "";
     const cs = getComputedStyle(E.choc), en = ["Top", "Right", "Bottom", "Left"].map((k) => parseFloat(cs["padding" + k]) || 0), w0 = scene.clientWidth, h0 = scene.clientHeight; if (w0 < 60 || h0 < 60) return; W = w0; Hh = h0; court = grand && Hh < 520; const mob = W < 760 && !court, on = jeuOn(); pad = on ? (court ? [48, 6, 54, 6] : mob ? [64, 6, 104, 6] : [66, W > 1080 && etat === "jeu" ? 306 : 10, 96, 10]) : etat === "vitrine" ? (mob ? [10, 6, 74, 6] : [8, 8, 8, 8]) : etat === "intro" ? [14, 14, 14, 14] : [66, 10, 20, 10];
-    if (grand) pad = pad.map((v, i) => v + en[i]); kMin = Math.max(.5, fitK() * .85); const d = Math.min(2, devicePixelRatio || 1); ov.width = W * d; ov.height = Hh * d; if (!cam.user && etat !== "vitrine") cadrer(); clamp();
+    if (grand) pad = pad.map((v, i) => v + en[i]); kMin = Math.min(fitK() * .85, (W - pad[1] - pad[3]) / (TOUT[2] - TOUT[0]), (Hh - pad[0] - pad[2]) / (TOUT[3] - TOUT[1])); const d = Math.min(2, devicePixelRatio || 1); ov.width = W * d; ov.height = Hh * d; if (!cam.user && etat !== "vitrine") cadrer(); clamp();
   };
   new ResizeObserver(mesurer).observe(scene); addEventListener("resize", mesurer);
   const vis = (x, y, m = 30) => { const [a, b] = toScreen(x, y, 6), p = m * cam.k; return a > -p && a < W + p && b > -p && b < Hh + p * 1.4; };
