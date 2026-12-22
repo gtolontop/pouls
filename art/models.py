@@ -444,7 +444,7 @@ _wt = lambda p: (B["head"], B["chest"], ss(1.0, .8, p.z)); tube(courbe([face(0, 
 for _, s in SIDES: tube([face(s * a, -10 + 12 * (a - 18) / 70, 1.015) for a in range(18, 89, 10)], .0065, B["head"], "#8FD9C4", NOINK, u=6)
 model("cuff"); tube([(SX, 0, SHO - .05), (SX, 0, SHO - .09), (SX, 0, SHO - .13)], [.077, .079, .076], B["armL"], "#2A4B78", u=16); box((SX + .01, -.077, SHO - .09), (.045, .008, .05), B["armL"], "#8FB0D6", NOINK, .003); tube(courbe([(SX + .05, -.04, SHO - .12), (SX + .085, -.09, SHO - .19), (SX + .09, -.14, SHO - .28), (SX + .04, -.19, SHO - .37)], 3), .008, B["armL"], "#2B3A4E", NOINK, u=6); ball((SX + .035, -.195, SHO - .385), (.017, .017, .026), B["armL"], "#2B3A4E", NOINK, u=10, v=7)
 model("electrodes")                                                  # cinq pastilles, leurs fils réunis sur le côté
-for x, z in ((-.06, .8), (.07, .78), (.02, .7), (.1, .66), (-.08, .64)): p = sur_corps(x, z, .01); cyl((x, p[1], z), .02, .008, B["chest"], WHITE, NOINK, axis="y", u=10, bevel=.002); cyl((x, p[1] - .006, z), .011, .012, B["chest"], "#E5484D" if x > 0 else "#35A66B", NOINK, axis="y", u=8, bevel=.002); ligne([(x, p[1] - .012, z), ((x + .12) / 2, -.166 + .1 * max(0, (x + .12) / 2) ** 1.0, z - .06), (.115, -.128, .575)], .0032, spine, "#5B6B7D", 3, 4)
+for x, z in ((-.06, .8), (.07, .78), (.02, .7), (.1, .66), (-.08, .64)): p = sur_corps(x, z, .018); cyl((x, p[1], z), .027, .01, B["chest"], WHITE, NOINK, axis="y", u=10, bevel=.002); cyl((x, p[1] - .008, z), .015, .014, B["chest"], "#E5484D" if x > 0 else "#35A66B", NOINK, axis="y", u=8, bevel=.002); ligne([(x, p[1] - .012, z), ((x + .12) / 2, -.166 + .1 * max(0, (x + .12) / 2) ** 1.0, z - .06), (.115, -.135, .575)], .005, spine, "#3B4A5C", 3, 4)
 model("bracelet"); ring((SX, 0, SHO - .285), .043, .007, fore("L"), "#FFFFFF", NOINK, u=16, v=6, s=(1, 1, 1.7)); box((SX + .012, -.045, SHO - .285), (.03, .006, .02), fore("L"), "#5BB7E5", NOINK, .002)
 HZ = SHO - HAND
 def crutch(n, s):
@@ -834,8 +834,24 @@ RIG["snowman"] = [[0, 0, 0]]
 model("cone"); box((0, 0, .018), (.3, .3, .036), 0, "#E8612C", bevel=.014, seg=3); cyl((0, 0, .235), .11, .41, 0, "#FF7A45", u=26, r2=.028, bevel=.006); cyl((0, 0, .045), .122, .02, 0, "#FF7A45", u=26, bevel=.006)
 for z0, z1 in ((.17, .25), (.31, .36)): R0, R1 = [.11 - .082 * (z - .03) / .41 + .002 for z in (z0, z1)]; cyl((0, 0, (z0 + z1) / 2), R0, z1 - z0, 0, WHITE, NOINK, u=26, r2=R1, bevel=0)
 RIG["cone"] = [[0, 0, 0]]
+# ---------------------------------------------------------------- la vie autour : le chariot des repas, la pile de linge, les fleurs du visiteur
+model("repas")                                                       # poussé comme le chariot d'urgence : les poignées en -X
+box((0, 0, .56), (.56, .4, .8), 0, "#DCE4EB", bevel=.025, seg=3); box((0, 0, .975), (.6, .44, .04), 0, "#8A97A5", bevel=.012); box((0, 0, .15), (.58, .42, .035), 0, "#39434E", bevel=.012)
+for s in (-1, 1):
+    box((0, s * .2015, .56), (.49, .006, .7), 0, "#5B6B7D", NOINK, 0)
+    for k in range(5): z = .28 + .14 * k; box((0, s * .205, z), (.47, .014, .022), 0, "#FFB55A", bevel=.004); [cyl((x, s * .206, z + .034), .032, .04, 0, c, NOINK, u=12, r2=.024, bevel=.003) for x, c in ((-.15, "#FFFFFF"), (.0, "#F4796B"), (.14, "#7CC68D"))]
+for y in (-.13, .13): tube([(-.28, y, .86), (-.35, y, .88)], .012, 0, MET2, u=8)
+tube([(-.355, -.15, .885), (-.355, .15, .885)], .018, 0, "#2B3A4E", u=10)
+for x, c in ((-.14, "#8FD9C4"), (.1, "#FFD66B")): box((x, 0, 1.005), (.2, .28, .02), 0, c, bevel=.006); cyl((x - .04, -.05, 1.035), .05, .045, 0, WHITE, u=16, r2=.06, bevel=.005); cyl((x + .05, .06, 1.03), .03, .05, 0, "#F4796B", u=12, bevel=.004)
+for x in (-.22, .22):
+    for y in (-.14, .14): castor(x, y)
+RIG["repas"] = [[0, 0, 0]]
+model("linge")                                                       # du linge plié, porté à deux bras
+for k, (c, w) in enumerate((("#FFFFFF", .34), ("#BFE6F5", .33), ("#FFFFFF", .335), ("#BFE6D0", .32))): box((.004 * (k % 2), 0, .03 + .055 * k), (w, .25, .052), 0, c, bevel=.02, seg=3)
+RIG["linge"] = [[0, 0, 0]]
+held("bouquet", lambda x, y, z, b: (tube([(x, y - .03, z - .07), (x, y - .035, z + .02), (x, y - .04, z + .12)], [.022, .034, .075], b, "#FFF3DA", u=12), *[ball((x + .05 * math.cos(k * 1.257), y - .042 + .05 * math.sin(k * 1.257), z + .15), .033, b, ("#F4796B", "#FFD66B", "#F7A8C4", "#FFFFFF", "#B79CF0")[k], u=9, v=7) for k in range(5)], ball((x, y - .042, z + .175), .036, b, "#F4796B", u=9, v=7), *[ball((x + .078 * math.cos(k * 1.571 + .6), y - .042 + .07 * math.sin(k * 1.571 + .6), z + .12), (.03, .03, .014), b, "#5DAE6E", u=8, v=5) for k in range(4)]), turn=True)
 model("scalpel"); tube([(-SX, -.05, SHO - HAND - .02), (-SX, -.1, SHO - HAND - .026)], .0065, fore("R"), "#DCE6EE", GLOSS, u=8); tube([(-SX, -.1, SHO - HAND - .026), (-SX, -.14, SHO - HAND - .034)], [(.002, .007), (.001, .002)], fore("R"), "#F2F7FB", NOINK, u=6)
-model("belly"); ball((0, -.1, .6), (.15, .14, .14), lambda p: (B["hips"], B["chest"], .5), "top", u=24, v=15)      # une future maman
+model("belly"); ball((0, -.105, .592), (.172, .158, .15), lambda p: (B["hips"], B["chest"], .5), "top", u=26, v=16); ball((0, -.258, .575), (.013, .008, .012), lambda p: (B["hips"], B["chest"], .5), "top", u=10, v=7)      # une future maman : rond aussi de face
 # ---------------------------------------------------------------- des gens tous différents : les coiffures, le visage, les habits
 def meche(P, r, b=None, u=9): return tube(courbe(P, 3), r, b if b is not None else B["head"], "hair", u=u)
 model("hairCurls"); scalp(1.05, .025)
