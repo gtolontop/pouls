@@ -1,69 +1,93 @@
-// Une garde : trois heures (une seule en express) d'hôpital tirées d'une graine. Qui arrive, quand, avec quoi ; l'équipe ; les imprévus.
-// Tout est tiré d'avance : le joueur et Pouls reçoivent exactement les mêmes patients, aux mêmes minutes.
+// Une garde : trois heures (une seule en express) d'hôpital tirées d'une graine. La taille de l'hôpital, l'affluence, la situation,
+// qui arrive, quand, avec quoi ; l'équipe ; et les incidents, qui se combinent et s'enchaînent.
+// Tout est tiré d'avance : le joueur et Pouls reçoivent exactement les mêmes patients, aux mêmes minutes. Pouls n'a pas accès à ce fichier.
 import { draw } from "../hero/engine.js";
 import { MOTIFS, TRAUMA } from "../hero/data.js";
 import { rng } from "./hopital.js";
+import { NOMS_FAMILLE, PRENOMS_ENFANTS, PRENOMS_EQUIPE, SCENARIOS } from "./textes.js";
 
 export const DUREE = 180;
 // Le site ne propose qu'« express » (et « guide », la toute première garde : un seul patient d'abord, le temps d'apprendre) ; les autres servent aux essais et aux anciens liens.
-// L'équipe et l'affluence. file : les tâches que l'on peut mettre en attente derrière celle en cours, par personne. ed : patients des urgences ; la : ceux qui arrivent à la relève ; deja : ceux qui sont déjà en box, et où ils en sont ; amb : part en ambulance ; seul : ce que Pouls garde à sa charge.
+// Pour un hôpital moyen : l'équipe et l'affluence. file : les tâches que l'on peut mettre en attente derrière celle en cours, par personne. ed : patients des urgences ; la : ceux qui arrivent à la relève ; deja : ceux qui sont déjà en box, et où ils en sont ; amb : part en ambulance ; seul : ce que Pouls garde à sa charge ; aff : l'affluence, tirée au sort si elle manque ; inc : combien d'incidents.
 export const NIVEAUX = {
-  guide: { nom: "Première garde", duree: 90, file: 2, seule: 26, ed: 9, la: 1, deja: [], amb: .2, doc: 2, ide: 3, br: 2, ash: 1, bell: 2, cs: 1, seul: ["ash"] },
-  express: { nom: "Express", duree: 60, file: 2, ed: 10, la: 1, deja: [2, 2, 1, 0], amb: .3, doc: 2, ide: 3, br: 2, ash: 1, bell: 3, cs: 1, seul: ["ash"] },
-  calme: { nom: "Calme", file: 2, ed: 11, la: 1, deja: [2, 0], amb: .25, doc: 2, ide: 3, br: 1, ash: 1, bell: 4, cs: 2, seul: ["ash"] },
-  normal: { nom: "Chargée", file: 1, ed: 17, la: 2, deja: [2, 1, 0], amb: .3, doc: 2, ide: 4, br: 2, ash: 2, bell: 7, cs: 2, seul: [] },
-  dur: { nom: "Saturée", file: 1, ed: 25, la: 4, deja: [2, 1, 2, 0], amb: .35, doc: 2, ide: 4, br: 2, ash: 2, bell: 9, cs: 3, seul: [] },
-  crise: { nom: "Crise", file: 1, ed: 32, la: 5, deja: [2, 1, 2, 0], amb: .45, doc: 2, ide: 4, br: 2, ash: 2, bell: 10, cs: 3, arrets: 2, seul: [] },
+  guide: { nom: "Première garde", duree: 90, file: 2, seule: 26, aff: "calme", inc: 0, ed: 11, la: 1, deja: [], amb: .2, doc: 2, ide: 3, br: 2, ash: 1, bell: 2, cs: 1, seul: ["ash"] },
+  express: { nom: "Express", duree: 60, file: 2, ed: 11, la: 2, deja: [2, 0, 1, 3], amb: .32, doc: 2, ide: 3, br: 2, ash: 1, bell: 3, cs: 1, seul: ["ash"] },
+  calme: { nom: "Calme", file: 2, aff: "calme", inc: 2, ed: 15, la: 1, deja: [2, 0], amb: .25, doc: 2, ide: 3, br: 1, ash: 1, bell: 4, cs: 2, seul: ["ash"] },
+  normal: { nom: "Chargée", file: 1, aff: "soutenue", inc: 3, ed: 18, la: 2, deja: [2, 1, 0], amb: .3, doc: 2, ide: 4, br: 2, ash: 2, bell: 7, cs: 2, seul: [] },
+  dur: { nom: "Saturée", file: 1, aff: "chargee", inc: 5, ed: 20, la: 4, deja: [2, 1, 2, 0], amb: .35, doc: 2, ide: 4, br: 2, ash: 2, bell: 9, cs: 3, seul: [] },
+  crise: { nom: "Crise", file: 1, aff: "debordee", inc: 7, ed: 20, la: 5, deja: [2, 1, 2, 0], amb: .45, doc: 2, ide: 4, br: 2, ash: 2, bell: 10, cs: 3, seul: [] },
 };
-const P = (nom, texte, o = {}) => ({ nom, texte, ...o });
-export const SCENARIOS = {
-  ordinaire: P("Journée ordinaire", "Rien d'annoncé. Pour l'instant."),
-  car: P("Accident de car", "Des blessés arrivent tous ensemble, en début de garde.", { burst: [35, 6, 19] }),
-  grippe: P("Épidémie de grippe", "Une vague de fièvres et de toux.", { more: 1.25, motifs: [5, 12, 7] }),
-  canicule: P("Canicule", "Malaises et déshydratations, surtout des anciens.", { more: 1.15, motifs: [6, 22, 7], age: 74 }),
-  verglas: P("Verglas", "Des chutes, des fractures, et de la boue dans les couloirs.", { more: 1.1, motifs: [0, 9, 18, 4], spills: 4 }),
-  scanner: P("Scanner en panne", "Le scanner va s'arrêter. Personne ne sait quand au juste.", { panne: "scan" }),
-  naissances: P("Naissances", "Trois futures mamans, presque en même temps.", { births: 3 }),
-  match: P("Soir de match", "Des plaies, des entorses, des esprits échauffés.", { motifs: [1, 0, 8, 13], start: 20 }),
-  absents: P("Équipe réduite", "Des collègues manquent à l'appel.", { minus: { ide: 1, br: 1 } }),
-};
-const NAMES = [["Léo", "Lina"], ["Noé", "Inès"], ["Adam", "Jade"], ["Malo", "Zoé"], ["Sami", "Rose"], ["Hugo", "Nour"], ["Tom", "Lou"], ["Ilyès", "Mia"], ["Jules", "Anna"], ["Marius", "Alma"]];
-const LAST = ["Petit", "Benali", "Moreau", "Diallo", "Garcia", "Nguyen", "Leroy", "Rossi", "Faure", "Traoré", "Lambert", "Haddad", "Girard", "Costa", "Marchand", "Kaya", "Dubois", "Mercier", "Roux", "Blanc", "Colin", "Perrin", "Aubry", "Vidal", "Meunier", "Lopez", "Brun", "Schmitt", "Caron", "Renard"];
-const EQUIPE = { doc: ["Camille Roy", "Karim Alaoui", "Hélène Weber", "Paul Ndiaye"], ide: ["Inès", "Marc", "Sofia", "Yann", "Lucie", "Amadou"], br: ["Théo", "Rachid", "Jo"], ash: ["Fatou", "Denis"] };
-const FEM = { doc: [1, 0, 1, 0], ide: [1, 0, 1, 0, 1, 0], br: [0, 0, 1], ash: [1, 0] };
+// L'affluence : combien de monde, et combien d'incidents en une heure. poids : sa part des gardes.
+export const AFFLUENCES = { calme: { poids: .17, k: .72, inc: 1 }, soutenue: { poids: .31, k: 1.05, inc: 2 }, chargee: { poids: .3, k: 1.32, inc: 3 }, debordee: { poids: .22, k: 1.5, inc: 4 } };
+// Un petit hôpital a moins de monde, et moins de bras ; un grand, l'inverse.
+export const TAILLES = { petit: { poids: .3, ed: .6, doc: -1, ide: -1, br: -1, ash: 0, bell: .6 }, moyen: { poids: .4, ed: 1, doc: 0, ide: 0, br: 0, ash: 0, bell: 1 }, grand: { poids: .3, ed: 1.5, doc: 1, ide: 2, br: 1, ash: 1, bell: 1.5 } };
 export const WARD = [, , "chir", "cardio", "geria", "med", "cardio", "med", "chir", "chir", "chir", "med", "med", "med", "rea", "rea", "med", "chir", "chir", "chir", "med", "psy", "geria", "med", "med", "cardio"];
 
 export const tirer = (seed, niveau = "normal", force = null) => {
-  const r = rng(seed * 31 + 7), N = NIVEAUX[niveau], keys = Object.keys(SCENARIOS), sc = force || keys[Math.floor(r() * keys.length)], C = SCENARIOS[sc], pick = (a) => a[Math.floor(r() * a.length)], evs = [];
-  const start = (C.start ?? pick([8, 9, 10, 13, 14, 15, 17, 20, 23, 2])) * 60, names = [...LAST].sort(() => r() - .5); let nn = 0;
-  const who = (i) => { i.nom = i.age < 15 ? pick(NAMES)[i.f ? 1 : 0] : `${i.f ? "Mme" : "M."} ${names[nn++ % names.length]}`; i.seed = r() * 1000; i.surg = i.hosp && ([2, 9, 18, 19, 4].includes(i.motif) ? r() < .6 : false); i.ward = i.age < 15 ? "pedia" : i.grav === 4 ? "rea" : WARD[i.motif] || "med"; i.irm = i.scan && [11, 14, 16].includes(i.motif) && r() < .7; return i; };
-  const ed = (amb, m = -1) => { for (;;) { const i = draw(r, amb, m); if (C.age && r() < .5 && i.age < C.age) continue; return who(i); } };
-  const n = Math.round(N.ed * (C.more || 1)) - (C.burst ? 4 : 0) - N.deja.length;
-  // La relève : quelques patients se présentent d'emblée, le reste s'étale sur la garde.
-  const q = N.la; for (let k = 0; k < n; k++) { const u = r(), t = k < q ? .2 + k * 1.6 + (k ? u : 0) : q * 2 + 4 + (k - q + u * .9) * (148 - q * 2) / (n - q), amb = r() < N.amb && k >= q; evs.push({ t, k: amb ? "amb" : "walk", i: ed(amb, C.motifs && r() < .55 ? pick(C.motifs) : -1) }); }
-  for (const [k, st] of N.deja.entries()) { const i = ed(false); i.grav = Math.min(3, Math.max(1, i.grav)); if (st === 1 && !i.scan) i.radio = 1; if (st === 2) i.bio = 1; evs.push({ t: .05 + k * .15, k: "deja", st, i }); }
-  evs.push({ t: .5, k: "sale" });
-  if (C.burst) for (let k = 0; k < C.burst[1]; k++) evs.push({ t: C.burst[0] + k * 1.6, k: "amb", i: ed(true, C.burst[2]), burst: true });
-  for (let k = 0; k < N.cs; k++) evs.push({ t: 12 + k * 150 / N.cs + 20 * r(), k: "consult", i: who({ age: 20 + Math.round(60 * r()), f: r() < .5, grav: 1, motif: 16, fe: 1, fr: 1 }) });
-  for (const k of ["dialyse", "onco"]) for (let j = 0; j < 2; j++) if (r() < .8) evs.push({ t: 3 + 60 * j + 25 * r(), k, i: who({ age: 40 + Math.round(40 * r()), f: r() < .5, grav: 1, motif: 22, fe: 1, fr: 1 }) });
-  for (let j = 0; j < (C.births ?? (r() < .6 ? 1 : 0)); j++) evs.push({ t: 15 + 45 * j + 25 * r(), k: "birth", i: who({ age: 23 + Math.round(15 * r()), f: true, grav: 2, motif: 2, fe: 1, fr: 1 }) });
-  for (let j = 0; j < N.bell; j++) evs.push({ t: j ? 5 + (j + r()) * 165 / N.bell : 1.2, k: "bell", u: r() });
-  for (let j = 0; j < (C.spills || 0) + 3; j++) evs.push({ t: 8 + 150 * r(), k: "spill", u: r(), v: r(), what: C.spills ? "boue" : pick(["café", "eau", "boue"]) });
-  if (r() < .55) evs.push({ t: 40 + 100 * r(), k: "arret", u: r() });
-  if (C.panne) evs.push({ t: 25 + 20 * r(), k: "panne", mod: C.panne, m: 50 + 25 * r() });
-  for (let j = 0; j < 6; j++) evs.push({ t: 6 + (j + r()) * 24, k: "sortie", u: r() });
-  if (r() < .7) evs.push({ t: 20 + 110 * r(), k: "kine", u: r() });
-  for (let j = 0; j < (N.arrets || 0); j++) evs.push({ t: 25 + 70 * j + 40 * r(), k: "arret", u: r() });
-  // En express, la même garde se resserre : moins de monde dans les étages, tout s'enchaîne plus vite.
-  const D = N.duree || DUREE; if (D < DUREE) {
-    const f = (D - 5) / (DUREE - 5), max = { sortie: 2, spill: C.spills ? 4 : 1, dialyse: 1, onco: 1 }, vu = {}, l = evs.filter((e) => { const k = e.burst ? "burst" : e.k; vu[k] = (vu[k] || 0) + 1; return vu[k] <= (k === "burst" ? 4 : max[k] ?? 99); });
-    let b = 0; evs.length = 0; for (const e of l) { e.t = e.burst ? 12 + b++ * 1.6 : e.t > 5 ? 5 + (e.t - 5) * f : e.t; if (e.m) e.m *= f; evs.push(e); }
+  const r = rng(seed * 31 + 7), N = NIVEAUX[niveau], D = N.duree || DUREE, guide = niveau === "guide", evs = [], pick = (a) => a[Math.floor(r() * a.length)], entre = (a, b) => a + (b - a) * r();
+  const parmi = (o) => { let u = r() * Object.values(o).reduce((a, q) => a + q.poids, 0); for (const k in o) if ((u -= o[k].poids) < 0) return k; return Object.keys(o)[0]; };
+  const t0 = parmi(TAILLES), a0 = parmi(AFFLUENCES), keys = Object.keys(SCENARIOS), s0 = keys[Math.floor(r() * keys.length)], taille = guide ? "moyen" : t0, affluence = N.aff || a0, sc = force || (guide ? "ordinaire" : s0), C = SCENARIOS[sc], T = TAILLES[taille], A = AFFLUENCES[affluence];
+  const start = pick(C.heures || [8, 9, 10, 11, 13, 14, 15, 17, 18, 20, 23, 2, 5]) * 60, melange = (l) => { l = [...l]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; }, names = melange(NOMS_FAMILLE), kids = melange(PRENOMS_ENFANTS); let nn = 0, nk = 0;
+  const who = (i) => { i.nom = i.age < 15 ? kids[nk++ % kids.length][i.f ? 1 : 0] : `${i.f ? "Mme" : "M."} ${names[nn++ % names.length]}`; i.seed = r() * 1000; i.surg = i.hosp && ([2, 9, 18, 19, 4].includes(i.motif) ? r() < .6 : false); i.ward = i.age < 15 ? "pedia" : i.grav === 4 ? "rea" : WARD[i.motif] || "med"; i.irm = i.scan && [11, 14, 16].includes(i.motif) && r() < .7; i.dit = r(); return i; };
+  /** Un patient des urgences. grav : au moins cette gravité ; ages : entre ces deux âges. */
+  const ed = (amb, m = -1, { grav = 0, ages = null } = {}) => { for (let e = 0; ; e++) { const i = draw(r, amb, m); if (C.age && r() < .5 && i.age < C.age && e < 30) continue; if (grav && i.grav < grav) { i.grav = grav; i.reo = false; if (grav > 2) i.patience = Infinity; } if (ages) i.age = Math.round(entre(...ages)); return who(i); } };
+  // Un patient sur six s'aggrave s'il attend trop ; un cas léger sur sept perd patience, et il faut lui parler.
+  const suites = (i) => { const a = r(), b = r(), c = r(); if (guide) return i; if (i.grav > 1 && i.grav < 4 && a < .17) i.agg = 9 + 26 * b; else if (i.grav < 3 && a > .84 && i.age > 15) i.col = 14 + 22 * c; if ([8, 14, 19, 2, 3].includes(i.motif) && i.hosp && b < (taille === "petit" ? .55 : .14)) i.transf = 9 + 12 * c; return i; };
+  const arrive = (t, amb, i, o = {}) => evs.push({ t, k: amb ? "amb" : "walk", i: suites(i), ...o });
+
+  /* ---------- Ceux qui viennent d'eux-mêmes ---------- */
+  // La relève, puis le reste, qui s'étale ou se presse selon les gardes : au début, au milieu, à la fin, en deux vagues.
+  const deja = taille === "petit" ? N.deja.slice(0, 2) : taille === "grand" ? [...N.deja, ...N.deja.slice(0, 2)] : N.deja, h = D / 60, forme = pick([(u) => u, (u) => u ** 1.6, (u) => u ** .62, (u) => (u < .5 ? 2 * u * u : 1 - 2 * (1 - u) ** 2), (u) => .5 + Math.sign(u - .5) * (.12 + .38 * Math.abs(2 * u - 1))]);
+  const n = Math.max(2, Math.round(N.ed * T.ed * A.k * (C.more || 1) * entre(.9, 1.1)) - (C.vague ? Math.round(C.vague.n * .5) : 0) - Math.floor(deja.length / 2)), q = Math.min(n, Math.max(1, Math.round(N.la * T.ed)));
+  for (let k = 0; k < n; k++) { const t = k < q ? .2 + k * 1.6 + (k ? r() : 0) : q * 2 + 2 + forme((k - q + r()) / Math.max(1, n - q)) * (D * .84 - q * 2), amb = r() < N.amb && k >= q; arrive(t, amb, ed(amb, C.motifs && r() < .55 ? pick(C.motifs) : -1)); }
+  // Parmi ceux qui sont déjà en box, l'un attend parfois un service qui n'existe pas ici : il partira vers un autre hôpital.
+  for (const [k, st] of deja.entries()) { const part = st && r() < (taille === "petit" ? .4 : .1), i = ed(false, part ? pick([2, 3, 8]) : -1); i.grav = Math.min(3, Math.max(part ? 2 : 1, i.grav)); if (st === 1 && !i.scan) i.radio = 1; if (st === 2) i.bio = 1; if (part) { i.hosp = true; i.transf = 8 + 10 * r(); } evs.push({ t: .05 + k * .15, k: "deja", st, i }); }
+  if (!guide || !N.seule) evs.push({ t: .5, k: "sale" });
+  // Les rendez-vous, les étages, l'entretien. Les séances et les consultations sont de jour.
+  const jour = start >= 420 && start < 1140, sup = Math.max(1, Math.round(h * T.ed)); const visite = (motif) => who({ age: 20 + Math.round(60 * r()), f: r() < .5, grav: 1, motif, fe: 1, fr: 1 });
+  if (jour) for (let k = 0; k < Math.round(N.cs * T.ed); k++) evs.push({ t: entre(4, D * .8), k: "consult", i: visite(16) });
+  if (jour) for (const k of ["dialyse", "onco"]) for (let j = 0; j < Math.min(2, Math.ceil(h / 2)); j++) if (r() < .55) evs.push({ t: entre(3, D * .4) + j * D * .4, k, i: visite(22) });
+  for (let j = 0; j < (C.births ?? (r() < .1 + .15 * h ? 1 : 0)); j++) evs.push({ t: 5 + j * 9 * Math.sqrt(h) + entre(0, D * .4), k: "birth", i: who({ age: 21 + Math.round(18 * r()), f: true, grav: 2, motif: 2, fe: 1, fr: 1 }) });
+  { const m = Math.round(N.bell * T.bell); for (let j = 0; j < m; j++) evs.push({ t: j ? 4 + (j + r()) * (D - 14) / m : 1.2, k: "bell", u: r(), v: r() }); }
+  for (let j = 0; j < Math.round(((C.spills || 0) + 1) * Math.sqrt(h) * .8); j++) evs.push({ t: entre(5, D * .85), k: "spill", u: r(), v: r(), what: C.spills ? "boue" : pick(["café", "eau", "boue"]) });
+  for (let j = 0; j < 2 * sup; j++) evs.push({ t: entre(4, D * .9), k: "sortie", u: r() }); if (jour && r() < .5) evs.push({ t: entre(8, D * .55), k: "kine", u: r() });
+
+  /* ---------- Les incidents ----------
+     Une vague arrive d'un coup ; un incident en appelle souvent un autre. Chacun est tiré une fois, sauf l'arrêt cardiaque. */
+  // Une vague : n patients, à pied ou en ambulance, avec les mêmes motifs. Le SAMU prévient cinq minutes avant quand elle vient par la route.
+  const vague = (t, { n: m, motifs, amb = true, pas = 1.5, cle, ...o }) => { m = Math.max(2, Math.round(m * (.6 + .4 * T.ed))); evs.push({ t: Math.max(.3, t - (amb ? 5 : 0)), k: "alerte", cle, n: m }); for (let k = 0; k < m; k++) arrive(t + k * pas, amb, ed(amb, pick(motifs), o), { burst: amb }); };
+  const grave = (t, m, grav) => arrive(t, true, ed(true, m, { grav })), arret = (t) => evs.push({ t, k: "arret", u: r() }), panne = (t, mod, m) => evs.push({ t, k: "panne", mod, m: m * entre(.7, 1.3) }), part = (t, role, cause, m) => evs.push({ t, k: "absence", role, cause, u: r(), m: m * entre(.8, 1.25) }), etage = (t, k) => evs.push({ t, k, u: r(), v: r() });
+  const gros = taille !== "petit", VAGUES = [{ cle: "car", n: 4, motifs: [19] }, { cle: "incendie", n: 4, motifs: [7, 17, 13] }, { cle: "monoxyde", n: 4, motifs: [11, 6, 13], pas: 1.2 }, { cle: "cantine", n: 5, motifs: [20], amb: false, pas: 1.1 }, { cle: "bagarre", n: 4, motifs: [1, 8, 9], amb: false, ages: [18, 40] }, { cle: "ecole_", n: 5, motifs: [0, 9, 8, 1], amb: false, ages: [7, 12] }, { cle: "chantier", n: 3, motifs: [18, 8, 1], ages: [22, 58] }, { cle: "carambolage", n: 5, motifs: [19, 8], pas: 2 }];
+  // [poids, affluence minimale, ce qui arrive]
+  const rang = Object.keys(AFFLUENCES).indexOf(affluence), PAQUET = [
+    [3, 1, (t) => { grave(t, 14, 3); grave(t + entre(2, 4), 3, 4); if (rang > 1) grave(t + entre(5, 8), pick([15, 7]), 4); }],            // des cas graves, coup sur coup
+    [2, 2, (t) => { vague(t, pick(VAGUES)); arret(t + entre(2, 6)); }],                                                                    // un arrêt cardiaque en pleine arrivée groupée
+    [2, 0, (t) => { panne(t, "scan", 22); if (r() < .6) grave(t + entre(3, 7), 14, 3); }],                                                 // le scanner s'arrête, un AVC arrive
+    [2, 0, (t) => panne(t, "radio", 18)], [2, 0, (t) => panne(t, "labo", 20)], [1.5, 0, (t) => panne(t, "asc", 22)],
+    [2, 0, (t) => { panne(t, "info", 20); if (rang > 1) vague(t + entre(4, 9), pick(VAGUES)); }],                                          // les dossiers sur papier, et du monde
+    [1, 1, (t) => evs.push({ t, k: "coupure", m: entre(3, 6) })],
+    [gros ? 2.5 : 0, 1, (t) => { part(t, "doc", "smur", 22); grave(t + entre(5, 11), pick([15, 3, 14]), 4); }],                            // le SMUR emmène un médecin, et un cas grave se présente
+    [gros ? 2 : 0, 0, (t) => part(t, pick(["ide", "br"]), pick(["rappel", "malaise", "ecole"]), 25)], [1.5, 1, (t) => part(t, "ide", "service", 16)],
+    [1.5, 2, (t) => evs.push({ t, k: "renfort", role: pick(["ide", "ide", "doc", "br"]) })],
+    [2.5, 0, (t) => { evs.push({ t, k: "lits", m: entre(16, 30) }); if (r() < .5) etage(t + entre(2, 6), "chute"); }],                     // plus un lit en aval, et quelqu'un tombe dans les étages
+    [2, 0, (t) => { etage(t, "fugue"); if (r() < .6) etage(t + entre(1, 4), "famille"); }], [2, 0, (t) => etage(t, "famille")], [2, 0, (t) => etage(t, "chute")], [2.5, 0, (t) => { etage(t, "avis"); if (gros) etage(t + entre(3, 9), "avis"); }],
+    [1, 0, (t) => { for (let k = 0; k < 3; k++) evs.push({ t: t + k * .4, k: "spill", u: r(), v: r(), what: "eau", fuite: !k }); }],
+    [3, 0, (t) => arret(t)], [2, 2, (t) => { arret(t); arret(t + entre(6, 14)); }], [3, 1, (t) => vague(t, pick(VAGUES))], [2, 0, (t) => { const m = pick([5, 7, 20]); for (let k = 0; k < 3; k++) arrive(t + k * 2, false, ed(false, m, { ages: [1, 9] })); }],
+  ].filter((z) => z[0] && z[1] <= rang);
+  if (!guide) {
+    const m = Math.round((N.inc ?? A.inc) * (taille === "petit" ? .8 : 1)), larg = (D * .78 - 6) / Math.max(1, m); for (let k = 0; k < m && PAQUET.length; k++) { let u = r() * PAQUET.reduce((a, z) => a + z[0], 0), j = 0; while (j < PAQUET.length - 1 && (u -= PAQUET[j][0]) > 0) j++; PAQUET.splice(j, 1)[0][2](6 + (k + r()) * larg); }
+    if (C.vague) vague(D * entre(.14, .3), C.vague); if (C.panne) panne(D * entre(.08, .3), C.panne, 26); if (C.coupure) evs.push({ t: D * entre(.2, .5), k: "coupure", m: entre(4, 7) }); if (C.lits) evs.push({ t: D * entre(.05, .15), k: "lits", m: entre(28, 40) }); if (C.smur && gros) part(D * entre(.08, .2), "doc", "smur", 28); if (C.graves) for (let k = 0; k < C.graves; k++) grave(D * entre(.1, .7), pick([3, 14, 7, 15]), 3 + (r() < .4));
+    if (C.etage) for (let k = 0; k < C.etage; k++) etage(D * (k + r()) / C.etage * .85 + 2, pick(["famille", "chute", "avis", "fugue"]));
   }
-  if (N.seule) { const un = evs.filter((e) => e.k === "walk").sort((a, b) => a.t - b.t)[0], l = evs.filter((e) => e !== un && e.k !== "sale"); evs.length = 0; for (const e of l) if (e.t < N.seule) e.t = N.seule + e.t * .5; if (un) { un.t = .2; evs.push(un); } evs.push(...l); }
-  evs.sort((a, b) => a.t - b.t);
-  const staff = []; for (const role of ["doc", "ide", "br", "ash"]) for (let k = 0; k < Math.max(1, N[role] - (C.minus?.[role] || 0)); k++) staff.push({ role, nom: EQUIPE[role][k], f: !!FEM[role][k], seed: 3 + staff.length * 17.3 + (seed % 97) });
-  // Ceux qui sont déjà dans les étages.
-  const inn = Array.from({ length: 30 }, (_, k) => ({ u: r(), i: who({ age: 25 + Math.round(65 * r()), f: r() < .5, grav: r() < .8 ? 1 : 2, motif: pick([5, 7, 4, 22, 24, 6]), fe: 1, fr: 1 }) }));
-  return { seed, niveau, duree: D, scenario: sc, start, evs, staff, inn, seul: N.seul };
+  // La toute première garde : un seul patient, choisi pour montrer les gestes ; les autres attendent qu'on ait appris.
+  if (N.seule) { for (const e of evs) if (e.t < N.seule) e.t = N.seule + e.t * .5; const i = who({ ...draw(r, false, 9), grav: 2, age: 34, bio: false, ecg: false, radio: true, scan: false, hosp: false, reo: false, fe: 1, fr: 1, patience: Infinity }); evs.push({ t: .2, k: "walk", i }); }
+  for (let k = evs.length - 1; k >= 0; k--) if (evs[k].t > D - 2) evs.splice(k, 1); evs.sort((a, b) => a.t - b.t);
+
+  /* ---------- L'équipe, et ceux qui sont déjà dans les étages ---------- */
+  const staff = [], noms = Object.fromEntries(Object.entries(PRENOMS_EQUIPE).map(([k, l]) => [k, melange(l)])), un = (role) => { const [nom, f] = noms[role].shift(); return { role, nom, f: !!f, seed: 3 + staff.length * 17.3 + (seed % 97) }; };
+  for (const role of ["doc", "ide", "br", "ash"]) for (let k = 0, m = Math.max(role === "ide" ? 2 : 1, N[role] + T[role] - (C.minus?.[role] && (taille !== "petit") ? C.minus[role] : 0)); k < m; k++) staff.push(un(role));
+  for (const e of evs) if (e.k === "renfort") { e.qui = un(e.role); e.qui.seed += 331; }
+  const inn = Array.from({ length: 60 }, (_, k) => ({ u: r(), i: who({ age: 25 + Math.round(65 * r()), f: r() < .5, grav: r() < .8 ? 1 : 2, motif: pick([5, 7, 4, 22, 24, 6]), fe: 1, fr: 1 }) }));
+  return { seed, niveau, taille, affluence, duree: D, scenario: sc, start, evs, staff, inn, seul: N.seul };
 };
-export { MOTIFS, TRAUMA };
+export { MOTIFS, TRAUMA, SCENARIOS };

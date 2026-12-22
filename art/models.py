@@ -198,8 +198,8 @@ for n, s in SIDES:
 
 def leg(color, r=(.082, .072, .066, .06), z0=HIP + .01, z1=ANK - .005):
     for n, s in SIDES:
-        x = s * HX; zs = [z0 + (z1 - z0) * k / 8 for k in range(9)]
-        tube([(x, 0, z) for z in zs], [r[0] + (r[3] - r[0]) * k / 8 for k in range(9)], bend(B["thigh" + n], B["shin" + n], KNEE, .055), color, u=16)
+        x = s * HX; K = 22; zs = [z0 + (z1 - z0) * k / K for k in range(K + 1)]; pli = lambda z: .0042 * math.sin((z - z1) * 190) * ss(.17, .11, z) + .003 * math.sin((z - KNEE) * 150) * math.exp(-((z - KNEE) / .035) ** 2) + .006 * ss(z1 + .03, z1 + .008, z)      # l'étoffe se tasse sur la chaussure et casse au genou
+        tube([(x, 0, z) for z in zs], [r[0] + (r[3] - r[0]) * k / K + pli(z) for k, z in enumerate(zs)], bend(B["thigh" + n], B["shin" + n], KNEE, .055), color, u=16)
 def pelvis(color): ball((0, .004, HIP), (.158, .13, .105), B["hips"], color, u=22, v=13)
 def shoes(color="shoes", sole=WHITE):
     for n, s in SIDES:
@@ -221,10 +221,13 @@ shoes()
 
 TORSO = [(.462, .152, .124), (.49, .167, .138), (.56, .17, .142), (.65, .166, .138), (.74, .165, .13), (.81, .158, .118), (.862, .128, .1), (.9, .072, .066)]
 model("torso"); loft(TORSO, spine, "top", u=26); ring((0, 0, .899), .066, .0115, B["chest"], "top", u=22, v=7)
+_taille = lambda s, a, z, k: (s * math.sin(a) * (.169 + k), -math.cos(a) * (.1405 + k), z)
+for s in (1, -1):                                                    # l'étoffe qui casse à la taille, sous le bras
+    for z, a0, a1, dz in ((.545, 58, 118, .02), (.585, 72, 128, .026), (.77, 62, 100, -.05)): tube([_taille(s, math.radians(a0 + (a1 - a0) * i / 6), z + dz * i / 6, -.004 + .002 * math.sin(pi * i / 6)) for i in range(7)], [.002, .006, .0085, .009, .0085, .006, .002], spine, "top", u=7)
 def sleeve(color, long, r=.057, grow=0.0):
     for n, s in SIDES:
         x = s * SX; w = bend(B["arm" + n], B["fore" + n], SHO - ELB, .045)
-        if long: tube([(x * .93, 0, SHO + .004)] + [(x, 0, SHO - .04 - k * .04) for k in range(7)], [r + .003 + grow, r + .002 + grow, r + grow, r - .002 + grow, r - .003 + grow, r - .005 + grow, r - .005 + grow, r - .004 + grow], w, color, u=12)
+        if long: Z = [.04 + .24 * k / 16 for k in range(17)]; tube([(x * .93, 0, SHO + .004)] + [(x, 0, SHO - q) for q in Z], [r + .003 + grow] + [r + .002 - .026 * q + grow + .0034 * math.sin((q - ELB) * 165) * math.exp(-((q - ELB) / .04) ** 2) + .0032 * math.sin((q - .28) * 210) * ss(.2, .24, q) for q in Z], w, color, u=12); ring((x, 0, SHO - .277), r - .003 + grow, .0055, B["fore" + n], color, u=16, v=6)      # les plis du coude, le poignet
         else: tube([(x * .93, 0, SHO + .004), (x, 0, SHO - .05), (x, 0, SHO - .115)], [r + .004, r + .004, r + .006], w, color, u=12)
 model("sleevesL"); sleeve("top", True)
 model("sleevesS"); sleeve("top", False)
@@ -312,7 +315,7 @@ loft([(HC - .335, .168, .138, .0), (HC - .325, .18, .15, .0), (HC - .3, .18, .15
 tube(courbe([(-.1, -.115, HC - .22), (0, -.156, HC - .255), (.11, -.115, HC - .29)], 4), [.006, .01, .012, .013, .014, .013, .012, .01, .006], lambda p: (B["head"], B["chest"], ss(HC - .14, HC - .28, p.z)), "accent", u=8)
 _CO = (1.075, .03, .012, .075, .42, .42)                             # le tour d'une coiffe : un plan incliné, haut sur le front
 model("calot"); scalp(*_CO[:4], "accent", _CO[4], _CO[5], creux=0); bord(*_CO, "accent", .014, .024)
-model("cap"); scalp(1.1, .034, .012, .085, "accent", .42, .42, creux=0); bord(1.1, .034, .012, .085, .42, .42, "accent", .01, .02); visiere(1.1, .034, .012, .085, .42, .42, "accent"); ball((0, .015, HC + .281), (.02, .02, .01), B["head"], "accent", u=10, v=6)
+model("cap"); scalp(1.1, .034, .012, .085, "accent", .62, .36, creux=0); bord(1.1, .034, .012, .085, .62, .36, "accent", .01, .02); visiere(1.1, .034, .012, .085, .62, .36, "accent", chute=.004); ball((0, .015, HC + .281), (.02, .02, .01), B["head"], "accent", u=10, v=6)
 box((0, -.226, HC + .218), (.06, .012, .04), B["head"], "#F0C24B", NOINK, .008, rot=(math.radians(-32), 0, 0))
 model("helmet")                                                      # le casque chromé des pompiers : la bombe, le cimier, la plaque, le bavolet
 _CA = (1.17, .04, .012, .075, .36, .3); scalp(*_CA[:4], "#D7DEE5", _CA[4], _CA[5], creux=0); bord(*_CA, "#AEB9C4", .014, .018); visiere(*_CA, "#D7DEE5", 56, .06, .02, .014)
@@ -404,7 +407,9 @@ PLASTER = "#F7F4EC"
 fore = lambda n: B["fore" + n]
 model("castArm")                                                     # un plâtre à l'avant-bras gauche, ses tours de bande, un petit cœur
 _wa = bend(B["armL"], B["foreL"], SHO - ELB, .03)
-tube([(SX, 0, SHO - .13), (SX, 0, SHO - .165), (SX, 0, SHO - .2), (SX, 0, SHO - .25), (SX, 0, SHO - .3)], [.062, .061, .06, .058, .056], _wa, PLASTER, u=16)
+tube([(SX, 0, SHO - .13), (SX, 0, SHO - .165), (SX, 0, SHO - .2), (SX, 0, SHO - .25), (SX, 0, SHO - .3)], [.062, .061, .06, .058, .056], _wa, "prop", u=16)
+for z, r in ((.128, .0605), (.303, .0555)): ring((SX, 0, SHO - z), r, .0085, _wa, WHITE, u=18, v=6)      # le jersey qui dépasse
+tube([(SX + .058, -.012 + .05 * k / 8, SHO - .19 + .006 * math.sin(k * 2.4)) for k in range(9)], .0028, fore("L"), INK, NOINK, u=5); tube([(SX + .056, .0 + .036 * k / 6, SHO - .262 + .005 * math.sin(k * 2.9)) for k in range(7)], .0026, fore("L"), "#2C6FD1", NOINK, u=5)
 for z, r in ((.15, .0625), (.195, .061), (.24, .0595), (.285, .0575)): ring((SX, 0, SHO - z), r, .004, _wa, "#DDD7C7", NOINK, u=18, v=5, rot=(math.radians(9), 0, 0))
 for s in (1, -1): ball((SX + .052, -.024 + s * .006, SHO - .222), (.007, .008, .008), fore("L"), "#E5484D", NOINK, u=8, v=6)
 ball((SX + .053, -.024, SHO - .231), (.006, .007, .009), fore("L"), "#E5484D", NOINK, u=8, v=6)
@@ -412,8 +417,10 @@ model("sling")                                                       # l'écharp
 tube(courbe([(.13, -.07, .67), (.1, -.13, .74), (.0, -.13, .83), (-.09, -.05, .885), (-.05, .07, .9), (.03, .08, .895)], 3), [(.034, .02), (.032, .018), (.03, .016), (.028, .014), (.026, .013), (.024, .012), (.022, .012), (.02, .012), (.019, .012), (.018, .012), (.017, .012), (.016, .012), (.016, .012), (.015, .012), (.014, .012), (.013, .012)], B["chest"], "#5B9BD5", u=10); ball((-.07, .045, .9), (.022, .02, .018), B["chest"], "#5B9BD5", u=10, v=7)
 model("castLeg")
 _wl = bend(B["thighR"], B["shinR"], KNEE, .055)
-tube([(-HX, 0, .31), (-HX, 0, .26), (-HX, 0, .2), (-HX, 0, .14), (-HX, 0, .09)], [.09, .087, .083, .079, .077], _wl, PLASTER, u=16)
-ball((-HX, -.035, .06), (.072, .105, .062), B["footR"], PLASTER, u=16, v=10); box((-HX, -.03, .012), (.1, .17, .024), B["footR"], "#8A97A5", bevel=.01)
+tube([(-HX, 0, .31), (-HX, 0, .26), (-HX, 0, .2), (-HX, 0, .14), (-HX, 0, .09)], [.09, .087, .083, .079, .077], _wl, "prop", u=16); ring((-HX, 0, .312), .089, .009, _wl, WHITE, u=20, v=6)
+for k in range(5): ball((-HX - .04 + .02 * k, -.158 + .004 * abs(k - 1.4) ** 1.6, .055), (.0125 + .004 * (k == 4), .018, .0125 + .003 * (k == 4)), B["footR"], "skin", u=9, v=6)      # les orteils
+tube([(-HX - .05 + .1 * k / 9, -.0775 + .9 * (-.05 + .1 * k / 9) ** 2 * 6, .2 + .007 * math.sin(k * 2.2)) for k in range(10)], .003, B["shinR"], INK, NOINK, u=5); ball((-HX + .03, -.074, .245), (.012, .008, .012), B["shinR"], "#E5484D", NOINK, u=8, v=6)
+ball((-HX, -.036, .062), (.077, .122, .063), B["footR"], "prop", u=18, v=11); ring((-HX, -.146, .056), .043, .009, B["footR"], WHITE, axis="y", u=16, v=6); box((-HX, -.036, .012), (.13, .22, .024), B["footR"], "#8A97A5", bevel=.011)
 for z, r in ((.13, .078), (.175, .0795), (.22, .0815), (.265, .0835)): ring((-HX, 0, z), r, .0045, B["shinR"], "#DDD7C7", NOINK, u=18, v=5, rot=(math.radians(8), 0, 0))
 model("splint")                                                      # l'attelle : deux montants, trois sangles et leurs boucles
 for s in (-1, 1): box((-HX + s * .076, 0, .18), (.018, .062, .26), B["shinR"], "#F08C3A", bevel=.008)
@@ -487,8 +494,8 @@ def couette(j0, j1, nx=34, ny=40):
     for j in range(j0, j1 + 1):
         v = j / ny; y = .15 - 1.03 * v; row_ = []
         for i in range(nx + 1):
-            u = i / nx * 2 - 1; x = .47 * u; b = .485 * (1 - .36 * ss(.1, .5, v)) + .05 * math.exp(-((v - .8) / .08) ** 2); w = .325 - .08 * ss(.2, .7, v)
-            z = .575 + b * math.exp(-abs(x / w) ** 3.1) * (1 - .9 * ss(.86, 1, v)) + (.009 * math.sin(9 * v + 5 * u) + .005 * math.sin(19 * v - 9 * u + 1.3)) * math.exp(-(x / .16) ** 4)
+            u = i / nx * 2 - 1; x = .47 * u; b = .47 * (1 - .24 * ss(.05, .6, v)); w = .4 - .05 * ss(.2, .8, v)
+            z = .575 + b * math.exp(-abs(x / w) ** 2.2) * (1 - .9 * ss(.86, 1, v)) + (.0035 * math.sin(11 * u + 3 * v) + .002 * math.sin(23 * u - 5 * v + 1.3)) * math.exp(-(x / .16) ** 4)
             d = max(0, abs(u) - .86) / .14; z -= .2 * d * d + (.02 * math.sin(26 * v) * d); x -= math.copysign(.012 * d * d, x); z += .028 * ss(.2, .0, v) * (1 - d) - .05 * ss(.965, 1, v)
             row_.append(bm.verts.new((x, y, z)))
         V.append(row_)
@@ -829,6 +836,109 @@ for z0, z1 in ((.17, .25), (.31, .36)): R0, R1 = [.11 - .082 * (z - .03) / .41 +
 RIG["cone"] = [[0, 0, 0]]
 model("scalpel"); tube([(-SX, -.05, SHO - HAND - .02), (-SX, -.1, SHO - HAND - .026)], .0065, fore("R"), "#DCE6EE", GLOSS, u=8); tube([(-SX, -.1, SHO - HAND - .026), (-SX, -.14, SHO - HAND - .034)], [(.002, .007), (.001, .002)], fore("R"), "#F2F7FB", NOINK, u=6)
 model("belly"); ball((0, -.1, .6), (.15, .14, .14), lambda p: (B["hips"], B["chest"], .5), "top", u=24, v=15)      # une future maman
+# ---------------------------------------------------------------- des gens tous différents : les coiffures, le visage, les habits
+def meche(P, r, b=None, u=9): return tube(courbe(P, 3), r, b if b is not None else B["head"], "hair", u=u)
+model("hairCurls"); scalp(1.05, .025)
+for i in range(30):                                                  # des boucles serrées, jusqu'à la nuque
+    a = i * 2.399963; z = 1 - (i + .5) / 30 * 1.5; q = math.sqrt(max(0, 1 - z * z)); x, y = math.cos(a) * q, math.sin(a) * q
+    if y < -.3 and z < .55: continue
+    ball((x * .222, y * .212 + .028, HC + .03 + z * .215), (.054, .054, .05), B["head"], "hair", u=11, v=8)
+model("hairBraids"); scalp(1.055, .02, creux=1); ball((0, -.165, HC + .155), (.13, .05, .045), B["head"], "hair", u=16, v=9)
+for _, s in SIDES:                                                   # deux nattes, posées devant l'épaule
+    for k in range(7): u_ = k / 6; ball((s * (.215 - .03 * u_), .05 - .13 * u_, HC - .06 - .27 * u_), (.036 - .008 * u_, .034 - .007 * u_, .03), lambda p: (B["head"], B["chest"], .6 * ss(HC - .1, HC - .32, p.z)), "hair", u=11, v=7, rot=(0, math.radians(22 * (1 if k % 2 else -1)), 0))
+    ring((s * .187, -.08, HC - .345), .02, .011, B["chest"], "accent", u=12, v=6); ball((s * .186, -.085, HC - .375), (.02, .018, .028), B["chest"], "hair", u=10, v=7)
+model("hairDreads"); scalp(1.06, .025, creux=0)
+for i in range(17):
+    a = math.radians(62 + 236 * i / 16); X, Y = math.sin(a), -math.cos(a); l = .2 + .05 * math.sin(i * 2.7)
+    meche([(X * .15, Y * .14 + .03, HC + .2), (X * .235, Y * .225 + .03, HC + .09), (X * .25, Y * .24 + .035, HC - .04), (X * .235, Y * .232 + .035, HC - l)], [.02, .024, .026, .026, .025, .025, .024, .023, .021, .014], lambda p: (B["head"], B["chest"], .45 * ss(HC - .05, HC - .3, p.z)), 7)
+    if i % 4 == 1: ring((X * .247, Y * .238 + .035, HC - .06), .024, .007, B["head"], "accent", u=10, v=5)
+model("hairFringe"); criniere(lambda a: HC + .075 + (-.2 - .02 * ss(90, 180, a)) * ss(50, 60, a))      # un carré au bol, la frange droite
+tube([(math.sin(math.radians(q)) * .236, .03 - math.cos(math.radians(q)) * .236, HC + .083) for q in range(-50, 51, 10)], [(.006, .008)] + [(.012, .016)] * 9 + [(.006, .008)], B["head"], "hair", u=8)
+model("hairSpiky"); scalp(1.05, .025)
+for i in range(15):                                                  # des épis, dans tous les sens
+    a, e = i * 2.399963, math.radians(88 - 58 * math.sqrt(i / 14)); X, Y, Z_ = math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e)
+    if Y < -.7: continue
+    meche([(X * .19, Y * .18 + .03, HC + .03 + Z_ * .19), (X * .25, Y * .235 + .02, HC + .035 + Z_ * .25), (X * .29 + .012, Y * .27 - .005, HC + .05 + Z_ * .3)], [.05, .05, .044, .036, .024, .013, .004])
+model("hairManbun"); scalp(1.05, .02, creux=1.4); ball((0, .115, HC + .225), (.056, .056, .05), B["head"], "hair", u=14, v=9); ring((0, .1, HC + .19), .036, .01, B["head"], INK, u=14, v=5, rot=(math.radians(-25), 0, 0))
+model("hairPixie"); scalp(1.06, .025, creux=3.2)
+for k in range(6): q = math.radians(-42 + 15 * k); meche([(math.sin(q) * .1 - .04, -.08, HC + .235), (math.sin(q) * .19, -.03 - math.cos(q) * .19, HC + .185), (math.sin(q) * .225 + .02, .0 - math.cos(q) * .222, HC + .105)], [.03, .036, .038, .034, .026, .016, .005])
+model("hairWavy"); criniere(lambda a: HC + .12 - (.3 + .05 * ss(80, 180, a) + .018 * math.sin(a * .28)) * ss(46, 64, a), rows=17, evase=.09, w=lambda p: (B["head"], B["chest"], .5 * ss(HC - .05, HC - .3, p.z)))
+for _, s in SIDES: meche([(s * .02, -.17, HC + .2), (s * .15, -.17, HC + .15), (s * .225, -.07, HC + .04), (s * .24, -.05, HC - .1), (s * .215, -.075, HC - .2)], [.022, .034, .04, .04, .038, .036, .038, .042, .042, .038, .034, .024, .01], lambda p: (B["head"], B["chest"], .5 * ss(HC - .05, HC - .3, p.z)))
+model("bonnet"); scalp(1.1, .036, .012, .09, "accent", .42, .42, creux=0); bord(1.1, .036, .012, .09, .42, .42, "accent", .02, .034); ball((0, .02, HC + .3), (.05, .05, .045), B["head"], WHITE, u=14, v=9)
+model("casquette"); scalp(1.1, .034, .012, .085, "accent", .62, .36, creux=0); bord(1.1, .034, .012, .085, .62, .36, WHITE, .008, .012); visiere(1.1, .034, .012, .085, .62, .36, "accent", chute=.004); ball((0, .015, HC + .281), (.018, .018, .01), B["head"], WHITE, u=10, v=6)
+model("serretete"); tube([(math.sin(math.radians(q)) * .25, .0, HC + .03 + math.cos(math.radians(q)) * .243) for q in range(-84, 85, 14)], (.02, .011), B["head"], "accent", u=8); ball((.15, -.01, HC + .235), (.045, .02, .034), B["head"], "accent", u=12, v=8, rot=(0, math.radians(35), 0)); ball((.205, -.01, HC + .185), (.034, .02, .04), B["head"], "accent", u=12, v=8, rot=(0, math.radians(35), 0))
+model("solaires")
+for _, s in SIDES: ball(face(s * 23, 6, 1.075), (.053, .011, .044), B["head"], INK, GLOSS, u=18, v=10, rot=(0, 0, math.radians(s * 23))); tube(courbe([face(s * 36, 7, 1.055), face(s * 50, 6.5, 1.05), face(s * 66, 5, 1.045), face(s * 82, 3, 1.04)], 2), .0075, B["head"], INK, NOINK, u=6)
+tube([face(-10, 8, 1.075), face(0, 9.5, 1.09), face(10, 8, 1.075)], .0075, B["head"], INK, NOINK, u=6)
+model("casqueAudio"); tube([(math.sin(math.radians(q)) * .275, .02, HC + .0 + math.cos(math.radians(q)) * .295) for q in range(-88, 89, 11)], (.016, .012), B["head"], "#2B3A4E", u=8)
+for _, s in SIDES: ball((s * .262, .012, HC - .01), (.03, .056, .062), B["head"], "accent", u=14, v=10); ball((s * .286, .012, HC - .01), (.012, .034, .038), B["head"], WHITE, NOINK, u=12, v=8)
+def grain(P, r, c, n=NOINK):
+    for az, el in P: ball(face(az, el, 1.004), (r, r * .5, r), B["head"], c, n, u=8, v=5, rot=(0, 0, math.radians(az)))
+model("taches"); grain([(s * a, e) for s in (1, -1) for a, e in ((24, -7), (31, -9), (36, -5), (28, -13), (17, -9))] + [(-3, -1), (4, .5)], .0052, "#B5673F")
+model("rides")
+for _, s in SIDES:
+    for e0, e1 in ((8, 12), (3, 2)): ligne([face(s * 41, (e0 + e1) / 2, 1.004), face(s * 49, e1, 1.004)], .0028, B["head"], "#A8674B", 0, 5)
+    ligne([face(s * 15, -10, 1.006), face(s * 21, -15, 1.006), face(s * 20.5, -20, 1.006)], .003, B["head"], "#A8674B", 2, 5)
+for e in (37, 42): ligne([face(-13, e - 1, 1.004), face(0, e, 1.004), face(13, e - 1, 1.004)], .0028, B["head"], "#A8674B", 2, 5)
+model("boucles")
+for _, s in SIDES: ring((s * .25, .0, HC - .078), .019, .0055, B["head"], "#F0C24B", GLOSS, axis="x", u=14, v=6)
+model("cils")
+for _, s in SIDES:
+    for k in range(3): ligne([face(s * (28 + 3.2 * k), 16 - 2.6 * k, 1.01), face(s * (31.5 + 4 * k), 19.5 - 2.4 * k, 1.03)], .0042, B["eyes"], INK, 0, 5)
+model("boutons"); grain([(-38, 2), (-30, -14), (-44, -20), (-12, 30), (4, 36), (15, 27), (37, -20), (43, -4), (30, -26), (-22, -28), (0, -31), (48, 14), (-50, 12)], .0125, "#E8635A"); [ball((s * (SX + .01), -.04, SHO - q), (.012, .01, .012), B["fore" + n], "#E8635A", NOINK, u=8, v=5) for n, s in SIDES for q in (.2, .235, .27)]
+model("sueur"); [ball(face(a, e, 1.03), (.012, .009, .0175), B["head"], "#9FE0FA", GLOSS, u=10, v=8) for a, e in ((-36, 28), (-52, 8), (40, 33), (54, 14), (8, 39))]
+model("cernes")
+for _, s in SIDES: tube([face(s * a, e, 1.002) for a, e in ((13, -5), (18, -8.5), (24, -9.5), (30, -8), (34, -4.5))], [.002, .006, .007, .006, .002], B["head"], "#9C7F9E", NOINK, u=6)
+model("larmes")
+for _, s in SIDES: ball(face(s * 27, -9, 1.02), (.013, .009, .02), B["head"], "#8FD8F7", GLOSS, u=10, v=8); ball(face(s * 30, -20, 1.0), (.01, .007, .014), B["head"], "#8FD8F7", GLOSS, u=9, v=7)
+model("egratignures")
+for a, e, d in ((-38, -12, 1), (-34, -15, 1), (-41, -9, 1), (30, 33, -1), (35, 31, -1)): ligne([face(a - 4, e - 2 * d, 1.005), face(a + 4, e + 2 * d, 1.005)], .0042, B["head"], "#D9534A", 0, 5)
+ball(face(38, -8, .972), (.038, .014, .03), B["head"], "#A986B8", NOINK, u=12, v=7, rot=(0, 0, math.radians(38)))
+model("pansement")                                                   # un pansement collé sur la pommette, l'autre sur le front
+for a, e, r_ in ((-36, -11, 28), (16, 34, -20)):
+    ball(face(a, e, 1.0), (.043, .011, .017), B["head"], "#F0B98A", NOINK, u=14, v=8, rot=(0, math.radians(r_), math.radians(a))); ball(face(a, e, 1.022), (.015, .008, .013), B["head"], "#FFF3E2", NOINK, u=10, v=6, rot=(0, math.radians(r_), math.radians(a)))
+model("oeil"); ball(face(-23, 5, 1.0), (.06, .022, .056), B["head"], WHITE, u=16, v=10, rot=(0, 0, math.radians(-23))); [tube([face(-23 + q * math.cos(math.radians(w)), 5 + q * math.sin(math.radians(w)), 1.075 if abs(q) < 12 else 1.02) for q in (-19, -9, 0, 9, 19)], (.009, .003), B["head"], "#E9E2D3", NOINK, u=6) for w in (30, 150)]
+model("chemise")                                                     # la chemise : le col rabattu, la patte, les boutons, la poche
+for s in (1, -1): tube([(s * .064, -.05, .9), (s * .06, -.1, .885), (s * .036, -.136, .85), (s * .052, -.142, .828)], [(.01, .008), (.02, .009), (.024, .008), (.004, .004)], B["chest"], "top", u=8)
+piece(0, .69, .03, .3, spine, "top", .006, n=2)
+for z in (.8, .735, .67, .605): p = sur_corps(0, z, .0095); cyl(p, .0075, .005, spine, WHITE, NOINK, axis="y", u=10, bevel=.001)
+piece(-.08, .745, .06, .058, B["chest"], "top", .008); piece(-.08, .772, .062, .01, B["chest"], "top", .0105)
+model("cardigan"); loft([(.5, .181, .156), (.53, .184, .158), (.65, .177, .15), (.74, .176, .142), (.81, .166, .129), (.856, .132, .107), (.895, .08, .075)], spine, "accent", u=26, a0=math.radians(22), a1=math.radians(338), thick=-.012); sleeve("accent", True, .06, .003)
+for s in (1, -1): tube([(s * math.sin(math.radians(22)) * a * 1.01, -math.cos(math.radians(22)) * b_ * 1.02, z) for z, a, b_ in ((.5, .181, .156), (.6, .18, .153), (.7, .176, .146), (.79, .168, .133), (.856, .134, .109))], (.012, .008), spine, "accent", u=8); piece(s * .115, .57, .06, .055, B["hips"], "accent", .022, n=3)
+for z in (.575, .65, .725): p = (.066, -.153 + .05 * max(0, z - .7), z); ball(p, (.009, .007, .009), spine, WHITE, NOINK, u=9, v=6)
+model("doudoune")                                                    # les boudins d'une doudoune sans manches
+for z, rx, ry in ((.52, .182, .157), (.58, .184, .157), (.64, .181, .153), (.7, .179, .149), (.76, .176, .14), (.815, .16, .124)): tube([(math.sin(math.radians(q)) * rx, -math.cos(math.radians(q)) * ry, z) for q in range(8, 353, 17)], (.021, .0365), spine, "accent", u=9)
+ring((0, .0, .885), .083, .03, B["chest"], "accent", u=20, v=8); tube([(0.0, -.158, .51), (0, -.158, .62), (0, -.15, .72), (0, -.128, .82)], (.006, .006), spine, WHITE, NOINK, u=6)
+model("salopette"); loft([(.47, .16, .132), (.5, .176, .148), (.56, .1785, .15), (.6, .176, .1475)], spine, "bottom", u=26); piece(0, .67, .17, .17, B["chest"], "bottom", .008); piece(0, .685, .08, .06, B["chest"], "bottom", .014)
+for s in (1, -1): tube(courbe([sur_corps(s * .078, .75, .01), (s * .092, -.118, .835), (s * .09, -.02, .895), (s * .06, .1, .84), (s * .03, .14, .7), (s * .02, .148, .6)], 3), (.017, .006), B["chest"], "bottom", u=8); q = sur_corps(s * .075, .745, .017); cyl(q, .013, .006, B["chest"], "#F0C24B", GLOSS, axis="y", u=12, bevel=.002)
+def motif(name, fn): model(name); fn(*sur_corps(0, .715, .004))
+motif("imprimeCoeur", lambda x, y, z: [tube([(e * .036, y + .004, z + .04), (e * .036, y, z + .022), (e * .025, y, z - .006), (e * .003, y - .001, z - .05)], [(.02, .004), (.034, .006), (.03, .006), (.004, .004)], B["chest"], "accent", NOINK, u=14) for e in (1, -1)])
+motif("imprimeRond", lambda x, y, z: (cyl((0, y, z), .072, .012, B["chest"], "accent", NOINK, axis="y", u=28, bevel=0), cyl((0, y - .004, z), .052, .012, B["chest"], WHITE, NOINK, axis="y", u=24, bevel=0), cyl((0, y - .008, z), .03, .012, B["chest"], "accent", NOINK, axis="y", u=20, bevel=0)))
+motif("imprimeEclair", lambda x, y, z: [tube([(.036, y, z + .08), (-.026, y, z + .008), (.026, y, z - .004), (-.03, y, z - .08)], [(.01, .005), (.024, .007), (.024, .007), (.003, .004)], B["chest"], "accent", NOINK, u=8)])
+model("besace"); tube(courbe([(.15, .02, .5), (.12, -.125, .6), (.0, -.165, .74), (-.085, -.1, .87), (-.09, .02, .9), (-.02, .13, .8), (.1, .14, .64), (.16, .06, .52)], 4), (.012, .005), spine, "#7A5238", u=7); box((.205, .02, .47), (.05, .17, .13), B["hips"], "#9C6B3A", bevel=.022, seg=3); box((.216, .02, .5), (.044, .176, .07), B["hips"], "#7A5238", bevel=.018); box((.242, .02, .468), (.006, .024, .02), B["hips"], "#F0C24B", GLOSS, .003)
+model("montre"); ring((-SX, 0, SHO - .285), .043, .0075, fore("R"), "#2B3A4E", u=16, v=6, s=(1, 1, 1.6)); cyl((-SX - .044, 0, SHO - .285), .02, .01, fore("R"), WHITE, axis="x", u=16, bevel=.003); cyl((-SX - .049, 0, SHO - .285), .0145, .006, fore("R"), "#22B8D6", NOINK, axis="x", u=14, bevel=0)
+
+# ---------------------------------------------------------------- ce avec quoi l'on repart
+model("botte")                                                       # la botte de marche : la coque, trois sangles, la semelle qui bascule
+_wb = bend(B["thighR"], B["shinR"], KNEE, .055)
+tube([(-HX, 0, .3), (-HX, 0, .25), (-HX, 0, .18), (-HX, 0, .1)], [.086, .088, .084, .082], B["shinR"], "#2B3A4E", u=18); ring((-HX, 0, .302), .083, .012, B["shinR"], "#5B6B7D", u=20, v=6)
+for z, r_ in ((.265, .0885), (.205, .0865), (.145, .084)): loft([(z - .013, r_, r_), (z + .013, r_, r_)], B["shinR"], "#8A97A5", NOINK, u=20); CUR[-1][0].data.transform(Matrix.Translation((-HX, 0, 0))); box((-HX + .03, -r_ + .004, z), (.03, .014, .032), B["shinR"], "#DCE4EB", NOINK, .004)
+ball((-HX, -.035, .066), (.078, .122, .06), B["footR"], "#2B3A4E", u=18, v=11); tube([(-HX, y, .02 + .5 * (y + .03) ** 2) for y in (-.155, -.11, -.06, -.01, .04, .085)], [(.05, .014), (.072, .02), (.078, .021), (.078, .021), (.072, .02), (.05, .014)], B["footR"], "#8A97A5", u=12); loft([(.078, .0, .0), (.1, .0, .0)], B["footR"], "#8A97A5", NOINK, u=3) if False else box((-HX, -.075, .112), (.12, .03, .012), B["footR"], "#8A97A5", NOINK, .004)
+model("bandCheville"); tube([(HX * -1, 0, .15), (-HX, 0, .12), (-HX, 0, .09)], [.071, .074, .072], B["shinR"], "#FBFAF6", u=16); [ring((-HX, 0, z), .0745, .0038, B["shinR"], "#DDD7C7", NOINK, u=18, v=5, rot=(math.radians(q), 0, 0)) for z, q in ((.138, 14), (.12, -12), (.1, 10))]
+model("ceintureL"); loft([(.485, .177, .15), (.5, .182, .155), (.6, .182, .155), (.615, .177, .15)], B["hips"], "#E9D3B4", u=26); piece(0, .55, .1, .1, B["hips"], "#CDB08A", .018)
+for z in (.522, .578): loft([(z - .008, .1835, .1565), (z + .008, .1835, .1565)], B["hips"], "#CDB08A", NOINK, u=26)
+model("bandBras"); tube([(-SX, 0, SHO - .19), (-SX, 0, SHO - .24), (-SX, 0, SHO - .29)], [.053, .053, .05], fore("R"), "#FBFAF6", u=14); [ring((-SX, 0, SHO - z), .053, .0035, fore("R"), "#DDD7C7", NOINK, u=16, v=5, rot=(math.radians(16), 0, 0)) for z in (.205, .24, .27)]
+model("catheter"); box((SX + .006, -.046, SHO - .235), (.034, .008, .03), fore("L"), "#EAF7FC", NOINK, .003); tube(courbe([(SX + .006, -.052, SHO - .23), (SX + .03, -.06, SHO - .2), (SX + .045, -.03, SHO - .17)], 3), .0045, fore("L"), "#8FD8F2", NOINK, u=6); ball((SX + .006, -.054, SHO - .24), (.007, .007, .01), fore("L"), "#F28FB1", NOINK, u=8, v=6)
+held("sachet", lambda x, y, z, b: (box((x, 0, z - .1), (.06, .13, .16), b, WHITE, bevel=.006), box((x - .031, 0, z - .1), (.003, .056, .018), b, "#35A66B", NOINK, 0), box((x - .031, 0, z - .1), (.003, .018, .056), b, "#35A66B", NOINK, 0), box((x + .031, 0, z - .1), (.003, .056, .018), b, "#35A66B", NOINK, 0), box((x + .031, 0, z - .1), (.003, .018, .056), b, "#35A66B", NOINK, 0), ring((x, 0, z - .015), .034, .005, b, "#35A66B", axis="x", u=16, v=6), box((x, .03, z - .012), (.034, .034, .03), b, "#5BB7E5", bevel=.004), box((x, -.02, z - .01), (.026, .04, .05), b, "#FFCB47", bevel=.004)))
+held("haricot", lambda x, y, z, b: (ball((x + .02, y - .04, z), (.1, .066, .03), b, "#C9D3DC", GLOSS, u=20, v=10), ball((x + .02, y - .04, z + .013), (.088, .054, .024), b, "#7E8FA0", NOINK, u=18, v=8)), "L", True)
+held("mouchoir", lambda x, y, z, b: (ball((x, y - .026, z), (.04, .026, .042), b, WHITE, u=12, v=8), *[ball((x + .026 * math.cos(k * 1.3), y - .036, z + .03 * math.sin(k * 1.3)), (.02, .016, .024), b, "#F2F7FB", u=8, v=6, rot=(k, k * .7, 0)) for k in range(5)]))
+model("rollator")                                                    # le déambulateur à roues : le cadre, l'assise, les poignées, le panier. L'avant est vers -Y
+for s in (1, -1):
+    x = s * .23; tube(courbe([(x, .1, .06), (x, .04, .4), (x, .06, .72), (x, .12, .8), (x, .2, .81)], 3), .0165, 0, "#C8553D", u=9); tube([(x, -.24, .06), (x, -.03, .5)], .0165, 0, "#C8553D", u=9); tube([(x, .13, .807), (x, .24, .812)], .025, 0, "#20303F", u=12); tube(courbe([(x, .23, .78), (x, .14, .745), (x, .08, .74)], 3), .0075, 0, "#8A97A5", u=6)
+    for y in (-.24, .1): cyl((x, y, .062), .062, .034, 0, "#232D39", axis="x", u=20, bevel=.01); cyl((x, y, .062), .034, .04, 0, "#DCE4EB", NOINK, axis="x", u=14, bevel=.003)
+for y, z in ((.05, .3), (-.13, .29)): tube([(-.23, y, z), (.23, y, z)], .011, 0, MET2, u=8)
+box((0, -.02, .5), (.44, .19, .035), 0, "#20303F", bevel=.014, seg=3); box((0, -.07, .38), (.34, .17, .14), 0, "#5B6B7D", bevel=.02); tube(courbe([(-.23, -.0, .6), (0, -.12, .64), (.23, -.0, .6)], 4), .013, 0, "#20303F", u=8); RIG["rollator"] = [[0, 0, 0]]
+
 model("scrubcap"); scalp(*_CO[:4], "#2B8F8A", _CO[4], _CO[5], creux=0); bord(*_CO, "#57B8AE", .012, .018)
 for s in (1, -1): tube([(s * .012, .235, HC + .0), (s * .04, .262, HC - .05)], [(.012, .006), (.016, .005)], B["head"], "#57B8AE", u=7)
 model("apron")                                                       # la casaque verte du bloc : la ceinture nouée, les poignets

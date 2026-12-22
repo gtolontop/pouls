@@ -1,46 +1,83 @@
 // Celui qui décide : à chaque fois que quelque chose change, qui envoyer où ? Pouls, et la règle à laquelle on le compare.
-// Pouls ne connaît que ce que l'écran montre : les tâches ouvertes, où est chacun, ce qu'il lui reste à faire. Jamais l'avenir.
-import { POIDS } from "./moteur.js";
+//
+// Pouls ne connaît que ce que l'écran montre : les tâches ouvertes, où est chacun, ce que l'on sait de chaque patient. Jamais
+// l'avenir : ni les arrivées, ni les pannes, ni la durée exacte d'un geste. art/triche.mjs le vérifie.
+//
+// Il décide en trois temps.
+//   1. Une valeur par tâche (valeur) : la gravité, l'attente, ce que la tâche débloque, rapportées au temps qu'elle prend.
+//   2. Pour chaque envoi possible parmi les meilleurs, et pour « attendre un peu », il déroule la suite probable dans un modèle
+//      réduit de l'hôpital (prevoir.js), avec des durées moyennes, et compte l'attente et les retards que cela donne.
+//   3. Il garde le meilleur envoi, puis recommence pour le soignant libre suivant, en tenant compte du précédent. Il peut aussi
+//      détourner quelqu'un en chemin, et n'envoie personne attendre un collègue, une ambulance ou un poste de tri occupé.
+import { POIDS, LIMITE } from "./moteur.js";
+import { prevoir } from "./prevoir.js";
 
-// Réglé par art/jeu.mjs sur des centaines de gardes, puis vérifié sur d'autres.
-export const K = { age: 0.021, dur: 0.114, c0: 1.181, back: 4.572, clean: 4.836, syn: 1.101, exam: 0.228, tri: 0.323, bed: 0.717, bell: 12.312, spill: 0.117, ship: 0.312, mate: 5.79, hold: 0.911, box: 1.044, soin: 4.638, bilan: 0.464, tot: 2.922, spt: 0.731, rea: 7.387 };
-const kindK = { back: "back", syn: "syn", exam: "exam", tri: "tri", lit: "bed", bell: "bell", unplug: "bell", plug: "bell", move: "ship", soin: "soin", bilan: "bilan", rea: "rea", arret: "rea", nais: "rea" };
-// Ce qu'il reste à faire à un patient avant que son box se libère : finir ceux qui sont près de la sortie vide la salle d'attente.
-const reste = (p, T) => { const i = p.info; if (T.kind === "soin" || T.final) return 1; if (T.kind === "syn") return i.hosp ? 2.5 : 2; return 3 + (i.bio ? 1 : 0) + (i.radio ? 1.5 : 0) + (i.scan ? 1.5 : 0) + (i.hosp ? 1 : 0); };
+// Réglé par art/reglage.mjs sur des gardes que art/jeu.mjs ne regarde pas.
+export const K = { age: 0.0145, dur: 0.201, c0: 0.877, back: 1.36, clean: 24.3, syn: 1.1, exam: 0.221, tri: 0.203, bed: 0.264, bell: 0.84, spill: 0.083, ship: 0.385, mate: 6.84, box: 0.529, soin: 8.58, bilan: 0.25, spt: 2.28, rea: 7.26, tot: 2.72, hz: 18, deja: 0.951, plug: 1.05, unplug: 1.22, consult: 1.52, kine: 0.956, avis: 0.953, lits: 3.92, presse: 0.404, grave: 1.08, grav: 0.3, pen: 60, essais: 5, marge: 0.243, tient: 1, tirages: 12, vire: 0.5, seuil: 0.6, relais: 0.478, duo: 1.5, poste: 1 };
+const kindK = { back: "back", syn: "syn", exam: "exam", tri: "tri", lit: "bed", bell: "bell", unplug: "unplug", plug: "plug", consult: "consult", kine: "kine", move: "ship", soin: "soin", bilan: "bilan", rea: "rea", arret: "rea", nais: "rea" };
+/** Le poids d'un geste, à gravité égale : ce qu'il débloque. avis : dans les étages. */
+export const poidsDe = (kind, k, g = 1, avis = false) => (avis && kind === "exam" ? k.avis : k[kindK[kind]] || 1) * (kind === "exam" && g === 3 ? k.grave : 1);
+/** Plus l'on approche du délai où son état s'aggrave, plus il presse de le voir. */
+export const presse = (p, T, now, k) => { const l = !p.seen && !p.old && LIMITE[p.grav] && p.c0 != null ? (now - (p.gT ?? p.c0)) / LIMITE[p.grav] : 0; return 1 + k.presse * Math.min(1.5, Math.max(0, l)); };
+const enBox = (q) => q && (q.kind === "box" || q.kind === "sauv");
+/** Ce qu'il reste à faire à un patient avant que son box se libère, d'après ce que l'on sait de lui : finir ceux qui sont près de la sortie vide la salle d'attente. */
+export const reste = (p, T) => { const i = p.info; if (T.kind === "soin" || T.final) return 1; if (T.kind === "syn") return 2.2; if (!p.vu) return 4.5; return 3 + (i.bio && !p.lab?.on ? 1 : 0) + 1.5 * (p.reste?.length || 0); };
 
 export const valeur = (S, T, k = K) => {
   const wait = S.now - T.t0; let w;
-  if (T.kind === "clean") { const q = S.needs.filter((n) => (n.kind === "box" && (T.place.kind === "box" || T.place.kind === "sauv")) || (n.kind === "lit" && T.place.ward)); w = k.clean * (.5 + q.reduce((a, n) => a + POIDS[n.p.grav], 0)); }
+  if (T.kind === "clean") { const q = S.needs.filter((n) => (n.kind === "box" && enBox(T.place)) || (n.kind === "lit" && T.place.ward)); w = (T.place.ward ? k.lits : k.clean) * (.5 + q.reduce((a, n) => a + POIDS[n.p.grav], 0)); }
   else if (T.kind === "spill") w = k.spill;
-  else w = POIDS[T.p.grav] * (k[kindK[T.kind]] || 1);
-  if (T.kind === "back" && S.open.some((o) => o !== T && o.dest === T.place)) w *= 1.6;
-  if (T.kind === "exam" && T.p.grav === 3) w *= 1.5;
+  else w = POIDS[T.p.grav] * poidsDe(T.kind, k, T.p.grav, T.p.old) * presse(T.p, T, S.now, k) * (T.p.act ? k.deja : 1);
   if (T.mate && T.mate.state === "wait") w *= k.mate;
-  if (T.p && T.place && (T.place.kind === "box" || T.place.kind === "sauv")) { const f = S.needs.reduce((a, n) => a + (n.kind === "box" ? POIDS[n.p.grav] : 0), 0); w += k.box * f / reste(T.p, T); }
+  if (T.p && enBox(T.place)) { const f = S.needs.reduce((a, n) => a + (n.kind === "box" ? POIDS[n.p.grav] : 0), 0); w += k.box * f / reste(T.p, T); }
   return w * (1 + k.age * wait);
 };
-/** Pouls : chaque tâche va à celui qui y sera le plus tôt, même s'il finit d'abord autre chose ; les plus utiles d'abord. */
-export const pouls = (roles = null, k = K) => (S) => {
-  // Une urgence vitale détourne celui qui n'a pas encore commencé autre chose, ou fait laisser un soin qui peut attendre.
+
+/** Un poste de tri de libre d'ici d minutes ? Envoyer plus d'infirmiers que de postes, c'est les faire attendre devant la porte. */
+const posteLibre = (S, d) => { const l = S.open.filter((q) => q.kind === "tri" && q.by), n = S.H.of("tri").length; return l.length < n || l.filter((q) => q.state !== "doing" || q.t1 + q.est - S.now > d).length < n; };
+/** Dans combien de minutes le geste pourra commencer : au tri, il faut que le poste se libère et que le patient ait marché jusqu'à la chaise. */
+export const pret = (S, T) => {
+  if (T.pretT) return Math.max(0, T.pretT - S.now); if (T.kind !== "tri") return 0; const p = T.p, l = S.H.of("tri"), v = S.V.pt * .9; if (p.tq) return p.mv ? Math.max(0, p.mv.t1 - S.now) : 0;
+  let m = 99; for (const q of l) { const o = q.who?.triT, r = !q.who || (o && o.state === "open") ? 0 : o && o.state === "doing" ? Math.max(0, o.t1 + o.est - S.now) : 5; m = Math.min(m, r + S.H.length(S.pos(p), q.pat) / v); } return m;
+};
+const ROLES = ["doc", "ide", "br", "ash"];
+/** Une urgence vitale détourne celui qui n'a pas encore commencé autre chose, ou fait laisser un soin qui peut attendre. */
+const vitales = (S, roles, k) => {
+  const tenues = new Set();
+  // Dans combien de minutes quelqu'un de ce métier peut être auprès du patient, en laissant un soin s'il le faut.
+  const des = (o) => (o.state === "wait" || o.state === "doing" ? 0 : o.by ? (o.by.cur === o ? (o.by.mv ? o.by.mv.t1 - S.now : 0) : S.avail(o.by).t) : Math.min(99, ...S.staff.filter((s) => s.role === o.role && !s.off && !s.part).map((s) => { const x = S.freeOf(s) || S.coupable(s) || (s.cur && s.cur.state === "go" && !s.cur.hurry), a = x ? { t: 0, loc: S.pos(s) } : S.avail(s); return a.t + S.travel(a.loc, o); })));
   for (const q of S.open) if (q.hurry && q.state === "open" && !q.by && (!roles || roles.includes(q.role))) {
-    let b = null; for (const s of S.staff) if (s.role === q.role && !s.pushing && (S.freeOf(s) || S.coupable(s) || (s.cur && s.cur.state === "go" && !s.cur.hurry))) { const x = S.coupable(s), c = S.travel(S.pos(s), q) + (x ? 1.5 + .4 * (S.now - s.cur.t1) : 0); if (!b || c < b.c) b = { s, c, x }; }
-    if (!b) continue; if (b.s.cur && !b.x) S.drop(b.s.cur); S.assign(q, b.s, { by: "pouls", front: true, coupe: b.x });
+    let b = null; for (const s of S.staff) if (s.role === q.role && !s.pushing && !s.off && !s.part && (S.freeOf(s) || S.coupable(s) || (s.cur && s.cur.state === "go" && !s.cur.hurry))) { const x = S.coupable(s), c = S.travel(S.pos(s), q) + (x ? 1.5 + .4 * (S.now - s.cur.t1) : 0); if (!b || c < b.c) b = { s, c, x }; }
+    if (!b) continue;
+    // L'ambulance roule encore, ou il faut être deux et l'autre est retenu : inutile d'attendre les bras croisés, on part pour arriver en même temps.
+    if ((q.pretT ?? 0) - S.now - b.c > k.duo || q.mate && (!roles || roles.includes(q.mate.role)) && des(q.mate) - b.c > k.duo) { tenues.add(q); S.poke(); continue; }
+    if (b.s.cur && !b.x) S.drop(b.s.cur, { by: "pouls" }); S.assign(q, b.s, { by: "pouls", front: true, coupe: b.x });
   }
-  for (const role of ["doc", "ide", "br", "ash"]) {
-    if (roles && !roles.includes(role)) continue; const team = S.staff.filter((s) => s.role === role), idle = team.filter(S.freeOf); if (!idle.length) continue;
-    let T = S.open.filter((q) => q.role === role && q.state === "open" && !q.by); if (!T.length) continue;
-    const av = new Map(team.map((s) => [s, S.freeOf(s) ? { t: 0, loc: s.at } : S.avail(s)])), cost = (s, q) => av.get(s).t + S.travel(av.get(s).loc, q), left = new Set(team);
-    // Un geste à deux ne part que si l'autre peut venir.
-    T = T.filter((q) => { const o = q.mate; if (!o || q.hurry || (roles && !roles.includes(o.role))) return true; if (o.state === "wait") return true; const eta = (z) => { const a = S.freeOf(z) ? { t: 0, loc: z.at } : S.avail(z); return a.t + (z.cur === o || z.queue.includes(o) ? 0 : S.travel(a.loc, o)); }, l = o.by ? [o.by] : S.staff.filter((z) => z.role === o.role); return Math.min(...l.map(eta)) < Math.min(...idle.map((z) => S.travel(z.at, q))) + k.tot; });
-    while (T.length && [...left].some((s) => idle.includes(s))) {
-      let best = null; for (const q of T) for (const s of left) { const c = cost(s, q), v = valeur(S, q, k) / (k.c0 + c + k.dur * q.est) ** k.spt; if (!best || v > best.v) best = { v, q, s, c }; }
-      const { q, s } = best; T = T.filter((z) => z !== q); left.delete(s);
-      if (!idle.includes(s)) { // le meilleur est encore occupé : on l'attend s'il y sera vraiment plus tôt
-        let alt = null; for (const z of left) if (idle.includes(z)) { const c = cost(z, q); if (!alt || c < alt.c) alt = { z, c }; } if (!alt || best.c < alt.c * k.hold) continue; left.add(s); left.delete(alt.z); S.assign(q, alt.z, { by: "pouls" }); continue;
-      }
-      S.assign(q, s, { by: "pouls" });
+  return tenues;
+};
+// Quelqu'un marche vers une tâche, et une autre vient de s'ouvrir, plus pressée ou à deux pas de lui : on peut le détourner, deux fois au plus par tâche.
+const detours = (S, k, roles) => {
+  const l = []; for (const s of S.staff) { const c = s.cur; if (!c || c.state !== "go" || c.hurry || c.mate || c.pool || c.kind === "tri" || (c.vire || 0) >= 2 || s.pushing || s.queue.length || !s.mv || s.mv.t1 - S.now < .5 || (roles && !roles.includes(s.role)) || (c.kind === "clean" && !c.place.cartOf)) continue; const v = valeur(S, c, k) / (k.c0 + s.mv.t1 - S.now + k.dur * c.est) ** k.spt, ici = S.pos(s); for (const q of S.open) if (q.role === s.role && q.state === "open" && !q.by && !q.mate) { const u = valeur(S, q, k) / (k.c0 + S.travel(ici, q) + k.dur * q.est) ** k.spt; if (u > v * k.seuil) l.push({ s, q, u: u / v }); } }
+  for (const s of S.staff) { const c = s.cur; if (!c || c.state !== "go" || c.hurry || c.mate || c.pool || c.kind === "tri" || (c.vire || 0) >= 2 || s.pushing || s.queue.length || !s.mv || s.mv.t1 - S.now < 1 || (roles && !roles.includes(s.role)) || (c.kind === "clean" && !c.place.cartOf)) continue; for (const z of S.staff) if (z.role === s.role && S.freeOf(z)) { const d = S.travel(S.pos(z), c); if (d < s.mv.t1 - S.now - k.relais) l.push({ s, z, q: c, u: 9 }); } }
+  if (!l.length) return; l.sort((a, b) => b.u - a.u); const b = prevoir(S, k, roles).detour(l.slice(0, 6)); if (b) { b.s.cur.vire = (b.s.cur.vire || 0) + 1; S.drop(b.s.cur, { by: "pouls" }); S.assign(b.q, b.z || b.s, { by: "pouls" }); }
+};
+/** Pouls. roles : les métiers qu'il dirige ; null : tous. */
+export const pouls = (roles = null, k = K) => (S) => {
+  const tenues = vitales(S, roles, k); let M = null;
+  for (const role of ROLES) {
+    if (roles && !roles.includes(role)) continue; let idle = S.staff.filter((s) => s.role === role && S.freeOf(s)); if (!idle.length) continue;
+    let T = S.open.filter((q) => q.role === role && q.state === "open" && !q.by && !tenues.has(q)); if (!T.length) continue;
+    // Un geste à deux ne part que si l'autre peut venir bientôt.
+    T = T.filter((q) => { const o = q.mate; if (!o || q.hurry || (roles && !roles.includes(o.role)) || o.state === "wait") return true; const eta = (z) => { const a = S.freeOf(z) ? { t: 0, loc: z.at } : S.avail(z); return a.t + (z.cur === o || z.queue.includes(o) ? 0 : S.travel(a.loc, o)); }, l = o.by ? [o.by] : S.staff.filter((z) => z.role === o.role); return Math.min(...l.map(eta)) < Math.min(...idle.map((z) => S.travel(S.pos(z), q))) + k.tot; });
+    while (T.length && idle.length) {
+      if (role === "ide" && T.some((q) => q.kind === "tri") && !posteLibre(S, k.poste)) { T = T.filter((q) => q.kind !== "tri"); S.poke(); if (!T.length) break; }
+      const l = []; for (const q of T) { const v = valeur(S, q, k), a = pret(S, q); for (const s of idle) { const c = Math.max(a, S.travel(S.pos(s), q)); l.push({ s, q, v: v / (k.c0 + c + k.dur * q.est) ** k.spt }); } }
+      l.sort((a, b) => b.v - a.v); let b = l[0];
+      if (k.essais) { M ||= prevoir(S, k, roles); b = M.choisir(l, idle); if (!b) { S.poke(); break; } }
+      S.assign(b.q, b.s, { by: "pouls" }); M?.envoye(b); T = T.filter((z) => z !== b.q); idle = idle.filter((z) => z !== b.s);
     }
   }
+  if (k.vire && k.essais) detours(S, k, roles);
 };
 /** Premier arrivé, premier servi : la tâche la plus ancienne, au soignant libre le plus proche. Les urgences vitales passent devant. */
 export const file = (S) => { for (;;) { let best = null; for (const T of S.open) if (T.state === "open" && !T.by) { const f = S.staff.filter((s) => s.role === T.role && S.freeOf(s)); if (!f.length) continue; const a = (T.p?.grav === 4 ? -1e4 : 0) + T.t0; if (!best || a < best.a) best = { a, T, f }; } if (!best) return; best.f.sort((a, b) => S.travel(a.at, best.T) - S.travel(b.at, best.T)); S.assign(best.T, best.f[0], { by: "file" }); } };

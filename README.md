@@ -32,10 +32,14 @@ montre ce que l'écart a coûté, tranche par tranche, et l'emploi du temps de c
 
 - **L'hôpital** se compose de salles, tirées et placées au hasard : accueil, tri, urgences, déchocage, imagerie, laboratoire,
   bloc, réveil, réanimation, étages, maternité, pédiatrie, dialyse, oncologie, rééducation, psychiatrie, pharmacie.
+  Seize services de plus font vivre le reste (plâtres, échographie, stérilisation, SAMU, cafétéria...). `murs.js` calcule tous les murs d'un seul
+  tenant : pas de murs doublés aux jonctions.
   Deux à quatre ailes décalées, reliées par des galeries : les couloirs tournent et changent à chaque garde.
 - **Sur téléphone**, la partie se joue en paysage, en plein écran, avec la même scène que sur ordinateur.
-- **La garde** aussi est tirée au sort : neuf situations, une seule difficulté sur le site ; les autres niveaux servent aux essais. Une graine redonne la même :
+- **La garde** aussi est tirée au sort : trente situations, trois tailles d'hôpital (environ 23, 29 ou 50 salles), quatre affluences, des incidents qui s'enchaînent, une seule difficulté sur le site ; les autres niveaux servent aux essais. Une graine redonne la même :
   `/?garde=12-express`. Le décor suit : neige et souffle par verglas, ventilateurs par canicule, lampadaires la nuit.
+- **Les malades** se tiennent selon leur mal (`MAL` dans `anim.js`, `MAUX` dans `cast.js`) et repartent chacun à sa façon (`repart`) : plâtre, botte,
+  béquilles, canne, déambulateur.
 - **La première garde** s'apprend en jouant : un patient arrive de la rue, on le suit, l'horloge attend chaque geste (`suivreGuide`).
 - **La fin** tient dans une petite carte ; le détail est à la demande.
 - **Chacun ne garde qu'une tâche ou deux d'avance**, sauf urgence vitale : impossible de tout lancer d'un coup.
@@ -51,11 +55,14 @@ ancienne, urgences vitales d'abord (`art/jeu.mjs`) :
 
 | | Premier arrivé, premier servi | Pouls | Gardes où Pouls fait mieux |
 |:-|-:|-:|-:|
-| Express (le jeu) | 18 min | 17 min | 75 % |
-| Calme | 31,3 min | 28,9 min | 81 % |
-| Chargée | 34,6 min | 32,2 min | 83 % |
-| Saturée | 46,3 min | 42,7 min | 86 % |
-| Crise | 60 min | 54 min | 93 % |
+| Express (le jeu) | 19,6 min | 17,9 min | 83 % |
+| Calme | 31,9 min | 29,0 min | 81 % |
+| Chargée | 43,9 min | 40,8 min | 76 % |
+| Saturée | 58,9 min | 56,2 min | 75 % |
+| Crise | 66,4 min | 62,7 min | 81 % |
+
+En express, le gain dépend surtout de la taille : 3 % dans un petit hôpital, 8 % dans un moyen, 14 % dans un grand. Les urgences vitales
+prises trop tard passent de 1 à 0,5 par garde. Graines 700000 à 700199, jamais vues au réglage (`node art/jeu.mjs 200 700000`).
 
 ## Les urgences, heure par heure
 
@@ -106,7 +113,7 @@ Toutes partagent la même barre, le même pied de page et `style.css`. Sans buil
 fichier, une modification se reporte donc dans les cinq.
 
 - **Accueil** : le jeu, la méthode, le parcours d'un patient, les résultats, les urgences, un projet, les questions, le contact.
-  Les chiffres viennent de `art/jeu.mjs` ; s'ils changent, reporter le tableau, les trois grands chiffres et la garde n° 31.
+  Les chiffres viennent de `art/jeu.mjs` ; s'ils changent, reporter le tableau, les trois grands chiffres et la garde n° 56.
 - **Urgences** : le service simulé, son mode d'emploi, l'écart avec l'enquête (`art/calibrage.mjs`) et les limites.
 - **Contact** : `contact@votrefacade.com`, en lien `mailto:`, sans formulaire. Les balises `email_off` empêchent Cloudflare de le masquer.
 - **Mentions légales** : reprises de votrefacade.com ; si elles changent là-bas, les reporter ici et dans Confidentialité.
@@ -153,6 +160,7 @@ dans `index.html` et `main.js`.
 
 ```sh
 node art/jeu.mjs 200      # Pouls contre « premier arrivé, premier servi », sur 200 gardes par affluence
+node art/triche.mjs       # Pouls ne lit jamais l'avenir : on change la suite, ses décisions passées ne bougent pas
 node art/reglage.mjs      # cherche de meilleurs poids pour Pouls, sur d'autres gardes
 node art/essai.mjs 72     # 72 minutes de jeu sans dessin (14 heures d'horloge) : personne ne reste coincé, durées des trajets
 node art/calibrage.mjs    # le modèle comparé à l'enquête Urgences 2023 de la DREES, ligne à ligne
@@ -161,7 +169,7 @@ node art/moteur.mjs       # le conseil de Pouls, et le temps qu'il lui faut
 ```
 
 `art/atelier.html` montre toutes les poses, les tenues et les objets (servir la racine du dépôt, puis ouvrir
-`/art/atelier.html?what=poses`, `cast`, `care` ou `props`). Si le plan change les trajets, reporter les durées mesurées par
+`/art/atelier.html?what=poses`, `cast`, `care`, `mal`, `malassis`, `sorties`, `neuf` ou `props`). Si le plan change les trajets, reporter les durées mesurées par
 `essai.mjs` dans `P`, en tête de `engine.js`.
 
 ## Ce qui est réel, ce qui ne l'est pas

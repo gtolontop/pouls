@@ -1,0 +1,110 @@
+// Les murs d'un hôpital, d'un seul tenant. On pose toutes les épaisseurs du plan sur une même grille et on n'en garde que le contour :
+// deux murs qui se croisent, se touchent ou se suivent ne font plus qu'un. Rien ne se double, rien ne se traverse, rien ne scintille.
+//
+// La sortie a la forme du décor de Blender (art/build.py : 20 octets par sommet), rangée par morceaux : un par salle, qui tombe et
+// s'éteint avec elle, et un par bout de galerie ou de façade. gl.js les envoie à la carte la première fois qu'il les dessine.
+const FL = 1.21, EP = 1.8, h = EP / 2, CADRE = .5, HAUT = 6.2, COIFFE = 6.7, CORR = 46;
+const VIDE = 0, MUR = 1, HUIS = 3;                       // une huisserie compte comme du mur pour ses voisins, mais se dessine à part
+const rgb = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)), C = { mur: rgb("#FFFDF8"), fac: rgb("#FFF3E0"), pli: rgb("#9CCFD8"), plf: rgb("#E9A15B"), top: rgb("#34507A"), huis: rgb("#DCE4EC"), soc: rgb("#D9CFC0"), bois: rgb("#EFC48A"), inox: rgb("#9FB0C0"), rail: rgb("#C3CDD6"), nuit: rgb("#16205A") };
+
+/** Le tracé : des lignes droites { ax, f (la coordonnée fixe), a, b, trous: [centre, largeur] }. C'est la seule description des murs. */
+export const lignes = (H) => {
+  const l = [], X = (f, a, b, trous = []) => l.push({ ax: "x", f, a, b, trous }), Y = (f, a, b, trous = []) => l.push({ ax: "y", f, a, b, trous }), B = H.plan.blocs, last = B[B.length - 1];
+  for (const m of H.mods) { const M = m.m, seuil = M.id === "hall"; X(m.y, m.x, m.x + m.w, seuil ? [[m.x + M.door, 17]] : []); if (!seuil && M.id !== "sas") Y(m.x, m.y, m.y + CORR); if (!M.open) X(m.y + CORR, m.x, m.x + m.w, M.doors.map((d) => [m.x + d.x, d.w])); }
+  for (const b of B) X(b.y + b.rows * 72, b.x, b.x + b.w);
+  Y(0, 0, B[0].rows * 72, [[59, 19], [131, 19]]); Y(last.x + last.w, last.y, last.y + last.rows * 72);
+  for (const [k, g] of H.galeries.entries()) {
+    const a = B[k], b = B[k + 1], x1 = b.x; X(g.y0, g.x, x1); X(g.y1, g.x, x1); for (let q = 0; q < a.rows; q++) Y(g.x, a.y + q * 72, a.y + q * 72 + CORR);
+    for (const [x, c] of [[g.x, a], [x1, b]]) { const c1 = c.y + c.rows * 72; if (g.y0 < c.y) Y(x, g.y0, c.y); if (c1 < g.y1) Y(x, c1, g.y1); }
+  }
+  return l;
+};
+/** La grille : ses lignes, et ce que contient chaque case. */
+export const grille = (H) => {
+  const L = lignes(H), R = []; for (const { ax, f, a, b, trous } of L) {
+    const put = (u, v, t) => v - u > 1e-6 && R.push(ax === "x" ? [u, f - h, v, f + h, t] : [f - h, u, f + h, v, t]); let u = a - h;
+    for (const [c, w] of [...trous].sort((p, q) => p[0] - q[0])) { put(u, c - w / 2 - CADRE, MUR); put(c - w / 2 - CADRE, c - w / 2, HUIS); put(c + w / 2, c + w / 2 + CADRE, HUIS); u = c + w / 2 + CADRE; } put(u, b + h, MUR);
+  }
+  const axe = (i) => [...new Set(R.flatMap((r) => [r[i], r[i + 2]]).map((v) => Math.round(v * 50) / 50))].sort((a, b) => a - b), xs = axe(0), ys = axe(1), ix = new Map(xs.map((v, i) => [v, i])), iy = new Map(ys.map((v, i) => [v, i])), nx = xs.length, ny = ys.length, g = new Uint8Array(nx * ny), Q = (v) => Math.round(v * 50) / 50;
+  for (const [a, b, c, d, t] of R) for (let j = iy.get(Q(b)); j < iy.get(Q(d)); j++) for (let i = ix.get(Q(a)); i < ix.get(Q(c)); i++) g[j * nx + i] = Math.max(g[j * nx + i], t);
+  return { L, xs, ys, nx, ny, g, at: (i, j) => (i < 0 || j < 0 || i >= nx - 1 || j >= ny - 1 ? VIDE : g[j * nx + i]) };
+};
+/** Jusqu'où un vantail peut glisser sans ressortir du mur : la porte d'à côté, ou le bout du mur. */
+export const courses = (H, G = grille(H)) => {
+  for (const d of H.doors) {
+    const X = d.ax === "x", u = X ? G.xs : G.ys, v = X ? G.ys : G.xs, c = X ? d.x : d.y, f = X ? d.y : d.x, k = v.findIndex((z, i) => z <= f && v[i + 1] > f), plein = (i) => (X ? G.at(i, k) : G.at(k, i)) !== VIDE;
+    let i = u.findIndex((z) => Math.abs(z - (c - d.w / 2)) < .03), j = u.findIndex((z) => Math.abs(z - (c + d.w / 2)) < .03); while (plein(i - 1)) i--; while (plein(j)) j++; d.a = u[i]; d.b = u[j];
+  }
+};
+
+// La caméra regarde toujours depuis (1, 1, 1) et ne tourne jamais : le dos des murs n'est donc que leur trait.
+export const maille = (H) => {
+  const G = grille(H), { xs, ys, nx, ny, at } = G, dedans = (x, y) => H.rects.some((r) => x > r[0] - .02 && x < r[2] + .02 && y > r[1] - .02 && y < r[3] + .02);      // la couture entre une aile et sa galerie est dedans
+  const chunks = new Map(), hotes = H.mods, chez = (x, y) => {
+    for (const m of hotes) if (x > m.x - h && x < m.x + m.w - h && y > m.y - h && y < m.y + CORR + h) return m; return null;
+  }, chunk = (x, y) => {
+    const m = chez(x, y); let k = m, ox, oy; if (m) { ox = m.x; oy = m.y; } else { const r = H.rects.findIndex((q) => x > q[0] - h && x < q[2] + h && y > q[1] - h && y < q[3] + h), R = H.rects[Math.max(0, r)], u = Math.max(0, Math.floor((x - R[0]) / 160)), v = Math.max(0, Math.floor((y - R[1]) / 72)); k = r * 1e4 + u * 100 + v; ox = R[0] + u * 160; oy = R[1] + v * 72; }
+    let c = chunks.get(k); if (!c) chunks.set(k, (c = { hote: m, ox, oy, v: [], vus: new Map(), l: [[], [], []] })); return c;
+  };
+  // Un sommet : sa place, sa normale, son trait, sa couleur. Un quadrilatère se tourne tout seul vers le côté que dit sa normale.
+  const som = (c, p, n, col, k, a) => { const q = [Math.round((p[0] - c.ox) * 50), Math.round((p[1] - c.oy) * 50), Math.round(p[2] * 400), k, ...n.map((v) => Math.round(v * 127)), ...col, a], s = q.join(); let i = c.vus.get(s); if (i == null) { c.vus.set(s, (i = c.v.length)); c.v.push(q); } return i; };
+  const quad = (c, P, n, N, col, liste, k = 2, a = 255) => {
+    const [p, q, r] = P, u = q.map((v, i) => v - p[i]), w = r.map((v, i) => v - p[i]), z = (u[1] * w[2] - u[2] * w[1]) * n[0] + (u[2] * w[0] - u[0] * w[2]) * n[1] + (u[0] * w[1] - u[1] * w[0]) * n[2], I = P.map((t, i) => som(c, t, N ? N[i] : n, col, k, a)); if (z < 0) I.reverse(); const t = c.l[liste];
+    if (I[0] !== I[1] && I[1] !== I[2] && I[0] !== I[2]) t.push(I[0], I[1], I[2]); if (I[0] !== I[2] && I[2] !== I[3] && I[0] !== I[3]) t.push(I[0], I[2], I[3]);
+  };
+  const uni = (v) => { const l = Math.hypot(...v) || 1; return v.map((q) => q / l); };
+  /** Un pavé seul : ses trois faces vues, et les trois autres pour le trait. */
+  const pave = (c, x0, y0, z0, x1, y1, z1, col, trait = 2) => {
+    const S = (x, y, z) => [x ? x1 : x0, y ? y1 : y0, z ? z1 : z0], N = (x, y, z) => uni([x * 2 - 1, y * 2 - 1, z * 2 - 1]);
+    for (const [n, q] of [[[1, 0, 0], [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]]], [[0, 1, 0], [[0, 1, 0], [1, 1, 0], [1, 1, 1], [0, 1, 1]]], [[0, 0, 1], [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]]]]) {
+      quad(c, q.map((s) => S(...s)), n, null, col, 0, trait); if (trait) { const o = q.map((s) => s.map((v, i) => (n[i] ? 0 : v))); quad(c, o.map((s) => S(...s)), n.map((v) => -v), o.map((s) => N(...s)), col, 1, trait); }
+    }
+  };
+  // Vers où le contour s'écarte à chaque nœud : droit devant le long d'un mur, en biais dans un angle.
+  const ecart = (i, j) => { const a = at(i - 1, j - 1) ? 1 : 0, b = at(i, j - 1) ? 1 : 0, c = at(i - 1, j) ? 1 : 0, d = at(i, j) ? 1 : 0, s = a + b + c + d; return s === 0 || s === 4 ? [0, 0] : s === 2 && a === d ? [NaN, NaN] : [Math.sign(a + c - b - d), Math.sign(a + b - c - d)]; };
+  const vu = new Uint8Array(nx * ny); let noeuds = 0;
+  for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    if (at(i, j) !== MUR || vu[j * nx + i]) continue; const mid = (a, b) => [(xs[a] + xs[a + 1]) / 2, (ys[b] + ys[b + 1]) / 2], c = chunk(...mid(i, j));
+    // Un mur droit se prend d'un bout à l'autre, tant que rien n'y touche.
+    let i1 = i + 1, j1 = j + 1; if (!at(i, j - 1) && !at(i, j + 1)) while (at(i1, j) === MUR && !at(i1, j - 1) && !at(i1, j + 1) && chunk(...mid(i1, j)) === c && dehors(i1, j - 1) === dehors(i, j - 1) && dehors(i1, j + 1) === dehors(i, j + 1)) i1++; else if (!at(i - 1, j) && !at(i + 1, j)) while (at(i, j1) === MUR && !at(i - 1, j1) && !at(i + 1, j1) && chunk(...mid(i, j1)) === c && dehors(i - 1, j1) === dehors(i - 1, j) && dehors(i + 1, j1) === dehors(i + 1, j)) j1++;
+    for (let b = j; b < j1; b++) for (let a = i; a < i1; a++) vu[b * nx + a] = 1;
+    const V = (a, b) => { const e = ecart(a, b); if (Number.isNaN(e[0])) { noeuds++; return { p: [xs[a], ys[b]], e: [0, 0] }; } return { p: [xs[a], ys[b]], e, creux: !!at(a - 1, b - 1) + !!at(a, b - 1) + !!at(a - 1, b) + !!at(a, b) === 3 }; }, S = [V(i, j), V(i1, j), V(i1, j1), V(i, j1)], P = (s, o, z) => [s.p[0] + s.e[0] * o, s.p[1] + s.e[1] * o, z + FL];
+    quad(c, S.map((s) => P(s, -.06, COIFFE)), [0, 0, 1], null, C.top, 0);
+    for (const [A, B, n, a, b] of [[S[0], S[1], [0, -1, 0], i, j - 1], [S[1], S[2], [1, 0, 0], i1, j], [S[3], S[2], [0, 1, 0], i, j1], [S[0], S[3], [-1, 0, 0], i - 1, j]]) {
+      if (at(a, b)) continue; const d = dehors(a, b), face = n[0] + n[1] > 0, mur = d ? C.fac : C.mur, pli = d ? C.plf : C.pli, nn = (s, z) => uni([...(s.creux ? n.slice(0, 2) : s.e), z]),      // dans un angle rentrant, le trait reste contre son mur
+         bande = (o0, z0, o1, z1, col, m) => quad(c, [P(A, o0, z0), P(B, o0, z0), P(B, o1, z1), P(A, o1, z1)], m || n, null, col, 0), dos = (o0, z0, n0, o1, z1, n1, col, m) => quad(c, [P(A, o0, z0), P(B, o0, z0), P(B, o1, z1), P(A, o1, z1)], m || n, [nn(A, n0), nn(B, n0), nn(B, n1), nn(A, n1)], col, 1);
+      if (face) {
+        if (d) { bande(.4, .04 - FL, .4, .06, C.soc); bande(.4, .06, 0, .06, C.soc, [0, 0, 1]); } bande(.1, d ? .06 : 0, .1, 1.1, pli); bande(.1, 1.1, 0, 1.1, pli, [0, 0, 1]); bande(0, 1.1, 0, HAUT, mur); bande(.16, HAUT, .16, 6.5, C.top); bande(.16, 6.5, -.06, COIFFE, C.top, uni([n[0], n[1], 1]));
+        const o = d ? .4 : .1, z = d ? .04 - FL : 0; dos(o, z, -1, -.5, z, -1, d ? C.soc : pli, [0, 0, -1]);
+      } else { if (d && n[1]) dos(.4, .04 - FL, -1, .4, .06, 1, C.soc); dos(.1, 0, -1, .1, 1.1, 0, pli); dos(0, 1.1, 0, 0, HAUT, 0, mur); dos(.16, HAUT, 0, .16, 6.5, 1, C.top); dos(.16, 6.5, 1, -.06, COIFFE, 1, C.top, uni([n[0], n[1], 1])); }
+    }
+  }
+  function dehors(a, b) { return !dedans((a < 0 ? xs[0] - 1 : a >= nx - 1 ? xs[nx - 1] + 1 : (xs[a] + xs[a + 1]) / 2), (b < 0 ? ys[0] - 1 : b >= ny - 1 ? ys[ny - 1] + 1 : (ys[b] + ys[b + 1]) / 2)); }
+  // Les huisseries, un peu plus larges et plus hautes que le mur, et le rail au sol.
+  for (const { ax, f, trous } of G.L) for (const [q, w] of trous) {
+    const X = ax === "x", e = h + .22, c = X ? chunk(q, f) : chunk(f, q); for (const a of [q - w / 2 - CADRE, q + w / 2]) X ? pave(c, a, f - e, FL, a + CADRE, f + e, FL + COIFFE + .25, C.huis) : pave(c, f - e, a, FL, f + e, a + CADRE, FL + COIFFE + .25, C.huis);
+    for (const [r, z, col] of [[.5, .035, C.rail], [.1, .05, C.inox]]) { const a = q - w / 2, b = q + w / 2, P = X ? [[a, f - r], [b, f - r], [b, f + r], [a, f + r]] : [[f - r, a], [f + r, a], [f + r, b], [f - r, b]]; quad(c, P.map((p) => [...p, FL + z]), [0, 0, 1], null, col, 0, 0); }
+  }
+  // La main courante de bois, le long des couloirs : d'une porte à la suivante, même d'une salle à l'autre.
+  for (const y of new Set(H.mods.filter((m) => !m.m.open).map((m) => m.y + CORR))) {
+    const j = ys.findIndex((v) => Math.abs(v - (y - h)) < .03); for (let i = 0; i < nx - 1; i++) {
+      if (at(i, j) !== MUR || at(i, j + 1)) continue; let k = i; while (at(k, j) === MUR && !at(k, j + 1)) k++; const a = xs[i] + .7, b = xs[k] - .7; i = k;
+      if (b - a < 1.6 || dehors(i - 1, j + 1)) continue; const c = chunk((a + b) / 2, y); if (!hotes.some((m) => !m.m.open && m.y + CORR === y && a > m.x - 3 && a < m.x + m.w)) continue;
+      pave(c, a, y + h + .06, FL + 4, b, y + h + .42, FL + 4.75, C.bois); for (const q of b - a < 7.6 ? [(a + b) / 2] : [a + 1.1, (a + b) / 2, b - 1.1]) pave(c, q - .2, y + h, FL + 3.7, q + .2, y + h + .3, FL + 4, C.inox, 1);
+    }
+  }
+  // L'ombre du bâtiment sur l'herbe, au nord et à l'est : une seule couche, même dans les angles.
+  const O = []; for (const [x0, y0, x1, y1] of H.rects) O.push([x0 + .9, y0 - 7.2, x1 + 4.2, y0], [x1, y0 - 7.2, x1 + 4.2, y1 - 5.4]);
+  const T = [...O, ...H.rects], ox = [...new Set(T.flatMap((r) => [r[0], r[2]]))].sort((a, b) => a - b), oy = [...new Set(T.flatMap((r) => [r[1], r[3]]))].sort((a, b) => a - b);
+  for (let j = 0; j + 1 < oy.length; j++) for (let i = 0; i + 1 < ox.length; i++) { const on = (k) => { const x = (ox[k] + ox[k + 1]) / 2, y = (oy[j] + oy[j + 1]) / 2; return k + 1 < ox.length && !dedans(x, y) && O.some((r) => x > r[0] && x < r[2] && y > r[1] && y < r[3]); }; if (!on(i)) continue; const a = i; while (on(i + 1) && ox[i + 2] - ox[a] < 200) i++; const c = chunk((ox[a] + ox[i + 1]) / 2, oy[j + 1]); quad(c, [[ox[a], oy[j], .06], [ox[i + 1], oy[j], .06], [ox[i + 1], oy[j + 1], .06], [ox[a], oy[j + 1], .06]], [0, 0, 1], null, C.nuit, 2, 0, 51); }
+
+  let nv = 0, ni = 0; for (const c of chunks.values()) { nv += c.v.length; ni += c.l[0].length + c.l[1].length + c.l[2].length; }
+  const buf = new ArrayBuffer(nv * 20), s16 = new Int16Array(buf), u8 = new Uint8Array(buf), s8 = new Int8Array(buf), idx = new Uint32Array(ni), lot = { buf, idx, noeuds }, out = []; let v0 = 0, i0 = 0;
+  for (const c of chunks.values()) {
+    const b = [1e9, 1e9, -1e9, -1e9, -1e9], parts = []; for (const [i, q] of c.v.entries()) { const o = v0 + i, z = o * 20; s16[o * 10] = q[0]; s16[o * 10 + 1] = q[1]; s16[o * 10 + 2] = q[2]; u8[z + 7] = q[3]; s8[z + 8] = q[4]; s8[z + 9] = q[5]; s8[z + 10] = q[6]; for (let k = 0; k < 3; k++) u8[z + 12 + k] = u8[z + 16 + k] = q[7 + k]; u8[z + 15] = q[10]; u8[z + 19] = 32; b[0] = Math.min(b[0], q[0] / 50); b[1] = Math.min(b[1], q[1] / 50); b[2] = Math.max(b[2], q[0] / 50); b[3] = Math.max(b[3], q[1] / 50); b[4] = Math.max(b[4], q[2] / 400); }
+    const l = c.l.map((t) => { const at = i0; for (const i of t) idx[i0++] = v0 + i; return at; }); v0 += c.v.length;
+    if (c.l[0].length + c.l[1].length) parts.push({ n: "", b, l: Array(3).fill([l[0], c.l[0].length, c.l[1].length]) }); if (c.l[2].length) parts.push({ n: "glass", b, l: Array(3).fill([l[2], c.l[2].length, 0]) });
+    out.push({ m: { lot, parts, hote: c.hote, light: [-1e4, -1e4, 1e4, 1e4], uv: [0, 0, 1, 1] }, x: c.ox, y: c.oy });
+  }
+  return out;
+};

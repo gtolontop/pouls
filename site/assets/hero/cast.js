@@ -4,7 +4,8 @@
 const SKIN = ["#F8D3B4", "#F2C19B", "#E3A87C", "#C98A5E", "#A2683F", "#754628"];
 const HAIR = ["#2B211C", "#4A3024", "#7B4B2A", "#B9783C", "#E6BC62", "#C8553D"], GREY = ["#D9DDE2", "#BCC3CB", "#F1F1EE"];
 const TOPS = ["#F4796B", "#5BB7E5", "#FFCB47", "#8FCF7A", "#B7A3E8", "#FF9F5A", "#3FB8AF", "#F28FB1", "#5D7FC9", "#E9E2D3"], PANTS = ["#3E5C8A", "#5B6B82", "#8C6A4F", "#4A5160", "#A48FC4", "#6E8B5B"], SHOES = ["#FFFFFF", "#F4796B", "#4A5160", "#5BB7E5", "#FFCB47", "#8C5A3A"];
-const F_HAIR = ["hairBob", "hairLong", "hairBun", "hairPony", "hairAfro", "hairShort", "veil"], M_HAIR = ["hairShort", "hairQuiff", "hairSide", "hairBuzz", "hairAfro", "hairBald"];
+const F_HAIR = ["hairBob", "hairLong", "hairBun", "hairPony", "hairAfro", "hairShort", "veil", "hairCurls", "hairBraids", "hairFringe", "hairPixie", "hairWavy", "hairWavy", "hairDreads"], M_HAIR = ["hairShort", "hairQuiff", "hairSide", "hairBuzz", "hairAfro", "hairBald", "hairCurls", "hairSpiky", "hairManbun", "hairDreads", "hairPixie"];
+const CASTS = ["#F7F4EC", "#F7F4EC", "#5BB7E5", "#F28FB1", "#8FCF7A", "#FF9F5A", "#B7A3E8"];      // la résine d'un plâtre se choisit
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 const cache = new Map();
 export const rgb = (h) => { let c = cache.get(h); if (!c) cache.set(h, (c = hex(h))); return c; };
@@ -28,34 +29,44 @@ const STAFF = {
 export const lookOf = (seed, { role = null, age = 35, f = false } = {}) => {
   const r = (n) => { const v = Math.sin(seed * 127.1 + n * 311.7) * 43758.5453; return v - Math.floor(v); }, pick = (a, n) => a[Math.floor(r(n) * a.length)];
   const kid = age < 14 && !role, old = age >= 72 && !role, st = role && STAFF[role], L = { kid, old, scale: kid ? .72 + .022 * age : old ? 1.12 : f ? 1.15 : 1.2, head: kid ? 1.2 : 1.07, wear: ["head", "hands", "torso"] };
-  let hair = kid ? (f ? pick(["hairPigtails", "hairBob", "hairPony"], 1) : pick(["hairShort", "hairQuiff", "hairAfro"], 1)) : pick(f ? F_HAIR : M_HAIR, 1);
-  if (old) hair = f ? pick(["hairBun", "hairBob", "hairShort"], 1) : pick(["hairBald", "hairSide", "hairBald"], 1);
+  let hair = kid ? (f ? pick(["hairPigtails", "hairBob", "hairPony", "hairBraids", "hairFringe", "hairCurls"], 1) : pick(["hairShort", "hairQuiff", "hairAfro", "hairSpiky", "hairCurls", "hairFringe"], 1)) : pick(f ? F_HAIR : M_HAIR, 1);
+  if (old) hair = f ? pick(["hairBun", "hairBob", "hairShort", "hairCurls", "hairPixie"], 1) : pick(["hairBald", "hairSide", "hairBald", "hairShort"], 1);
   const cap = st && (st.wear.includes("calot") || st.wear.includes("cap")); if (!cap) L.wear.push(hair); else L.wear.push("hairBuzz"); if (hair === "veil") L.veil = true;
   if (!f && !kid) { if (r(2) < .22) L.wear.push("beard"); else if (r(2) < (old ? .55 : .32)) L.wear.push("moustache"); }
   if ((r(3) < (old ? .6 : .18)) && !st?.wear.includes("glasses")) L.wear.push("glasses");
-  const accent = pick(TOPS, 7);
+  const accent = pick(TOPS, 7), sk = Math.floor(r(12) * SKIN.length), nat = hair !== "veil";
+  // Le visage et la silhouette : ce qui fait que deux personnes ne se confondent pas.
+  if (old) L.wear.push("rides"); if (sk < 3 && r(20) < (kid ? .4 : .2)) L.wear.push("taches"); if (f && !old && r(21) < .55) L.wear.push("cils"); if (f && !kid && nat && r(22) < .4) L.wear.push("boucles"); if (!kid && r(23) < .3 && !(st && st.wear.includes("coat"))) L.wear.push("montre");
+  L.large = kid ? .96 + .12 * r(24) : old ? .94 + .22 * r(24) : .92 + .26 * r(24) ** 1.5; L.scale *= kid ? 1 : .955 + .09 * r(25); L.bras = .6 + .75 * r(26); L.hanche = f ? .9 + .8 * r(27) : .6 + .6 * r(27); L.port = -.05 + .13 * r(28); L.ecart = -.05 + .2 * r(29); L.pas = .9 + .18 * r(30);
   if (st) { L.wear.push(...st.wear, role === "adm" && f ? "skirt" : "legs"); L.col = { ...st }; if (role === "adm") L.col.top = f ? "#F28FB1" : "#5BB7E5"; }
   else {
     const top = pick(TOPS, 4), k = r(5), short = r(6) < .5;
     L.wear.push(short ? "sleevesS" : "sleevesL"); L.wear.push(f && k < .3 ? "dress" : null, f && k < .3 ? "legsBare" : f && k < .5 ? "skirt" : kid || k > .86 ? "legsBare" : "legs");
     if (r(8) < .24 && !short) L.wear.push("hood"); else if (r(8) < .4) L.wear.push("stripes"); else if (old && r(8) < .75) L.wear.push("scarf");
-    if (kid && r(9) < .45) L.wear.push("backpack");
-    L.col = { top, bottom: f && k < .3 ? top : pick(PANTS, 10), shoes: pick(SHOES, 11), accent: accent === top ? "#FFFFFF" : accent };
+    if (kid && r(9) < .45) L.wear.push("backpack"); else if (!kid && r(9) < .16) L.wear.push("besace");
+    // Ce que l'on porte par-dessus, ou ce que le tee-shirt raconte ; un chapeau, parfois.
+    const plus = L.wear.some((n) => n === "hood" || n === "scarf" || n === "stripes"), robe = L.wear.includes("dress"), v = r(31);
+    if (!plus && !robe) L.wear.push(kid ? (v < .3 && !L.wear.includes("skirt") ? "salopette" : v < .8 ? pick(["imprimeCoeur", "imprimeRond", "imprimeEclair"], 32) : null) : old ? (v < .5 ? "cardigan" : v < .8 ? "chemise" : null) : v < .2 ? "chemise" : v < .34 && !short ? "cardigan" : v < .46 ? "doudoune" : v < .53 && !L.wear.includes("skirt") ? "salopette" : v < .72 ? pick(["imprimeCoeur", "imprimeRond", "imprimeEclair"], 32) : null);
+    const w = r(33); if (nat) L.wear.push(w < .09 && (GONFLE.test(hair) || hair === "hairBuzz" || hair === "hairBald") ? "casquette" : w < .13 && !L.wear.includes("glasses") ? "casqueAudio" : f && w > .86 && !old ? "serretete" : null);
+    L.col = { top, bottom: f && k < .3 ? top : pick(PANTS, 10), shoes: pick(SHOES, 11), accent: accent === top || (L.wear.includes("doudoune") && accent === "#E9E2D3") ? (top === "#5D7FC9" ? "#FFCB47" : "#5D7FC9") : accent };
   }
   L.wear = L.wear.filter(Boolean);
-  const sk = Math.floor(r(12) * SKIN.length), hr = old ? pick(GREY, 13) : HAIR[Math.floor(r(13) * (sk > 3 ? 2 : sk > 2 ? 3 : HAIR.length))];
-  L.pal = [SKIN[sk], hr, L.col.top, L.col.bottom, L.col.shoes, L.col.accent, "#DDF1F8", pick(TOPS, 14)].map(rgb);
+  const hr = old ? pick(GREY, 13) : HAIR[Math.floor(r(13) * (sk > 3 ? 2 : sk > 2 ? 3 : HAIR.length))];
+  L.pal = [SKIN[sk], hr, L.col.top, L.col.bottom, L.col.shoes, L.col.accent, "#DDF1F8", pick(CASTS, 14)].map(rgb);
   return L;
 };
 /** Les modèles à dessiner : la tenue, moins ce que la chemise d'hôpital remplace, plus les soins et ce qui est tenu. */
-const UNDER = new Set(["sleevesL", "sleevesS", "coat", "tunic", "hood", "stripes", "scarf", "dress", "skirt", "legs", "legsBare", "torso", "tie", "vest", "backpack"]);
+const UNDER = new Set(["sleevesL", "sleevesS", "coat", "tunic", "hood", "stripes", "scarf", "dress", "skirt", "legs", "legsBare", "torso", "tie", "vest", "backpack", "chemise", "cardigan", "doudoune", "salopette", "imprimeCoeur", "imprimeRond", "imprimeEclair", "besace", "casquette", "bonnet", "casqueAudio", "solaires"]);
+const GONFLE = /^hair(Quiff|Afro|Bun|Side|Short|Curls|Spiky|Manbun|Pixie|Dreads)$/, COIFFE = /^(cap|casquette|bonnet|bandHead)$/;      // les coupes qui dépassent, ce qui les plaque
 export const dress = (L, { gown = false, add = [] } = {}) => {
   const w = gown ? [...L.wear.filter((n) => !UNDER.has(n)), "gown", "legsBare"] : [...L.wear];
   for (const n of add) if (n && !w.includes(n)) w.push(n);
   // Sous un bandage, pas de houppe qui dépasse.
-  if (w.includes("bandHead")) for (let i = 0; i < w.length; i++) if (/^hair(Quiff|Afro|Bun|Side|Short)$/.test(w[i])) w[i] = "hairBuzz"; else if (w[i] === "calot" || w[i] === "cap") w[i] = "";
+  if (w.includes("bandHead")) for (let i = 0; i < w.length; i++) if (/^(calot|cap|casquette|bonnet|serretete|casqueAudio)$/.test(w[i])) w[i] = "";
+  if (w.includes("solaires") || w.includes("oeil")) for (let i = 0; i < w.length; i++) if (w[i] === "glasses") w[i] = "";
+  if (w.includes("imprimeCoeur") || w.includes("imprimeRond") || w.includes("imprimeEclair")) if (w.includes("sling")) for (let i = 0; i < w.length; i++) if (w[i].startsWith("imprime")) w[i] = "";
   // Sous une casquette, les cheveux sont plaqués.
-  if (w.includes("cap")) for (let i = 0; i < w.length; i++) if (/^hair(Quiff|Afro|Bun|Side|Short)$/.test(w[i])) w[i] = "hairBuzz";
+  if (w.some((n) => COIFFE.test(n))) for (let i = 0; i < w.length; i++) if (GONFLE.test(w[i])) w[i] = "hairBuzz";
   return w.filter(Boolean).includes("castLeg") && w.includes("splint") ? w.filter((n) => n && n !== "splint") : w.filter(Boolean);
 };
 
@@ -67,3 +78,33 @@ export const SIGNS = {
   18: { walk: "limp", chair: 1, iao: ["splint"], after: ["castLeg", "crutches"], out: "crutch" }, 19: { add: ["collar"], hurt: 1, after: ["bandHead", "castArm", "sling"], outHold: "sling" },
   20: { hold: "belly", hurt: 1 }, 21: { pace: 1 }, 22: { chair: 1, sleepy: 1 }, 23: { hold: "chest", cough: 1 }, 24: { hold: "belly", pace: 1 }, 25: { hold: "chest" },
 };
+
+// Ce que l'on voit de plus : le mal (anim.js), assis ou debout ; ce qu'il laisse sur la peau ; sa teinte ; sa démarche avant les soins.
+const PALE = ["#F6F1EA", .3], ROUGE = ["#F0705A", .2], VERT = ["#B9D58A", .26], BLEU = ["#A9B7DC", .24];
+export const MAUX = {
+  0: { mal: "cheville" }, 1: { mal: "main" }, 2: { mal: "ventre", teint: PALE, add: ["sueur"] }, 3: { mal: "coeur", teint: PALE, add: ["sueur"], pas: "petit" }, 4: { mal: "perdu", add: ["egratignures"], pas: "petit" }, 5: { mal: "fievre", teint: ROUGE, add: ["sueur"] }, 6: { mal: "vertige", teint: PALE }, 7: { mal: "souffle", teint: BLEU, add: ["sueur"] },
+  8: { mal: "vertige", add: ["egratignures"] }, 9: { mal: "bras" }, 10: { mal: "colique", teint: PALE, add: ["sueur"] }, 11: { mal: "migraine", add: ["cernes"] }, 12: { mal: "gorge", teint: ROUGE }, 13: { mal: "nausee", teint: VERT, add: ["cernes", "haricot"] }, 14: { mal: "avc", teint: PALE, pas: "traine" }, 16: { mal: "dos", pas: "petit" }, 17: { mal: "brulure" },
+  18: { mal: "cheville", teint: PALE, pas: "cloche" }, 19: { mal: "choc", teint: PALE, add: ["egratignures"] }, 20: { mal: "nausee", teint: VERT, add: ["haricot", "cernes"] }, 21: { mal: "angoisse", add: ["sueur"] }, 22: { mal: "epuise", teint: PALE, add: ["cernes"], pas: "petit" }, 23: { mal: "gratte", teint: ROUGE, add: ["boutons"] }, 24: { mal: "pressee" }, 25: { mal: "coeur", teint: PALE },
+};
+// Comment on repart : [ce que l'on porte, sa démarche, ce que l'on tient, le geste d'adieu]. Un même mal ne finit pas toujours pareil.
+const REPART = {
+  0: [[["splint", "crutches"], "crutch", null, "essaie"], [["bandCheville"], "limp", null, "merci"], [["botte"], "raide", null, "soulage"], [["bandCheville", "crutches"], "crutch", null, "essaie"]],
+  1: [[["bandHand"], "walk", null, "admire"], [["bandBras"], "walk", null, "merci"], [["bandHand", "sachet"], "walk", "bag", "merci"]],
+  4: [[["bandHead", "cane"], "canne", null, "merci"], [["pansement", "rollator"], "roule", null, null], [["bandKnee", "cane"], "canne", null, "merci"], [["bandBras", "pansement", "rollator"], "roule", null, null]],
+  5: [[["mask"], "walk", null, "merci"], [["mouchoir"], "walk", null, "soulage"], [["mask", "sachet"], "walk", "bag", "merci"]],
+  7: [[["mask", "sachet"], "petit", "bag", "soulage"], [["sachet"], "walk", "bag", "soulage"]],
+  8: [[["bandHead"], "walk", null, "merci"], [["pansement"], "walk", null, "soulage"], [["bandHead", "solaires"], "walk", null, "merci"]],
+  9: [[["castArm", "sling"], "walk", "sling", "merci"], [["castArm"], "walk", null, "admire"], [["castArm"], "walk", null, "admire"]],
+  11: [[["solaires"], "walk", null, "soulage"], [["sachet"], "walk", "bag", "merci"]], 12: [[["mouchoir"], "walk", null, "merci"], [["sachet", "mask"], "walk", "bag", "merci"]], 13: [[["solaires"], "walk", null, "soulage"], [["cernes"], "petit", null, "merci"]],
+  16: [[["ceintureL"], "petit", null, "soulage"], [["ceintureL", "cane"], "canne", null, "merci"], [["sachet"], "walk", "bag", "soulage"]],
+  17: [[["bandHand"], "walk", null, "admire"], [["bandBras", "sachet"], "walk", "bag", "merci"], [["bandHand", "bandBras"], "walk", null, "soulage"]],
+  18: [[["castLeg", "crutches"], "crutch", null, "essaie"], [["botte", "crutches"], "crutch", null, "essaie"], [["botte"], "raide", null, "merci"], [["castLeg", "cane"], "raide", null, "merci"]],
+  19: [[["bandHead", "castArm", "sling"], "walk", "sling", "merci"], [["collar", "pansement", "bandBras"], "petit", null, "merci"], [["castLeg", "pansement", "crutches"], "crutch", null, "essaie"]],
+  22: [[["rollator"], "roule", null, null], [["cane"], "canne", null, "merci"]], 21: [[[], "walk", null, "soulage"]], 6: [[[], "walk", null, "merci"], [["sachet"], "walk", "bag", "soulage"]],
+};
+const SINON = [[[], "walk", null, "youpi"], [["sachet"], "walk", "bag", "merci"], [[], "walk", null, "soulage"], [["sachet"], "walk", "bag", "soulage"]];
+/** u, entre 0 et 1, choisit parmi les sorties possibles ; un enfant n'a ni canne ni déambulateur, un ancien ne saute pas de joie. */
+export const repart = (motif, u, { kid = false, old = false } = {}) => { const l = (REPART[motif] || SINON).filter((q) => !(kid && q[0].some((n) => n === "cane" || n === "rollator" || n === "solaires")) && !(old && q[3] === "youpi")), q = (l.length ? l : [SINON[0]])[Math.floor(u * (l.length || 1))]; return { add: q[0], pas: q[1], tient: q[2], geste: q[3] }; };
+const mele = (c, h, k) => { const q = rgb(h); return c.map((v, i) => v + (q[i] - v) * k); };
+/** La palette de quelqu'un quand son mal le pâlit, le rougit ou le verdit ; k de 0 à 1. */
+export const teinter = (pal, t, k) => (t && k > .02 ? [mele(pal[0], t[0], t[1] * k), ...pal.slice(1)] : pal);
