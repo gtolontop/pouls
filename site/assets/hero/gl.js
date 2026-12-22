@@ -22,12 +22,12 @@ void main(){ vec3 g = aP / vec3(50., 50., 400.), n = normalize(aN.xyz); vL = g; 
   else gl_Position = clip(g, k > 2 ? -uPied : 0.); }`;
 const FS_SET = `#version 300 es
 precision highp float;
-in vec3 vL; in vec3 vW; in vec3 vN; in vec4 vC; in vec3 vD; flat in vec2 vF; uniform sampler2D uL; uniform vec4 uB; uniform vec4 uA; uniform vec4 uGap; uniform float uFade; uniform bool uInk; uniform vec3 uNight; uniform float uSnow; uniform vec3 uDim; out vec4 o;
+in vec3 vL; in vec3 vW; in vec3 vN; in vec4 vC; in vec3 vD; flat in vec2 vF; uniform sampler2D uL; uniform vec4 uB; uniform vec4 uA; uniform vec4 uGap; uniform float uFade; uniform bool uInk; uniform vec3 uNight; uniform float uSnow; uniform vec3 uDim; uniform vec3 uHall; out vec4 o;
 const vec3 L = vec3(-.314, .591, .743), H = vec3(.1586, .7019, .6944);
 float gap(float x, vec2 g){ return smoothstep(g.x, g.x + 3., x) * (1. - smoothstep(g.y - 3., g.y, x)); }
 vec3 light(vec2 p){ if (uFade == 0.) p.y = min(p.y, uB.w - mix(2.2, 14., max(gap(p.x, uGap.xy), gap(p.x, uGap.zw)))); vec2 e = min(p - uB.xy, uB.zw - p); return mix(vec3(1.), texture(uL, mix(uA.xy, uA.zw, clamp((p - uB.xy) / (uB.zw - uB.xy), .003, .997))).rgb * 1.0851, uFade > 0. ? smoothstep(0., uFade, min(e.x, e.y)) : 1.); }
 float line(float d, float w, float h){ return 1. - smoothstep(h, h + max(w, .001) * 1.2, abs(d)); }
-void main(){ vec3 jour = uNight * mix(uDim, vec3(1.), smoothstep(46., 48., vL.y));      // une chambre éteinte n'assombrit pas le couloir
+void main(){ vec3 jour = uNight * mix(uDim, uHall, smoothstep(46., 48., vL.y));      // une chambre éteinte n'assombrit pas le couloir ; une coupure de courant, si
 
   if (uInk) { o = vec4(mix(vC.rgb * .3, vec3(.12, .18, .32), .7) * mix(vec3(1.), jour, .5), 1.); return; }
   int f = int(vF.x + .5); vec3 c = vC.rgb, n = normalize(vN); vec2 p = vL.xy;
@@ -202,7 +202,7 @@ export async function createGL(canvas, base, ver = "", kit = false) {
 
   let W = 0, H = 0, dpr = 1, nrow = 0, used = [], scr = [], pools = [];
   return {
-    lib, rows, pr: 2, snow: 0, canvas, get size() { return [W, H]; },
+    lib, rows, pr: 2, snow: 0, hall: 0 /* les couloirs, de 0 (allumés) à 1 (noirs) */, canvas, get size() { return [W, H]; },
     /** Les salles posées : { m: son modèle, x, y, z, in: à l'intérieur (éclairée la nuit), dim: de 0 (allumée) à 1 (noire) }. */
     layout: kit ? [] : [{ m: "tout", x: 0, y: 0, z: 0 }],
     /** Un écran : son bord bas au centre (x, y, z), sa taille, son genre (1 scope, 2 poste, 3 scanner) et ce qu'il montre. */
@@ -231,9 +231,9 @@ export async function createGL(canvas, base, ver = "", kit = false) {
       const a0 = -cam.ox / cam.k, a1 = (vw - cam.ox) / cam.k, b0 = -cam.oy / cam.k, b1 = (vh - cam.oy) / cam.k, ink = Math.max(.6, 1.25 / d, Math.min(1.7, .3 * cam.k)), seen = [];
       for (const q of this.layout) if (!q.hide) { const M = modele(q.m), du = (q.x - q.y) * .8660254, dv = (q.x + q.y) / 2 - (q.z || 0), l = M.parts.filter(({ u }) => u[2] + du > a0 && u[0] + du < a1 && u[3] + dv > b0 && u[1] + dv < b1); if (l.length) seen.push([q, M, l]); }
       // Les murs d'une salle s'éteignent avec elle.
-      for (const [q, M] of seen) if (M.hote) q.dim = this.layout.find((z) => z.mod === M.hote)?.dim || 0;
+      for (const [q, M] of seen) if (!M.hote) { if (q.in && !q.mod) q.dim = this.hall; } else q.dim = this.layout.find((z) => z.mod === M.hote)?.dim || 0;
       const out = night, inn = night[0] > .995 ? night : [1, .975, .93].map((v, i) => night[i] + (v - night[i]) * .78);
-      const px = cam.k * d, lod = px < LOIN[1] ? 2 : px < LOIN[0] ? 1 : 0, set = (glass, trait) => { let lie = null; for (const [q, M, l] of seen) { let on = false; for (const g of l) if ((g.n === "glass") === glass && g.l[lod][1 + trait]) { if (!on) { on = true; const vao = M.lot ? murs.vao : sv; if (vao !== lie) gl.bindVertexArray(lie = vao); const k = 1 - (q.dim || 0), night = q.in ? inn : out; gl.uniform3f(pSet.u.uOff, q.x, q.y, q.z || 0); gl.uniform4f(pSet.u.uB, ...M.light); gl.uniform4f(pSet.u.uA, ...M.uv); gl.uniform4f(pSet.u.uGap, ...(q.gap || [0, 0, 0, 0])); gl.uniform1f(pSet.u.uFade, q.m === "tout" || q.m === "site" ? 14 : M.lot ? 1e6 : 0); gl.uniform1f(pSet.u.uSnow, q.m === "site" ? sn : 0); gl.uniform3f(pSet.u.uNight, night[0], night[1], night[2]); gl.uniform3f(pSet.u.uDim, k, k, 1 - (q.dim || 0) * .8); } const [i, f, t] = g.l[lod]; gl.drawElements(gl.TRIANGLES, trait ? t : f, gl.UNSIGNED_INT, (trait ? i + f : i) * 4); } } };
+      const px = cam.k * d, lod = px < LOIN[1] ? 2 : px < LOIN[0] ? 1 : 0, set = (glass, trait) => { let lie = null; for (const [q, M, l] of seen) { let on = false; for (const g of l) if ((g.n === "glass") === glass && g.l[lod][1 + trait]) { if (!on) { on = true; const vao = M.lot ? murs.vao : sv; if (vao !== lie) gl.bindVertexArray(lie = vao); const k = 1 - (q.dim || 0), night = q.in ? inn : out; gl.uniform3f(pSet.u.uOff, q.x, q.y, q.z || 0); gl.uniform4f(pSet.u.uB, ...M.light); gl.uniform4f(pSet.u.uA, ...M.uv); gl.uniform4f(pSet.u.uGap, ...(q.gap || [0, 0, 0, 0])); gl.uniform1f(pSet.u.uFade, q.m === "tout" || q.m === "site" ? 14 : M.lot ? 1e6 : 0); gl.uniform1f(pSet.u.uSnow, q.m === "site" ? sn : 0); gl.uniform3f(pSet.u.uNight, night[0], night[1], night[2]); gl.uniform3f(pSet.u.uDim, k, k, 1 - (q.dim || 0) * .8); const kh = q.in ? this.hall : 0; gl.uniform3f(pSet.u.uHall, 1 - kh, 1 - kh, 1 - kh * .8); } const [i, f, t] = g.l[lod]; gl.drawElements(gl.TRIANGLES, trait ? t : f, gl.UNSIGNED_INT, (trait ? i + f : i) * 4); } } };
       gl.enable(gl.CULL_FACE); gl.frontFace(gl.CW); gl.cullFace(gl.BACK); use(pSet); gl.uniform1i(pSet.u.uL, 0); gl.uniform1f(pSet.u.uPied, 2 * ink / cam.k + .25); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, lt); gl.uniform1i(pSet.u.uInk, 0); set(false, 0);
       gl.uniform1i(pSet.u.uInk, 1); gl.uniform1f(pSet.u.uPx, ink); gl.cullFace(gl.FRONT); set(false, 1); gl.disable(gl.CULL_FACE);
       if (scr.length) { use(pScr); gl.bindVertexArray(ev); for (const [x, y, z, w, h, t, d] of scr) { gl.uniform4f(pScr.u.uO, x, y, z, 0); gl.uniform4f(pScr.u.uS, w, h, t, 0); gl.uniform4f(pScr.u.uD, d[0] || 0, d[1] || 0, d[2] || 0, d[3] || 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } }
