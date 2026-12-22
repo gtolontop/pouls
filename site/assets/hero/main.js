@@ -15,7 +15,7 @@ function still() { app.classList.add("still"); const i = new Image(); i.src = "/
 
 async function start() {
   const plan = app.querySelector(".plan"), cv = plan.querySelector("canvas.gl"), ov = plan.querySelector("canvas.ov"), g2 = ov.getContext("2d"), $ = (s) => app.querySelector(s);
-  const params = new URLSearchParams(location.search), gl = await createGL(cv, "/assets/art/", "?v=47"); if (!gl) return still();
+  const params = new URLSearchParams(location.search), gl = await createGL(cv, "/assets/art/", "?v=48"); if (!gl) return still();
   setPivots(gl.lib);
   const toasts = [], S = createSim({ toast: (msg, kind) => { toasts.push({ msg, kind }); if (toasts.length > 3) toasts.splice(1, 1); }, sched: SCHED() });
   // Le service tourne déjà quand on arrive : deux heures jouées d'avance, à grands pas, puis le rythme normal.
@@ -98,7 +98,7 @@ async function start() {
   let tableX = 151, gant = 0, tube = 0;
   const machines = (dt) => {
     const sc = L.imaging.scan, on = sc.on, tx = on ? Math.max(141, Math.min(151, on.x)) : 151; tableX += (tx - tableX) * Math.min(1, 6 * dt); gant += dt * (on ? 9 : .6);
-    if (vis(140, 162)) { thing("slab", tableX, 162, L.FL + 5.4, PI / 2, { hex: "#F7FAFC", sx: 2, sy: .46, sz: .2 }); const o = gl.row(1, 1, L.FL); if (o >= 0) { writeRigid(R, o, 133.4, 162, L.FL + 9.8, PI / 2); turnBone(R, o, 0, [0, 0, 0], gant); R[o + 228] = on ? 1 : .25; gl.draw("gantry", o, false); } }
+    if (vis(140, 162)) { thing("slab", tableX, 162, L.FL + 5.4, PI / 2, { hex: "#F7FAFC", sx: 2, sy: .46, sz: .2 }); const o = on ? gl.row(1, 1, L.FL) : -1; if (o >= 0) { writeRigid(R, o, 133.4, 162, L.FL + 9.8, PI / 2); turnBone(R, o, 0, [0, 0, 0], gant); R[o + 228] = on ? 1 : .25; gl.draw("gantry", o, false); } }
     const ra = L.imaging.radio.on; tube += ((ra ? 3.5 * sin(S.t * .6) : -2) - tube) * Math.min(1, 2 * dt); if (vis(107, 160)) { const o = thing("tubehead", 107.6, 160 + tube, L.FL + 17, PI / 2); if (o >= 0) R[o + 228] = ra && (S.t % 3.2) < .22 ? 1.6 : ra ? .7 : .3; }
   };
   // Le vent, les oiseaux, les pétales du cerisier, le ballon du coin des enfants.

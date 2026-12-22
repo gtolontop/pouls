@@ -12,7 +12,7 @@ import { fantome, tranches, page, resume, hm, min1 } from "./bilan.js";
 import { jouer, son, basculer, vibrer } from "./son.js";
 import { MOTIFS, triLevel } from "../hero/data.js";
 
-const V = "?v=47", RATE = .36, C30 = Math.cos(Math.PI / 6), clampv = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (u) => u * u * (3 - 2 * u), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const V = "?v=48", RATE = .36, C30 = Math.cos(Math.PI / 6), clampv = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (u) => u * u * (3 - 2 * u), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const mem = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("pouls-" + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem("pouls-" + k, JSON.stringify(v)); } catch {} } };
 const app = document.querySelector(".jeu"); if (app) start().catch((e) => { console.warn(e); app.classList.add("still"); });
 
@@ -98,7 +98,7 @@ async function start() {
   const lancer = (seed = Math.floor(Math.random() * 8999) + 1, niveau = "express") => { plein(true); const g = !mem.get("guide", 0); poser(g ? GUIDE : seed, g ? "guide" : niveau); fant = null; partir(); if (g) guide = { e: 0, n: 0, p: null, T: null, t: 0 }; else annonce(`<b>${SCENARIOS[garde.scenario].nom}</b> : ${SCENARIOS[garde.scenario].texte.toLowerCase()}`); app.classList.toggle("guide", g); };
   /* La première garde : un patient arrive, on le suit pas à pas. L'horloge attend chaque geste. */
   let guide = null; const GUIDE = 101, BUT = { tri: "Il faut l'évaluer à l'accueil.", bilan: "Il faut l'installer et faire sa prise de sang.", exam: "Un médecin doit l'examiner.", syn: "Il faut lui donner ses résultats.", soin: "Il faut faire ses soins.", move: "Il faut l'emmener passer un examen.", back: "Il faut le ramener." };
-  const dire = (html) => { if (E.mom.dataset.m === html) return; E.mom.dataset.m = html; E.mom.innerHTML = `<p>${html}</p><button data-a="passer">Passer</button>`; E.mom.classList.add("on"); }, finGuide = () => { guide = null; mem.set("guide", 1); app.classList.remove("guide"); E.mom.classList.remove("on"); E.mom.dataset.m = ""; if (etat === "jeu" && !vitesse) vit(1); };
+  const dire = (html, seul = false) => { html = html.replace(/ ([:!?])/g, "\u00a0$1"); if (E.mom.dataset.m === html) return; E.mom.dataset.m = html; E.mom.innerHTML = `<p>${html}</p>${seul ? "" : `<button data-a="passer">Passer</button>`}`; E.mom.classList.add("on"); }, finGuide = () => { guide = null; mem.set("guide", 1); app.classList.remove("guide"); E.mom.classList.remove("on"); E.mom.dataset.m = ""; if (etat === "jeu" && !vitesse) vit(1); };
   const viser = (T) => { const q = anchor(vue, T); if (q) { const [u, v] = iso(...q), k = Math.max(cam.k, court ? 2.8 : 3.4); cam.to = { x: u + (court ? 60 : 0) / k, y: v + (court ? 25 : 50) / k, k }; } };
   const suivreGuide = (dt) => {
     const G = guide; if (!G || etat !== "jeu" || !vue.built) return; G.t += dt; const va = (e, v) => { G.e = e; G.t = 0; vit(v); }, p = G.p, nom = p && `<b>${esc(p.nom)}</b>`, prochaine = () => S.open.find((T) => T.p === p && T.state === "open" && !garde.seul.includes(T.role));
@@ -106,8 +106,8 @@ async function start() {
     else if (G.e === 1) { if (!G.T) { G.T = prochaine(); if (!G.T) return va(4, 5); viser(G.T); } dire(`${BUT[G.T.kind] || "On a besoin de vous."} <b>Touchez sa bulle.</b>`); if (sel === G.T) va(2, 0); if (G.T.by) va(3, 4); }
     else if (G.e === 2) { const s = S.staff.filter((q) => q.role === G.T.role).sort((a, b) => eta(G.T, a) - eta(G.T, b))[0]; dire(`Qui y va ? <b>${esc(s.nom.split(" ")[0])}</b> est ${s.f ? "la" : "le"} plus proche : <b>touchez son nom.</b>`); if (G.T.by) va(3, 4); else if (sel !== G.T) va(1, 0); }
     else if (G.e === 3) { if (G.T.by) G.qui = G.T.by; dire(`Parfait, <b>${esc((G.qui?.nom || "").split(" ")[0])}</b> s'en occupe.`); if (G.n && G.t > 2.5) { G.T = null; va(5, 1); } else if (!S.open.includes(G.T)) { G.T = null; G.n++; va(4, 5); } }
-    else if (G.e === 4) { dire(`Bien joué ! ${nom} rejoint un box.`); if (!S.pts.includes(p) || p.gone || G.t > 25) return va(5, 1); if (G.t > 1.5 && prochaine()) va(1, 0); }
-    else { dire("Vous savez tout. D'autres patients arrivent : <b>rouge et orange d'abord. À vous !</b>"); if (G.t < .2) cadrer(true); if (G.t > 7) finGuide(); }
+    else if (G.e === 4) { dire(`Bien joué ! ${nom} rejoint un box.`); if (!S.pts.includes(p) || p.gone || G.t > 25) return va(5, 1); if (prochaine()) { if (vitesse !== 1) vit(1); viser(prochaine()); if ((G.pret = (G.pret || 0) + dt) > 4) va(1, 0); } }
+    else { dire("Vous savez tout. D'autres patients arrivent : <b>rouge et orange d'abord. À vous !</b>", true); if (G.t < .2) cadrer(true); if (G.t > 7) finGuide(); }
   };
   const partir = () => {
     if (!document.fullscreenElement) ecran(true);

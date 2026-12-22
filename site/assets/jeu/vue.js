@@ -38,7 +38,7 @@ const LIBRE = { doc: [["type", []], ["read", ["tablet"]], ["drink", ["cup"]], ["
 
 export const createVue = (gl) => {
   setPivots(gl.lib); const R = gl.rows, rig = gl.lib.rigs;
-  let S = null, H = null, folk = new Map(), carts = new Map(), extra = [], doors = [], vehs = [], called = new Set(), t = 0, dt = 0, now = 0, night = 0, vis = () => true, dims = new Map(), drop = 9, lively = true, ready = false, all = [], dirty = new Set(), desks = [], mons = [];
+  let S = null, H = null, folk = new Map(), carts = new Map(), extra = [], doors = [], vehs = [], called = new Set(), t = 0, dt = 0, now = 0, night = 0, vis = () => true, dims = new Map(), drop = 9, lively = true, ready = false, all = [], dirty = new Set(), desks = [], mons = [], quais = new Map(), saut = true;
   let LAMPS = [], cars = [], nextCar = 3, walkers = [], nextWalk = 2; const mach = {}; let decor = "";
 
   /* ---------- Un corps qui suit sa cible ---------- */
@@ -50,7 +50,9 @@ export const createVue = (gl) => {
     a.tx = x; a.ty = y; a.th = h;
   };
   const settle = (a) => {
-    const k = Math.exp(-5.5 * dt); a.ex *= k; a.ey *= k; const kl = min(1, 7 * dt); a.lx += (a.ox - a.lx) * kl; a.ly += (a.oy - a.ly) * kl; const px = a.x, py = a.y; a.x = a.tx + a.ex + a.sx + a.lx; a.y = a.ty + a.ey + a.sy + a.ly;
+    const le = hyp(a.ex, a.ey), k = le > 4 ? max(Math.exp(-5.5 * dt), 1 - 26 * dt / le) : Math.exp(-5.5 * dt); a.ex *= k; a.ey *= k;
+    // Un pas de côté (vers le chevet, vers le scope) se marche, il ne glisse pas.
+    const gx = a.ox - a.lx, gy = a.oy - a.ly, lg = hyp(gx, gy), kl = lg > .01 ? min(1, 7 * dt, 13 * dt / lg) : 1; a.lx += gx * kl; a.ly += gy * kl; a.pas2 = lg > (a.pas2 ? .5 : 1.4); if (a.pas2 && lg > 3) a.th = Math.atan2(gy, gx); const px = a.x, py = a.y; a.x = a.tx + a.ex + a.sx + a.lx; a.y = a.ty + a.ey + a.sy + a.ly;
     const w = (a.turn || 9) * dt; a.h = wrap(a.h + clamp(wrap(a.th - a.h) * min(1, 14 * dt), -w, w)); a.moved = a.seen ? hyp(a.x - px, a.y - py) : 0; if (a.moved > 14) a.moved = 0; a.seen = true;
   };
   const inHall = (x, y) => H.hall(x, y);
@@ -71,6 +73,39 @@ export const createVue = (gl) => {
   };
   const follow = (a, q, lane) => { const m = q.mv; m.path ??= buildPath(H, m, lane, 4); const z = locate(m.path, m.path.len * clamp((now - m.t0) / (m.t1 - m.t0 || 1e-6), 0, 1)); place(a, z[0], z[1], z[2] || z[3] ? Math.atan2(z[3], z[2]) : a.th ?? m.to.h, m.path.len / max(.05, m.t1 - m.t0) * a.rate); };
   const stand = (a, loc, v = 0) => { const [x, y] = endOf(loc); place(a, x, y, loc.h, v); };
+  /* ---------- Le corps du patient, sous les mains de qui le soigne ----------
+     Un point sur lui : v vers la tête depuis le bassin, l vers sa gauche, z au-dessus du matelas (ou de l'assise). */
+  const surLui = (w, v, l, z, o) => {
+    const s = w.look.scale, ux = cos(w.h), uy = sin(w.h); v *= s; l *= s; z *= s;
+    if (w.lying) { const b = (w.dos ?? .5) * .62, d = max(0, v - .7 * s); v = v - d + d * cos(b) - z * sin(b) * (d > 0 ? 1 : 0); o[0] = w.x - ux * v + uy * l; o[1] = w.y - uy * v - ux * l; o[2] = floorZ(w.x, w.y) + w.bedZ + z + d * sin(b); }
+    else { o[0] = w.x + ux * z + uy * l; o[1] = w.y + uy * z - ux * l; o[2] = floorZ(w.x, w.y) + w.seatZ + .95 * s + v; } return o;
+  };
+  // Où vont les deux mains, geste par geste : [à qui la main, v, côté du soignant, z], la gauche puis la droite.
+  const OU = [[0, 0, 0], [0, 0, 0]];
+  const mains = (a, w, pose, zone) => {
+    const L = w.lying, T_ = a.body.t, d = (a.tx + a.lx - w.x) * sin(w.h) - (a.ty + a.ly - w.y) * cos(w.h) > 0 ? 1 : -1, u = T_ * 2.4; let A, B;
+    if (pose === "inject") { const k = ease((T_ % 4) / 1.2) * (1 - ease((T_ % 4 - 3) / .6)); A = L ? [d > 0 ? .4 : 1.8, 2.45, 2.2] : [1.2, 1.9, 2.0]; B = L ? [d > 0 ? 1.7 : .5, 2.25, 3.3 - .8 * k] : [1.9, 1.95, 2.5 - .5 * k]; }
+    else if (pose === "exam") { const k = Math.floor(T_ / 1.5) % 3, f = ease((T_ / 1.5 % 1 - .7) / .3), q = (n) => (n % 3 - 1), m = q(k) + (q(k + 1) - q(k)) * f; A = L ? [.9, 1.5, 2.4] : [2.2, 1.9, .7]; B = L ? [2.5 + .5 * m, .35 - .5 * m, 3.0] : [2.6 + .5 * m, .5, 1.75]; }
+    else if (pose === "cpr") { const k = .28 * sin((T_ + a.seed * 10) * 11.5); A = [2.3, .25, 3.15 - k]; B = [2.55, .05, 3.35 - k]; }
+    else if (zone === "jambe") { const q = 2 * T_ * 2.5; A = L ? [-3.3 + .15 * sin(q), .95 + .75 * cos(q), 1.5 + .75 * sin(q)] : [-1, .8, 2.6]; B = L ? [-3.7 + .15 * sin(q), .95 - .75 * cos(q), 1.5 - .75 * sin(q)] : [-1, .8, 3]; }
+    else if (zone === "bras") { const q = 2 * T_ * 2.5; A = L ? [.7, 2.4 + .55 * cos(q), 2.1 + .55 * sin(q)] : [1.1, 1.9, 2]; B = L ? [1.0, 2.4 - .55 * cos(q), 2.1 - .55 * sin(q)] : [1.4, 1.9, 2]; }
+    else { A = L ? [1.7 + .25 * sin(u), 1.1 + .15 * cos(u), 2.85] : [2.0 + .2 * sin(u), 1.6, 1.5]; B = L ? [.5 + .25 * sin(u + 2), 1.0 + .15 * cos(u + 2), 2.8] : [1.2 + .2 * sin(u + 2), 1.75, 1.7]; }
+    if (zone === "ventre") { A[0] -= 1.7; B[0] -= 1.7; }
+    // La main la plus proche de la tête : la gauche ou la droite, selon le côté du lit où l'on se tient ; on ne croise pas les bras.
+    if (L && d < 0 && pose !== "inject" && pose !== "exam" && A[0] < B[0]) { const q = A; A = B; B = q; } else if (L && d > 0 && A[0] > B[0] && pose !== "inject" && pose !== "exam") { const q = A; A = B; B = q; }
+    prendre(a, surLui(w, A[0], A[1] * d, A[2], OU[0]), surLui(w, B[0], B[1] * d, B[2], OU[1]));
+  };
+  /** Pose les deux mains sur deux points du monde ; d'un geste à l'autre, elles y vont sans sauter. */
+  const prendre = (a, p, q) => { const m = (a.mains ??= [[...p], [...q]]), k = a.tenait ? min(1, 11 * dt) : 1; for (let i = 0; i < 3; i++) { m[0][i] += (p[i] - m[0][i]) * k; m[1][i] += (q[i] - m[1][i]) * k; } a.prise = true; };
+  // À quelle distance on se tient de l'axe : contre le bord, pas dedans.
+  const BORD = { reveil: 5.9, lit: 5.9, bloc: 4.9 }, ZONE = { 0: "jambe", 9: "bras", 18: "jambe" };
+  const auChevet = (a, s, T, w, pose) => {
+    const p = T.p, ux = cos(w.h), uy = sin(w.h), zone = T.kind === "soin" ? ZONE[p.info.motif] : null, d = (a.tx - w.x) * uy - (a.ty - w.y) * ux > 0 ? 1 : -1; if (hyp(a.tx - w.tx, a.ty - w.ty) > 14) return;
+    if (pose === "drip") { const m = (p.bed || p.place)?.mon; if (m && abs(m[0] - a.tx) < 6) { a.ox = m[0] - a.tx; a.oy = m[1] + 5 - a.ty; a.th = N; a.face = null; const z = floorZ(m[0], m[1]) + 11.7 + .3 * sin(t * 3); if (!a.pas2) prendre(a, [m[0] - 1.7, m[1] + 1, z], [m[0] + 1.5 + .4 * sin(t * 5), m[1] + 1, z + .9 * sin(t * 2.1)]); a.pose = "care"; return; } a.pose = pose = "care"; }
+    if (w.lying) { const v = (zone === "jambe" ? -3.6 : pose === "cpr" ? 1.9 : T.mate ? (s.role === "ide" ? -2.1 : 1) : .3) * w.look.scale, b = pose === "cpr" ? -.5 : 0, D = (BORD[p.bed?.kind] || 5.2) + b; a.ox = (uy * d) * D - ux * v + w.x - a.tx; a.oy = (-ux * d) * D - uy * v + w.y - a.ty; }
+    else { const dx = a.tx - w.tx, dy = a.ty - w.ty, l = hyp(dx, dy) || 1, D = p.place?.kind === "consult" ? 6.3 : 5; if (l > D) { a.ox = dx / l * (D - l); a.oy = dy / l * (D - l); } }
+    if (!a.pas2) { const o = surLui(w, zone === "jambe" ? -3.4 : 1.6, 0, 0, OU[0]); a.th = Math.atan2(o[1] - a.y, o[0] - a.x); if (/^(care|inject|exam|cpr|wrap)$/.test(pose)) { if (pose === "wrap") a.pose = "care"; mains(a, w, pose, T.mate && s.role === "ide" && pose === "care" ? "ventre" : zone); } }
+  };
   const faceTo = (a, x, y) => { a.th = Math.atan2(y - a.ty, x - a.tx); };
   const pick = (a, n, d, l) => l[Math.floor(h1(Math.floor(t / d + a.seed * 7) + a.seed * 3 + n) * l.length)];
 
@@ -83,10 +118,10 @@ export const createVue = (gl) => {
 
   /* ---------- L'équipe ---------- */
   const staffer = (s, a) => {
-    a.fixed = a.back = a.brisk = false; a.give = 0; a.ox = a.oy = 0; a.add = []; a.held = a.grip = a.face = null; a.doing = "disponible"; const T = s.cur, C = s.pushing && carts.get(s.pushing.id);
+    a.fixed = a.back = a.brisk = false; a.give = 0; a.ox = a.oy = 0; a.add = []; a.held = a.grip = a.face = null; a.tenait = a.prise; a.prise = false; a.doing = "disponible"; const T = s.cur, C = s.pushing && carts.get(s.pushing.id);
     if (C) {
       // Un fauteuil se pousse par derrière ; un brancard, par les pieds : on fait face à celui qu'on emmène.
-      const g = C.wheel ? -6.4 : BRAS; C.pusher = a; place(a, C.x + cos(C.h) * g, C.y + sin(C.h) * g, C.wheel ? C.h : C.h + PI, 120); a.turn = 14; a.pose = C.v > .5 ? "push" : "pushIdle"; a.back = C.rev; a.fixed = true; a.push = C; a.doing = T?.p && !T.tail ? (T.kind === "back" ? "ramène " : "emmène ") + T.p.nom : "range un brancard"; if (s.role === "ash") mopping(s, a, T); return;
+      const g = C.wheel ? -6.4 : BRAS; C.pusher = a; a.roue = null; place(a, C.x + cos(C.h) * g, C.y + sin(C.h) * g, C.wheel ? C.h : C.h + PI, a.push === C ? 120 : 0); a.turn = 14; a.pose = C.v > .5 ? "push" : "pushIdle"; a.back = C.rev; a.fixed = true; a.push = C; a.doing = T?.p && !T.tail ? (T.kind === "back" ? "ramène " : "emmène ") + T.p.nom : "range un brancard"; if (s.role === "ash") mopping(s, a, T); return;
     }
     a.push = null; a.turn = 0;
     if (s.mv) {
@@ -99,21 +134,28 @@ export const createVue = (gl) => {
         if (T.kind === "soin") { const q = SOINS[p.info.motif] || "care"; pose = f < .12 || f > .85 ? "talk" : q; add = pose === "inject" ? ["syringe"] : pose === "care" ? ["gloves"] : []; }
         if (T.kind === "arret") {
           // On masse, on s'écarte, on choque, et on recommence. Le tracé repart vers la fin.
-          const c = (t - (T.vt ??= t)) % 6.5, n = Math.floor((t - T.vt) / 6.5), doc = s.role === "doc"; pose = f > .85 ? "talk" : c > 4.4 && c < 5.5 ? (doc ? "listen" : "type") : doc ? "cpr" : c < 2.2 ? "inject" : "drip"; add = pose === "inject" ? ["syringe"] : ["gloves"]; if (pose === "cpr") p.cpr = t; if (!doc) a.oy = 10.5;
+          const c = (t - (T.vt ??= t)) % 6.5, n = Math.floor((t - T.vt) / 6.5), doc = s.role === "doc"; pose = f > .85 ? "talk" : c > 4.4 && c < 5.5 ? (doc ? "listen" : "type") : doc ? "cpr" : c < 2.2 ? "inject" : "drip"; add = pose === "inject" ? ["syringe"] : ["gloves"]; if (pose === "cpr") p.cpr = t;
           if (f < .85) { if (!doc && c > 4.4 && T.dit !== n) { T.dit = n; say(a, "On s'écarte… choc !", 1.3, "bad"); } if (doc && c > 5 && c < 5.1) p.choc = t; }
         } else if (T.kind === "rea") { const cpr = p.info.motif === 15; pose = s.role === "doc" ? (f > .8 ? "talk" : cpr ? "cpr" : "exam") : Math.floor(e / 2.2) % 2 ? "drip" : "inject"; add = pose === "inject" ? ["syringe"] : pose === "cpr" ? ["gloves"] : []; if (cpr && f < .8) p.cpr = t; }
         if (T.kind === "bloc") add = ["scrubcap", "mask", "gloves", "apron", ...add]; a.pose = pose; a.add = add;
-        if (w && !["write", "type"].includes(pose)) {
-          a.face = w; const dx = w.tx - a.tx, dy = w.ty - a.ty, d = hyp(dx, dy), want = pose === "cpr" ? 4.7 : T.kind === "arret" ? 0 : !p.lie || T.place?.fixed || ["talk", "listen", "read"].includes(pose) ? 0 : 5.3; if (want && d > want && d < 11) { a.ox = dx / d * (d - want); a.oy = dy / d * (d - want) * .6; } faceTo(a, w.tx, w.ty);
-        }
+        // Le défibrillateur : elle s'écarte du lit et se tourne vers le chariot.
+        if (T.kind === "arret" && pose === "type" && a.kart) { a.ox = a.kart.x - a.tx; a.oy = a.kart.y - 5.4 - a.ty; a.th = S_; }
+        else if (s.role === "br") { const q = !T.wheel && quais.get(T.place.side); if (!T.wheel) a.pose = "pushIdle"; if (q && (T.kind === "back" || T.pool)) { a.ox = q[0]; a.oy = q[1]; } }
+        else if (w) { a.face = w; auChevet(a, s, T, w, pose); }
       } else if (T) {
         a.pose = "idle"; a.doing = label(T); if (T.state === "wait") { a.doing = "attend un collègue : " + label(T); a.pose = "listen"; if (w) faceTo(a, w.tx, w.ty); } if (T.state === "called") { a.doing = "appelle " + p.nom; a.pose = "read"; a.add = ["tablet"]; }
       } else { const desk = s.role !== "br" && s.role !== "ash" && s.hi < 3 && s.home, q = pick(a, 1, 9, LIBRE[s.role]); a.pose = desk && h1(Math.floor(t / 11) + a.seed) < .6 ? "type" : q[0] === "type" && !desk ? "idle" : q[0]; a.add = a.pose === q[0] ? q[1] : []; }
     }
     if (s.role === "ash") mopping(s, a, T);
+    // Le fauteuil roulant : il l'apporte vide ; le moteur ne le connaît qu'au départ du patient.
+    if (T?.wheel && T.p.cart && !s.mv) { const l = T.dest.chair || T.dest.pat, o = quais.get(l), [x, y] = endOf(l), h = o ? o[2] : l.h; a.roue = null; a.ox = x + (o ? o[0] : 0) - 6.4 * cos(h) - a.tx; a.oy = y + (o ? o[1] : 0) - 6.4 * sin(h) - a.ty; a.th = h; a.pose = "pushIdle"; }
+    else if (T?.wheel && T.state !== "queued" && !T.p.cart) {
+      const mv = !!s.mv, l = T.place.chair || T.place.pat, o = quais.get(l), [ex, ey] = endOf(l), h = mv ? a.h : o ? o[2] : l.h, X = ex + (o ? o[0] : 0), Y = ey + (o ? o[1] : 0); if (!mv) { a.ox = X - 6.4 * cos(h) - a.tx; a.oy = Y - 6.4 * sin(h) - a.ty; a.th = h; a.pose = "pushIdle"; a.turn = 5; } else a.pose = "push";
+      const q = (a.roue ??= { x: a.x + cos(a.h) * 6.4, y: a.y + sin(a.h) * 6.4, h: a.h, al: 0, wd: 0 }), tx = mv ? a.x + cos(a.h) * 6.4 : X, ty = mv ? a.y + sin(a.h) * 6.4 : Y, u = mv ? 1 : min(1, 6 * dt), px = q.x, py = q.y; q.x += (tx - q.x) * u; q.y += (ty - q.y) * u; q.h = wrap(q.h + wrap(h - q.h) * (mv ? 1 : u)); q.wd += min(3, hyp(q.x - px, q.y - py)); q.al = min(1, q.al + 3 * dt);
+    } else a.roue = null;
     // Le chariot d'urgence : poussé en courant, puis garé contre le lit.
     if (T?.kind === "arret" && s.role === "ide") {
-      const mv = !!s.mv, tx = mv ? a.x + cos(a.h) * 5.6 : a.tx + 3.2, ty = mv ? a.y + sin(a.h) * 5.6 : a.ty + 2.5, q = (a.kart ??= { x: tx, y: ty, h: a.h, al: 0 }), u = min(1, (mv ? 16 : 5) * dt); q.x += (tx - q.x) * u; q.y += (ty - q.y) * u; if (hyp(tx - q.x, ty - q.y) > 14) { q.x = tx; q.y = ty; } q.h = wrap(q.h + wrap((mv ? a.h : S_) - q.h) * u); q.al = min(1, q.al + 3 * dt); if (mv) a.pose = "push";
+      const mv = !!s.mv, tx = mv ? a.x + cos(a.h) * 5.6 : a.tx + 3.4, ty = mv ? a.y + sin(a.h) * 5.6 : a.ty + 5, q = (a.kart ??= { x: tx, y: ty, h: a.h, al: 0 }), u = min(1, (mv ? 16 : 5) * dt); q.x += (tx - q.x) * u; q.y += (ty - q.y) * u; if (hyp(tx - q.x, ty - q.y) > 14) { q.x = tx; q.y = ty; } q.h = wrap(q.h + wrap((mv ? a.h : S_) - q.h) * u); q.al = min(1, q.al + 3 * dt); if (mv) a.pose = "push";
     } else if (a.kart && (a.kart.al -= 2 * dt) <= 0) a.kart = null;
   };
 
@@ -125,7 +167,7 @@ export const createVue = (gl) => {
     m.hide = !!a.push; if (m.hide) { m.st = ""; m.f = null; m.x = X + fx * 5; m.y = Y + fy * 5; return; }
     const clean = T?.kind === "clean", wipe = doing && clean && T.phase !== "mop", scrub = doing && !wipe, parked = clean && T.state === "doing" && m.st === "gare" && !scrub; let tx = X + fx * 5.2, ty = Y + fy * 5.2, foot = null, st = "roule";
     if (doing && m.at !== T.id + (T.phase || "")) { m.at = T.id + (T.phase || ""); const e = 1; m.px = a.tx + (T.spill ? 6.8 * e : 5.6); m.py = a.ty + (T.spill ? -1 : 1.8); m.c = 0; }
-    if (wipe || parked) { tx = m.px; ty = m.py; st = "gare"; if (wipe) { const q = T.place, c = q.bed || q.sit, e = now - T.t1; a.pose = "wipe"; a.add = ["rag", "spray", "gloves"]; a.fixed = true; a.oy = 4.5 * sin(e * 1.9) - 1.5; a.th = c[0] > a.tx ? E : O; } }
+    if (wipe || parked) { tx = m.px; ty = m.py; st = "gare"; if (wipe) { const q = T.place, c = q.bed || q.sit, e = now - T.t1; a.pose = "wipe"; a.add = ["rag", "spray", "gloves"]; a.fixed = true; a.oy = 2.9 * [0, 1, 0, -1][max(0, Math.floor(e / 2)) % 4] - 1; a.th = c[0] > a.tx ? E : O; } }
     if (scrub) {
       const [cx, cy] = T.spill ? [T.spill.x, T.spill.y] : [a.tx, a.ty - 6.4], k = (m.c = (m.c || 0) + dt) % 7.5; tx = m.px; ty = m.py; st = "frotte"; a.th = N; a.fixed = true; a.give = 6; tx += a.sx * 1.25; ty += a.sy * 1.25; a.pose = "sweep";
       if (k < 1.5) { const u = k / 1.5; foot = [m.x, m.y, FL + 2 + 3.2 * abs(sin(u * PI * 2))]; a.act.sway = clamp((m.x - X) / 6, -1, 1) * .8; m.wy = 0; }
@@ -137,35 +179,74 @@ export const createVue = (gl) => {
     m.top = [X + fx * 2.3 - fy * .5, Y + fy * 2.3 + fx * .5, bz + 12.2]; const L = hyp(m.top[0] - m.f[0], m.top[1] - m.f[1], m.top[2] - m.f[2]) || 1, up = (m.top[2] - m.f[2]) / L, at = (z) => { const d = clamp((z - m.f[2] + bz) / up, 3, 12.8); return m.f.map((v, i) => v + (m.top[i] - v) / L * d); }; a.grip = [at(8.2), at(11)];
   };
 
+  /* ---------- Passer d'un support à l'autre ----------
+     Personne ne traverse un matelas : on vient au bord, on s'assoit, on pivote en levant les jambes, on s'allonge ; et l'inverse pour
+     se lever. D'un brancard à un lit, on est glissé, couché. Le support se lit à sa première lettre : L couché, S assis,
+     F fauteuil roulant, D debout. Une suite d'étapes [genre, x, y, cap] ; la dernière rejoint la place, même si elle roule. */
+  const passe = (a, k, X, Y, h, lit) => {
+    const de = a.sup; if (de !== k) { a.sup = k; if (de && a.seen && !saut && a.al > .3 && (k === "D" || hyp(X - a.x, Y - a.y) < 34)) a.pas = etapes(a, de[0], k[0], X, Y, h, lit); else a.pas = null; }
+    const P = a.pas; if (!P) return false; if (saut) { a.pas = null; return false; }
+    let q = P.l[P.i]; if (P.t === 0) { a.sx = a.sy = a.lx = a.ly = 0; P.x = a.x; P.y = a.y; P.z = a.zc ?? a.bedZ; P.T = q[0] === "va" ? hyp(q[1] - a.x, q[2] - a.y) / 15 : DUREE[q[0]]; }
+    P.t += dt; const u = min(1, P.t / (P.T || .01)), e = ease(u); a.ex = a.ey = 0; a.fixed = true; a.r = 0; a.lying = a.sitting = false; a.held = null; let x = q[1], y = q[2]; a.th = q[3];
+    if (q[0] === "va") { if (P.T > .12) a.pose = "walk"; else a.pose = "idle"; if (P.T > .2) a.th = Math.atan2(q[2] - P.y, q[1] - P.x); }
+    else if (q[0] === "tourne" || q[0] === "debout") a.pose = "idle";
+    else if (q[0] === "bord") { a.pose = "sitEdge"; a.sitting = true; a.seatZ = P.lz + .15; a.turn = P.i ? 9 : 2.6; }
+    else { x = X; y = Y; a.th = h; a.turn = 2.6; if (k[0] === "L") { a.lying = true; if (q[0] === "glisse") { a.bedZ = P.z + (a.bedZ - P.z) * e + 1.1 * sin(PI * e); } } else a.sitting = true; if (k[0] === "S" || k[0] === "F") a.turn = 7; }
+    a.zc = a.bedZ; a.tx = P.x + (x - P.x) * (q[0] === "va" ? u : e); a.ty = P.y + (y - P.y) * (q[0] === "va" ? u : e);
+    if (u >= 1) { P.t = 0; if (++P.i >= P.l.length) { a.pas = null; a.zc = null; } } return true;
+  };
+  const DUREE = { tourne: .26, bord: .5, debout: .42, couche: .8, glisse: 1, assoit: .5, quai: .4 };
+  const etapes = (a, de, k, X, Y, h, lit) => {
+    const l = [], B = k === "L" ? (de === "F" ? { ...lit, f: 7.2 } : lit) : k === "F" && a.lit ? { ...a.lit, f: 7.2 } : a.lit, P = { l, i: 0, t: 0, lz: a.bedZ }; if (de === "D" && k === "D") return null;
+    // Le bord du lit du côté où l'on est (ou là où l'on va) ; o : le cap de qui y est assis, dos au lit.
+    const bord = (x, y) => { const ux = cos(B.h), uy = sin(B.h), d = (x - B.x) * uy - (y - B.y) * ux < 0 ? -1 : 1, at = (m) => [B.x + ux * B.f + uy * d * m, B.y + uy * B.f - ux * d * m], o = Math.atan2(-ux * d, uy * d); return { assis: ["bord", ...at(B.hw - 1.6), o], bas: at(B.hw + 2), o }; };
+    if (de === "L" && k === "L") { l.push(["glisse"]); return P; }
+    if (de === "L") { const q = bord(X ?? a.lit.x + sin(a.lit.h) * 9, Y ?? a.lit.y - cos(a.lit.h) * 9); l.push(q.assis, ["debout", q.bas[0] + (k === "F" ? 2 * cos(B.h) : 0), q.bas[1] + (k === "F" ? 2 * sin(B.h) : 0), q.o]); }
+    else if (de !== "D") l.push(["debout", a.x + cos(a.h) * 3.4, a.y + sin(a.h) * 3.4, a.h]);
+    if (k === "D") return P;
+    if (k === "L") { const q = bord(a.x, a.y); l.push(["va", ...q.bas, q.o], ["tourne", ...q.bas, q.o], q.assis, ["couche"]); return P; }
+    const x = X + cos(h) * 4, y = Y + sin(h) * 4; l.push(["va", x, y, h], ["tourne", x, y, h], ["assoit"]); return P;
+  };
+
   /* ---------- Les patients ---------- */
+  const ux_ = (a) => cos(a.th ?? a.h), uy_ = (a) => sin(a.th ?? a.h);
   const scanX = (q) => { const p = q.busy, u = p ? clamp((now - p.scanT) / (p.scanM || 1), 0, 1) : 0, k = p ? min(ease(u / .14), ease((1 - u) / .12)) : 0; return q.bed[0] + (q.tube - q.bed[0]) * k * (1 - .16 * (.5 + .5 * sin(u * 40)) * (u > .2 && u < .85 ? 1 : 0)); };
   const patient = (p, a) => {
     const i = p.info, sg = SIGNS[i.motif] || {}, F = p.fl || {}, ok = F.soin || p.done, day = (S.garde.start + now) % 1440, nuit = day > 1290 || day < 420, add = []; a.fixed = a.gown = a.cover = a.lying = a.on = a.sitting = a.sleeping = false; a.held = null; a.r = a.look.kid ? 1.9 : 2.4; a.doing = p.doing || a.doing || "";
     if (!p.old) { if (sg.add && !(ok && sg.after)) add.push(...sg.add); if (p.known && sg.iao && !ok) add.push(...sg.iao); if (ok && sg.after) add.push(...sg.after); } if (p.belly) add.push("belly");
-    const C = p.cart && carts.get(p.cart.id), acts = p.acts?.state === "doing" ? p.acts : null, by = acts?.by && folk.get("s" + acts.by.id); a.add = add;
-    if (p.bed || (p.lie && C)) {
-      let x, y, h, z; if (p.bed) { [x, y] = p.bed.bed; h = p.bed.h; z = p.bed.z; if (p.bed.tube != null && p.bed.busy === p) x = scanX(p.bed); } else { x = C.x + cos(C.h) * .5; y = C.y + sin(C.h) * .5; h = C.h; z = C.pro ? 6.4 : 6.6; }
-      a.fixed = a.lying = a.on = true; a.r = 0; place(a, x, y, h, 120); if (!p.bed) { a.ex *= .8; a.ey *= .8; a.h = a.th; } a.bedZ = z; a.gown = p.old || p.inn || (i.grav > 1 && !!(F.bilan || F.rea)) || p.st === "bloc" || p.st === "lit"; a.cover = p.cardiac ? false : p.bed ? p.bed.kind !== "radio" && p.bed.kind !== "bloc" : a.gown;
+    const acts = p.acts?.state === "doing" ? p.acts : null, by = acts?.by && folk.get("s" + acts.by.id); a.add = add; a.turn = 0;
+    // Le moteur le fait passer d'un support à l'autre en un instant ; on commence donc un peu avant, dès que tout le monde est en place.
+    let bed = p.bed, c = p.cart, lie = p.lie, C, k, X, Y, H_, lit = null; const T = acts;
+    if (T && T.wheel && !c) { const l = T.place.chair || T.place.pat, o = quais.get(l), [x, y] = endOf(l); bed = null; lie = false; C = { x: x + (o ? o[0] : 0), y: y + (o ? o[1] : 0), h: o ? o[2] : l.h }; }
+    else if (T && bed && (T.kind === "move" || T.kind === "back")) { const z = T.kind === "back" ? c : S.carts.find((q) => q.at === bed.side && !q.mv && !q.pro); if (z && z.at === bed.side) { c = z; bed = null; } }
+    else if (T?.kind === "move" && c && !c.mv && T.dest.side && c.at === T.dest.side) bed = T.dest;
+    else if (c?.pro && !c.mv && p.place?.side && c.at === p.place.side && p.place.cartOf) c = p.place.cartOf;
+    else if ((p.done && c && p.st === "box" && !p.moving) || (bed && p.doing === "rentre à la maison")) { bed = c = null; lie = false; k = "D"; }
+    C ||= c && carts.get(c.id);
+    if (bed || (lie && C)) {
+      let x, y, h, z; if (bed) { [x, y] = bed.bed; h = bed.h; z = bed.z; if (bed.tube != null && bed.busy === p) x = scanX(bed); lit = { x: bed.bed[0], y: bed.bed[1], h, hw: bed.tube != null ? 2.4 : { radio: 3, bloc: 2.6 }[bed.kind] || 4.4, f: 4 }; } else { x = C.x + cos(C.h) * .5; y = C.y + sin(C.h) * .5; h = C.h; z = C.pro ? 6.4 : 6.6; lit = { x, y, h, hw: 3.1, f: 6.4 }; }
+      a.fixed = a.lying = a.on = true; a.r = 0; k = bed ? "L" + bed.id : "L" + C.c.id; X = x; Y = y; H_ = h; a.bedZ = z; a.gown = p.old || p.inn || (i.grav > 1 && !!(F.bilan || F.rea)) || p.st === "bloc" || p.st === "lit"; a.cover = p.cardiac ? false : bed ? bed.kind !== "radio" && bed.kind !== "bloc" : a.gown;
       const u = h1(Math.floor(t / 13 + a.seed * 5) + a.seed), out = (sg.out_ && !p.stable && p.st !== "lit" && !p.old) || p.cardiac || p.st === "bloc" || p.bed?.kind === "reveil";
-      a.pose = out ? "lieOut" : p.belly && p.st === "lit" ? "lieLabor" : p.baby != null && now - p.baby < 30 ? "lieBaby" : acts ? (["exam", "syn", "lit", "bell"].includes(acts.kind) ? "lieTalk" : "lieArm") : sg.hurt && !ok && !p.old ? "lieHurt" : p.moving ? "lie" : p.inn ? (!p.bell && u < (nuit ? .93 : .38) ? "lieSleep" : a.visit ? "lieTalk" : u < .6 ? "lieRead" : u < .78 ? "liePhone" : "lie") : sg.sleepy || (p.wait > 25 && u < .4) ? "lieSleep" : u < .35 && i.grav < 3 ? "liePhone" : "lie";
-      if (a.pose === "lieRead") add.push("paper"); if (a.pose === "liePhone") add.push("phone"); a.sleeping = a.pose === "lieSleep"; a.act.cpr = p.cpr && t - p.cpr < .3; const q = by || a.visit; if (q) a.act.toward = q.tx > a.tx ? 1 : -1;
+      a.pose = out ? "lieOut" : bed && (bed.tube != null || bed.kind === "radio") ? "lie" : p.belly && p.st === "lit" ? "lieLabor" : p.baby != null && now - p.baby < 30 ? "lieBaby" : acts ? (["exam", "syn", "lit", "bell"].includes(acts.kind) ? "lieTalk" : "lieArm") : sg.hurt && !ok && !p.old ? "lieHurt" : p.moving ? "lie" : p.inn ? (!p.bell && u < (nuit ? .93 : .38) ? "lieSleep" : a.visit ? "lieTalk" : u < .6 ? "lieRead" : u < .78 ? "liePhone" : "lie") : sg.sleepy || (p.wait > 25 && u < .4) ? "lieSleep" : u < .35 && i.grav < 3 ? "liePhone" : "lie";
+      if (a.pose === "lieRead") add.push("paper"); if (a.pose === "liePhone") add.push("phone"); a.sleeping = a.pose === "lieSleep"; a.act.cpr = p.cpr && t - p.cpr < .3; const q = by || a.visit; if (q) a.act.toward = (q.tx - a.tx) * uy_(a) - (q.ty - a.ty) * ux_(a) > 0 ? -1 : 1;
       const mon = p.bed ? p.bed.mon : p.place?.mon && !p.moving; if (mon && (p.old || F.bilan || F.rea || p.st === "bloc" || p.bed?.kind === "reveil")) add.push("electrodes"); if (p.cardiac || (i.grav === 4 && p.place?.kind === "sauv") || p.st === "bloc" || (p.old && p.bed?.mod.id === "rea")) add.push("oxygen"); if (p.old || F.bilan) add.push("bracelet"); a.drip = !!((F.bilan && (i.bio || i.grav > 1)) || F.rea);
-    } else if (C) { a.fixed = a.sitting = a.on = true; a.r = 0; place(a, C.x + cos(C.h) * .6, C.y + sin(C.h) * .6, C.h, 120); a.h = a.th; a.pose = "ride"; a.seatZ = 4.7; a.gown = p.old; }
-    else if (p.mv) { follow(a, p, 7); a.pose = ok && sg.out ? sg.out : !ok && sg.walk && !p.old ? sg.walk : "walk"; a.held = p.belly ? "back" : p.old ? null : ok ? (a.pose === "crutch" ? null : sg.outHold) : sg.hold; }
-    else if (p.sit) {
+    } else if (C) { a.fixed = a.sitting = a.on = true; a.r = 0; k = "F"; X = C.x + cos(C.h) * .6; Y = C.y + sin(C.h) * .6; H_ = C.h; a.pose = "ride"; a.seatZ = 4.7; a.gown = p.old; }
+    else if (p.mv) { k = "D"; if (passe(a, k)) return; follow(a, p, 7); a.pose = ok && sg.out ? sg.out : !ok && sg.walk && !p.old ? sg.walk : "walk"; a.held = p.belly ? "back" : p.old ? null : ok ? (a.pose === "crutch" ? null : sg.outHold) : sg.hold; }
+    else if (p.sit && k !== "D") {
       a.fixed = true; a.r = 1.4; a.seatZ = p.sit.z; const rec = p.sit.rec;
-      if (p.place?.kind === "kine" && p.act) { const B = p.place.mod.spots, y0 = B.bars.in[2][1] - 2, y1 = B.end.in[2][1], u = (t * .045 + a.seed) % 1, d = u < .46 ? u / .46 : u < .5 ? 1 : u < .96 ? 1 - (u - .5) / .46 : 0; place(a, B.bars.in[2][0], y0 + (y1 - y0) * d, u < .48 || u > .98 ? N : S_, 60); a.pose = (u > .46 && u < .5) || u > .96 ? "idle" : "walk"; a.held = "bars"; return; }
-      a.sitting = true; place(a, p.sit.pos[0], p.sit.pos[1] + (rec ? -.6 : .2), S_);
+      if (p.place?.kind === "kine" && p.act) { const B = p.place.mod.spots, y0 = B.bars.in[2][1] - 2, y1 = B.end.in[2][1], u = (t * .045 + a.seed) % 1, d = u < .46 ? u / .46 : u < .5 ? 1 : u < .96 ? 1 - (u - .5) / .46 : 0; if (passe(a, "D")) return; place(a, B.bars.in[2][0], y0 + (y1 - y0) * d, u < .48 || u > .98 ? N : S_, 60); a.pose = (u > .46 && u < .5) || u > .96 ? "idle" : "walk"; a.held = "bars"; return; }
+      a.sitting = true; k = "S" + p.sit.pos; X = p.sit.pos[0]; H_ = S_; Y = p.sit.pos[1] + (rec ? -1.8 : { consult: -1.1, kine: 8.4 }[p.place?.kind] || (a.look.kid ? 1.1 : .5));
       a.pose = acts ? (rec ? "recline" : acts.kind === "tri" || acts.kind === "plug" ? "sitArm" : "sitTalk") : rec ? pick(a, 2, 16, ["recline", "reclineSleep", "recline"]) : p.wait > 40 && h1(Math.floor(t / 14) + a.seed) < .4 ? "sitTap" : pick(a, 3, 14, nuit ? ["sit", "sitSleep", "sitSleep", "sitPhone"] : a.look.kid ? ["sit", "sit", "sitPhone", "sitWatch"] : a.look.old ? ["sit", "sitSleep", "sitRead", "sit"] : ["sit", "sitPhone", "sitPhone", "sitRead", "sitWatch", "sit"]);
       a.sleeping = /Sleep/.test(a.pose); if (!ok && sg.hold && /^(sit|sitWatch)$/.test(a.pose)) a.held = sg.hold; if (a.pose === "sitPhone") add.push("phone"); if (a.pose === "sitRead") add.push("paper"); if (acts?.kind === "tri") add.push("cuff"); if (rec) add.push("bracelet");
-    } else { stand(a, p.at); a.pose = p.act && !p.old ? "talk" : p.wait > 30 ? "cross" : "idle"; if (!ok && sg.hold && !p.old) a.held = sg.hold; }
+    } else { k = "D"; if (passe(a, k)) return; stand(a, p.at); a.pose = p.act && !p.old ? "talk" : p.wait > 30 ? "cross" : "idle"; if (!ok && sg.hold && !p.old) a.held = sg.hold; }
+    if (k !== "D") { if (!passe(a, k, X, Y, H_, lit)) { place(a, X, Y, H_, 120); if (C && !bed) { a.ex *= .8; a.ey *= .8; a.h = a.th; } } a.lit = lit; if (a.pas) { a.cover = false; a.on = false; } }
     if (sg.cough && !p.old && !ok && a.pose !== "lieOut" && a.act.cough <= 0 && h1(Math.floor(t * 1.3) + a.seed * 9) < .03) a.act.cough = 1.1;
   };
   // Un enfant n'est jamais seul : son parent marche à côté, attend près de lui, et le suit au box.
   const parent = (p, a) => {
     const b = a.par || (a.par = actor("par" + p.id, lookOf(p.info.seed * 3.3 + 7, { age: 38, f: p.info.seed % 2 < 1 }), h1(p.info.seed), { nom: "", own: true })), ux = cos(a.h), uy = sin(a.h), C = p.cart && carts.get(p.cart.id); b.doing = "accompagne " + p.nom; b.add = []; b.held = null; b.fixed = false; b.al = a.al;
-    if (p.bed || C) { if (C && C.v > .5) { place(b, C.x + ux * 5 - uy * 7.2, C.y + uy * 5 + ux * 7.2, C.wheel || C.rev ? C.h : C.h + PI, 90); b.pose = "walk"; } else { place(b, a.tx - 6.2, a.ty + 8.5, E); faceTo(b, a.tx, a.ty - 2); b.pose = pick(b, 1, 8, ["listen", "talk", "idle"]); } }
-    else if (p.sit) { place(b, p.sit.pos[0] + 1.6, p.sit.pos[1] + 6.4, N); faceTo(b, a.tx, a.ty); b.pose = pick(b, 1, 9, ["idle", "talk", "read"]); if (b.pose === "read") b.add = ["phone"]; } else { const f = p.mv && !H.hall(a.tx, a.ty) ? 0 : 1; b.cote = (b.cote ?? f) + (f - (b.cote ?? f)) * min(1, 4 * dt); const c = b.cote, l = 4.6 * c, k = 1.5 + 3.4 * (1 - c); place(b, a.tx + uy * l - ux * k, a.ty - ux * l - uy * k, a.th, 60); b.pose = p.mv ? "walk" : "talk"; } return b;
+    if (p.bed || C) { if (C && C.v > .5) { place(b, C.x + ux * 5 - uy * 7.2, C.y + uy * 5 + ux * 7.2, C.wheel || C.rev ? C.h : C.h + PI, 40); b.pose = "walk"; } else { place(b, a.tx - 6.2, a.ty + 8.5, E); faceTo(b, a.tx, a.ty - 2); b.pose = pick(b, 1, 8, ["listen", "talk", "idle"]); } }
+    else if (p.sit) { place(b, p.sit.pos[0] + 3.3, p.sit.pos[1] + 6.8, N); faceTo(b, a.tx, a.ty); b.pose = pick(b, 1, 9, ["idle", "talk", "read"]); if (b.pose === "read") b.add = ["phone"]; } else { const f = p.mv && !H.hall(a.tx, a.ty) ? 0 : 1; b.cote = (b.cote ?? f) + (f - (b.cote ?? f)) * min(1, 4 * dt); const c = b.cote, l = 4.6 * c, k = 1.5 + 3.4 * (1 - c); place(b, a.tx + uy * l - ux * k, a.ty - ux * l - uy * k, a.th, 24); b.pose = p.mv ? "walk" : "talk"; } return b;
   };
 
   /* ---------- Les brancards ---------- */
@@ -177,7 +258,7 @@ export const createVue = (gl) => {
       if (C.mv !== m) { C.mv = m; const q = m.path.p[0], d = C.x == null ? 99 : hyp(q[0] - C.x, q[1] - C.y); C.jx = d < 40 ? C.x - q[0] : 0; C.jy = d < 40 ? C.y - q[1] : 0; }
       const s = m.path.len * u, z = c.wheel ? locate(m.path, s) : poseA(m.path, s), h = c.wheel ? headAlong(m.path, s) : z[2]; C.jx *= k; C.jy *= k; C.x = z[0] + C.jx; C.y = z[1] + C.jy; if (px == null) C.h = h; C.h = c.wheel ? wrap(C.h + clamp(wrap(h - C.h) * min(1, 9 * dt), -3.4 * dt, 3.4 * dt)) : wrap(C.h + wrap(h - C.h) * min(1, 18 * dt));
       const v = px == null || !dt ? 0 : hyp(C.x - px, C.y - py) / dt; C.rev = !c.wheel && !!z[3]; C.v = v + (px == null || !dt || c.wheel ? 0 : abs(wrap(C.h - ph)) * 9 / dt); C.wd += v * dt * (c.wheel || C.rev ? 1 : -1);
-    } else { const [x, y] = endOf(c.at), h = c.at === H.west.amb ? O : c.at.h; if (C.x == null || hyp(C.x - x, C.y - y) > 60) { C.x = x; C.y = y; C.h = h; } C.x += (x - C.x) * (1 - k); C.y += (y - C.y) * (1 - k); C.h = wrap(C.h + wrap(h - C.h) * (1 - k)); }
+    } else { let [x, y] = endOf(c.at); let h = c.at === H.west.amb ? O : c.at.h; const q = quais.get(c.at); if (q) { x += q[0]; y += q[1]; h = q[2]; } const px = C.x, py = C.y; if (C.x == null || hyp(C.x - x, C.y - y) > 60) { C.x = x; C.y = y; C.h = h; } C.x += (x - C.x) * (1 - k); C.y += (y - C.y) * (1 - k); C.h = wrap(C.h + wrap(h - C.h) * (1 - k)); if (px != null && dt) C.v = min(6, hyp(C.x - px, C.y - py) / dt); }
   };
 
   /* ---------- Les secours, la rue ---------- */
@@ -238,12 +319,13 @@ export const createVue = (gl) => {
   const dos = (a) => { const p = a.p, b = p?.bed, v = p?.cardiac || p?.st === "bloc" || b?.tube != null || b?.kind === "radio" || b?.kind === "bloc" || (p?.info.grav === 4 && !p.stable) || SIGNS[p?.info.motif]?.out_ ? .1 : b?.fixed ? .3 : .5; return (a.dos = a.dos == null ? v : a.dos + clamp(v - a.dos, -.18 * dt, .18 * dt)); };
   const person = (a) => {
     if (a.hide || a.tx == null) return; settle(a); const z = floorZ(a.x, a.y); a.off = !vis(a.x, a.y, 18); if (a.off || a.al <= .02) { a.body.hx = a.x; a.body.hy = a.y; a.body.hz = z + 13; return; }
-    const A = a.act; A.seatZ = a.seatZ; A.bedZ = a.bedZ + (a.p?.choc && t - a.p.choc < .34 ? 1.5 * sin(PI * (t - a.p.choc) / .34) : 0); A.back = a.lying ? dos(a) : 0; A.grip = a.grip; A.tuck = a.lying && !!a.p?.bed?.ward && !a.p.belly && !a.p.cardiac; A.gaze = !a.lying && a.face ? clamp(wrap(Math.atan2(a.face.y - a.y, a.face.x - a.x) - a.h), -.9, .9) : null; if (a.hop) { A.hop = a.hop; a.hop = 0; }
-    let ps = a.pose; if (!MARCHE[ps] && !a.lying && !a.sitting && !a.grip && hyp(a.ex, a.ey) > 1.2) ps = "walk"; if (a.grip && MARCHE[ps]) ps = "walk"; if (ps === "idle" && a.add.includes("crutches")) ps = "crutchIdle";
+    const A = a.act; A.seatZ = a.seatZ; A.bedZ = a.bedZ + (a.p?.choc && t - a.p.choc < .34 ? 1.5 * sin(PI * (t - a.p.choc) / .34) : 0); A.back = a.lying ? dos(a) : 0; A.grip = a.grip || (a.prise ? a.mains : null); A.tuck = a.lying && !a.pas && !!a.p?.bed?.ward && !a.p.belly && !a.p.cardiac; A.gaze = !a.lying && a.face ? clamp(wrap(Math.atan2(a.face.y - a.y, a.face.x - a.x) - a.h), -.9, .9) : null; if (a.hop) { A.hop = a.hop; a.hop = 0; }
+    let ps = a.pose; if (!MARCHE[ps] && !a.lying && !a.sitting && !a.grip && (a.pas2 || hyp(a.ex, a.ey) > 1.2)) ps = "walk"; if (a.grip && MARCHE[ps]) ps = "walk"; if (ps === "idle" && a.add.includes("crutches")) ps = "crutchIdle";
     animate(a.body, A, ps, dt, a.back ? -a.moved : a.moved, /^(lie|sit|ride|recl)/.test(ps) ? (a.sitting ? a.held : null) : a.held);
-    const o = row(a.al, 1, z, a.x, a.y); if (o < 0) return; pal(o, a.look.pal); writeBody(R, o, a.body, A, a.x, a.y, z, a.h); const add = a.add.filter((n) => !(HIDE[n] && HIDE[n].test(ps))); const duvet = A.tuck; if (a.lying && a.cover && !duvet) add.push("blanket"); if (duvet) thing("duvet", a.tx, a.ty, z, S_, { sz: 1 + .012 * sin(t * 1.9 + a.seed * 9), duo: [["#A9C8FA", "#BFE6D0", "#FFD9AE", "#D9C8F7"][Math.floor(a.seed * 4)], "#FFFFFF"] });
+    const o = row(a.al, 1, z, a.x, a.y); if (o < 0) return; pal(o, a.look.pal); writeBody(R, o, a.body, A, a.x, a.y, z, a.h); const add = a.add.filter((n) => !(HIDE[n] && HIDE[n].test(ps))); const duvet = A.tuck; a.duv = duvet ? min(1, (a.duv ?? 1) + 2.5 * dt) : 0; if (a.lying && a.cover && !duvet) add.push("blanket"); if (duvet) thing("duvet", a.tx, a.ty, z, S_, { a: a.duv, sz: 1 + .012 * sin(t * 1.9 + a.seed * 9), duo: [["#A9C8FA", "#BFE6D0", "#FFD9AE", "#D9C8F7"][Math.floor(a.seed * 4)], "#FFFFFF"] });
     if (decor === "grippe" && !a.look.kid && !a.lying && (a.s || a.p || a.run) && a.seed > .25 && !add.includes("mask")) add.push("mask"); if (!a.role && !a.gown && !a.lying && ((decor === "match" && a.seed < .7) || (decor === "verglas" && a.x < -4))) add.push("scarf");
     let w = dress(a.look, { gown: a.gown, add }); if (add.includes("scrubcap")) w = w.filter((n) => !/^(hair|calot|veil|coat|tunic|stetho|sleeves)/.test(n)); for (const m of w) gl.draw(m, o); gl.draw(a.body.cur[G.MO] > .3 ? "mouthO" : "mouth", o, false);
+    if (a.roue) { const q = a.roue, z = floorZ(q.x, q.y), o = row(q.al, 1, z, q.x, q.y); if (o >= 0) { writeRigid(R, o, q.x, q.y, z, q.h, 1, 1, 1, 2); turnBone(R, o, 1, rig.wheelchair[1], -q.wd / 2.9); gl.draw("wheelchair", o); } }
     if (a.kart) { const q = a.kart; thing("crash", q.x, q.y, floorZ(q.x, q.y), q.h + PI / 2, { a: q.al }); }
     if (a.mop && !a.mop.hide) { const m = a.mop; thing("mopbucket", m.x, m.y, floorZ(m.x, m.y), (m.h ?? a.h) + PI); const q = row(1, 1, FL, m.x, m.y); if (q >= 0) { writeStick(R, q, m.f, m.top, a.h + PI / 2 + (m.wy || 0)); gl.draw("mopstick", q); } }
   };
@@ -271,7 +353,7 @@ export const createVue = (gl) => {
   const machines = () => {
     for (const q of H.places) {
       if (!vis(q.bed?.[0] ?? q.sit[0], q.bed?.[1] ?? q.sit[1])) continue; const st = (mach[q.id] ??= { g: 0, y: 0, x: q.bed?.[0] }), dn = S.down[q.mod.id] > now, on = !!q.busy;
-      if (q.tube != null) { const cy = q.bed[1]; st.x += (scanX(q) - st.x) * min(1, 8 * dt); st.g += dt * (dn ? 0 : on ? 9 : .6); thing("slab", st.x, cy, FL + 5.4, PI / 2, { hex: "#F7FAFC", sx: 2, sy: .46, sz: .2 }); if (q.kind === "scan") { const o = row(1, 1, FL, q.bed[0], cy); if (o >= 0) { writeRigid(R, o, q.mod.x + 5.9, cy, FL + 9.8, PI / 2); turnBone(R, o, 0, [0, 0, 0], st.g); R[o + 228] = dn ? .05 : on ? 1 : .25; gl.draw("gantry", o, false); } } }
+      if (q.tube != null) { const cy = q.bed[1]; st.x += (scanX(q) - st.x) * min(1, 8 * dt); st.g += dt * (dn ? 0 : on ? 9 : .6); thing("slab", st.x, cy, FL + 5.4, PI / 2, { hex: "#F7FAFC", sx: 2, sy: .46, sz: .2 }); if (q.kind === "scan" && on) { const o = row(1, 1, FL, q.bed[0], cy); if (o >= 0) { writeRigid(R, o, q.mod.x + 5.9, cy, FL + 9.8, PI / 2); turnBone(R, o, 0, [0, 0, 0], st.g); R[o + 228] = dn ? .05 : on ? 1 : .25; gl.draw("gantry", o, false); } } }
       if (q.kind === "radio") { st.y += ((on ? 3.5 * sin(t * .6) : -2) - st.y) * min(1, 2 * dt); const o = thing("tubehead", q.bed[0], q.bed[1] + st.y, FL + 17, PI / 2); if (o >= 0) R[o + 228] = on && t % 3.2 < .22 ? 1.6 : on ? .7 : .3; }
       const p = q.who, a = p?.baby != null && folk.get(p.id); if (a) { const o = row(1, 1, FL, a.x, a.y); if (o < 0) return; if (now - p.baby < 30) writeRigid(R, o, a.x + .4, a.y - 3.4, FL + (a.bedZ || 5) + 4.4 + .06 * sin(t * 1.9), .2); else writeRigid(R, o, q.bed[0] + 9.6, q.bed[1] - 5.4, FL + 6, N); pal(o, [a.look.pal[0], a.look.pal[1], WHITE, WHITE, WHITE, rgb(p.info.seed % 2 < 1 ? "#FFC4D8" : "#A9D8F5"), rgb("#FFF6E8"), WHITE]); gl.draw("baby", o, false); }
     }
@@ -325,7 +407,9 @@ export const createVue = (gl) => {
   /* ---------- Une garde, puis une autre ---------- */
   /** Montre une garde. drop : les salles descendent se poser une à une. */
   const load = (sim, { fresh = true } = {}) => {
-    S = sim; H = S.H; poserBati(H); folk = new Map(); visages.clear(); decor = S.garde.scenario; gl.snow = decor === "verglas" ? 1 : 0; carts = new Map(); extra = []; vehs = []; called = new Set(); all = []; doors = H.doors; dims = new Map(); mons = H.places.filter((q) => q.mon); desks = []; for (const k in mach) delete mach[k]; now = S.now; ready = false;
+    S = sim; H = S.H; poserBati(H); folk = new Map(); visages.clear(); decor = S.garde.scenario; gl.snow = decor === "verglas" ? 1 : 0; carts = new Map(); extra = []; vehs = []; called = new Set(); all = []; doors = H.doors; dims = new Map(); mons = H.places.filter((q) => q.mon); quais.clear();
+    // À quai : entre le brancard et le lit, plus d'écart que celui des barrières.
+    for (const q of H.places) if (q.side && q.bed) { const [x, y] = endOf(q.side), ux = cos(q.h), uy = sin(q.h), l = (q.bed[0] - x) * uy - (q.bed[1] - y) * ux, m = 3.5 + (q.tube != null ? 2.6 : { radio: 3, bloc: 2.8 }[q.kind] || (q.fixed ? 4.6 : 3.5)), k = Math.sign(l) * max(0, abs(l) - m); quais.set(q.side, [uy * k, -ux * k, q.h]); if (q.fixed && q.ward) quais.set(q.pat, [1.8, -.8, S_]); } desks = []; for (const k in mach) delete mach[k]; now = S.now; ready = false;
     for (const m of H.mods) for (const q of m.m.props) if (q.t === "screen" && q.a[3] === "S") desks.push({ x: q.a[0] + m.x, y: q.a[1] + m.y + .42, z: FL + q.a[2] * 10 + 1.65, mod: m, im: H.places.find((z) => z.mod === m && z.tube != null) });
     LAMPS = [[-15, -26, PI], [-15, 111, PI], [-15, 163, PI], [-15, 232, PI], [-118, -30, E], [-118, 62, E], [-118, 160, E], [-118, 256, E], ...[70, 190, 310, 430].filter((x) => x < H.X1 + 20).map((x) => [x, H.Y1 + 17, S_]), ...[110, 250, 390].filter((x) => x < H.X1).map((x) => [x, H.Y0 - 15, N]), ...[40, 150, 260].map((y) => [H.X1 + 16, H.Y0 + y, E])];
     cast(); drop = fresh ? 0 : 9; gl.layout = [{ m: "site", x: 0, y: 0, z: 0 }, ...H.mods.map((m) => ({ m: m.m.id, x: m.x, y: m.y, z: 0, in: true, mod: m, px: m.x, rang: m.row, gap: gaps(m) })), ...H.decor.map((q) => ({ m: q.m, x: q.x, y: q.y, z: 0, in: true, px: q.x, rang: Math.max(0, q.y / 72), gap: q.gap }))];
@@ -342,11 +426,11 @@ export const createVue = (gl) => {
   };
   /** Une image. d : les secondes écoulées ; view.vis(x, y, marge) dit ce qui est à l'écran, view.night l'obscurité, view.rate les minutes par seconde. */
   const frame = (d, view) => {
-    dt = d; t += d; drop += d; vis = view.vis; now = S.now; night = view.night; dirty = new Set(); for (const q of H.places) if (q.dirty && q.cartOf) dirty.add(q.cartOf);
+    dt = d; t += d; drop += d; vis = view.vis; saut = !ready || S.now - now > 3 * d * (view.rate || .36) + .05; now = S.now; night = view.night; dirty = new Set(); for (const q of H.places) if (q.dirty && q.cartOf) dirty.add(q.cartOf);
     for (const ev of S.garde.evs) if (ev.k === "amb" && ev.t - now < 3.1 && ev.t > now - .1 && !called.has(ev)) { called.add(ev); rescue(ev); }
     // Dans l'ordre : ce qui roule, ceux qui poussent, ceux que l'on pousse, puis tous les autres.
-    for (const c of S.carts) { let C = carts.get(c.id); if (!C) carts.set(c.id, (C = { h: c.at.h, al: c.pro || c.wheel ? 0 : 1, L: c.wheel ? 1 : 7, R: c.wheel ? 3 : 3.4, pro: c.pro, wheel: c.wheel, wd: 0, jx: 0, jy: 0, c })); C.bay ??= c.bay; C.pusher = null; }
-    for (const [id, C] of carts) { const on_ = !C.c.gone && S.carts.includes(C.c); if (on_) { rolling(C.c, C); if (C.pro) crewOf(C, C.c); } else { C.v = 0; C.rider = null; } C.al = clamp(C.al + (on_ ? 3 : -3) * d, 0, 1); for (const a of C.crew || []) a.al = C.al; if (!on_ && !C.al) carts.delete(id); }
+    for (const c of S.carts) { let C = carts.get(c.id); if (!C) carts.set(c.id, (C = { h: c.at.h, al: c.pro || c.wheel ? 0 : 1, L: c.wheel ? 1 : 7, R: c.wheel ? 3 : 3.4, pro: c.pro, wheel: c.wheel, wd: 0, jx: 0, jy: 0, c })); if (c.wheel && C.x == null) { const q = folk.get("s" + c.pusher?.id)?.roue; if (q) { C.x = q.x; C.y = q.y; C.h = q.h; C.al = 1; C.wd = q.wd; } } C.bay ??= c.bay; C.pusher = null; }
+    for (const [id, C] of carts) { const on_ = !C.c.gone && S.carts.includes(C.c); if (on_) { rolling(C.c, C); if (C.pro) crewOf(C, C.c); } else { C.v = 0; C.rider = null; } C.fin = on_ ? 0 : (C.fin || 0) + d; if (on_ || !C.wheel || C.fin > 1.1) C.al = clamp(C.al + (on_ ? 3 : -3) * d, 0, 1); for (const a of C.crew || []) a.al = C.al; if (!on_ && !C.al) carts.delete(id); }
     for (const s of S.staff) { let a = folk.get("s" + s.id); if (!a) folk.set("s" + s.id, (a = actor("s" + s.id, visage(s), h1(s.seed), { s, role: s.role, nom: s.nom, al: 1 }))); a.rate = view.rate; staffer(s, a); a.al = min(1, a.al + 3 * d); }
     const pars = []; for (const p of S.pts) { let a = folk.get(p.id); if (p.gone) continue; if (!a) folk.set(p.id, (a = actor(p.id, lookOf(p.info.seed, { age: p.info.age, f: p.info.f }), h1(p.info.seed), { p, nom: p.nom, al: ready ? 0 : 1 }))); a.rate = view.rate; patient(p, a); a.visit = null; a.al = min(1, a.al + 2.5 * d); if (a.look.kid && !p.old && p.st !== "lit" && p.st !== "bloc") pars.push(parent(p, a)); }
     for (const [k, a] of folk) if (a.p?.gone && (a.al -= 2.5 * d) <= 0) folk.delete(k); for (const a of extra) { a.run(a); a.al = min(1, a.al + 2 * d); } street(); for (const v of vehs) drive(v); vehs = vehs.filter((v) => !v.dead); chat();

@@ -3,8 +3,8 @@
 // à une autre, c'est passer d'une liste à l'autre en douceur, sans jamais sauter.
 //
 // Unités : 10 cm, dans le repère du personnage (il regarde +y, sa gauche est en +x, z vers le haut).
-export const G = { RP: 0, RZ: 1, HX: 2, HY: 3, HZ: 4, HP: 5, HR: 6, HW: 7, CP: 8, CR: 9, CW: 10, NP: 11, NR: 12, NW: 13, LX: 14, LY: 15, LZ: 16, LP: 17, RX: 18, RY: 19, RZ_: 20, RPP: 21, AX: 22, AY: 23, AZ: 24, BX: 25, BY: 26, BZ: 27, EO: 28, MO: 29, BR: 30, EB: 31 };
-export const NP = 32;
+export const G = { RP: 0, RZ: 1, HX: 2, HY: 3, HZ: 4, HP: 5, HR: 6, HW: 7, CP: 8, CR: 9, CW: 10, NP: 11, NR: 12, NW: 13, LX: 14, LY: 15, LZ: 16, LP: 17, RX: 18, RY: 19, RZ_: 20, RPP: 21, AX: 22, AY: 23, AZ: 24, BX: 25, BY: 26, BZ: 27, EO: 28, MO: 29, BR: 30, EB: 31, ST: 32 };
+export const NP = 33;
 const HIPZ = 5.0, sin = Math.sin, cos = Math.cos, PI = Math.PI, TAU = PI * 2, max = Math.max, min = Math.min, abs = Math.abs;
 const clamp = (v, a, b) => max(a, min(b, v)), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const D = PI / 180;
@@ -16,8 +16,14 @@ const breathe = (p, t, k = 1) => { const b = sin(t * 1.9); p[G.CP] -= .018 * b *
 const noise = (t, s) => sin(t * .73 + s * 7.1) * .6 + sin(t * 1.31 + s * 3.7) * .4;
 const glance = (p, t, s, k = 1) => { const n = noise(t * .5, s); p[G.NW] += k * .75 * (n > .35 ? ss(.35, .55, n) : n < -.35 ? -ss(.35, .55, -n) : 0); };
 const shift = (p, t, s) => { const w = clamp(noise(t * .35, s + 4) * 2, -1, 1); p[G.HX] += .22 * w; p[G.HR] += .05 * w; p[G.CR] -= .05 * w; };
-/** Assis : le bassin à hauteur d'assise (z, dans les unités du personnage), les pieds devant. */
-const seated = (p, a, feet = 2.6) => { const z = (a.seatZ ?? 4.5) / a.scale; p[G.HZ] = z + .95 - HIPZ; p[G.LY] = p[G.RY] = feet; p[G.LX] = .15; p[G.RX] = -.15; p[G.LZ] = p[G.RZ_] = min(0, 0); hands(p, [-.35, 1.75, -2.0]); };
+/** Les deux pieds en (y devant, z au-dessus du sol), sans jamais étirer la jambe : trop loin, elle reste tendue vers ce point. */
+const feetAt = (p, y, z) => { const h = 4.05 + p[G.HZ], d = Math.hypot(y, h - z), k = d > 4.3 ? 4.3 / d : 1; p[G.LY] = p[G.RY] = y * k; p[G.LZ] = p[G.RZ_] = h - (h - z) * k; };
+/** Assis : le bassin à hauteur d'assise (z, dans les unités du personnage), les pieds devant. Si l'assise est trop haute, ils pendent. */
+const seated = (p, a, feet = 2.6) => {
+  const z = (a.seatZ ?? 4.5) / a.scale; p[G.HZ] = z + .95 - HIPZ; p[G.LX] = .15; p[G.RX] = -.15; const h = 4.05 + p[G.HZ]; hands(p, [-.35, 1.75, -2.0]);
+  // Les jambes sont courtes : pour que la cuisse porte et que le pied touche, l'os s'allonge un peu (ST) et le talon se lève.
+  if (h < 4.25) { p[G.ST] = .2; p[G.LY] = p[G.RY] = feet - .3; p[G.LZ] = p[G.RZ_] = .22; p[G.LP] = p[G.RPP] = .3; } else { p[G.LY] = p[G.RY] = 2.25; p[G.LZ] = p[G.RZ_] = h - 2.2; p[G.LP] = p[G.RPP] = .22; }
+};
 /** La marche : ph la phase (0..1), S la longueur d'appui, Du la part du temps où le pied est au sol. */
 const gait = (p, ph, S, Du, lift = .75, only = null) => {
   for (const [i, off] of [[0, 0], [1, .5]]) {
@@ -104,27 +110,29 @@ const M = {
   sitWatch: (p, t, a) => { seated(p, a); breathe(p, t); const k = ss(.2, .5, sin(t * .8 + a.seed)); hands(p, [-1.1, 1.75, -2 + 1.0 * k], null); p[G.NP] = .34 * k; p[G.NW] = .2 * k; },
   sitTalk: (p, t, a) => { M.talk(p, t, a); const h = [p[G.AX], p[G.AY], p[G.AZ], p[G.BX], p[G.BY], p[G.BZ]]; seated(p, a); for (let i = 0; i < 6; i++) p[G.AX + i] = h[i]; p[G.NW] = .55 * (a.toward ?? 1); },
   sitRead: (p, t, a) => { seated(p, a); breathe(p, t); hands(p, [-.6, 2.0, -1.45], [-.6, 2.0, -1.45]); p[G.NP] = .26; p[G.BZ] += .5 * ss(.96, 1, sin(t * .9 + a.seed)); },
-  sitArm: (p, t, a) => { seated(p, a); breathe(p, t); p[G.AX] = .1; p[G.AY] = 2.2; p[G.AZ] = -1.5; glance(p, t, a.seed, .5); },
+  sitArm: (p, t, a) => { seated(p, a); breathe(p, t); const i = a.toward === 1 ? G.BX : G.AX; p[i] = .1; p[i + 1] = 2.2; p[i + 2] = -1.5; glance(p, t, a.seed, .5); },   // le bras tendu à qui le soigne
+  // Au bord du lit, les jambes dans le vide : on s'y assoit avant de s'allonger, et avant de se relever.
+  sitEdge: (p, t, a) => { seated(p, a); breathe(p, t); hands(p, [.45, .1, -2.75]); p[G.CP] = .1; p[G.NP] = .08; const s = .3 * sin(t * 3); p[G.LY] += s; p[G.RY] -= s; },
   sitLeg: (p, t, a) => { seated(p, a); breathe(p, t); p[G.RY] = 4.0; p[G.RZ_] = p[G.HZ] + 1.9; p[G.RPP] = -.5; hands(p, [.7, -.4, -2.5], [.7, -.4, -2.5]); p[G.CP] = -.1; p[G.NP] = .22; },
   sitFloor: (p, t, a) => { p[G.HZ] = -3.95; p[G.LY] = p[G.RY] = 2.7; p[G.LX] = .9; p[G.RX] = -.9; p[G.LP] = p[G.RPP] = -.9; p[G.LZ] = p[G.RZ_] = .15; breathe(p, t); p[G.CP] = .2; hands(p, [-.3, 1.9, -2.0]); },
   type2: (p, t, a) => { M.type(p, t, a); const h = [p[G.AX], p[G.AY], p[G.AZ], p[G.BX], p[G.BY], p[G.BZ]]; seated(p, a, 2.2); for (let i = 0; i < 6; i++) p[G.AX + i] = h[i]; },
   // À demi couché dans un fauteuil de soin.
-  recline: (p, t, a) => { seated(p, a, 4.2); p[G.HZ] += .1; p[G.LZ] = p[G.RZ_] = p[G.HZ] + 2.6; p[G.LP] = p[G.RPP] = -.55; p[G.CP] = -.42; p[G.NP] = .22; hands(p, [.5, 1.2, -1.7]); breathe(p, t, 1.2); glance(p, t, a.seed, .6); },
+  recline: (p, t, a) => { seated(p, a); feetAt(p, 4.1, 5.3 / a.scale - .75); p[G.LP] = p[G.RPP] = -1.0; p[G.CP] = -.07; p[G.NP] = .06; hands(p, [1.0, 1.1, -2.45]); breathe(p, t, 1.2); glance(p, t, a.seed, .6); },
   reclineSleep: (p, t, a) => { M.recline(p, t, a); p[G.EO] = .03; p[G.NR] = .22; p[G.NW] = .3; p[G.MO] = .3 * (.5 + .5 * sin(t * 1.5)); },
   // Dans le fauteuil roulant.
-  ride: (p, t, a) => { seated(p, a, 3.4); p[G.LZ] = p[G.RZ_] = .9; p[G.CP] = -.06; hands(p, [.5, 1.3, -1.75]); breathe(p, t); glance(p, t, a.seed, .7); },
+  ride: (p, t, a) => { seated(p, a); feetAt(p, 3.1 / a.scale, 1.15 / a.scale); p[G.LP] = p[G.RPP] = -.1; p[G.CP] = -.06; hands(p, [.4, 1.3, -2.15]); breathe(p, t); glance(p, t, a.seed, .7); },
   rideLeg: (p, t, a) => { M.ride(p, t, a); p[G.RY] = 4.3; p[G.RZ_] = p[G.HZ] + 2.1; p[G.RPP] = -.4; },
   // Couché : tout le corps bascule autour du bassin ; le buste suit le dossier (a.back).
-  lie: (p, t, a) => { p[G.RP] = -PI / 2; const b = (a.back ?? .5); p[G.CP] = b * .62; p[G.HP] = 0; p[G.NP] = b * .25 + .1; breathe(p, t, .8); hands(p, [.35, .5, -2.9], [.35, .5, -2.9]); p[G.LP] = -.25 + .12 * max(0, sin(t * 1.1 + a.seed)); p[G.RPP] = -.25 - .1 * max(0, sin(t * .9 + a.seed + 2)); p[G.LX] = .25; p[G.RX] = -.25; const n = noise(t * .4, a.seed); p[G.NW] = .6 * ss(.3, .6, abs(n)) * Math.sign(n); },
-  lieHurt: (p, t, a) => { M.lie(p, t, a); hands(p, [-1.2, 1.4, -2.1], [-1.2, 1.5, -2.4]); p[G.NR] = .07 * sin(t * .8); p[G.EO] = .3; p[G.BR] = -.14; p[G.MO] = .5 * max(0, sin(t * 1.3)); p[G.LY] = .6 + .5 * max(0, sin(t * .5)); p[G.LZ] = .3 + .4 * max(0, sin(t * .5)); },
+  lie: (p, t, a) => { p[G.RP] = -PI / 2; const b = (a.back ?? .5); p[G.CP] = b * .62; p[G.HP] = 0; p[G.NP] = b * .25 + .1; breathe(p, t, .8); hands(p, [.35, .5, -2.9], [.35, .5, -2.9]); p[G.LP] = -.25 + .12 * max(0, sin(t * 1.1 + a.seed)); p[G.RPP] = -.25 - .1 * max(0, sin(t * .9 + a.seed + 2)); p[G.LX] = .25; p[G.RX] = -.25; p[G.LY] = p[G.RY] = -.45; const n = noise(t * .4, a.seed); p[G.NW] = .6 * ss(.3, .6, abs(n)) * Math.sign(n); },
+  lieHurt: (p, t, a) => { M.lie(p, t, a); hands(p, [-1.2, 1.4, -2.1], [-1.2, 1.5, -2.4]); p[G.NR] = .07 * sin(t * .8); p[G.EO] = .3; p[G.BR] = -.14; p[G.MO] = .5 * max(0, sin(t * 1.3)); const k = max(0, sin(t * .5)); p[G.LY] = -.4 + .1 * k; p[G.LZ] = .5 + .9 * k; p[G.LP] = .1 + .4 * k; },   // un genou qui se plie, le talon reste posé
   lieSleep: (p, t, a) => { M.lie(p, t, a); p[G.EO] = .03; p[G.NW] = .4; p[G.NR] = .12; p[G.MO] = .35 * (.5 + .5 * sin(t * 1.5)); },
   lieOut: (p, t, a) => { M.lie(p, t, a); p[G.EO] = .03; p[G.NW] = .15; if (a.cpr) p[G.CP] += .05 * sin(t * 11.5); hands(p, [1.0, .1, -2.8]); },
   liePhone: (p, t, a) => { M.lie(p, t, a); hands(p, null, [-.6, 2.2, -.9]); p[G.NW] = 0; },
   lieBaby: (p, t, a) => { M.lie(p, t, a); hands(p, [-1.1, 1.75, -1.75], [-1.3, 1.9, -2.1]); p[G.NP] += .12; p[G.NW] = .18; p[G.MO] = .25 + .2 * max(0, sin(t * .8)); p[G.BR] = .12; },
   lieRead: (p, t, a) => { M.lie(p, t, a); hands(p, [-.6, 2.0, -1.35], [-.6, 2.0, -1.35]); p[G.NW] = .1 * sin(t * 1.4); },
   lieTalk: (p, t, a) => { M.lie(p, t, a); p[G.NW] = .75 * (a.toward ?? 1); p[G.MO] = max(0, sin(t * 11 + a.seed)) * ss(-.2, .2, sin(t * .9 + a.seed * 5)); hands(p, [.1, 1.2 + .5 * sin(t * 1.4), -2.2 + .5 * sin(t * 1.4)], null); },
-  lieLabor: (p, t, a) => { M.lie(p, t, a); const k = ss(-.2, .8, sin(t * .9)); hands(p, [.9, .7, -2.9 + .2 * k], [-1.0, 1.7, -2.5]); p[G.CP] += .07 * k; p[G.EO] = 1 - .85 * k; p[G.BR] = -.14 * k; p[G.MO] = .3 + .5 * k; p[G.LY] = p[G.RY] = 1.1; p[G.LZ] = p[G.RZ_] = 1.0; },
-  lieArm: (p, t, a) => { M.lie(p, t, a); hands(p, [.9, .9, -2.7], null); p[G.NW] = .5; },
+  lieLabor: (p, t, a) => { M.lie(p, t, a); const k = ss(-.2, .8, sin(t * .9)); hands(p, [.9, .7, -2.9 + .2 * k], [-1.0, 1.7, -2.5]); p[G.CP] += .07 * k; p[G.EO] = 1 - .85 * k; p[G.BR] = -.14 * k; p[G.MO] = .3 + .5 * k; p[G.LY] = p[G.RY] = -.3; p[G.LZ] = p[G.RZ_] = 1.6; p[G.LP] = p[G.RPP] = .6; },
+  lieArm: (p, t, a) => { M.lie(p, t, a); const q = [.9, .9, -2.7], d = a.toward ?? -1; hands(p, d > 0 ? null : q, d > 0 ? q : null); p[G.NW] = .5 * d; },
 };
 const floor3 = (t, d) => { const k = Math.floor(t / d) % 3, n = (k + 1) % 3, u = ss(.75, 1, (t / d) % 1); return (k + (n - k) * u) - 1; };
 export const POSES = Object.keys(M);
@@ -142,19 +150,21 @@ export const animate = (b, a, pose, dt, moved, held) => {
   if (LOCO[pose]) b.ph = (((b.ph + moved / a.scale / (S / Du)) % 1) + 1) % 1;
   a.ph = b.ph;
   if (b.name !== pose) { b.from.set(b.cur); if (!b.name) b.bt = 1; else b.bt = 0; b.bd = M[pose] && (pose.startsWith("lie") !== b.name.startsWith("lie")) ? .75 : pose.startsWith("lie") ? .9 : (pose.startsWith("sit") !== b.name.startsWith("sit")) ? .5 : LOCO[pose] && LOCO[b.name] ? .2 : .32; b.name = pose; b.t = 0; }
-  b.gw = clamp((b.gw || 0) + (a.grip ? 1 : -1) * dt * 4, 0, 1); b.t += dt; b.bt = min(1, b.bt + dt / b.bd);
+  else if ((b.held || null) !== (held || null)) { b.from.set(b.cur); b.bt = 0; b.bd = .35; }   // ce que l'on tient change : la main y va
+  b.held = held;
+  b.gw = clamp((b.gw || 0) + (a.grip ? 1 : -1) * dt * 4, 0, 1); if (a.grip) b.grip = a.grip; b.t += dt; b.bt = min(1, b.bt + dt / b.bd);
   const p = b.tgt; base(p); M[pose](p, b.t + a.seed * 10 * (pose === "call" || pose === "buy" ? 0 : 1), a);
   if (held && HOLDS[held]) HOLDS[held](p, b.t + a.seed * 10);
   if (a.old && !pose.startsWith("lie")) { p[G.CP] += .16; p[G.NP] -= .08; }
   if (a.tuck) { p[G.LP] = p[G.RPP] = 1.0; p[G.LX] = .05; p[G.RX] = -.05; p[G.LY] = p[G.RY] = 0; p[G.LZ] = p[G.RZ_] = .1 * max(0, sin(b.t * .23 + a.seed * 9)); }   // sous la couette
   // Ce qui s'ajoute : une toux, un sursaut, un regard vers quelqu'un.
-  if (a.cough > 0) { a.cough -= dt; const k = max(0, sin(a.cough * 14)) * min(1, a.cough * 3); p[G.CP] += .24 * k; p[G.NP] += .16 * k; p[G.BX] = -.75; p[G.BY] = 1.75; p[G.BZ] = .95; p[G.MO] = k; p[G.EO] = min(p[G.EO], 1 - .8 * k); }
+  if (a.cough > 0) { a.cough -= dt; b.toux = min(1, (b.toux || 0) + 5 * dt); const k = max(0, sin(a.cough * 14)) * min(1, a.cough * 3) * b.toux; p[G.CP] += .24 * k; p[G.NP] += .16 * k; const m = min(b.toux, a.cough * 4); p[G.BX] += (-.75 - p[G.BX]) * m; p[G.BY] += (1.75 - p[G.BY]) * m; p[G.BZ] += (.95 - p[G.BZ]) * m; p[G.MO] = k; p[G.EO] = min(p[G.EO], 1 - .8 * k); } else b.toux = 0;
   if (a.hop > 0) { a.hop -= dt; const k = sin(PI * clamp(a.hop / .35, 0, 1)); p[G.HZ] += .5 * k; p[G.LZ] += .5 * k; p[G.RZ_] += .5 * k; }
   if (a.gaze != null && !pose.startsWith("lie")) p[G.NW] = clamp(a.gaze, -1.1, 1.1);
   b.blink -= dt; if (b.blink < 0) b.blink = 1.6 + Math.random() * 4; if (b.blink < .13) p[G.EO] = min(p[G.EO], .06);
   if (b.bt < 1) { const e = b.bt * b.bt * (3 - 2 * b.bt), o = pose.startsWith("lie") ? e : e + .06 * sin(PI * e) * (1 - e); for (let i = 0; i < NP; i++) b.cur[i] = b.from[i] + (p[i] - b.from[i]) * o; } else b.cur.set(p);
-  // Se lever ou s'allonger : le bassin monte un peu au passage.
-  if (b.bt < 1 && b.bd > .7) b.cur[G.HZ] += .6 * sin(PI * b.bt);
+  // Se lever ou s'allonger : le bassin monte un peu au passage, et les pieds passent par-dessus le bord.
+  if (b.bt < 1 && b.bd === .75) { const k = sin(PI * b.bt), j = b.from[G.RP] || p[G.RP] ? 1.9 * sin(PI * b.bt ** .7) : 0; b.cur[G.HZ] += .6 * k; b.cur[G.LZ] += j; b.cur[G.RZ_] += j; }
 };
 
 /* ---------- Le squelette ---------- */
@@ -170,19 +180,19 @@ const rot = (o, p, r, w, x, y, z) => {
 const mats = () => Array.from({ length: 16 }, () => new Float64Array(12));
 const W = mats(), T = new Float64Array(12), T2 = new Float64Array(12), ROOT = new Float64Array(12);
 /** Un membre à deux os, de A vers B, le pli tiré vers la direction k. Remplit o0 et o1 (repères au pli et à l'attache). */
-const limb = (o0, o1, ax, ay, az, bx, by, bz, l0, l1, kx, ky, kz, sg) => {
+const limb = (o0, o1, ax, ay, az, bx, by, bz, l0, l1, kx, ky, kz, sg, r0 = l0, r1 = l1) => {
   let dx = bx - ax, dy = by - ay, dz = bz - az, d = Math.hypot(dx, dy, dz) || 1e-6; const full = (l0 + l1) * .999; let st = 1;
   if (d > full) { st = min(1.22, d / full); if (d > full * st) { const q = full * st / d; dx *= q; dy *= q; dz *= q; d = full * st; } }
   const a = l0 * st, b = l1 * st; d = max(d, abs(a - b) + .02); const ux = dx / d, uy = dy / d, uz = dz / d;
   let kd = kx * ux + ky * uy + kz * uz, px = kx - ux * kd, py = ky - uy * kd, pz = kz - uz * kd, pl = Math.hypot(px, py, pz) || 1; px /= pl; py /= pl; pz /= pl;
   const m = (a * a - b * b + d * d) / (2 * d), h = Math.sqrt(max(0, a * a - m * m)), jx = ax + ux * m + px * h, jy = ay + uy * m + py * h, jz = az + uz * m + pz * h;
   // Chaque os : -z le long de l'os, +y vers l'avant du pli (sg : +1 un genou, -1 un coude).
-  const set = (o, x0, y0, z0, x1, y1, z1, len) => {
+  const set = (o, x0, y0, z0, x1, y1, z1, len, st) => {
     const vx = (x1 - x0) / len, vy = (y1 - y0) / len, vz = (z1 - z0) / len; let q = px * vx + py * vy + pz * vz, fx = (px - vx * q) * sg, fy = (py - vy * q) * sg, fz = (pz - vz * q) * sg; const fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
     const zx = -vx, zy = -vy, zz = -vz, xx = fy * zz - fz * zy, xy = fz * zx - fx * zz, xz = fx * zy - fy * zx;
     o[0] = xx; o[1] = fx; o[2] = zx * st; o[3] = x0; o[4] = xy; o[5] = fy; o[6] = zy * st; o[7] = y0; o[8] = xz; o[9] = fz; o[10] = zz * st; o[11] = z0;
   };
-  set(o0, ax, ay, az, jx, jy, jz, a); set(o1, jx, jy, jz, ax + dx, ay + dy, az + dz, Math.hypot(ax + dx - jx, ay + dy - jy, az + dz - jz) || 1e-6);
+  set(o0, ax, ay, az, jx, jy, jz, a, a / r0); set(o1, jx, jy, jz, ax + dx, ay + dy, az + dz, Math.hypot(ax + dx - jx, ay + dy - jy, az + dz - jz) || 1e-6, b / r1);
 };
 let PV = null;
 export const setPivots = (lib) => { PV = lib.bones.map((n) => lib.pivots[n]); };
@@ -203,17 +213,17 @@ export const writeBody = (rows, o, b, a, x, y, z, h) => {
   // Les jambes : de la hanche à la cheville voulue, genou vers l'avant.
   for (const [k0, sx, f] of [[7, 1, G.LX], [10, -1, G.RX]]) {
     const pv = PV[k0], q = w[HIPS], rx = pv[0], rz = pv[2] - HIPZ, ax = q[0] * rx + q[2] * rz + q[3], ay = q[4] * rx + q[6] * rz + q[7], az = q[8] * rx + q[10] * rz + q[11];
-    limb(w[k0], w[k0 + 1], ax, ay, az, pv[0] + p[f], p[f + 1], PV[k0 + 2][2] + p[f + 2], pv[2] - PV[k0 + 1][2], PV[k0 + 1][2] - PV[k0 + 2][2], sx * .12, 1, .15, 1);
+    const e = 1 + p[G.ST]; limb(w[k0], w[k0 + 1], ax, ay, az, pv[0] + p[f], p[f + 1], PV[k0 + 2][2] + p[f + 2], (pv[2] - PV[k0 + 1][2]) * e, (PV[k0 + 1][2] - PV[k0 + 2][2]) * e, sx * .12, 1, .15, 1, pv[2] - PV[k0 + 1][2], PV[k0 + 1][2] - PV[k0 + 2][2]);
     const sh = w[k0 + 1], L1 = PV[k0 + 1][2] - PV[k0 + 2][2]; rot(w[k0 + 2], p[f + 3], 0, -sx * .1, -sh[2] * L1 + sh[3], -sh[6] * L1 + sh[7], -sh[10] * L1 + sh[11]);
   }
   // Les bras : de l'épaule à la main voulue, dans le repère du buste, coude vers l'arrière et le dehors.
   for (const [k0, sx, f] of [[3, 1, G.AX], [5, -1, G.BX]]) {
-    const pv = PV[k0], sz = pv[2] - PV[1][2], gp = a.grip && a.grip[sx > 0 ? 0 : 1], gw = b.gw || 0;
+    const pv = PV[k0], sz = pv[2] - PV[1][2], gw = b.gw || 0, gp = gw && b.grip && b.grip[sx > 0 ? 0 : 1];
     // Une main posée sur quelque chose de précis (un manche, une poignée) : on vise ce point du monde, pas une pose.
     if (gp && gw > .01) {
       const q = w[CHEST], P3 = (x, y, z, r) => q[r] * x + q[r + 1] * y + q[r + 2] * z + q[r + 3], hx_ = pv[0] + sx * p[f], hy_ = p[f + 1], hz_ = sz + p[f + 2], dx = gp[0] - x, dy = gp[1] - y, s2 = s * s, gx = (c * dx + n * dy) / s2, gy = (-n * dx + c * dy) / s2, gz = (gp[2] - z) / s;
       const t0 = P3(hx_, hy_, hz_, 0), t1 = P3(hx_, hy_, hz_, 4), t2 = P3(hx_, hy_, hz_, 8);
-      limb(w[k0], w[k0 + 1], P3(pv[0], 0, sz, 0), P3(pv[0], 0, sz, 4), P3(pv[0], 0, sz, 8), t0 + (gx - t0) * gw, t1 + (gy - t1) * gw, t2 + (gz - t2) * gw, pv[2] - PV[k0 + 1][2], 1.72, sx * .55, -1, -.35, -1); continue;
+      const g = gw * gw * (3 - 2 * gw); limb(w[k0], w[k0 + 1], P3(pv[0], 0, sz, 0), P3(pv[0], 0, sz, 4), P3(pv[0], 0, sz, 8), t0 + (gx - t0) * g, t1 + (gy - t1) * g, t2 + (gz - t2) * g, pv[2] - PV[k0 + 1][2], 1.72, sx * .55, -1, -.35, -1); continue;
     }
     limb(T, T2, pv[0], 0, sz, pv[0] + sx * p[f], p[f + 1], sz + p[f + 2], pv[2] - PV[k0 + 1][2], 1.72, sx * .55, -1, -.35, -1);
     mul(w[k0], w[CHEST], T); mul(w[k0 + 1], w[CHEST], T2);

@@ -16,9 +16,10 @@ const VS_SET = COMMON + `
 layout(location=0) in vec3 aP; layout(location=1) in vec2 aF; layout(location=2) in vec4 aN; layout(location=3) in vec4 aC; layout(location=4) in vec4 aD;
 uniform float uPx; uniform bool uInk; uniform vec3 uOff; out vec3 vL; out vec3 vW; out vec3 vN; out vec4 vC; out vec3 vD; flat out vec2 vF;
 void main(){ vec3 g = aP / vec3(50., 50., 400.), n = normalize(aN.xyz); vL = g; g += uOff; vW = g; vN = n; vC = aC; vD = aD.rgb; vF = vec2(aF.x, aN.w < 0. ? aN.w * 127. + 256. : aN.w * 127.);
-  if (uInk) { if (aF.y < .5) { gl_Position = vec4(2., 2., 2., 1.); return; }
-    vec4 c = clip(g, -.03); vec2 q = vec2((n.x - n.y) * C30, n.z - (n.x + n.y) * .5); float l = length(q); gl_Position = c + vec4((l > .001 ? q / l : q) * uPx * (aF.y < 1.5 ? .5 : .85) / uView * 2., 0., 0.); }
-  else gl_Position = clip(g, 0.); }`;
+  int k = int(aF.y + .5);                           // 0 sans trait, 1 fin, 2 plein, 3 un sol : un peu reculé, il ne mange pas le trait au pied des meubles
+  if (uInk) { if (k == 0 || k == 3) { gl_Position = vec4(2., 2., 2., 1.); return; }
+    vec4 c = clip(g, -.03); vec2 q = vec2((n.x - n.y) * C30, n.z - (n.x + n.y) * .5); float l = length(q); gl_Position = c + vec4((l > .001 ? q / l : q) * uPx * (k == 1 ? .62 : 1.) / uView * 2., 0., 0.); }
+  else gl_Position = clip(g, k == 3 ? -.7 : 0.); }`;
 const FS_SET = `#version 300 es
 precision highp float;
 in vec3 vL; in vec3 vW; in vec3 vN; in vec4 vC; in vec3 vD; flat in vec2 vF; uniform sampler2D uL; uniform vec4 uB; uniform vec4 uA; uniform vec4 uGap; uniform float uFade; uniform bool uInk; uniform vec3 uNight; uniform float uSnow; uniform vec3 uDim; out vec4 o;
@@ -37,10 +38,10 @@ void main(){ vec3 jour = uNight * mix(uDim, vec3(1.), smoothstep(46., 48., vL.y)
     else { float r = floor(q.y), k = f == 5 ? 4. : 1., x = q.x / k + (f == 5 ? .5 * mod(r, 2.) : 0.), g = max(line(fract(q.y + .5) - .5, w.y, .02), line((fract(x + .5) - .5) * k, w.x, .02)); if (f == 5) c *= .97 + .06 * fract(sin(floor(x) * 12.9 + r * 78.2) * 43758.5); c = mix(c, vD, g * min(1., .06 / max(w.x, w.y) + .25)); }
   }
   if (uSnow > 0. && n.z > .7) { float d = sin(p.x * .11 + 2. * sin(p.y * .05)) * sin(p.y * .13 + 1.7 * sin(p.x * .07)), r = p.x < -78. && p.x > -115. ? .30 + .25 * smoothstep(.55, 1., abs(sin((p.x + 97.) * .26))) : smoothstep(-1., -.35, d) * .55 + .42; vec2 e = min(p - uB.xy, uB.zw - p); r = mix(.9, r, smoothstep(4., 46., min(e.x, e.y))); c = mix(c, vec3(.95, .975, 1.) * mix(vec3(.80, .86, .86), vec3(1.), smoothstep(.66, 1., jour.x)), uSnow * r); }      // la neige, tassée sur la route
-  if (vC.a < .99 && n.z > .7 && vL.z < .5) { o = vec4(c * jour * vC.a, vC.a); return; }      // l'ombre d'un mur sur l'herbe
+  if (vC.a < .99 && n.z > .7 && vL.z < 1.75) { o = vec4(c * jour * vC.a, vC.a); return; }      // l'ombre d'un mur sur l'herbe
   if (n.z > .7 && vL.z < 1.75) { o = vec4(min(c * light(p), 1.) * jour, 1.); return; }
   float t = smoothstep(-.12, .55, dot(n, L)); c *= mix(vec3(.80, .82, .91), vec3(1.03, 1.01, .985), t);
-  if (n.z < .5) { float h = vL.z - (vW.x > -1.5 ? 1.2 : 0.); c *= mix(mix(vec3(1.), light(p + n.xy * 1.6), .55), vec3(1.), smoothstep(0., 7., h)); }   // le pied des murs et des meubles prend l'ombre du sol
+  if (n.z < .5) c *= mix(vec3(.90, .91, .95), vec3(1.), smoothstep(0., 3.2, vL.z - (vW.x > -1.5 ? 1.2 : 0.)));   // le pied des murs et des meubles, un peu plus sombre
   if (f == 2) c += .22 * smoothstep(.93, .975, dot(n, normalize(H + vec3(.2, 0., .1))));
   o = vec4(min(c, 1.) * jour, 1.) ; if (vC.a < .99) o = vec4(o.rgb * vC.a, vC.a);
 }`;
@@ -79,7 +80,7 @@ void main(){
 }`;
 
 const SKIN = `
-layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in float aF; layout(location=3) in vec3 aB; layout(location=4) in vec4 aC; layout(location=5) in float aI;
+layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in float aF; layout(location=3) in vec4 aB; layout(location=4) in vec4 aC; layout(location=5) in float aI;
 uniform highp sampler2D uR;
 vec4 T(int c){ return texelFetch(uR, ivec2(c, int(aI)), 0); }
 mat4x3 bone(int b){ vec4 r0 = T(b * 3), r1 = T(b * 3 + 1), r2 = T(b * 3 + 2); return mat4x3(r0.x, r1.x, r2.x, r0.y, r1.y, r2.y, r0.z, r1.z, r2.z, r0.w, r1.w, r2.w); }
@@ -93,7 +94,7 @@ void main(){
   int b = int(aB.x + .5); if (int(aF + .5) == 1) vG = b < 4 ? T(57)[b] : b < 8 ? T(58)[b - 4] : 1.;
   if (uInk) {
     if (int(aF + .5) == 3 || int(aF + .5) == 1) { gl_Position = vec4(2., 2., 2., 1.); return; }
-    vec4 c = clip(g, -.5); vec2 n = vec2((vN.x - vN.y) * C30, vN.z - (vN.x + vN.y) * .5); float l = length(n);
+    vec4 c = clip(g, aB.w > .5 ? .2 : -.5); vec2 n = vec2((vN.x - vN.y) * C30, vN.z - (vN.x + vN.y) * .5); float l = length(n);
     gl_Position = c + vec4((l > .001 ? n / l : n) * uPx * p.y / uView * 2., 0., 0.);
   } else gl_Position = clip(g, .35);
 }`;
@@ -128,6 +129,15 @@ void main(){ vec2 q = vU; if (uD.w > .5) { float u = q.x * .5 + .5; q = vec2(q.x
 
 const bitmap = async (url, raw) => { const r = await fetch(url); if (!r.ok) throw new Error(url); return createImageBitmap(await r.blob(), raw ? { colorSpaceConversion: "none", premultiplyAlpha: "none" } : {}); };
 const inflate = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(url); return new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(); };
+/** Les maillages arrivent rangés par colonnes : les positions en écarts, puis chaque octet du sommet, puis les écarts entre indices.
+    La même chose sommet par sommet pèse dix fois plus une fois compressée. Rend les sommets (20 octets) puis les indices (w octets). */
+const deplie = (buf, nv, ni, w) => {
+  const s = new Uint8Array(buf), out = new ArrayBuffer(nv * 20 + ni * w), b = new Uint8Array(out), p = new Uint16Array(out, 0, nv * 10), I = w === 4 ? new Uint32Array(out, nv * 20, ni) : new Uint16Array(out, nv * 20, ni);
+  for (let c = 0; c < 3; c++) for (let i = 0, a = 2 * c * nv, h = a + nv, v = 0; i < nv; i++) { const d = s[a + i] | s[h + i] << 8; v += (d >> 1) ^ -(d & 1); p[i * 10 + c] = v; }
+  for (let c = 6; c < 20; c++) for (let i = 0, a = c * nv, k = c; i < nv; i++, k += 20) b[k] = s[a + i];
+  for (let i = 0, a = 20 * nv, v = 0; i < ni; i++, a++) { const d = s[a] | s[a + ni] << 8 | s[a + 2 * ni] << 16 | s[a + 3 * ni] << 24; v += (d >>> 1) ^ -(d & 1); I[i] = v; }
+  return out;
+};
 
 export const ROWW = 60, MAXROWS = 1024;
 
@@ -144,8 +154,9 @@ export async function createGL(canvas, base, ver = "", kit = false) {
     return { p, u };
   };
   const pSet = prog(VS_SET, FS_SET), pScr = prog(VS_SCR, FS_SCR), pM = prog(VS_M, FS_M), pS = prog(VS_S, FS_S), pP = prog(VS_P, FS_P);
-  const [meta, sbuf, lib, buf, limg] = await Promise.all([
+  const [meta, sraw, lib, mraw, limg] = await Promise.all([
     fetch(base + (kit ? "kit.json" : "set.json") + ver).then((r) => r.json()), inflate(base + (kit ? "kit.bin.gz" : "set.bin.gz") + ver), fetch(base + "models.json" + ver).then((r) => r.json()), inflate(base + "models.bin.gz" + ver), bitmap(base + (kit ? "kit.webp" : "light.webp") + ver)]);
+  const sbuf = deplie(sraw, meta.verts, meta.indices, 4), buf = deplie(mraw, lib.verts, lib.indices, 2);
   if (!kit) meta.mods = { tout: { parts: meta.parts, light: meta.light, uv: [0, 0, 1, 1] } };
 
   // Le décor : un tampon, des morceaux qu'on saute quand ils sont hors de l'écran ; la lumière des sols.
@@ -170,7 +181,7 @@ export async function createGL(canvas, base, ver = "", kit = false) {
     gl.bindBuffer(gl.ARRAY_BUFFER, vb);
     for (let i = 0; i < 6; i++) gl.enableVertexAttribArray(i);
     gl.vertexAttribPointer(0, 3, gl.SHORT, false, 20, o); gl.vertexAttribPointer(1, 3, gl.BYTE, true, 20, o + 8); gl.vertexAttribPointer(2, 1, gl.UNSIGNED_BYTE, false, 20, o + 11);
-    gl.vertexAttribPointer(3, 3, gl.UNSIGNED_BYTE, false, 20, o + 12); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, 20, o + 16); gl.vertexAttribDivisor(5, 1);
+    gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, false, 20, o + 12); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, 20, o + 16); gl.vertexAttribDivisor(5, 1);
     models[name] = { vao, i0, n, rows: [], sh: 0 };
   }
   gl.bindVertexArray(null);

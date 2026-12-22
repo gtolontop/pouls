@@ -144,9 +144,9 @@
 .moment p{flex:1 0 100%;padding:16px 20px;font-size:16px;line-height:1.45;color:var(--text)}.moment p b{font:700 17px/1 var(--title);color:var(--ink);margin-right:6px}
 .jeu .moment button{height:46px;padding:0 20px}.moment .b1+button:hover{background:#F3F7FA}
 /* La première garde : une phrase à la fois, et rien d'autre à l'écran. */
-.guide .moment{width:max-content;max-width:min(560px,calc(100% - 20px));flex-wrap:nowrap;align-items:stretch}
-.guide .moment p{flex:1;padding:15px 20px;text-wrap:balance}.guide .moment p b{font:600 16px/1.45 var(--font);margin:0}
-.jeu.guide .moment button{height:auto;color:var(--mute);font-size:14px;padding:0 18px}
+.guide .moment{left:calc(50% + (var(--sl,0px) - var(--sr,0px))/2);width:max-content;max-width:min(620px,calc(100% - 20px));flex-wrap:nowrap;align-items:stretch}
+.guide .moment p{flex:0 1 auto;padding:14px 20px;font-size:16px;line-height:1.4}.guide .moment p b{font:600 16px/1.4 var(--font);margin:0}
+.jeu.guide .moment button{height:auto;color:var(--mute);font-size:14px;padding:0 18px;border-left:1px solid var(--soft)}
 .guide .vit,.guide .suite,.guide .liste,.guide .sc.n{display:none!important}
 
 /* Les cartes : la garde qui commence, le bilan. */
@@ -259,7 +259,7 @@
   .choix{left:auto;right:calc(6px + var(--sr,0px));top:calc(50px + var(--st,0px));width:236px;max-height:calc(100% - 108px);overflow:auto;overscroll-behavior:contain;transform:none!important}.choix h3{padding:8px 12px}.moment{bottom:58px}.moment p{padding:10px 14px;font-size:14px;line-height:1.35}.jeu .moment button{height:40px}.moment{bottom:calc(58px + var(--sb,0px))}
   .carte.intro,.carte.fin{width:min(480px,calc(100% - 20px));padding:14px 20px 0;max-height:calc(100% - 12px)}.intro footer,.fin footer{margin:0 -20px!important;position:sticky;bottom:0;background:#fff}.intro h2,.fin h2{font-size:22px;margin:4px 0}.intro p{font-size:14px}.carte.intro small,.carte.fin small{font-size:13px}
   .eqp{margin-bottom:10px;font-size:13px!important}
-  .guide .moment{max-width:calc(100% - 270px);left:calc(6px + var(--sl,0px));transform:none}.guide .moment p{padding:10px 14px}.guide .moment p b{font-size:14px}
+  .guide .moment{max-width:calc(100% - 12px - var(--sl,0px) - var(--sr,0px))}.guide .moment p{padding:9px 14px;font-size:14px}.guide .moment p b{font-size:14px}.jeu.guide .moment button{height:auto;padding:0 14px;font-size:13px}
   .fin table{margin-bottom:8px;font-size:14px}.fin th,.fin td{height:29px}.fin thead td,.fin thead th{height:18px;font-size:13px}.fin .att td{height:36px;font-size:20px}.bilan footer{flex-wrap:nowrap}.jeu .bilan footer button{padding:0 11px;height:46px;font-size:13px;white-space:nowrap}.jeu .ferme{width:44px;height:44px}.jeu .intro footer button,.jeu .fin footer button{height:44px;padding:0 16px}
 }
 @media (max-width:760px){.hero:has(.jeu){padding-top:16px}}
