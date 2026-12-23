@@ -7,6 +7,7 @@ import { rng } from "./hopital.js";
 import { lieuDe, profilDe, PROFILS } from "./profils.js";
 import { contexte, appliquerContexte, adulteDe } from "./contexte.js";
 import { NOMS_FAMILLE, PRENOMS_ENFANTS, PRENOMS_EQUIPE, SCENARIOS, DEMANDES, SAISON, CONGE } from "./textes.js";
+import { evenementDe, jouerEvenement, EVENEMENTS } from "./evenements.js";
 
 export const DUREE = 180;
 // Le site ne propose qu'« express » (et « guide », la toute première garde : quatre patients choisis d'abord, le temps d'apprendre) ; les autres servent aux essais et aux anciens liens.
@@ -33,20 +34,20 @@ export const EQUIPE_MAX = 12;
 /** L'équipe de ce jour-là : celle du profil, ajustée au niveau, une fois sur cinq plus courte, une fois sur cinq plus large. */
 const equipeDe = (L, Q, N, r) => { const m = Q.equipe.map((l) => l[Math.floor(r() * l.length)]), X = NIVEAUX.express, u = r(), v = r(); [N.doc - X.doc, N.ide - X.ide, N.br - X.br, N.ash - X.ash].forEach((d, i) => { m[i] = Math.max(i === 1 ? 2 : 1, m[i] + d); }); const j = v < .3 ? 0 : v < .75 ? 1 : 2; if (u < .2 && m[j] > (j === 1 ? 2 : 1)) m[j]--; else if (u > .8) m[j]++; return m; };
 
-/** force : une situation imposée ; profil : une sorte d'hôpital imposée (profils.js). Sinon, c'est la graine qui les choisit. */
-export const tirer = (seed, niveau = "normal", force = null, profil = null) => {
-  const r = rng(seed * 31 + 7), N = NIVEAUX[niveau], D = N.duree || DUREE, guide = niveau === "guide", evs = [], pick = (a) => a[Math.floor(r() * a.length)], entre = (a, b) => a + (b - a) * r();
+/** force : une situation imposée ; profil : une sorte d'hôpital imposée (profils.js) ; evt : un événement imposé (evenements.js), false pour aucun. Sinon, c'est la graine qui les choisit. */
+export const tirer = (seed, niveau = "normal", force = null, profil = null, evt = null) => {
+  let r = rng(seed * 31 + 7); const N = NIVEAUX[niveau], D = N.duree || DUREE, guide = niveau === "guide", evs = [], pick = (a) => a[Math.floor(r() * a.length)], entre = (a, b) => a + (b - a) * r();
   const parmi = (o) => { let u = r() * Object.values(o).reduce((a, q) => a + q.poids, 0); for (const k in o) if ((u -= o[k].poids) < 0) return k; return Object.keys(o)[0]; };
   r(); const a0 = parmi(AFFLUENCES), keys = Object.keys(SCENARIOS), s0 = keys[Math.floor(r() * keys.length)], affluence = N.aff || a0;
   // L'hôpital : son profil, ses salles, et l'équipe de ce jour-là, qui peut être large ou courte. rl : son propre tirage, pour ne pas déranger celui de la première garde.
-  const L = guide ? null : lieuDe(seed, profil || profilDe(seed)), Q = L && PROFILS[L.profil], rl = rng(seed * 4001 + 61), un_ = (l) => l[Math.floor(rl() * l.length)], a_ = (k) => !L || !!L.n[k], moi = L && equipeDe(L, Q, N, rl), charge = L ? Q.charge * (.5 * force_(L.equipe) + .5 * force_(moi)) : 1;
+  let rl = rng(seed * 4001 + 61); const L = guide ? null : lieuDe(seed, profil || profilDe(seed)), Q = L && PROFILS[L.profil], un_ = (l) => l[Math.floor(rl() * l.length)], a_ = (k) => !L || !!L.n[k], moi = L && equipeDe(L, Q, N, rl), charge = L ? Q.charge * (.5 * force_(L.equipe) + .5 * force_(moi)) : 1;
   const taille = guide ? "moyen" : charge < .74 ? "petit" : charge > 1.3 ? "grand" : "moyen", T = L ? { ed: charge, bell: Math.min(1.7, charge) } : { ed: 1, bell: 1 }, A = AFFLUENCES[affluence];
   // La situation du jour convient à l'hôpital : pas de retour des pistes au bord de la mer, pas de scanner fragile là où il n'y en a pas.
   const convient = (k) => { const z = SCENARIOS[k], x = Q.sc?.[k]; if (x) return 1 + x; if (k === "ski" || k === "baignade" || (k === "scanner" && !L.n.scan) || (k === "naissances" && !L.n.mater) || (k === "smur" && moi[0] < 2) || (z.minus && moi[1] < 3)) return 0; return Q.enfants && (z.age || ["marathon", "champignons", "chantier", "reveillon", "match", "fete"].includes(k)) ? 0 : 1; };
   const sL = () => { let u = rl() * keys.reduce((a, k) => a + convient(k), 0); for (const k of keys) if ((u -= convient(k)) < 0) return k; return "ordinaire"; }, sc = force || (guide ? "ordinaire" : sL()), C = SCENARIOS[sc], AGE = C.age || Q?.age;
   const start = pick(C.heures || [8, 9, 10, 11, 13, 14, 15, 17, 18, 20, 23, 2, 5]) * 60, nuit = start >= 1260 || start < 420, melange = (l) => { l = [...l]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; }, names = melange(NOMS_FAMILLE), kids = melange(PRENOMS_ENFANTS); let nn = 0, nk = 0;
   // La saison et l'heure : ni coup de chaleur par temps de verglas ou en pleine nuit, ni baignade en hiver. Chaque patient les garde (i.sais, i.h), et ses mots s'y tiennent (textes.js).
-  const sais = SAISON[sc] || "", heureA = (t) => ((start + t) / 60) % 24, exclu = (m, t) => { const h = heureA(t); return m === 37 ? sais !== "chaud" || h < 10 || h >= 21 : m === 35 ? sais === "froid" || h < 9 || h >= 21 : false; }, vus = new Set();
+  let sais = SAISON[sc] || ""; const heureA = (t) => ((start + t) / 60) % 24, exclu = (m, t) => { const h = heureA(t); return m === 37 ? sais !== "chaud" || h < 10 || h >= 21 : m === 35 ? sais === "froid" || h < 9 || h >= 21 : false; }, vus = new Set();
   const who = (i, { burst = false, ecole = false, simple = guide } = {}) => { i.nom = i.age < 15 ? kids[nk++ % kids.length][i.f ? 1 : 0] : `${i.f ? "Mme" : "M."} ${names[nn++ % names.length]}`; i.seed = r() * 1000; const ad = adulteDe(i, ecole); if (ad) i.adulte = ad; if (i.age < 2) i.porte = true; if (i.patience != null && !simple) appliquerContexte(i, contexte(i, i.amb, burst), nuit); i.surg = i.hosp && ([2, 9, 18, 19, 4, 29, 31, 33, 45, 47].includes(i.motif) ? r() < .6 : false); i.ward = i.age < 15 ? "pedia" : i.grav === 4 ? "rea" : WARD[i.motif] || "med"; i.irm = i.scan && [11, 14, 16, 48].includes(i.motif) && r() < .7; i.dit = r(); return i; };
   /** Un patient des urgences. grav : au moins cette gravité ; ages : entre ces deux âges ; burst : une arrivée groupée. */
   const ed = (amb, m = -1, { grav = 0, ages = null, t = 0, f = null, cause = null, ...o } = {}) => { if (Q?.enfants) { if (!ENFANT[m]) m = grav > 2 || m === 15 ? un_([26, 27, 19, 38]) : un_(Q.motifs); ages = ages && ages[1] < 15 && ![32, 38, 39].includes(m) ? ages : ENFANT[m]; } for (let e = 0; ; e++) { const i = draw(r, amb, m); if (m < 0 && (exclu(i.motif, t) || (ages && !Q?.enfants && [32, 38, 39, 45].includes(i.motif)) || (e < 12 && (taille === "petit" || affluence === "calme") && vus.has(i.motif)))) continue; if (f != null && i.f !== f && e < 30) continue; if (AGE && !ages && r() < .5 && i.age < AGE && e < 30) continue; if (Q?.femmes && !i.f && i.age > 14 && e < 9 && rl() < .5) continue; if (grav && i.grav < grav) { i.grav = grav; i.reo = false; if (grav > 2) i.patience = Infinity; if (grav > 3) i.hosp = i.bio = i.ecg = true; } if (ages) i.age = Math.round(entre(...ages)); if (cause) i.cause = cause; vus.add(i.motif); return who(i, o); } };
@@ -131,7 +132,7 @@ export const tirer = (seed, niveau = "normal", force = null, profil = null) => {
     for (const e of evs) if (e.t < N.seule) e.t = N.seule + e.t * .5; const eleve = (amb, m, o) => who({ ...draw(r, amb, m), bio: false, ecg: false, radio: false, scan: false, hosp: false, reo: false, avis: false, uTri: .9, fe: 1, fr: 1, patience: Infinity, ...o });
     evs.push({ t: .05, k: "deja", st: 2, i: eleve(false, 24, { grav: 1, age: 29, bio: true }) }, { t: .1, k: "deja", st: 1, i: eleve(false, 18, { grav: 2, age: 47, radio: true }) }, { t: .2, k: "walk", i: eleve(false, 9, { grav: 2, age: 34, radio: true }) }, { t: 7, k: "amb", i: eleve(true, 15, { grav: 4, age: 61, hosp: true, bio: true }) });
   }
-  for (let k = evs.length - 1; k >= 0; k--) if (evs[k].t > D - 2) evs.splice(k, 1); for (const e of evs) if (e.i) { e.i.h = heureA(e.t); e.i.sais = sais; } evs.sort((a, b) => a.t - b.t);
+  const ranger = () => { for (let k = evs.length - 1; k >= 0; k--) if (evs[k].t > D - 2) evs.splice(k, 1); for (const e of evs) if (e.i) { e.i.h = heureA(e.t); e.i.sais = sais; } evs.sort((a, b) => a.t - b.t); }; ranger();
 
   /* ---------- L'équipe, et ceux qui sont déjà dans les étages ---------- */
   const staff = [], noms = Object.fromEntries(Object.entries(PRENOMS_EQUIPE).map(([k, l]) => [k, melange(l)])), un = (role) => { const [nom, f] = noms[role].shift(); return { role, nom, f: !!f, seed: 3 + staff.length * 17.3 + (seed % 97) }; };
@@ -142,6 +143,10 @@ export const tirer = (seed, niveau = "normal", force = null, profil = null) => {
   const inn = Array.from({ length: 60 }, (_, k) => ({ u: r(), i: who({ age: 25 + Math.round(65 * r()), f: r() < .5, grav: r() < .8 ? 1 : 2, motif: pick([5, 7, 4, 22, 24, 6]), fe: 1, fr: 1 }) }));
   // Ceux des étages ressemblent à l'hôpital : des enfants en pédiatrie, de jeunes mères en maternité, des anciens en gériatrie.
   if (L) { const lit = (k, age, f, motif) => { const n = Array.from({ length: 24 }, () => ({ u: rl(), i: who({ age: age[0] + Math.round((age[1] - age[0]) * rl()), f: f ?? rl() < .5, grav: 1, motif: un_(motif), fe: 1, fr: 1 }) })); inn[k] = n; }; lit("pedia", [2, 14], null, [5, 20, 26, 9]); lit("mater", [20, 41], true, [2]); lit("psy", [18, 74], null, [21]); lit("geria", [76, 97], null, [4, 22, 7]); }
-  return { seed, niveau, lieu: L, profil: L?.profil || null, taille, affluence, duree: D, scenario: sc, start, evs, staff, inn, seul };
+  const g = { seed, niveau, lieu: L, profil: L?.profil || null, taille, affluence, duree: D, scenario: sc, start, evs, staff, inn, seul };
+  // Un événement rare s'ajoute en dernier, avec ses propres tirages : la garde de base, elle, ne bouge pas.
+  const cle = guide ? null : evenementDe(seed, { sc, C, sais, h: H0, gros, scans: L?.n.scan || 0, panneScan: evs.some((e) => e.k === "panne" && e.mod === "scan") }, evt);
+  if (cle) { r = rl = rng(seed * 7451 + 83); sais = EVENEMENTS[cle].saison || sais; g.evenement = { cle, ...jouerEvenement(cle, r, { ed, arrive, dire, sonne, part, D, taille: T.ed, ides: staff.filter((s) => s.role === "ide").length, panne: (t, mod, m) => evs.push({ t, k: "panne", mod, m }) }) }; ranger(); }
+  return g;
 };
 export { MOTIFS, TRAUMA, SCENARIOS };

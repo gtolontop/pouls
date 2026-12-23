@@ -66,6 +66,8 @@ ancienne, urgences vitales d'abord (`art/jeu.mjs`) :
 En express, le gain dépend surtout de la taille : 7 % dans un petit hôpital, 11 % dans un moyen, 18 % dans un grand ; dans un petit hôpital, sur trois heures, il n'est plus que de 1 à 4 %.
 Les urgences vitales vues après plus de 7 minutes passent de 0,62 à 0,41 par garde ; en ne comptant que les minutes où quelqu'un pouvait venir, comme dans le jeu, de 0,55 à 0,10. Graines 700000 à 700199, jamais vues au réglage (`node art/jeu.mjs 200 700000`).
 
+Une garde sur douze porte un événement rare, tiré de sa graine par un tirage à part (`evenements.js`) : accident de car, canicule, grippe, longue panne du scanner. Le tableau ne compte que les gardes ordinaires ; en les laissant venir (`EVENEMENT=oui node art/jeu.mjs 200 700000`), l'express passe à 22,4 et 19,6 min, 91 % de gardes gagnées. Pour en voir un : `?garde=12-express&evenement=car` (ou `canicule`, `grippe`, `scanner`, `non`).
+
 ## Les urgences, heure par heure
 
 La page [`/urgences/`](https://hopital.votrefacade.com/urgences/) simule un seul service, calé sur l'enquête nationale.
@@ -87,6 +89,7 @@ site/                  le site, en HTML, CSS et JS, sans build
 │   ├── contexte.js            antécédents, barrières, accompagnants
 │   ├── dialogues.js           les échanges et la mémoire des personnages
 │   ├── garde.js               le tirage d'une garde ; les situations et les affluences
+│   ├── evenements.js rares.js les événements rares : ce qu'ils changent à la garde, ce que l'on en voit
 │   ├── modules.js  hopital.js les salles ; leur assemblage et les chemins
 │   ├── vue.js  chemins.js     ce que l'on voit : gestes, brancards, ménage, visites, secours, rue
 │   ├── reperes.js  bilan.js   les bulles et les noms ; le bilan de fin de garde
