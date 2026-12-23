@@ -3,9 +3,10 @@
 //
 // La sortie a la forme du décor de Blender (art/build.py : 20 octets par sommet), rangée par morceaux : un par salle, qui tombe et
 // s'éteint avec elle, et un par bout de galerie ou de façade. gl.js les envoie à la carte la première fois qu'il les dessine.
+import { guides, TEINTES } from "./couloirs.js";
 const FL = 1.21, EP = 1.8, h = EP / 2, CADRE = .5, HAUT = 6.2, COIFFE = 6.7, CORR = 46;
 const VIDE = 0, MUR = 1, HUIS = 3;                       // une huisserie compte comme du mur pour ses voisins, mais se dessine à part
-const rgb = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)), C = { mur: rgb("#FFFDF8"), fac: rgb("#FFF3E0"), pli: rgb("#9CCFD8"), plf: rgb("#E9A15B"), top: rgb("#34507A"), huis: rgb("#DCE4EC"), soc: rgb("#D9CFC0"), bois: rgb("#EFC48A"), inox: rgb("#9FB0C0"), rail: rgb("#C3CDD6"), nuit: rgb("#16205A") };
+const rgb = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)), C = { mur: rgb("#FFFDF8"), fac: rgb("#FFF3E0"), pli: rgb("#9CCFD8"), plf: rgb("#E9A15B"), top: rgb("#34507A"), huis: rgb("#DCE4EC"), soc: rgb("#D9CFC0"), bois: rgb("#EFC48A"), inox: rgb("#9FB0C0"), rail: rgb("#C3CDD6"), nuit: rgb("#16205A"), liseré: rgb("#A9CBD3") };
 
 /** Le tracé : des lignes droites { ax, f (la coordonnée fixe), a, b, trous: [centre, largeur] }. C'est la seule description des murs. */
 export const lignes = (H) => {
@@ -93,6 +94,12 @@ export const maille = (H) => {
       pave(c, a, y + h + .06, FL + 4, b, y + h + .42, FL + 4.75, C.bois); for (const q of b - a < 7.6 ? [(a + b) / 2] : [a + 1.1, (a + b) / 2, b - 1.1]) pave(c, q - .2, y + h, FL + 3.7, q + .2, y + h + .3, FL + 4, C.inox, 1);
     }
   }
+  // Le sol des couloirs : la remontée de plinthe le long des murs, et les lignes à suivre depuis l'entrée.
+  { const plat = (P, col, z) => quad(chunk((P[0][0] + P[2][0]) / 2, (P[0][1] + P[2][1]) / 2), P.map((p) => [...p, FL + z]), [0, 0, 1], null, col, 0, 0), bande = (x0, y0, x1, y1) => plat([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], C.liseré, .02);
+    for (const m of H.mods) { const y = m.y, der = !H.mods.some((q) => q.x < m.x + m.w && q.x + q.w > m.x && q.y === y + 72 && q.m.id === "hall"); if (!m.m.open) bande(m.x, y + CORR + h, m.x + m.w, y + CORR + h + 1.5); if (der) bande(m.x, y + 72 - h - 1.5, m.x + m.w, y + 72 - h); }
+    for (const [k, g] of H.galeries.entries()) for (const [b, s] of [[H.plan.blocs[k], 0], [H.plan.blocs[k + 1], 1]]) for (let q = 0; q < b.rows; q++) { const y = b.y + q * 72, x = s ? g.x + 26 - h - 1.5 : g.x + h; bande(x, y + h, x + 1.5, y + CORR + h); }
+    for (const { col, pts } of guides(H)) { const e = .34, c = rgb(TEINTES[col]), n = pts.length; for (let i = 1; i < n; i++) { let [a, b] = [pts[i - 1], pts[i]]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .02) continue; const ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, L = [[a, b]]; if (l > 160) { L.length = 0; for (let u = 0; u < l; u += 120) L.push([[a[0] + ux * u, a[1] + uy * u], [a[0] + ux * Math.min(l, u + 120), a[1] + uy * Math.min(l, u + 120)]]); }
+        for (const [p, q] of L) plat([[p[0] - uy * e - ux * .1, p[1] + ux * e - uy * .1], [q[0] - uy * e + ux * .1, q[1] + ux * e + uy * .1], [q[0] + uy * e + ux * .1, q[1] - ux * e + uy * .1], [p[0] + uy * e - ux * .1, p[1] - ux * e - uy * .1]], c, .035); if (i === n - 1) for (const s of [-1, 1]) plat([[b[0], b[1]], [b[0] + s * 1.5, b[1] + 1.9], [b[0] + s * 1.5, b[1] + 2.9], [b[0], b[1] + 1]], c, .037); } } }
   // L'ombre du bâtiment sur l'herbe, au nord et à l'est : une seule couche, même dans les angles.
   const O = []; for (const [x0, y0, x1, y1] of H.rects) O.push([x0 + .9, y0 - 7.2, x1 + 4.2, y0], [x1, y0 - 7.2, x1 + 4.2, y1 - 5.4]);
   const T = [...O, ...H.rects], ox = [...new Set(T.flatMap((r) => [r[0], r[2]]))].sort((a, b) => a - b), oy = [...new Set(T.flatMap((r) => [r[1], r[3]]))].sort((a, b) => a - b);

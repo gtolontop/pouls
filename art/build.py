@@ -67,7 +67,7 @@ DARK, RUBBER, WOOD, WOODD = m("#2B3D54", .5), m("#26323F", .8), m("#EFC48A", .6)
 TEAL, SKY, CORAL, SUN, MINT, LILAC = m("#3FB8AF"), m("#5BB7E5"), m("#F4796B", .55), m("#FFCB47", .55), m("#8FDCB8"), m("#B7A3E8")
 PEARL, INKBLUE, SCREEN, GLASS = m("#F4F7FA"), m("#14283F", .3), m("#7FE3F7", .3, 0, 1.2), m("#BFEAF7", .1, 0, 0, .35)
 FLOORS = {
-    "corridor": floor_mat("#F6F1E6", "#EFE8D9"), "hall": floor_mat("#FFEBCB", "#FCE1B8", .8), "tri": floor_mat("#FFE0C2", "#FFD6B0", .5), "lie": floor_mat("#FFE9D2", "#FCDFC2"),
+    "corridor": floor_mat("#EDF0ED", "#E8ECE9", 2.4), "hall": floor_mat("#FFEBCB", "#FCE1B8", .8), "tri": floor_mat("#FFE0C2", "#FFD6B0", .5), "lie": floor_mat("#FFE9D2", "#FCDFC2"),
     "crit": floor_mat("#FFD9D6", "#FBCBC8"), "box": floor_mat("#D3F2E8", "#C3EBDF"), "lab": floor_mat("#E6DEFA", "#DACFF5", .5), "poste": floor_mat("#D6ECFA", "#C6E3F6"),
     "platre": floor_mat("#FFE4C4", "#FBD8AF", .5), "pause": floor_mat("#E9CFA4", "#D2B07A", .22, "plank"), "uhcd": floor_mat("#DCE4FB", "#CDD8F8"), "radio": floor_mat("#E3DCF8", "#D7CDF3"),
     "scan": floor_mat("#E3DCF8", "#D7CDF3"), "cc": floor_mat("#DDF3D8", "#CDEBC7"), "lift": floor_mat("#D9E0E8", "#CBD4DE", .5), "linge": floor_mat("#E9EDF2", "#DCE3EA", .5), "wc": floor_mat("#D2EEF4", "#FFFFFF", .3),

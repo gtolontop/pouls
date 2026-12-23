@@ -28,6 +28,18 @@ export const buildPath = (H, mv, lane, rr, back = false) => {
   }
   p.push(Q[Q.length - 1]); bk.push(B[B.length - 1]); return measure({ p, b: bk });
 };
+/** Un brancard arrêté en travers du chemin : on en fait le tour, par le bout libre. B : { x, y, h (les pieds), bout (1 : par les pieds, -1 : par la tête) }. */
+export const contourner = (P, B) => {
+  const A = 11.2, G = 4.9; let mieux = false; for (const b of B) {
+    const ux = Math.cos(b.h), uy = Math.sin(b.h), loc = ([x, y]) => [(x - b.x) * ux + (y - b.y) * uy, (x - b.x) * uy - (y - b.y) * ux], monde = (f, g) => [b.x + ux * f + uy * g, b.y + uy * f - ux * g], dans = ([f, g]) => Math.abs(f) < A - .1 && Math.abs(g) < G - .1;
+    for (let i = 1; i < P.p.length; i++) {
+      const p = loc(P.p[i - 1]), q = loc(P.p[i]); if (dans(p) || dans(q)) continue; let u0 = 0, u1 = 1; for (const [k, m] of [[0, A - .1], [1, G - .1]]) { const d = q[k] - p[k]; if (Math.abs(d) < 1e-6) { if (Math.abs(p[k]) >= m) u1 = -1; continue; } const s = (-m - p[k]) / d, t = (m - p[k]) / d; u0 = Math.max(u0, min(s, t)); u1 = min(u1, Math.max(s, t)); } if (u1 - u0 < .02) continue;
+      const F = b.bout * A, l = []; if (Math.abs(p[1]) < Math.abs(q[1]) || p[1] * q[1] < 0 || p[0] * b.bout < A) { if (p[0] * b.bout < A) l.push([F, Math.sign(p[1] || 1) * G]); } if (q[0] * b.bout < A) { const g = Math.sign(q[1] || 1) * G; if (!l.length || l[0][1] !== g) l.push([F, g]); } if (!l.length) continue;
+      P.p.splice(i, 0, ...l.map(([f, g]) => monde(f, g))); P.b.splice(i, 0, ...l.map(() => P.b[i - 1])); i += l.length; mieux = true;
+    }
+  }
+  return mieux ? measure(P) : P;
+};
 /** À s unités du départ : [x, y, dx, dy, en arrière]. */
 export const locate = (P, s) => {
   if (P.p.length < 2) return [P.p[0][0], P.p[0][1], 0, 0, 0];

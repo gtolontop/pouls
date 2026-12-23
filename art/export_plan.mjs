@@ -2,11 +2,11 @@
 import { writeFileSync } from "node:fs";
 import { props, BOUNDS } from "../site/assets/hero/plan.js";
 import { MODULES, D, PITCH, AXIS } from "../site/assets/jeu/modules.js";
-import { BOUNDS as B, GAL, STEP } from "../site/assets/jeu/hopital.js";
+import { GAL, STEP } from "../site/assets/jeu/hopital.js";
 const out = (f, o) => writeFileSync(new URL(f, import.meta.url), JSON.stringify(o) + "\n"), p = (t, ...a) => ({ t, a });
 out("./scene.json", { bounds: BOUNDS, props });
 // Le terrain, d'un seul tenant : la rue, les places des ambulances, l'herbe. Le bâtiment se pose dessus, morceau par morceau.
-const modules = { site: { w: 460, light: B, px: 2, props: [p("dehors"), p("bay", -21, 0), p("bay", -47, 0), p("bay", -73, 0), p("totem", -7, 101), p("benchOut", -9, 181), p("zebra", -127, 123, 46, 16, -113)] } };
+const modules = { site: { w: 460, light: [-139,-140,620,440], px: 2, props: [p("dehors"), p("bay", -21, 0), p("bay", -47, 0), p("bay", -73, 0), p("totem", -7, 101), p("benchOut", -9, 181), p("zebra", -127, 123, 46, 16, -113)] } };
 // Chaque salle : ses sols et ses meubles. Ses murs sont calculés avec le plan (jeu/murs.js) ; ici, ils ne font que leur ombre au sol
 // (ombres), sans être dessinés : celui du fond, celui de gauche, celui de droite, celui des portes, et celui de la rangée suivante.
 const V = (x, a, b) => [x - .9, a, x + .9, b], Hz = (y, a, b) => [a, y - .9, b, y + .9], perce = (y, w, trous) => { const l = []; let u = -.9; for (const [c, e] of [...trous].sort((p, q) => p[0] - q[0])) { if (c - e / 2 - .5 > u) l.push(Hz(y, u, c - e / 2)); u = c + e / 2; } l.push(Hz(y, u, w + .9)); return l; };

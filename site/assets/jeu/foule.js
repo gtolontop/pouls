@@ -9,7 +9,7 @@ import { lookOf, rgb } from "../hero/cast.js";
 import { D, CORR, AXIS } from "./modules.js";
 import { endOf } from "./hopital.js";
 import { buildPath, locate, capMarche } from "./chemins.js";
-import { FIGURES, PORTES, ACCUEIL_TRI, SALLE } from "./textes.js";
+import { FIGURES, PORTES, ACCUEIL_TRI, SALLE, PASSANT } from "./textes.js";
 
 const N = -Math.PI / 2, S_ = Math.PI / 2, E = 0, O = Math.PI, hyp = Math.hypot, min = Math.min, max = Math.max, abs = Math.abs, cos = Math.cos, sin = Math.sin;
 const h1 = (n) => { const v = sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); }, clamp = (v, a, b) => max(a, min(b, v));
@@ -29,7 +29,7 @@ const GANTS = ["gloves"], FAIT = { med: "fait le point sur ses dossiers", etu: "
 
 /** K : ce que la vue prête (voir vue.js) : S, H, t, tr, dt, all, folk, extra, actor, place, assis, passe, faceTo, say, murmure, visible, soir, libre. */
 export const createFoule = (K) => {
-  let seed = 0, n = 0, L = [], niches = [], pris = new Map(), gens = [], scene = [], ordre = [], repos = 0, silence = 0, courant = null, tManager = 0, tSalut = 0, nb = 0, vus = [], coins = new Map(), vite = 0, guide = false, sorties = 0;
+  let seed = 0, n = 0, L = [], niches = [], pris = new Map(), gens = [], scene = [], ordre = [], repos = 0, silence = 0, courant = null, tManager = 0, tSalut = 0, nb = 0, vus = [], coins = new Map(), ranges = [], causeT = 0, cause = null, entendus = new Set(), vite = 0, guide = false, sorties = 0;
   const de = () => h1(seed * .731 + (n += 1.6180339)), un = (l) => l[Math.floor(de() * l.length)], Z = (k) => K.H.byId[k];
 
   /* ---------- Les lieux ---------- */
@@ -74,9 +74,9 @@ export const createFoule = (K) => {
   /** Va quelque part. avec : ceux qui suivent, [qui, à quelle distance, de quel côté]. fait(a) : ce que l'on porte en chemin. */
   function* va(a, to, { v = 14.5, pas = "walk", lane = 6 + 3 * h1(a.seed * 5.3), avec = null, fait = null, stop = null, garde = false } = {}) {
     yield* leve(a); if (avec) for (const [b] of avec) yield* leve(b); if (!garde) prend(to, a); if (a.loc === to) return true;
-    const P = buildPath(K.H, { from: a.loc, to }, lane, 4), S0 = P.len; let s = 0, u = 0; a.fixed = false; a.loc = to;
+    const P = K.contour(a, buildPath(K.H, { from: a.loc, to }, lane, 4)), S0 = P.len; let s = 0, u = 0; a.fixed = false; a.loc = to;
     while (s < S0) {
-      const q = barre(a, P, s) ? 0 : 1; u += clamp(q - u, -5 * K.dt, 2.6 * K.dt); s = min(S0, s + v * (a.look.pas ?? 1) * K.dt * max(.12 * q, u) * min(1, .3 + (S0 - s) / 7)); const z = locate(P, s); const [X, Y] = K.bord(z[0], z[1]); K.place(a, X, Y, z[2] || z[3] ? capMarche(P, s) : a.th, v + 24); a.give = q ? 7 : 9; a.pose = u < .2 && !q ? "listen" : pas; a.add = [...(a.porte_ || [])]; a.held = a.tient || null; fait?.(a);
+      const q = barre(a, P, s) ? 0 : 1; u += clamp(q - u, -5 * K.dt, 2.6 * K.dt); s = min(S0, s + v * (a.look.pas ?? 1) * K.dt * max(.12 * q, u) * min(1, .3 + (S0 - s) / 7)); const z = locate(P, s); const [X, Y] = K.bord(z[0], z[1], z[2], z[3]); K.place(a, X, Y, z[2] || z[3] ? capMarche(P, s) : a.th, v + 24); a.give = q ? 7 : 9; a.pose = u < .2 && !q ? "listen" : pas; a.add = [...(a.porte_ || [])]; a.held = a.tient || null; fait?.(a);
       if (avec) for (const [b, d, w] of avec) { const e = s - d; if (e < 0) { b.fixed = true; continue; } const z = locate(P, e), k = K.H.hall(z[0], z[1]) ? w : 0; b.lat = (b.lat || 0) + clamp(k - (b.lat || 0), -4 * K.dt, 4 * K.dt); b.fixed = false; const [X, Y] = K.bord(z[0] - z[3] * b.lat, z[1] + z[2] * b.lat); K.place(b, X, Y, capMarche(P, e), v + 24); b.pose = b.pas_ || pas; b.add = [...(b.porte_ || [])]; b.held = b.tient || null; b.give = 7; b.loc = to; }
       if (stop?.()) break; yield;
     }
@@ -172,6 +172,44 @@ export const createFoule = (K) => {
   }
   /** Couché dans un lit que le jeu ne commande pas : il dort, il lit, il regarde qui passe. */
   function* alite(a, z, [x, y], grave) { const H_ = K.H.places.find((q) => q.kind === "lit" && q.z)?.z ?? 5.3; a.doing = grave ? "se repose" : "attend de rentrer chez lui"; for (;;) { K.place(a, x, y, S_, 999); a.fixed = a.lying = a.on = a.borde = a.gown = true; a.r = a.give = 0; a.bedZ = H_; const k = h1(Math.floor(K.t / 17 + a.seed * 5) + a.seed), p = k < (K.soir() ? .95 : grave ? .6 : .25) ? "lieSleep" : k < .55 ? "lieRead" : k < .75 ? "liePhone" : "lie"; a.sleeping = p === "lieSleep"; if (a.pose !== p) { a.pose = p; a.add = ["bracelet", ...(p === "lieRead" ? ["paper"] : p === "liePhone" ? ["phone"] : [])]; } yield; } }
+  /* ---------- Dans le couloir ----------
+     Le box n'est pas libre : on attend sur un brancard, le long du mur, avec un proche ; une soignante passe de l'un à l'autre. */
+  function* couche(a, C, q) {
+    a.doing = "attend un box, dans le couloir"; for (;;) {
+      K.place(a, q.x + cos(q.h) * .5, q.y + sin(q.h) * .5, q.h, 999); a.fixed = a.lying = a.on = a.gown = a.cover = true; a.r = a.give = 0; a.bedZ = 6.6; a.drip = C.drip; const k = h1(Math.floor(K.t / 15 + a.seed * 5) + a.seed), p = a.parle > K.tr ? "lieTalk" : k < (K.soir() ? .8 : .22) ? "lieSleep" : k < .45 ? "liePhone" : k < .56 ? "lieRead" : k < .68 ? "lieHurt" : "lie";
+      a.sleeping = p === "lieSleep"; if (a.pose !== p) { a.pose = p; a.add = ["bracelet", ...(p === "lieRead" ? ["paper"] : p === "liePhone" ? ["phone"] : [])]; } yield;
+    }
+  }
+  function* proche(a, w, q) { a.doing = "reste avec un proche, dans le couloir"; const S = { pos: q.chaise, h: q.face, z: 4.8, loc: { n: null, h: q.face, m: null, in: [q.chaise] } }; a.sup = "S" + q.chaise; a.loc = S.loc; K.place(a, ...q.chaise, q.face, 999); yield* assieds(a, S, 1e9, null, () => { if (a.force || a.echo) return; a.act.toward = (w.tx - a.tx) * sin(a.h) - (w.ty - a.ty) * cos(a.h) > 0 ? -1 : 1; const k = h1(Math.floor(K.t / 11 + a.seed * 6) + a.seed); pose(a, k < .4 ? "sitVoisin" : k < .6 ? "sitPhone" : k < .75 ? "sitCoudes" : "sit"); }); }
+  const noeud = (x, y) => { let k = null, m = 1e9; for (const [id, [X, Y]] of Object.entries(K.H.nodes)) { const d = abs(X - x) + abs(Y - y); if (d < m && (abs(X - x) < 14 || abs(Y - y) < 14) && X > 0) { m = d; k = id; } } return k; };
+  function* ronde(a, l) {
+    a.doing = "fait le tour des patients du couloir"; pose_(a, niche(a) || seuil(Z("tri"))); a.porte_ = ["clipboard"];
+    for (let i = 0; ; i++) { const [q, w] = l[i % l.length], [x, y] = q.ide; a.tient = "one"; yield* va(a, { n: noeud(x, y), h: E, m: null, in: [[x, y]] }); a.regard = { x: w.tx, y: w.ty, t0: 0, f: K.t + 20 }; vers(a, w); a.porte_ = null; if (!w.sleeping && K.visible(a) && !cause) yield* echange(a, w, choix(PASSANT.ronde)); for (const p of ["care", "write"]) yield* pause(3 + 2 * de(), () => { vers(a, w); pose(a, p); }); a.porte_ = ["clipboard"]; if (i % l.length === l.length - 1) { const c = niche(a); if (c) { yield* va(a, c); yield* pause(10 + 12 * de(), () => pose(a, "write")); } } }
+  }
+  const couloir = () => {
+    ranges = []; const l = []; for (const q of K.H.couloirs.attente) {
+      const a = cree("cpat", passantLook({ age: 24 + Math.floor(62 * q.seed) })), C = { x: q.x, y: q.y, h: q.h, al: 1, L: 7, R: 3.4, v: 0, wd: 0, jx: 0, jy: 0, rider: a, drip: q.seed > .45, c: { id: "couloir" + q.no, at: null } }; a.fond = .25; ranges.push(C); fais(a, "couche", couche(a, C, q)); l.push([q, a]);
+      if (q.chaise) { const b = cree("cpro", passantLook()); b.fond = .25; b.proche = a; a.proche = b; fais(b, "proche", proche(b, a, q)); }
+    }
+    for (const s of K.H.couloirs.sieges) if (s.u < .5 * densite() + .08) { const a = cree("acl", passantLook()), q = { loc: { n: null, h: s.h, m: null, in: [s.pos] }, pos: s.pos, h: s.h, sz: 4.5, z: { sorte: "couloir" }, pose: un(["sit", "sitPhone", "sitRead", "sitCoudes"]), qui: "famille" }; a.doing = "attend un proche"; fais(a, "assisC", assise(a, q)); }
+    if (l.length) { const a = metier("as", "ronde"); fais(a, "ronde", ronde(a, l)); }
+  };
+  /* ---------- Ce qu'on entend en passant ----------
+     Quand aucune scène ne se joue, deux voisins échangent deux phrases : dans le couloir, en salle d'attente, au chevet, entre collègues. */
+  const choix = (l) => { const r = l.filter((q) => !entendus.has(q[0])), q = un(r.length ? r : l); entendus.add(q[0]); return q; };
+  function* echange(a, b, l) { for (const [i, s] of l.entries()) { const p = i % 2 ? b : a, o = i % 2 ? a : b; if (p.fin || o.fin || p.tx == null || o.tx == null || K.tr < silence) return; if (p.lying) { p.parle = K.tr + lire(s) + .2; p.act.toward = (o.tx - p.tx) * sin(p.h) - (o.ty - p.ty) * cos(p.h) > 0 ? -1 : 1; if (K.visible(p)) K.say(p, s, lire(s) + .15); yield* pauseR(lire(s) + .1); } else { if (!o.lying) joue(o, o.sitting ? "sitVoisin" : "listen", 4, p); yield* repond(p, s, p.sitting ? "sitTalk" : "talk", o); } } }
+  function* pauseR(s) { for (const f = K.tr + s; K.tr < f; ) yield; }
+  const causer = () => {
+    if (cause) { if (cause.next().done) { cause = null; causeT = K.tr + (K.etroit ? 4 : 2.2) + 3 * de(); } return; } if (guide || K.tr < causeT || K.tr < silence || scene.length || parlent() >= (K.etroit ? 1 : 2)) return; causeT = K.tr + .8;
+    const ok = (a) => a && !a.fin && a.tx != null && a.fixed && a.al > .9 && !a.sleeping && !a.enScene && !a.force && !a.hide && !(a.bubble?.until > K.tr) && K.visible(a), l = [], P = gens.filter((a) => ok(a) && !a.look.kid);
+    for (const a of P) {
+      if (a.sorte_ === "couche") { if (ok(a.proche)) l.push([a, a.proche, "couloir"], [a, a.proche, "couloir"]); for (const b of P) if (b !== a && b.sorte_ === "couche" && a.seed < b.seed && hyp(b.tx - a.tx, b.ty - a.ty) < 34) l.push([a, b, "voisins"]); }
+      else if (a.sorte_ === "chevet") { const w = K.all.find((b) => b.visit === a && b.lying && !b.sleeping && !b.pas && !(b.p && K.S.open.some((T) => T.p === b.p && T.state === "doing"))); if (w && !(w.bubble?.until > K.tr) && K.visible(w)) l.push([a, w, "chevet"]); }
+      else if (/^assis/.test(a.sorte_) && a.sitting) { for (const b of P) if (b !== a && /^assis/.test(b.sorte_) && b.sitting && a.seed < b.seed && hyp(b.tx - a.tx, b.ty - a.ty) < 13) l.push([a, b, "attente"], [b, a, "attente"]); }
+      else if (a.pair && ok(a.pair) && a.role && a.pair.role && a.seed < a.pair.seed) l.push([a, a.pair, "equipe"]);
+    }
+    if (l.length) { const [a, b, k] = un(l); cause = echange(a, b, k === "equipe" ? choix(PORTES.equipe) : choix(PASSANT[k])); }
+  };
   /** En séance, dans un fauteuil que personne n'attend. Le jeu y envoie quelqu'un ? Il a fini, il se lève et s'en va. */
   function* seance(a, q, tot) {
     const veut = () => q.who || q.busy || q.dirty || K.S.open.some((T) => T.place === q || T.dest === q) || K.S.pts.some((p) => !p.gone && (p.place === q || p.mv?.to === q.pat)), P = [q.sit[0], q.sit[1] - 1.8]; a.doing = "est en séance";
@@ -202,7 +240,7 @@ export const createFoule = (K) => {
   const COURSES = { dossier: ["adm", (a) => { a.porte_ = ["clipboard"]; a.tient = "one"; }, /poste|admissions|cadres|archives|consult|med|chir|cardio|samu/], linge: ["as", (a) => { a.charge_ = { m: "linge" }; }, /med|chir|rea|cardio|geria|pedia|mater|mere|uhcd|reserve|steri/], avis: ["med", (a) => { a.porte_ = ["tablet"]; a.tient = "tray"; }, /./], carton: ["tech", (a) => { a.charge_ = { m: "slab", o: { hex: "#D9A867", sx: .4, sy: .34, sz: .27 } }; }, /pharma|reserve|logis|labo|cafet|pause|steri|archives/], compagnie: ["benevole", (a) => { a.porte_ = ["paper"]; a.tient = "one"; }, /med|chir|geria|pedia|onco|dialyse|jour|famille|palliatif/], tubes: ["as", (a) => { a.porte_ = ["tubes"]; a.tient = "one"; }, /labo|urg|rea|med|chir|dechoc/], outils: ["tech", (a) => { a.porte_ = []; a.charge_ = { m: "slab", o: { hex: "#E5795D", sx: .3, sy: .2, sz: .2 } }; }, /./] };
   function* course(a, k) { const [, prends, re] = COURSES[k], charge = a.charge_, fait = (b) => { if (b.charge_) { b.charge = b.charge_; } }; pose_(a, poste(a, re)?.loc || niche(a) || dehors()); prends(a); for (let j = 0; ; j++) { const q = poste(a, re) || (j % 2 ? null : { loc: niche(a), pose: "read" }); if (!q?.loc) { yield* pause(3, () => { a.charge = null; pose(a, "idle"); }); continue; } yield* va(a, q.loc, { fait, pas: a.charge_ ? "porter" : "walk" }); a.held = null; const p = a.porte_; a.porte_ = null; a.charge = null; const s = K.t; yield* pause(5 + 9 * de(), () => { if (a.force || a.echo) return; pose(a, a.charge_ && K.t - s < 3 ? "care" : VARIE[k === "dossier" ? "write" : k === "avis" ? "read" : k === "compagnie" ? "talk" : "care"][Math.floor(K.t / 4 + a.seed * 5) % 3]); }); a.porte_ = p; } }
   /** Deux collègues dans un couloir : trois phrases, et chacun repart. */
-  function* duo(a, b) { const c = niche(a), d = niche(b, { x: endOf(c || Z("hall").stands[0].loc)[0], y: endOf(c || Z("hall").stands[0].loc)[1] }); pose_(a, d || dehors()); pose_(b, niche(b) || dehors(-6)); for (;;) { const l = niche(a); if (!l) { yield* pause(4); continue; } const m = pres(l, -5.2, 0, E); yield* ensemble(va(a, m), va(b, l)); a.th = E; b.th = O; const q = un(a.role === "etu" ? PORTES.etudiants : PORTES.equipe); if (K.visible(a) && de() < .75 && !silence_()) { yield* dit(a, q[0], "papote", b); joue(a, "listen", 3, b); yield* dit(b, q[1], "papote", a); pose(b, "listen"); } yield* pause(7 + 8 * de(), () => { const w = Math.floor(K.t / 3.3) % 2; pose(a, w ? "papote" : "listen"); pose(b, w ? "listen" : "papote"); }); if (a.role === "etu") { const p = poste(a); if (p) yield* va(a, p.loc, { avec: [[b, 5.4, -3.4]] }); yield* pause(3); b.loc = a.loc; } else { const x = poste(a), y = niche(b); if (x && y) yield* ensemble((function* () { yield* va(a, x.loc); yield* pause(6 + 5 * de(), () => oeuvre(a, x)); })(), (function* () { yield* va(b, y); yield* pause(8, () => pose(b, "read")); })()); else yield* pause(4); } } }
+  function* duo(a, b) { const c = niche(a), d = niche(b, { x: endOf(c || Z("hall").stands[0].loc)[0], y: endOf(c || Z("hall").stands[0].loc)[1] }); pose_(a, d || dehors()); pose_(b, niche(b) || dehors(-6)); for (;;) { const l = niche(a); if (!l) { yield* pause(4); continue; } const m = pres(l, -5.2, 0, E); yield* ensemble(va(a, m), va(b, l)); a.th = E; b.th = O; const q = un(a.role === "etu" ? PORTES.etudiants : PORTES.equipe); if (K.visible(a) && !silence_()) { yield* dit(a, q[0], "papote", b); joue(a, "listen", 3, b); yield* dit(b, q[1], "papote", a); pose(b, "listen"); } yield* pause(7 + 8 * de(), () => { const w = Math.floor(K.t / 3.3) % 2; pose(a, w ? "papote" : "listen"); pose(b, w ? "listen" : "papote"); }); if (a.role === "etu") { const p = poste(a); if (p) yield* va(a, p.loc, { avec: [[b, 5.4, -3.4]] }); yield* pause(3); b.loc = a.loc; } else { const x = poste(a), y = niche(b); if (x && y) yield* ensemble((function* () { yield* va(a, x.loc); yield* pause(6 + 5 * de(), () => oeuvre(a, x)); })(), (function* () { yield* va(b, y); yield* pause(8, () => pose(b, "read")); })()); else yield* pause(4); } } }
   /** La visite du matin : un médecin, ses étudiants, un lit après l'autre ; on s'arrête au pied, on écoute, on repart. */
   function* visite(c, l) {
     const lits = K.H.places.filter((q) => q.ward && q.foot).sort((p, q) => p.mod.x - q.mod.x || p.bed[0] - q.bed[0]), d0 = niche(c) || dehors(); pose_(c, d0); l.forEach((b, i) => pose_(b, d0, (i % 2 ? 5 : -5) * (1 + (i >> 1)), 0)); const av = l.map((b, i) => [b, 6.4 + 5.6 * i, [-2.4, 2.2, -1.6, 1.4][i]]); let k = Math.floor(de() * lits.length), v = 0;
@@ -332,13 +370,13 @@ export const createFoule = (K) => {
     for (const z of H.mods) z.vie_ = null; L = H.mods.flatMap((z) => vie(z).filter((q) => !q.vue)); for (const q of H.places) if (q.ward && q.foot) L.push({ loc: q.foot, z: q.mod, pose: "write", qui: "as", mou: 1, place: q }); niches = []; { const op = H.places.filter((q) => q.op).flatMap((q) => [[...endOf(q.op), 5.5], ...(q.bed ? [[q.bed[0], q.bed[1], 15]] : [])]); L = L.filter((q) => q.pos || !op.some(([x, y, r]) => hyp(endOf(q.loc)[0] - x, endOf(q.loc)[1] - y) < r)); }      // le pupitre et la table d'imagerie ont déjà leur manipulateur
     // Le long du mur d'en face, dans les couloirs : là où un mur existe, et où aucune porte ne s'ouvre.
     for (const z of H.mods) for (const dx of [-9, 8]) { const x = z.x + z.m.door + dx, y = z.y + D + CORR - 2.7, b = H.modAt(x, y + 5); if (x < z.x + 5 || x > z.x + z.w - 4 || (b ? b.m.open : H.rects.some(([a, c, d, e]) => x > a && x < d && y + 5 > c && y + 5 < e))) continue; if (H.plants.some((p) => hyp(p.x - x, p.y - y) < 6)) continue; niches.push({ n: z.node, h: dx < 0 ? E : O, m: null, in: [[x, y]] }); }
-    ordre = tirage(); repos = K.tr + 5; peuple(true); for (const a of gens) a.gen?.next(); for (const a of gens) if (!a.fin) a.al = 1;
+    niches = niches.filter((q) => { const [x, y] = endOf(q); return abs(K.H.couloirs.large(x, y)[1] - y) < .4; }); cause = null; causeT = K.tr + 4; entendus = new Set(); couloir(); ordre = tirage(); repos = K.tr + 5; peuple(true); for (const a of gens) a.gen?.next(); for (const a of gens) if (!a.fin) a.al = 1;
   };
   /** Une image. */
   const pas = () => {
     if (!K.S) return; const S = K.S;
     for (const a of gens) if (a.gen && !a.fin && !a.enScene) { if (a.gen.next().done) part(a); }
-    // La suite d'un meneur s'en va avec lui.
+    causer(); // La suite d'un meneur s'en va avec lui.
     courant = null; for (const q of scene) { q.t += K.dt; courant = q; if (q.g.next().done || q.t > 150) { q.fin = true; if (q.t > 150) for (const a of gens) if (a.enScene && a.scn === q) part(a); const g = nomme("guard"); if (g?.enScene && q.t > 150) { g.enScene = false; g.force = null; } } } if (scene.some((q) => q.fin)) { courant = null; scene = scene.filter((q) => !q.fin); repos = K.tr + (K.H.taille === "petit" ? 5 : 3.5) + 4 * de(); } courant = null;
     for (const a of K.extra) { const f = a.force; if (f) { if (K.t > f.f) a.force = null; else if (!a.lying) { a.pose = f.p; a.add = [...(a.porte_ || []), ...(f.add || TENUE[f.p] || [])]; if (f.v?.x != null) { if (a.sitting) { const w = Math.atan2(f.v.y - a.y, f.v.x - a.x) - a.h; a.act.toward = sin(w) > 0 ? -1 : 1; a.regard = { x: f.v.x, y: f.v.y, t0: 0, f: K.t + .2 }; } else if (a.fixed) K.faceTo(a, f.v.x, f.v.y); } } } }
     gens = gens.filter((a) => !a.mort); if (K.t - tManager > 1.6) { tManager = K.t; peuple(false); }
@@ -352,5 +390,5 @@ export const createFoule = (K) => {
     if (k === "done" && o?.kind === "arret") { silence = max(silence, K.tr + 8); const a = gens.find((a) => a.fixed && !a.sleeping && !a.enScene && !a.look.kid && K.visible(a)); if (a && !guide) fais(cree("mot", a.look, { al: 0, hide: true }), "mot", (function* () { while (K.tr < silence) yield; if (!a.fin) K.murmure(a, SALLE.calme, 2.4); })()); }
     if (k === "home" && o?.info && !guide) { const a = folkDe(o); if (a && sorties++ % 2 === 0) fais(cree("mot", a.look, { hide: true }), "mot", (function* () { const h = Z("hall"); for (const f = K.t + 60; K.t < f && !o.gone; ) { if (a.x > h.x && a.x < h.x + h.w && a.y > h.y + 20 && a.y < h.y + 72 && K.visible(a)) { if (K.tr < silence) return; echo(a, "bravo", 3, .7, 46); const w = voisin(a, [], 46, true), q = w || voisin(a, [], 46); if (q && parlent() < 2) K.murmure(q, w && o.info.age >= 15 ? [SALLE.enfant[o.info.f ? 1 : 0], SALLE.enfant[2]] : SALLE.sortie, 2.2, "good"); return; } yield; } })()); }
   };
-  return { load, pas, sur, descend, sieges, pans, pan, vie, aSoi, devant, meuble, seuil, lieu, dehors, depose, roles: metierDe, encombre, get niches() { return niches; }, get vus() { return vus; }, get scene() { return scene.map((q) => q.id); }, get gens() { return gens; }, force: ouvre, get ordre() { return ordre; }, set ordre(v) { ordre = v; } };
+  return { load, pas, sur, descend, sieges, pans, pan, vie, aSoi, devant, meuble, seuil, lieu, dehors, depose, roles: metierDe, encombre, get niches() { return niches; }, get ranges() { return ranges; }, get vus() { return vus; }, get scene() { return scene.map((q) => q.id); }, get gens() { return gens; }, force: ouvre, get ordre() { return ordre; }, set ordre(v) { ordre = v; } };
 };

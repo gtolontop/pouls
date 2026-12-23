@@ -846,6 +846,34 @@ for x, c in ((-.14, "#8FD9C4"), (.1, "#FFD66B")): box((x, 0, 1.005), (.2, .28, .
 for x in (-.22, .22):
     for y in (-.14, .14): castor(x, y)
 RIG["repas"] = [[0, 0, 0]]
+# ---------------------------------------------------------------- les couloirs : ce qui se range contre un mur (l'arrière, +Y, touche le mur)
+model("sieges3")                                                     # trois coques sur une poutre
+tube([(-.8, .02, .3), (.8, .02, .3)], .024, 0, "#5B6B7D", u=10)
+for x in (-.62, .62): tube([(x, .02, .3), (x, .02, .05)], .022, 0, "#5B6B7D", u=10); tube(courbe([(x, -.2, .02), (x, -.02, .055), (x, .2, .02)], 3), .019, 0, "#5B6B7D", u=9)
+for k in (-1, 0, 1):
+    x = .55 * k; box((x, -.03, .425), (.46, .42, .05), 0, "#3E8FC4", bevel=.024, seg=3); box((x, .19, .66), (.45, .045, .42), 0, "#3E8FC4", bevel=.022, seg=3, rot=(math.radians(-9), 0, 0)); box((x, -.03, .335), (.1, .2, .11), 0, "#39434E", bevel=.01)
+RIG["sieges3"] = [[0, 0, 0]]
+model("gelpied")                                                     # la borne de gel, son bac à gouttes, son panneau
+box((0, .03, .018), (.32, .28, .034), 0, "#8FA0B1", bevel=.014, seg=3); tube([(0, .05, .03), (0, .05, 1.16)], .02, 0, "#DCE4EB", u=12); box((0, 0, .86), (.15, .13, .24), 0, WHITE, bevel=.03, seg=3); box((0, -.067, .88), (.09, .008, .12), 0, "#2FA7C9", NOINK, .003); box((0, -.03, .725), (.05, .05, .04), 0, "#39434E", bevel=.01); box((0, -.03, .56), (.15, .13, .018), 0, "#8FA0B1", bevel=.007)
+box((0, .035, 1.17), (.27, .016, .2), 0, "#2FA7C9", bevel=.012); ball((0, .024, 1.155), (.036, .006, .036), 0, WHITE, NOINK, u=14, v=8); cyl((0, .024, 1.2), .026, .004, 0, WHITE, NOINK, axis="y", u=3, bevel=0)
+RIG["gelpied"] = [[0, 0, 0]]
+model("gelmur"); box((0, -.055, .43), (.14, .1, .24), 0, WHITE, bevel=.026, seg=3); box((0, -.108, .45), (.085, .008, .11), 0, "#2FA7C9", NOINK, .003); box((0, -.07, .295), (.05, .05, .035), 0, "#39434E", bevel=.01); RIG["gelmur"] = [[0, 0, 0]]
+model("extincteur")                                                  # pendu au mur, sa plaque au-dessus
+cyl((0, -.085, .27), .068, .32, 0, "#E5484D", GLOSS, u=20, bevel=.03); cyl((0, -.085, .45), .026, .05, 0, "#39434E", u=12); tube(courbe([(0, -.085, .475), (.06, -.095, .47), (.088, -.1, .38), (.082, -.1, .22)], 3), .011, 0, "#20303F", u=8); box((-.025, -.085, .487), (.1, .03, .018), 0, "#20303F", bevel=.006); box((0, -.012, .3), (.05, .022, .1), 0, "#8FA0B1", bevel=.005); box((0, -.156, .28), (.07, .006, .1), 0, WHITE, NOINK, .002)
+box((0, -.012, .68), (.17, .016, .17), 0, "#E5484D", bevel=.01); cyl((0, -.022, .67), .022, .004, 0, WHITE, NOINK, axis="y", u=10, bevel=0); box((0, -.022, .635), (.04, .004, .07), 0, WHITE, NOINK, 0)
+RIG["extincteur"] = [[0, 0, 0]]
+model("affichage")                                                   # le tableau d'information : des feuilles, un plan, une affiche
+box((0, -.018, .62), (.94, .03, .56), 0, "#E9C48C", bevel=.012); box((0, -.036, .62), (.88, .006, .5), 0, "#F6E6C8", NOINK, .002)
+for x, z, w, h_, c, l in ((-.31, .69, .18, .25, WHITE, "#8FA0B1"), (-.08, .72, .2, .2, "#CFE8F5", "#2F6FA8"), (.23, .64, .3, .4, "#2FA7C9", WHITE), (-.2, .46, .24, .15, "#FFF3C4", "#C9A24A")):
+    box((x, -.042, z), (w, .006, h_), 0, c, NOINK, .002); [box((x - .01, -.0465, z + h_ * (.28 - .19 * k)), (w * (.7 if k % 2 else .55), .003, .014), 0, l, NOINK, 0) for k in range(4 if h_ > .18 else 2)]
+RIG["affichage"] = [[0, 0, 0]]
+model("sacs")                                                        # le chariot du linge sale : deux sacs, deux couvercles
+for x, c in ((-.23, "#F4F7FA"), (.23, "#F2C14E")):
+    box((x, 0, .47), (.38, .36, .6), 0, c, bevel=.07, seg=4); box((x, 0, .83), (.43, .42, .035), 0, "#8FA0B1", bevel=.014, seg=3); box((x, -.215, .815), (.12, .02, .02), 0, "#39434E", bevel=.005)
+box((0, 0, .125), (.9, .42, .035), 0, "#8FA0B1", bevel=.012); [tube([(x, y, .13), (x, y, .82)], .013, 0, "#DCE4EB", u=8) for x in (-.44, .44) for y in (-.19, .19)]
+for x in (-.38, .38):
+    for y in (-.15, .15): castor(x, y)
+RIG["sacs"] = [[0, 0, 0]]
 model("linge")                                                       # du linge plié, porté à deux bras
 for k, (c, w) in enumerate((("#FFFFFF", .34), ("#BFE6F5", .33), ("#FFFFFF", .335), ("#BFE6D0", .32))): box((.004 * (k % 2), 0, .03 + .055 * k), (w, .25, .052), 0, c, bevel=.02, seg=3)
 RIG["linge"] = [[0, 0, 0]]

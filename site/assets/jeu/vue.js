@@ -9,8 +9,10 @@ import { floorZ, poserBati, FL, endOf } from "./hopital.js";
 import { villeDe, createDehors } from "./ville.js";
 import { BRAS, gravVue } from "./moteur.js";
 import { AXIS } from "./modules.js";
-import { buildPath, locate, headAlong, manoeuvre, poseA, capMarche, allure } from "./chemins.js";
+import { contourner, buildPath, locate, headAlong, manoeuvre, poseA, capMarche, allure } from "./chemins.js";
 import { createFoule } from "./foule.js";
+import { meubler } from "./couloirs.js";
+import { AFFLUENCES } from "./garde.js";
 
 const N = -Math.PI / 2, S_ = Math.PI / 2, E = 0, O = Math.PI, PI = Math.PI, sin = Math.sin, cos = Math.cos, hyp = Math.hypot, min = Math.min, max = Math.max, abs = Math.abs;
 const clamp = (v, a, b) => max(a, min(b, v)), ease = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, wrap = (a) => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
@@ -72,7 +74,7 @@ export const createVue = (gl) => {
   let ech = 0, echT = 0, dense = false, montres = 0, mobiles = []; let pars = [], cadence = .36, VILLE = null, dehors = null; const mach = {}, perfs = new Map(); let decor = "";
 
   /* ---------- Un corps qui suit sa cible ---------- */
-  const actor = (key, look, seed, o = {}) => ({ key, look, seed, body: newBody(), act: { ...look, seed, cough: 0, hop: 0 }, x: 0, y: 0, h: S_, ex: 0, ey: 0, sx: 0, sy: 0, ox: 0, oy: 0, lx: 0, ly: 0, al: 0, rate: .36, moved: 0, r: look.kid ? 1.9 : 2.4, ...o });
+  const actor = (key, look, seed, o = {}) => ({ key, look, seed, body: newBody(), act: { ...look, seed, cough: 0, hop: 0 }, x: 0, y: 0, h: S_, ex: 0, ey: 0, sx: 0, sy: 0, cx: 0, cy: 0, ox: 0, oy: 0, lx: 0, ly: 0, al: 0, rate: .36, moved: 0, r: look.kid ? 1.9 : 2.4, ...o });
   // Une bulle dure le temps de la lire : son horloge (tr) est celle du joueur, pas celle de la garde, que l'on accélère ou que l'on arrête.
   const say = (a, text, secs = 2.6, kind = "") => { a.bubble = { text, t0: tr, until: tr + secs, kind, a: 0 }; };
   /** Un mot au vol, quand aucun dialogue ne se joue. parole (partie.js) choisit : jamais deux fois le même, jamais sur quelqu'un déjà en conversation. */
@@ -84,14 +86,32 @@ export const createVue = (gl) => {
   };
   const settle = (a) => {
     // Un figurant posé, arrivé, tourné du bon côté : rien ne change, on s'épargne le calcul.
-    if (a.fond && a.fixed && a.seen && abs(a.ex) + abs(a.ey) + abs(a.sx) + abs(a.sy) + abs(a.ox - a.lx) + abs(a.oy - a.ly) < .004 && a.tx === a.ptx && a.ty === a.pty && a.th === a.h && !a.vh) { a.mx = a.my = a.moved = 0; return; } a.ptx = a.tx; a.pty = a.ty;
-    const le = hyp(a.ex, a.ey), k = le > 4 ? max(Math.exp(-5.5 * dt), 1 - 26 * dt / le) : Math.exp(-5.5 * dt); a.ex *= k; a.ey *= k;
+    if (a.fond && a.fixed && a.seen && abs(a.ex) + abs(a.ey) + abs(a.sx) + abs(a.sy) + abs(a.ox - a.lx) + abs(a.oy - a.ly) + abs(a.cx) + abs(a.cy) < .004 && a.tx === a.ptx && a.ty === a.pty && a.th === a.h && !a.vh) { a.mx = a.my = a.moved = 0; return; } a.ptx = a.tx; a.pty = a.ty;
+    { const k = Math.exp(-3 * dt); a.cx *= k; a.cy *= k; if (abs(a.cx) + abs(a.cy) < .01) a.cx = a.cy = 0; } const le = hyp(a.ex, a.ey), k = le > 4 ? max(Math.exp(-5.5 * dt), 1 - 26 * dt / le) : Math.exp(-5.5 * dt); a.ex *= k; a.ey *= k;
     // Un pas de côté (vers le chevet, vers le scope) se marche, il ne glisse pas.
-    const gx = a.ox - a.lx, gy = a.oy - a.ly, lg = hyp(gx, gy), kl = lg > .01 ? min(1, 7 * dt, 13 * dt / lg) : 1; a.lx += gx * kl; a.ly += gy * kl; a.pas2 = lg > (a.pas2 ? .5 : 1.4); if (a.pas2 && lg > 3) a.th = Math.atan2(gy, gx); const px = a.x, py = a.y; a.x = a.tx + a.ex + a.sx + a.lx; a.y = a.ty + a.ey + a.sy + a.ly;
+    const gx = a.ox - a.lx, gy = a.oy - a.ly, lg = hyp(gx, gy), kl = lg > .01 ? min(1, 7 * dt, 13 * dt / lg) : 1; a.lx += gx * kl; a.ly += gy * kl; a.pas2 = lg > (a.pas2 ? .5 : 1.4); if (a.pas2 && lg > 3) a.th = Math.atan2(gy, gx); const px = a.x, py = a.y; a.x = a.tx + a.ex + a.sx + a.lx + a.cx; a.y = a.ty + a.ey + a.sy + a.ly + a.cy;
     // Un cap se prend en douceur : on accélère le tour, on le freine, sans jamais dépasser.
     const w = a.turn || 6.5, r = a.turn ? 17 : 11, vh = a.vh || 0; a.vh = clamp((vh + r * r * wrap(a.th - a.h) * dt) / (1 + 2 * r * dt + r * r * dt * dt), -w, w); a.h = wrap(a.h + a.vh * dt); if (a.fond && a.fixed && abs(a.vh) < .002 && abs(wrap(a.th - a.h)) < .002) { a.h = a.th; a.vh = 0; } a.mx = a.x - px; a.my = a.y - py; a.moved = a.seen ? hyp(a.x - px, a.y - py) : 0; if (a.moved > 14) a.moved = 0; a.seen = true;
   };
   const inHall = (x, y) => H.hall(x, y);
+  /* Personne ne traverse personne : une fois chacun à sa place, on défait ce qui se touche encore. Les corps, les brancards, les meubles
+     des couloirs. Qui est assis, qui soigne, qui pousse ne bouge pas ; les autres font le pas de côté. */
+  const ECART = 3.55, dehors_ = (a, X, Y) => {      // un pas de côté ne fait traverser aucun mur
+    const x0 = a.x0, y0 = a.y0; if (x0 < 1) return [min(X, max(x0, -2.4)), Y]; const m = H.modAt(x0, y0); if (!m) { const g = H.galeries.find((q) => x0 > q.x && x0 < q.x + 26); return g ? [clamp(X, min(x0, g.x + 2.4), max(x0, g.x + 23.6)), Y] : [X, Y]; } const v = y0 - m.y;
+    if (v > 47.2) return [X, clamp(Y, m.y + min(v, 48.4), m.y + max(v, 70))]; if (m.m.open) return [X, max(Y, m.y + min(v, 2.6))]; return v < 44.8 ? [clamp(X, min(x0, m.x + 2.6), max(x0, m.x + m.w - 2.6)), clamp(Y, m.y + min(v, 2.6), m.y + max(v, 44))] : [X, Y];
+  };
+  const demeler = () => {
+    const L = all.filter((a) => !a.lying && !a.porte && a.al > .3), M = [...carts.values()].filter((C) => C.x != null && C.al > .3), F = H.couloirs.blocs, lim = 30 * dt;
+    for (const a of L) { a.x0 = a.x; a.y0 = a.y; a.poids = a.sitting || a.on || a.prise || a.push || a.par ? 0 : a.fixed ? (a.fond ? .6 : a.s ? .2 : .35) : 1; } for (const C of M) { if (C.pusher) C.pusher.poids = 0; for (const [i, a] of (C.crew || []).entries()) a.poids = i ? .7 : 0; } for (const C of foule.ranges) M.push(C);
+    L.sort((a, b) => a.x - b.x);
+    for (let n = 0; n < 6; n++) { let bouge = false;
+      for (let i = 0; i < L.length; i++) { const a = L[i]; for (let j = i + 1; j < L.length; j++) { const b = L[j], dx = b.x - a.x; if (b.x0 - a.x0 > ECART + 4) break; if (abs(dx) >= ECART) continue; const dy = b.y - a.y; if (abs(dy) >= ECART) continue; const d = hyp(dx, dy), w = a.poids + b.poids; if (d >= ECART || !w) continue; const g = a.seed * 9 + b.seed * 5, ux = d > .05 ? dx / d : cos(g), uy = d > .05 ? dy / d : sin(g), e = (ECART - d) / w; a.x -= ux * e * a.poids; a.y -= uy * e * a.poids; b.x += ux * e * b.poids; b.y += uy * e * b.poids; bouge = true; } }
+      for (const a of L) { if (!a.poids) continue; for (const C of M) { const rx = a.x - C.x, ry = a.y - C.y; if (C.crew?.includes(a) || abs(rx) > 15 || abs(ry) > 15) continue; const ux = cos(C.h), uy = sin(C.h), f = rx * ux + ry * uy, g = rx * uy - ry * ux, A = C.wheel ? 4.4 : 10.7, G = C.wheel ? 4.2 : 4.4, pf = A - abs(f), pg = G - abs(g); if (pf <= 0 || pg <= 0) continue; bouge = true; if (pg < pf + 1.5) { const s = (g < 0 ? -1 : 1) * pg; a.x += uy * s; a.y -= ux * s; } else { const s = (f < 0 ? -1 : 1) * pf; a.x += ux * s; a.y += uy * s; } }
+        for (const b of F) { const du = max(abs(b.v ? a.y - b.y : a.x - b.x) - b.L, 0), dv = b.v ? b.x - a.x : a.y - b.y, r = b.R + 1.5; if (du < r && abs(dv) < r) { if (b.v) a.x = b.x + r; else a.y = b.y - r; bouge = true; } }
+        [a.x, a.y] = dehors_(a, a.x, a.y); }
+      if (!bouge) break; }
+    for (const a of L) { let dx = a.x - a.x0, dy = a.y - a.y0; if (!dx && !dy) continue; const l = hyp(dx, dy); if (l > lim && !saut) { dx *= lim / l; dy *= lim / l; } a.x = a.x0 + dx; a.y = a.y0 + dy; a.cx += dx; a.cy += dy; a.mx += dx; a.my += dy; if (a.seen && a.moved) a.moved = hyp(a.mx, a.my); }
+  };
   // Chacun garde ses distances : on s'écarte d'un pas pour laisser passer, on se croise par la droite, on contourne un brancard.
   const apart = (list, blocks) => {
     const kd = Math.exp(-2.2 * dt); for (const a of list) { a.sx *= kd; a.sy *= kd; const c = a.give || (inHall(a.tx, a.ty) ? 6.5 : 2.7); a.cap = a.cap == null || c > a.cap ? c : max(c, a.cap - 9 * dt); }      // le couloir finit : on revient dans l'axe de la porte, sans saut
@@ -118,11 +138,13 @@ export const createVue = (gl) => {
     if (a.rep?.[0] === l && a.rep[2]) return a.rep[1]; const z = H.byId[CHEZ[s.role]], home = z?.spots.home; if (!home?.includes(l)) return l; const autres = []; for (const q of S.staff) if (q !== s) { const b = folk.get("s" + q.id); if (b?.rep) autres.push(endOf(b.rep[1])); }
     const loin = (c) => { const [x, y] = endOf(c); let d = 99; for (const [u, v] of autres) d = min(d, hyp(u - x, v - y)); return d; }, [x0, y0] = endOf(l); let c = l; if (loin(l) < 9.2 || foule.encombre(...endOf(l), 7.5, a)) { const L = [...home, ...(foule.vie(z) || []).filter((q) => !/^sit/.test(q.pose)).map((q) => q.loc), ...foule.niches.filter((q) => hyp(endOf(q)[0] - x0, endOf(q)[1] - y0) < 90).sort((p, q) => hyp(endOf(p)[0] - x0, endOf(p)[1] - y0) - hyp(endOf(q)[0] - x0, endOf(q)[1] - y0))]; c = L.find((q) => loin(q) >= 9.2 && !S.staff.some((z) => z !== s && z.at === q && !folk.get("s" + z.id)?.rep) && !foule.encombre(...endOf(q), 7.5, a)) || l; } a.rep = [l, c, ready]; return c;
   };
-  const follow = (a, q, lane) => { const m = q.mv; m.path ??= buildPath(H, a.s ? { from: reel(a, m.from), to: a.s.cur ? cote(a.s, m.to, true) : repos(a.s, a, m.to) } : m, lane, 6.5); // Un brancard barre la route : on le laisse passer, puis on rattrape son retard.
+  /** Les brancards à l'arrêt : on en fait le tour. Dans une salle, la tête est au mur ; dehors, on passe du côté de la rue. */
+  const arretes = (a) => { const l = []; for (const C of carts.values()) if (!C.wheel && C.x != null && !C.c.mv && C.c !== a.p?.cart) l.push({ x: C.x, y: C.y, h: C.h, bout: C.x > 0 ? 1 : cos(C.h) > 0 ? -1 : 1 }); return l; };
+  const follow = (a, q, lane) => { const m = q.mv; m.path ??= buildPath(H, a.s ? { from: reel(a, m.from), to: a.s.cur ? cote(a.s, m.to, true) : repos(a.s, a, m.to) } : m, lane, 6.5); if (!m.tour) { m.tour = 1; contourner(m.path, arretes(a)); } // Un brancard barre la route : on le laisse passer, puis on rattrape son retard.
     const s0 = m.path.len * elan(m, .4); if (a.mvt !== m) { a.mvt = m; a.lag = 0; } let gene = false; if (!saut && !a.s?.pushing) for (const c of carts.values()) { if (c.wheel || c.v < 1 || c.pusher === a || c.x == null || hyp(c.x - a.x, c.y - a.y) > 26) continue; for (const e of [3, 7]) { const q = locate(m.path, s0 - a.lag + e), dx = q[0] - c.x, dy = q[1] - c.y, f = dx * cos(c.h) + dy * sin(c.h), g = dx * sin(c.h) - dy * cos(c.h); if (f > -12 && f < 16 && abs(g) < 6.2) gene = true; } }
-    const vm = m.path.len / max(.05, m.t1 - m.t0) * cadence; if (a.adieu > 0 && s0 < 60) { a.arret ??= min(s0, 1.5); a.lag = max(a.lag, s0 - a.arret); } else a.lag = gene ? min(26, a.lag + vm * dt) : max(0, a.lag - (a.lag > 14 ? 17 : 10) * dt); const s = max(0, s0 - a.lag), z = locate(m.path, s); const [bx, by] = bord(z[0], z[1]); place(a, bx, by, z[2] || z[3] ? capMarche(m.path, s) : a.th ?? m.to.h, m.path.len / max(.05, m.t1 - m.t0) * a.rate); };
+    const vm = m.path.len / max(.05, m.t1 - m.t0) * cadence; if (a.adieu > 0 && s0 < 60) { a.arret ??= min(s0, 1.5); a.lag = max(a.lag, s0 - a.arret); } else a.lag = gene ? min(26, a.lag + vm * dt) : max(0, a.lag - (a.lag > 14 ? 17 : 10) * dt); const s = max(0, s0 - a.lag), z = locate(m.path, s); const [bx, by] = bord(z[0], z[1], z[2], z[3]); place(a, bx, by, z[2] || z[3] ? capMarche(m.path, s) : a.th ?? m.to.h, m.path.len / max(.05, m.t1 - m.t0) * a.rate); };
   // Dehors, les trottoirs sont étroits : on n'en descend pas pour se croiser, on ne frôle ni la grille ni les arbres.
-  const bord = (x, y) => { const [X0] = VILLE.hopital, [XW, , , YS] = VILLE.campus, py = VILLE.passage.y; if (x > X0 + 2 && y < YS - 8) return [x, y]; if (y > YS - 5 && (x > X0 || x < X0 - 18)) return [x, clamp(y, YS + 2.6, YS + 5)]; if (y > py + 40 && x > X0 - 24) return [clamp(x, X0 - 10.4, X0 - 2), y]; if (x < XW + 3 && abs(y - py) > 11) return [clamp(x, XW - 5, XW - 2), y]; return x < XW + 8 && abs(y - py) < 11 ? [x, py + clamp(y - py, -7.4, 7.4)] : [x, y]; };
+  const bord = (x, y, dx = 0, dy = 0) => { const [X0] = VILLE.hopital, [XW, , , YS] = VILLE.campus, py = VILLE.passage.y; if (x > X0 + 2 && y < YS - 8) return H.couloirs.large(x, y, { dx, dy }); if (y > YS - 5 && (x > X0 || x < X0 - 18)) return [x, clamp(y, YS + 2.6, YS + 5)]; if (y > py + 40 && x > X0 - 24) return [clamp(x, X0 - 10.4, X0 - 2), y]; if (x < XW + 3 && abs(y - py) > 11) return [clamp(x, XW - 5, XW - 2), y]; return x < XW + 8 && abs(y - py) < 11 ? [x, py + clamp(y - py, -7.4, 7.4)] : [x, y]; };
   const stand = (a, loc, v = 0) => { const [x, y] = endOf(loc); place(a, x, y, loc.h, v); };
   /* ---------- Le corps du patient, sous les mains de qui le soigne ----------
      Un point sur lui : v vers la tête depuis le bassin, l vers sa gauche, z au-dessus du matelas (ou de l'assise). */
@@ -301,7 +323,7 @@ export const createVue = (gl) => {
   const etapes = (a, de, k, X, Y, h, lit) => {
     const l = [], B = k === "L" ? (de === "F" ? { ...lit, f: 7.2 } : lit) : k === "F" && a.lit ? { ...a.lit, f: 7.2 } : a.lit, P = { l, i: 0, t: 0, lz: a.bedZ }; if (de === "D" && k === "D") return null;
     // Le bord du lit du côté où l'on est (ou là où l'on va) ; o : le cap de qui y est assis, dos au lit.
-    const bord = (x, y) => { const ux = cos(B.h), uy = sin(B.h), d = (x - B.x) * uy - (y - B.y) * ux < 0 ? -1 : 1, at = (m) => [B.x + ux * B.f + uy * d * m, B.y + uy * B.f - ux * d * m], o = Math.atan2(-ux * d, uy * d); return { assis: ["bord", ...at(B.hw - 1.6), o], bas: at(B.hw + 2), o }; };
+    const bord = (x, y, dx = 0, dy = 0) => { const ux = cos(B.h), uy = sin(B.h), d = (x - B.x) * uy - (y - B.y) * ux < 0 ? -1 : 1, at = (m) => [B.x + ux * B.f + uy * d * m, B.y + uy * B.f - ux * d * m], o = Math.atan2(-ux * d, uy * d); return { assis: ["bord", ...at(B.hw - 1.6), o], bas: at(B.hw + 2), o }; };
     if (de === "L" && k === "L") { l.push(["glisse"]); return P; }
     // En fauteuil, on se transfère d'une assise à l'autre, à la force des bras.
     if (a.look.trait === "fauteuil" && B && (de === "F" || k === "F") && (de === "L" || k === "L")) { const q = bord(k === "F" ? X : a.x, k === "F" ? Y : a.y); l.push(q.assis, [k === "F" ? "assoit" : "couche"]); return P; }
@@ -427,13 +449,15 @@ export const createVue = (gl) => {
      Le moteur ne sait pas que deux brancards se croisent. Au départ d'un trajet, on cherche donc quand rouler et quand attendre pour ne
      traverser personne, en arrivant à l'heure dite : on patiente derrière, on se serre vers le mur, on presse le pas ensuite. Une petite
      programmation dynamique, une fois par trajet, et seulement si le chemin tout droit gêne quelqu'un. */
-  const GAB = (C, roule) => (C.wheel ? [-8.2, 4.2, 2.8] : [-9.8, C.crew?.length === 3 ? 20.4 : roule || C.crew ? 14.6 : 9.8, 3.5]), TRANCHE = .22, RETARD = 64, AVANCE = 12;
+  const GAB = (C, roule) => (C.wheel ? [-8.2, 4.2, 2.8] : [C.crew && roule ? -14.6 : -9.8, C.crew?.length === 3 ? 20.4 : roule || C.crew ? 14.6 : 9.8, 3.5]), TRANCHE = .22, RETARD = 64, AVANCE = 12;
   /** Deux rectangles tournés se touchent-ils ? p, q : [x, y, cap] ; g, h : [devant, derrière, demi-largeur]. */
   const touche = (p, g, q, h) => {
     const a = (g[0] + g[1]) / 2, b = (h[0] + h[1]) / 2, la = (g[1] - g[0]) / 2, lb = (h[1] - h[0]) / 2, c = cos(p[2]), s = sin(p[2]), C = cos(q[2]), Q = sin(q[2]), dx = q[0] + b * C - p[0] - a * c, dy = q[1] + b * Q - p[1] - a * s; if (dx * dx + dy * dy > (la + lb + 5) ** 2) return false;
     const k = abs(c * C + s * Q), z = abs(c * Q - s * C); return abs(dx * c + dy * s) < la + lb * k + h[2] * z && abs(dx * s - dy * c) < g[2] + lb * z + h[2] * k && abs(dx * C + dy * Q) < lb + la * k + g[2] * z && abs(dx * Q - dy * C) < h[2] + la * z + g[2] * k;
   };
-  const surPlan = (C, m, s) => { if (C.wheel) { const z = locate(m.path, s); return [z[0], z[1], headAlong(m.path, s), 0]; } return poseA(m.path, s); };
+  // Devant un brancard rangé contre le mur, le couloir se resserre : qui roule de ce côté s'écarte, qui vient en face serre le sien.
+  const large = (z, r, rx) => { [z[0], z[1]] = H.couloirs.large(z[0], z[1], { r, rx, pente: .32, voie: 17.2, dx: cos(z[2]), dy: sin(z[2]) }); return z; };
+  const surPlan = (C, m, s) => { if (C.wheel) { const z = locate(m.path, s); return large([z[0], z[1], headAlong(m.path, s), 0], 3.4, 4); } return large([...poseA(m.path, s)], 3.5, 10); };
   const rampe = (m) => min(.4, .8 * cadence / max(.01, m.t1 - m.t0));
   /** Où en est-on à la minute T : [le chemin fait, de combien on se serre à droite]. */
   const avancee = (C, m, T) => { const d = m.t1 - m.t0 || 1e-6, P = C.plan; if (!P || P.m !== m) return [m.path.len * allure(clamp((T - m.t0) / d, 0, 1), rampe(m)), 0]; const i = clamp((T - m.t0) / d, 0, 1) * P.n, a = min(P.n - 1, Math.floor(i)), u = i - a; return [m.path.len * allure(P.j[a] + (P.j[a + 1] - P.j[a]) * u, rampe(m)), P.w[a] + (P.w[a + 1] - P.w[a]) * u]; };
@@ -476,11 +500,11 @@ export const createVue = (gl) => {
   const rescue = (ev) => { const b = VILLE.quais.find((q) => !vehs.some((v) => v.bay === q && !v.left)); if (!b) return; const g = ev.i.grav; vehs.push({ model: g === 4 ? "smur" : ev.burst || ev.i.seed % 2 < 1 ? "vsav" : "ambulance", bay: b, t0: ev.t, ev, siren: g > 2 || ev.burst, h: N, wd: 0, open: 0, C: null }); };
   const crewOf = (C, c) => {
     const role = { vsav: "sp", smur: "smur" }[c.crew] || "amb", ux = cos(C.h), uy = sin(C.h), go = (C.go = C.v > .5 ? .35 : max(0, (C.go || 0) - dt)) > 0, busy = c.rider && !c.mv; C.crew ||= Array.from({ length: role === "smur" ? 3 : 2 }, (_, i) => actor("c" + c.id + i, lookOf(c.id * 7.3 + i * 31, { role, f: h1(c.id + i) < .5, age: 34, vie: true }), h1(c.id + i * .37), { own: true, nom: "", role }));
-    // Le premier pousse, aux pieds. Le deuxième marche à la tête, côté mur : le côté du couloir reste libre pour ceux qui viennent en face ; le troisième
+    // Le premier pousse, aux pieds. Le deuxième ouvre la marche, devant la tête : les côtés restent libres pour ceux qui viennent en face ; le troisième
     // suit. Devant une porte, ils se rangent derrière. Chacun change de place en marchant, jamais d'un coup.
     const m = C.x > 0 ? H.modAt(C.x, C.y) : null, serre = m && C.y - m.y < 58 && !go ? 1 : m && C.y - m.y < 52 ? 1 : 0; C.serre = (C.serre ?? serre) + (serre - (C.serre ?? serre)) * min(1, 3.5 * dt); const q = C.serre, X1 = C.x + ux * 6 + uy * 6.5, Y1 = C.y + uy * 6 - ux * 6.5, sas = m?.id === "sas" && !S.staff.some((s) => { const b = s.cur?.p && !s.mv && folk.get("s" + s.id); return b && b.tx != null && hyp(b.tx - X1, b.ty - Y1) < 9; });      // un soignant travaille entre deux brancards : on lui laisse la place
     C.crew.forEach((a, i) => {
-      let f = [BRAS, -3, 19][i], sd = [0, -6.2, -2.4][i]; if (i === 1) { f += ((sas && !go ? 6 : 17) - f) * q; sd += ((sas && !go ? -6.5 : -5.2) - sd) * q; } if (i === 2) { f += (17.5 - f) * q; sd += (4.4 - sd) * q; } if (i) { const P = (a.rang ??= [f, sd]), dx = f - P[0], dy = sd - P[1], l = hyp(dx, dy), u = l ? min(1, 6 * dt, 13 * dt / l) : 0; P[0] += dx * u; P[1] += dy * u; [f, sd] = P; }
+      let f = [BRAS, -13.4, 19][i], sd = [0, -1.6, -2.4][i]; if (i === 1) { f += ((sas && !go ? 6 : 17) - f) * q; sd += ((sas && !go ? -6.5 : -5.2) - sd) * q; } if (i === 2) { f += (17.5 - f) * q; sd += (4.4 - sd) * q; } if (i) { const P = (a.rang ??= [f, sd]), dx = f - P[0], dy = sd - P[1], l = hyp(dx, dy), u = l ? min(1, 6 * dt, 13 * dt / l) : 0; P[0] += dx * u; P[1] += dy * u; [f, sd] = P; }
       a.add = []; place(a, C.x + ux * f - uy * sd, C.y + uy * f + ux * sd, i && (C.rev || !go) ? C.h : C.h + PI, 160); a.turn = i ? 7 : 14; a.grip = null; a.ox = a.oy = 0; a.tenait = a.prise; a.prise = false; a.fixed = i === 0; a.back = i === 0 && C.rev; if (!i) { C.pusher = a; if (go || !busy) a.grip = barre(C, false); } a.pose = i === 0 ? (go ? "push" : busy ? pick(a, 1, 9, ["pushIdle", "pushIdle", "cross"]) : "pushIdle") : go ? "walk" : busy ? pick(a, 1, 7, ["talk", "write", "cross", "listen"]) : "idle"; if (a.pose === "write") a.add = ["clipboard"]; if (!go && i) faceTo(a, C.x - ux * 5, C.y - uy * 5); if (C.rider) C.last = C.rider; else if (!i && !go && C.last?.gl != null) { a.grip = null; tirer(a, C.last, 1); } a.doing = { sp: "pompier", smur: "équipe du SMUR", amb: "ambulancier" }[role] + (busy ? ", attend une place" : "");
     });
   };
@@ -589,7 +613,7 @@ export const createVue = (gl) => {
     if (dx || dy) { for (let i = o + 3; i < o + 192; i += 12) { R[i] += dx; R[i + 4] += dy; } a.body.hx += a.mx; a.body.hy += a.my; } for (const m of a.wl) gl.draw(m, o, (ech > PRES || (ombre(m) && (ech > LOIN || m !== "head"))) && !(a.duv && SOUS.test(m))); if (a.bou) gl.draw(a.bou, o, false); if (a.duv) couette(a, z);
   };
   const person = (a) => {
-    if (a.hide || a.tx == null) return; settle(a); if (a.porte) { if (!a.par) { a.body.hx = a.x; a.body.hy = a.y; a.body.hz = 12; } return; } const z = floorZ(a.x, a.y); a.off = !vis(a.x, a.y, 18); if (a.off || a.al <= .02) { a.body.hx = a.x; a.body.hy = a.y; a.body.hz = z + 13; return; }
+    if (a.hide || a.tx == null) return; if (a.porte) { if (!a.par) { a.body.hx = a.x; a.body.hy = a.y; a.body.hz = 12; } return; } const z = floorZ(a.x, a.y); a.off = !vis(a.x, a.y, 18); if (a.off || a.al <= .02) { a.body.hx = a.x; a.body.hy = a.y; a.body.hz = z + 13; return; }
     // Quand toute une foule tient à l'écran, un figurant immobile n'est recalculé qu'une image sur quatre ; entre-temps on le redessine tel quel.
     montres++; if (a.fond && dense && a.mem && a.mps === a.pose && pareils(a.madd, a.add) && !a.bubble && !a.echo && !a.regard && !a.charge && !a.kart && !a.mop && !a.roue && !a.ch && !a.bebe && !a.prise && a.moved < .02 && abs(a.vh || 0) < .4 && (a.tour = ((a.tour ?? Math.floor(a.seed * 4)) + 1) % (ech && ech < MOYEN ? 6 : 4))) return redit(a, z);
     // De très loin, tous les figurants : le corps avance à chaque image, le pas se recalcule une image sur trois.
@@ -727,7 +751,7 @@ export const createVue = (gl) => {
   /* ---------- Les figurants, les scènes (foule.js) ---------- */
   const foule = createFoule({
     get S() { return S; }, get H() { return H; }, get t() { return t; }, get tr() { return tr; }, get dt() { return dt; }, get all() { return all; }, get folk() { return folk; }, get extra() { return extra; }, get carts() { return carts; }, get decor() { return decor; }, get ville() { return VILLE; }, get etroit() { return innerWidth < 760 || innerHeight < 520; },
-    actor, place, bord, assis: (a, ...q) => assis(a, ...q), passe: (a, ...q) => passe(a, ...q), faceTo, say, murmure: (a, l, s, k) => murmure(a, l, s, k), voisin: (a) => voisin(a), tenir: (...q) => tenir(...q), soir: () => soir(), visible: (a) => a.x != null && drop > 1.4 && vis(a.x, a.y, -6), libre: (a) => !(a.bubble?.until > tr),
+    actor, place, bord, contour: (a, P) => contourner(P, arretes(a)), assis: (a, ...q) => assis(a, ...q), passe: (a, ...q) => passe(a, ...q), faceTo, say, murmure: (a, l, s, k) => murmure(a, l, s, k), voisin: (a) => voisin(a), tenir: (...q) => tenir(...q), soir: () => soir(), visible: (a) => a.x != null && drop > 1.4 && vis(a.x, a.y, -6), libre: (a) => !(a.bubble?.until > tr),
   });
   /* ---------- Une garde, puis une autre ---------- */
   /** Montre une garde. drop : les salles descendent se poser une à une. */
@@ -736,7 +760,7 @@ export const createVue = (gl) => {
     // À quai : entre le brancard et le lit, plus d'écart que celui des barrières.
     for (const q of H.places) if (q.side && q.bed) { const [x, y] = endOf(q.side), ux = cos(q.h), uy = sin(q.h), l = (q.bed[0] - x) * uy - (q.bed[1] - y) * ux, m = 3.5 + (q.tube != null ? 2.6 : { radio: 3, bloc: 2.8 }[q.kind] || (q.fixed ? 4.6 : 3.5)), k = Math.sign(l) * max(0, abs(l) - m); quais.set(q.side, [uy * k, -ux * k, q.h]); if (q.fixed && q.ward) quais.set(q.pat, [1.8, -.8, S_]); } desks = []; for (const k in mach) delete mach[k]; now = S.now; ready = false;
     for (const m of H.mods) for (const q of m.m.props) if (q.t === "screen" && q.a[3] === "S") desks.push({ x: q.a[0] + m.x, y: q.a[1] + m.y + .42, z: FL + q.a[2] * 10 + 1.65, mod: m, im: H.places.find((z) => z.mod === m && z.tube != null) });
-    dehors = createDehors(VILLE, S.garde.evs, { gl, R, rig, actor, place, lookOf, thing, assis, vis: (x, y, m) => vis(x, y, m), os: turnBone, rigide: writeRigid, pal, solid, rgb, decor }); cast(); foule.load(); drop = fresh ? 0 : 9; gl.ville = VILLE; gl.sec = decor === "canicule" ? 1 : 0; gl.layout = [...H.mods.map((m) => ({ m: m.m.id, x: m.x, y: m.y, z: 0, in: true, mod: m, px: m.x, rang: m.row, gap: gaps(m) })), ...H.decor.map((q) => ({ m: q.m, x: q.x, y: q.y, z: 0, in: true, px: q.x, rang: Math.max(0, q.y / 72), gap: q.gap }))];
+    dehors = createDehors(VILLE, S.garde.evs, { gl, R, rig, actor, place, lookOf, thing, assis, vis: (x, y, m) => vis(x, y, m), os: turnBone, rigide: writeRigid, pal, solid, rgb, decor }); H.couloirs = meubler(H, S.garde.niveau === "guide" ? 0 : clamp(((AFFLUENCES[S.garde.affluence]?.k ?? 1) - .7) / .8, 0, 1)); cast(); for (const q of H.couloirs.meubles) choses.push({ ...q, z: FL }); foule.load(); drop = fresh ? 0 : 9; gl.ville = VILLE; gl.sec = decor === "canicule" ? 1 : 0; gl.layout = [...H.mods.map((m) => ({ m: m.m.id, x: m.x, y: m.y, z: 0, in: true, mod: m, px: m.x, rang: m.row, gap: gaps(m) })), ...H.decor.map((q) => ({ m: q.m, x: q.x, y: q.y, z: 0, in: true, px: q.x, rang: Math.max(0, q.y / 72), gap: q.gap }))];
   };
   /** Les événements du moteur, tels qu'on les voit : à passer à createSim. */
   const on = (k, o) => {
@@ -766,13 +790,13 @@ export const createVue = (gl) => {
     for (const s of S.staff) { let a = folk.get("s" + s.id); if (!a) folk.set("s" + s.id, (a = actor("s" + s.id, visage(s), h1(s.seed), { s, role: s.role, nom: s.nom, al: 1 }))); a.rate = view.rate; staffer(s, a); a.act.mal = s.off === "malaise" ? "vertige" : null; if (s.off === "malaise") a.add = ["cernes"]; if (s.off) a.doing = s.off === "malaise" ? "se repose après un malaise" : "a dû s'absenter"; a.al = clamp(a.al + (s.dehors ? -2.5 : 3) * d, 0, 1); }
     pars = []; for (const p of S.pts) { let a = folk.get(p.id); if (p.gone) continue; if (!a) folk.set(p.id, (a = actor(p.id, lookOf(p.info.seed, { age: p.info.age, f: p.info.f, vie: true, nuit: soir(), decor: p.old ? "" : decor, motif: p.info.motif }), h1(p.info.seed), { p, f: p.info.f, nom: p.nom, al: ready ? 0 : 1 }))); a.rate = view.rate; patient(p, a); a.visit = null; a.al = min(1, a.al + 2.5 * d); if ((p.info.age < 15 || p.info.adulte || p.info.porte) && !p.old && p.st !== "lit" && p.st !== "bloc") { pars.push(parent(p, a)); if (p.info.adulte?.qui === "parents") pars.push(second(p, a)); } }
     for (const [k, a] of folk) if (a.p?.gone && (a.al -= 2.5 * d) <= 0) folk.delete(k); for (const a of extra) { if (!a.enScene) a.run(a); a.suite?.(); } foule.pas(); for (const a of extra) { a.al = a.fin || a.efface ? max(0, a.al - 2.5 * d) : min(1, a.al + 2 * d); if (a.fin && !a.al) a.mort = true; } if (extra.some((a) => a.mort)) extra = extra.filter((a) => !a.mort); dehors.step(d, now, vehs, night); for (const c of dehors.autos) if (c.pause && !c.pose && c.voie.nom === "depose" && c.v < .5 && abs(c.s - c.pause.s) < 4) { c.pose = true; foule.descend([c.x, c.y]); } vehs = vehs.filter((v) => !v.dead);
-    all = [...folk.values(), ...extra, ...pars, ...dehors.gens]; for (const C of carts.values()) if (C.crew) all.push(...C.crew); all = all.filter((a) => a.tx != null && !a.hide); dense = montres > 55; montres = 0; mobiles = all.filter((a) => a.moved >= .02 && !a.lying); apart(all.filter((a) => a.r), [...carts.values(), ...S.spills.filter((s) => !s.done).map((s) => ({ sol: true, x: s.x, y: s.y, h: 0, L: 0, R: s.r }))]);
+    all = [...folk.values(), ...extra, ...pars, ...dehors.gens]; for (const C of carts.values()) if (C.crew) all.push(...C.crew); all = all.filter((a) => a.tx != null && !a.hide); dense = montres > 55; montres = 0; mobiles = all.filter((a) => a.moved >= .02 && !a.lying); apart(all.filter((a) => a.r), [...carts.values(), ...S.spills.filter((s) => !s.done).map((s) => ({ sol: true, x: s.x, y: s.y, h: 0, L: 0, R: s.r }))]); for (const a of all) settle(a); demeler();
     // La nuit, les chambres sont dans la pénombre ; on rallume quand un soignant y travaille.
     // Coupure de courant : tout l'intérieur baisse, couloirs compris ; restent les veilleuses, et les salles qui ont leur groupe de secours.
     const coupure = S.down.info > now && S.down.radio > now; gl.hall += ((coupure ? .46 : 0) - gl.hall) * min(1, 3 * d); if (gl.hall < .003) gl.hall = 0;
     for (const m of H.mods) { const ward = night > .3 && H.places.some((q) => q.mod === m && q.ward), work = ward && all.some((a) => a.s && a.ty < m.y + 46 && a.ty > m.y && a.tx > m.x && a.tx < m.x + m.w), noir = coupure && !/^(rea|dechoc|bloc|reveil)/.test(m.id), w = noir ? .55 : ward && !work ? .42 : S.down[m.id] > now ? .16 : 0, c = dims.get(m) || 0; dims.set(m, c + (w - c) * min(1, 3 * d)); }
     for (const q of gl.layout) if (q.px != null) { const u = clamp((drop - .02 * (q.px / 20 + q.rang * 5)) / .55, 0, 1); q.dim = q.mod ? dims.get(q.mod) : 0; q.z = 90 * (1 - u) ** 3; q.hide = u <= 0; }
-    if ((echT -= d) < 0 || !ech) { echT = .2; ech = echelle(); } gl.temps = t; ready = true; gl.begin(); if (drop > 1.4) { for (const a of all) person(a); for (const C of carts.values()) cartOf(C, C.c); for (const q of doors) door(q); machines(); screens(); floors(); maison(); } for (const v of vehs) vehicle(v); for (const c of dehors.autos) vehicle(c); dehors.dessiner(); nature(); lumiere(); veilleuses(); gyro(); if (drop > 1.4) situation(); paroles();
+    if ((echT -= d) < 0 || !ech) { echT = .2; ech = echelle(); } gl.temps = t; ready = true; gl.begin(); if (drop > 1.4) { for (const a of all) person(a); for (const C of carts.values()) cartOf(C, C.c); for (const C of foule.ranges) cartOf(C, C.c); for (const q of doors) door(q); machines(); screens(); floors(); maison(); } for (const v of vehs) vehicle(v); for (const c of dehors.autos) vehicle(c); dehors.dessiner(); nature(); lumiere(); veilleuses(); gyro(); if (drop > 1.4) situation(); paroles();
   };
   /** Le portrait d'un soignant : la scène vide, un fond à la couleur du métier, la caméra sur le visage. */
   const portrait = (s, px) => {
