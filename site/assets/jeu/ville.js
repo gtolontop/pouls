@@ -69,7 +69,7 @@ export const tracer = (H) => {
 
   // Les limites du terrain de l'hôpital, puis celles de la maquette. À l'est, le parking du personnel prend sa place entre le bâtiment et la rue.
   const extras = { petit: z() < .3 ? 1 : 0, moyen: de([0, 0, 1, 1, 1, 2]), grand: de([0, 1, 1, 2, 2]) }[taille] ?? 1, aEst = est && extras > 0 && (extras > 1 || z() < .5), XW = X0 - 98, XE = X1 + (aEst ? 12 + BORDP + PP + AL + (z() < .5 ? PP : 0) : 36); let YN = min(amb[1] - 229, Y0 - 74), YS = 0, pad = null;
-  if (grand || (taille === "moyen" && z() < .25)) {      // l'aire de l'hélicoptère : là où le nord du bâtiment recule le plus
+  if (taille === "moyen" && z() < .25) {      // l'aire de l'hélicoptère, au sol (un grand hôpital a la sienne sur un toit) : là où le nord du bâtiment recule le plus
     const D = 84; let b = null; for (let x = X0 + 132; x + D <= X1 + 24; x += 6) { const t = haut(x - 12, x + D + 12); if (!b || t > b.t + 2) b = { x, t: min(t, Y0 + 90) }; } if (b) { YN = min(YN, b.t - 14 - D - 10); pad = { x: b.x + D / 2, y: 0, d: D }; }
   }
   // Au nord, entre la logistique et l'angle, à côté de l'hélicoptère : l'autre parking du personnel, s'il y tient dix places de front.
@@ -170,6 +170,8 @@ export const tracer = (H) => {
   /* ----- La logistique, au nord : livraisons, déchets, oxygène, groupe électrogène ----- */
   const lg = { x0: X0 + 12, y0: YN + 8, y1: YN + 60 }; lg.x1 = lg.x0 + 98; peins("cour", lg.x0, lg.y0, lg.x1, lg.y1); peins("cour", lg.x0 + 56, YN - 1, lg.x1 - 4, lg.y0 + 1); peins("cour", lg.x0 + 56, YN - TR, lg.x1 - 4, YN + 1); for (const [x, s] of [[lg.x0 + 56, -1], [lg.x1 - 4, 1]]) rond(x, YN - TR, s, 1, 8, "trottoir", "cour"); occ.push([lg.x0 - 3, YN, lg.x1 + 3, lg.y1 + 3]);
   for (let k = 0; k < 7; k++) marque(tourne(lg.x0 + 30 + 7 * k, lg.y1 - 6, -.8, [[-4, -.5], [4, -.5], [4, .5], [-4, .5]]), JAUNE); trace(lg.x0 + 24, lg.y1 - 10.4, lg.x0 + 80, lg.y1 - 9.6, JAUNE); trace(lg.x0 + 24, lg.y1 - 2, lg.x0 + 80, lg.y1 - 1.2, JAUNE);
+  // Un grand hôpital : l'hélistation, sur le toit de l'aile technique, contre le sas (helico.js la dessine). Le quai de livraison passe dessous.
+  const S0 = H.byId.sas, heliport = grand && S0 && haut(S0.x, S0.x + 176) > -2 ? { x: S0.x + 123, y: S0.y - 68, gx: S0.x + 70, gy: S0.y } : null; if (heliport) { const { x, y } = heliport; peins("cour", x - 48, y - 2, x + 55, y + 59); peins("cour", x - 13, y - 52, x + 55, y - 2); occ.push([x - 64, y - 60, x + 58, y + 66]); batiments.push({ x0: x - 45, y0: y + 2, x1: x + 53, y1: y + 58, h: 50, nom: "hélistation", dedans: true }); }
   { const r = haut(lg.x0, lg.x1); if (r < 1e8) peins("allee", lg.x0 + 6, lg.y1, lg.x0 + 18, r - 8); }
   if (pad) { const { x, y, d } = pad, k = d / 2; peins("heli", x - k, y - k, x + k, y + k); for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) rond(x - sx * k, y - sy * k, sx, sy, 0, "heli", "herbe"); const an = (r0, r1, c) => { for (let i = 0; i < 40; i++) { const a = i / 40 * 2 * PI, b = (i + 1) / 40 * 2 * PI; marque([[x + r0 * cos(a), y + r0 * sin(a)], [x + r1 * cos(a), y + r1 * sin(a)], [x + r1 * cos(b), y + r1 * sin(b)], [x + r0 * cos(b), y + r0 * sin(b)]], c); } }; an(33, 35, JAUNE); an(24, 25, BLANC); for (const [a, b, c, e] of [[-9, -13, -5, 13], [5, -13, 9, 13], [-5, -2.4, 5, 2.4]]) trace(x + a, y + b, x + c, y + e); const t = haut(x - 6, x + 6); if (t < 1e8) peins("allee", x - 6, y + k, x + 6, t - 8); occ.push([x - k - 4, YN, x + k + 4, y + k + 4]); }
 
@@ -297,7 +299,7 @@ export const tracer = (H) => {
   const lignesPied = []; for (const r of rues) for (const s of [-1, 1]) { const f = r.c + s * (CH / 2 + 9.2), X = r.ax === "x"; lignesPied.push({ X, f, id: r.id, s }); }
   const oiseaux = []; for (const q of objets) if (q.arbre && loinH(q.x, q.y, 14)) oiseaux.push([q.x + 13, q.y + 5]);
   const bonhommes = [[X0 - 60, sw[1] + 30], [pk.x1 + 14, YS - 58], [X1 + 22, (Y0 + Y1) / 2]].filter(([x, y]) => libre(x, y, 3) && x < XE - 8);
-  return { cle, graine: H.seed, nom: A.nom, barrieres, bancs: objets.filter((q) => q.m === "banc"), haut: T.haut, bornes, campus: [XW, YN, XE, YS], hopital: [X0, Y0, X1, Y1], terrain: T.mesh, objets, batiments, zones, coins, sol, type: T.type, rues, carrefours, passage, feux, lampes, voies, voie, quais, co, dm, boucle, pk, parkings, bus, pad, lignesPied, flore: F.flore, cour: F.cour, oiseaux, bonhommes, bandes, canal, est, taille, lg };
+  return { cle, graine: H.seed, nom: A.nom, barrieres, bancs: objets.filter((q) => q.m === "banc"), haut: T.haut, bornes, campus: [XW, YN, XE, YS], hopital: [X0, Y0, X1, Y1], terrain: T.mesh, objets, batiments, zones, coins, sol, type: T.type, rues, carrefours, passage, feux, lampes, voies, voie, quais, co, dm, boucle, pk, parkings, bus, pad, lignesPied, heliport, flore: F.flore, cour: F.cour, oiseaux, bonhommes, bandes, canal, est, taille, lg };
 };
 
 /* ---------- Le maillage du sol ----------

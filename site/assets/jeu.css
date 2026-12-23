@@ -239,6 +239,7 @@
   .tl,.tr{height:46px}
   .annonce{top:58px;white-space:normal;line-height:1.35;padding:11px 14px;width:calc(100% - 12px);font-size:13.5px;transform:translate(-50%,-8px);display:block}
   .fiche{top:58px;max-width:210px}
+  .jeu:has(.annonce.on) .fiche{top:124px}      /* l'annonce passe, la fiche descend dessous */
   .equipe{left:calc(var(--in) + var(--sl,0px));right:calc(var(--in) + var(--sr,0px));max-width:none;transform:translateY(20px)!important}
   [data-etat=jeu] .equipe,[data-etat=revoir] .equipe{transform:none!important}
   .chip{flex:0 0 116px;height:66px;gap:8px}.chip canvas{width:36px;height:66px}.chip .av{left:36px}
@@ -257,6 +258,7 @@
   .plein .sc{padding:0 10px;min-width:0;gap:3px}.plein .sc b{font-size:15px}.plein .sc small{font-size:11px}.tr .ic{width:38px}
   .annonce{top:calc(52px + var(--st,0px));transform:translate(-50%,-8px);font-size:13px;line-height:34px;padding:0 14px}
   .fiche{top:calc(52px + var(--st,0px));max-width:220px;padding:9px 12px}
+  .jeu:has(.annonce.on) .fiche{top:calc(92px + var(--st,0px))}
   .liste{display:none}[data-etat=jeu] .suite{display:block;right:calc(6px + var(--sr,0px));bottom:calc(58px + var(--sb,0px));height:38px;padding:0 14px;font-weight:600}
   .equipe{bottom:calc(6px + var(--sb,0px));left:calc(6px + var(--sl,0px));right:calc(6px + var(--sr,0px));width:max-content;max-width:calc(100% - 12px - var(--sl,0px) - var(--sr,0px));margin-inline:auto;transform:translateY(20px)!important}[data-etat=jeu] .equipe,[data-etat=revoir] .equipe{transform:none!important}.chip{width:auto;flex:0 1 auto;min-width:62px;height:46px;gap:5px;padding-right:6px}.chip canvas{width:28px;height:46px}.chip small{display:none}.chip b{font-size:12px;text-overflow:clip}.chip em{right:auto;left:0;min-width:0;padding:0 4px;font-size:11px;line-height:16px}.chip.libre b{color:var(--cyan-deep)}.chip.sel b{color:#fff}.chip .av{left:28px}
   .choix{left:auto;right:calc(6px + var(--sr,0px));top:calc(50px + var(--st,0px));width:236px;max-height:calc(100% - 108px);overflow:auto;overscroll-behavior:contain;transform:none!important}.choix h3{padding:8px 12px}.moment{bottom:58px}.moment p{padding:10px 14px;font-size:14px;line-height:1.35}.jeu .moment button{height:40px}.moment{bottom:calc(58px + var(--sb,0px))}

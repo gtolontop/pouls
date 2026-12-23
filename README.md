@@ -57,14 +57,18 @@ ancienne, urgences vitales d'abord (`art/jeu.mjs`) :
 
 | | Premier arrivé, premier servi | Pouls | Gardes où Pouls fait mieux |
 |:-|-:|-:|-:|
-| Express (le jeu) | 22,2 min | 19,4 min | 91 % |
-| Calme | 42,7 min | 37,3 min | 86 % |
-| Chargée | 54,0 min | 48,7 min | 81 % |
-| Saturée | 67,7 min | 60,2 min | 88 % |
-| Crise | 74,4 min | 66,7 min | 90 % |
+| Express (le jeu) | 22,2 min | 19,6 min | 91 % |
+| Calme | 42,8 min | 37,4 min | 88 % |
+| Chargée | 54,4 min | 49,1 min | 79 % |
+| Saturée | 68,2 min | 60,9 min | 87 % |
+| Crise | 74,7 min | 66,9 min | 91 % |
 
-En express, le gain dépend surtout de la taille : 7 % dans un petit hôpital, 11 % dans un moyen, 18 % dans un grand ; dans un petit hôpital, sur trois heures, il n'est plus que de 1 à 4 %.
-Les urgences vitales vues après plus de 7 minutes passent de 0,62 à 0,41 par garde ; en ne comptant que les minutes où quelqu'un pouvait venir, comme dans le jeu, de 0,55 à 0,10. Graines 700000 à 700199, jamais vues au réglage (`node art/jeu.mjs 200 700000`).
+En express, le gain dépend surtout de la taille : 6 % dans un petit hôpital, 10 % dans un moyen, 17 % dans un grand ; dans un petit hôpital, sur trois heures, il n'est plus que de 1 à 4 %.
+Les urgences vitales vues après plus de 7 minutes passent de 0,72 à 0,47 par garde ; en ne comptant que les minutes où quelqu'un pouvait venir, comme dans le jeu, de 0,63 à 0,13. Graines 700000 à 700199, jamais vues au réglage (`node art/jeu.mjs 200 700000`).
+
+Une garde sur douze porte un événement rare, tiré de sa graine par un tirage à part (`evenements.js`) : accident de car, canicule, grippe, longue panne du scanner. Le tableau ne compte que les gardes ordinaires ; en les laissant venir (`EVENEMENT=oui node art/jeu.mjs 200 700000`), l'express passe à 22,4 et 19,8 min, 91 % de gardes gagnées. Pour en voir un : `?garde=12-express&evenement=car` (ou `canicule`, `grippe`, `scanner`, `non`).
+
+Dans les grands hôpitaux seulement, une arrivée vitale vient parfois du ciel (`helico.js`, une grande garde sur huit) : c'est une ambulance déjà prévue par la garde, au même instant, avec le même patient. L'appareil se pose avant, l'équipe descend par l'ascenseur et entre dans le sas à la minute dite ; aucun temps ne change. `?garde=15-express&evenement=helico` pour le voir.
 
 ## Les urgences, heure par heure
 
@@ -89,6 +93,8 @@ site/                  le site, en HTML, CSS et JS, sans build
 │   ├── contexte.js            antécédents, barrières, accompagnants
 │   ├── dialogues.js           les échanges et la mémoire des personnages
 │   ├── garde.js               le tirage d'une garde ; les situations et les affluences
+│   ├── evenements.js rares.js les événements rares : ce qu'ils changent à la garde, ce que l'on en voit
+│   ├── helico.js              l'hélicoptère des grands hôpitaux : le vol, la plateforme, l'ascenseur
 │   ├── modules.js  hopital.js les salles ; leur assemblage et les chemins
 │   ├── meteo.js               la lumière et le temps du dehors ; ?heure=jour|soir|nuit et ?temps=clair|pluie|neige les forcent
 │   ├── vue.js  chemins.js     ce que l'on voit : gestes, brancards, ménage, visites, secours, rue
@@ -135,6 +141,9 @@ fichier, une modification se reporte donc dans les six.
 Sur l'accueil, la caméra filme seule ce que Pouls décide (`cinema` dans `partie.js`) : elle suit un soignant jusqu'à son geste,
 puis passe au suivant, avec une vue d'ensemble de temps en temps. La souris reprend la main ; au doigt, la page défile.
 
+En jeu, toucher un patient le choisit, et la caméra l'accompagne jusqu'à sa sortie (`accompagner` dans `partie.js`). Glisser, pincer, la molette ou
+une flèche la libèrent ; toucher le patient à nouveau la rappelle. En mouvements réduits, elle recadre d'un coup, et seulement quand il sort du champ.
+
 ## Lancer le site
 
 ```sh
@@ -158,7 +167,7 @@ Il faut Blender 5 et Python avec Pillow.
 
 ```sh
 node art/export_plan.mjs                                       # plan.js, modules.js → art/scene.json, art/kit.json
-blender -b --factory-startup -P art/models.py                  # personnages, objets, véhicules
+blender -b --factory-startup -P art/models.py                  # personnages, objets, véhicules (et art/helico.py)
 blender -b --factory-startup -P art/build.py                   # le décor (set.bin.gz) et sa lumière, dans art/out/
 python art/export_assets.py                                    # art/out/ → site/assets/art/
 node art/urgences.mjs                                          # le bâtiment de /urgences/ sans son terrain ; la ville du jeu l'entoure

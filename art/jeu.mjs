@@ -1,4 +1,5 @@
 // Pouls contre « premier arrivé, premier servi », sur les mêmes gardes.   node art/jeu.mjs [gardes = 200] [graine de départ = 1] [niveaux = tous] [profil imposé, ou « tous » pour autant de chacun]
+// Sans les événements rares (evenements.js) : ce sont les gardes ordinaires que l'on publie. EVENEMENT=oui les laisse venir ; EVENEMENT=car (canicule, grippe, scanner) en impose un à chaque garde.
 // Les graines de art/reglage.mjs (50000 à 53000) sont à éviter ici : Pouls y a été réglé.
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { availableParallelism } from "node:os";
@@ -10,7 +11,7 @@ import { CLES, PROFILS } from "../site/assets/jeu/profils.js";
 const NIV = ["express", "calme", "normal", "dur", "crise"], m = (a) => a.reduce((x, y) => x + y, 0) / a.length, q = (a, u) => [...a].sort((x, y) => x - y)[Math.floor(u * (a.length - 1))];
 // Deux hôpitaux, un par partie : le moteur écrit dessus.
 const jouer = (g, f) => { const S = createSim(g, build(g.seed, layout(g.seed, g.lieu || g.taille))); let ms = 0, n = 0, pire = 0; S.policy = (S) => { const t = performance.now(); f(S); const d = performance.now() - t; ms += d; n++; pire = Math.max(pire, d); }; S.advance(g.duree); return { ...S.score(), ms, dec: n, pire }; };
-if (!isMainThread) { parentPort.on("message", ({ s, niv, pr }) => { const g = tirer(s, niv, null, pr); parentPort.postMessage({ niv, s, profil: g.profil, equipe: g.staff.length, main: jouer(g, fileMain(g.seul)), taille: g.taille, aff: g.affluence, file: jouer(g, file), pouls: jouer(g, pouls()) }); }); }
+if (!isMainThread) { parentPort.on("message", ({ s, niv, pr }) => { const x = process.env.EVENEMENT, g = tirer(s, niv, null, pr, !x ? false : x === "oui" ? null : x); parentPort.postMessage({ niv, s, profil: g.profil, equipe: g.staff.length, main: jouer(g, fileMain(g.seul)), taille: g.taille, aff: g.affluence, file: jouer(g, file), pouls: jouer(g, pouls()) }); }); }
 else {
   const N = +(process.argv[2] || 200), A = +(process.argv[3] || 1), L = process.argv[4] ? process.argv[4].split(",") : NIV, R = [], file_ = L.flatMap((niv) => Array.from({ length: N }, (_, i) => ({ s: A + i, niv, pr: process.argv[5] === "tous" ? CLES[i % CLES.length] : process.argv[5] || null })));
   await Promise.all(Array.from({ length: Math.max(1, availableParallelism() - 2) }, () => new Promise((fin) => { const w = new Worker(new URL(import.meta.url), { argv: [] }), va = () => { const x = file_.shift(); if (x) w.postMessage(x); else { w.terminate(); fin(); } }; w.on("message", (r) => { R.push(r); va(); }); w.on("error", (e) => { throw e; }); va(); })));

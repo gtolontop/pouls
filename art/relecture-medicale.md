@@ -12,6 +12,22 @@ Des textes ont été corrigés dans 26 motifs, dont certains restent à trancher
 
 Les pourcentages sont ceux du réglage de départ (`site/assets/hero/data.js`), avant l'effet des antécédents. Dans le jeu, « Tri 3 » regroupe 3A et 3B.
 
+## Déjà changé dans le moteur, à confirmer
+
+Les écarts les plus nets avec la grille ont été corrigés après cette relecture. Les tableaux plus bas décrivent l'état d'avant.
+
+- **Grossesse avec douleur ou saignement** : 4 % en Tri 4, 40 % en Tri 3, 55 % en Tri 2, 1 % en Tri 1.
+- **Bébé qui respire vite** : plus aucun Tri 4 ou 5.
+- **Fièvre avant 3 mois** : au moins Tri 2.
+- **Choc à la tête sous anticoagulant** : au moins Tri 2.
+- **Produit chimique dans l'œil** : au moins Tri 2 après un accident chimique ; sinon, dit seulement par des cas en Tri 2 ou plus.
+- **AVC suspecté** : 48 % en Tri 1, au lieu de 33 %.
+- **Calcul infecté** : passe au bloc.
+- **Quatorze motifs que la grille ne met jamais au dernier niveau** : plus de Tri 5, comme la douleur thoracique ou l'essoufflement.
+- **Mollet douloureux** : antalgique quand la phlébite est écartée. **Lombalgie** : plus de myorelaxant.
+
+Restent à trancher : la brûlure de la main, l'arrêt cardiaque, la sage-femme, et la part de Tri 4 dans douze autres motifs.
+
 ## À décider d'abord
 
 1. **Grossesse avec douleur ou saignement** : le jeu met 62 % des cas en Tri 4 ou 5. La grille dit 2.

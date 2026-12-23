@@ -38,7 +38,8 @@ export const contexte = (i, amb = false, burst = false) => {
 export const appliquerContexte = (i, c, nuit = false) => {
   const { a, b } = c, u = (n) => h(i.seed, n), m = i.motif, dans = (...l) => l.includes(m); let k = 1; i.ctx = c; i.app = i.grav;
   // Ce que l'on demande au tri, et qui change le niveau : i.grav monte, i.app garde le niveau apparent jusqu'au tri.
-  if (a.anticoag && dans(8, 4, 19)) { i.scan = i.bio = true; if (i.grav < 2) i.grav = 2; }              // choc à la tête sous anticoagulant : scanner
+  if (a.anticoag && dans(8, 4, 19)) { i.scan = i.bio = true; const g = m === 8 ? 3 : 2; if (i.grav < g) i.grav = g; }              // choc à la tête sous anticoagulant : scanner, et vite
+  if (m === 5 && !i.age && u(50) < .1) { i.bio = true; if (i.grav < 3) i.grav = 3; }                      // fièvre avant trois mois (ageDit) : jamais en attente
   if (a.anticoag && dans(1, 30, 40, 44)) { i.bio = true; k *= 1.1; }
   if (a.immuno && m === 5) { i.bio = true; if (i.grav < 3) i.grav = 3; if (u(40) < .5) i.hosp = true; }    // fièvre sous chimiothérapie : antibiotique dans l'heure
   if (a.grossesse && dans(2, 5, 10)) { i.bio = true; i.radio = false; if (i.grav < 2) i.grav = 2; }        // une échographie remplace le scanner quand c'est possible
