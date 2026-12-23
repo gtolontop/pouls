@@ -8,12 +8,14 @@ import { vitals, live } from "../hero/data.js";
 import { floorZ, poserBati, FL, endOf } from "./hopital.js";
 import { villeDe, createDehors } from "./ville.js";
 import { enSaison } from "./flore.js";
+import { tempsDe } from "./meteo.js";
 import { BRAS, gravVue } from "./moteur.js";
 import { AXIS } from "./modules.js";
 import { contourner, buildPath, locate, headAlong, manoeuvre, poseA, capMarche, allure } from "./chemins.js";
 import { createFoule } from "./foule.js";
 import { meubler } from "./couloirs.js";
 import { AFFLUENCES } from "./garde.js";
+import { braquer } from "./conduite.js";
 
 const N = -Math.PI / 2, S_ = Math.PI / 2, E = 0, O = Math.PI, PI = Math.PI, sin = Math.sin, cos = Math.cos, hyp = Math.hypot, min = Math.min, max = Math.max, abs = Math.abs;
 const clamp = (v, a, b) => max(a, min(b, v)), ease = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, wrap = (a) => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
@@ -832,8 +834,14 @@ export const createVue = (gl) => {
   };
   /** L'intérieur : éclairé dès qu'on ouvre, de jour comme de nuit. Portes fermées, on ne le dessine pas. */
   const cellule = (v) => { const o = gl.row(v.al ?? 1, 1, 0); if (o < 0) return; R[o + 227] = 2; writeRigid(R, o, v.x, v.y, 0, v.h, 1, 1, 1, 2); R[o + 15] -= cos(v.h) * v.rail; R[o + 19] -= sin(v.h) * v.rail; gl.draw("cellule", o, false); };
+  // Un véhicule (conduite.js) : les roues avant braquées, toutes tournent de ce qu'il a roulé, la caisse penche sur ses ressorts. Puis ses feux, par-dessus ceux du
+  // modèle : [x, y, z, largeur, hauteur], le côté gauche ; s : les stops, c : les clignotants, r : le recul. Une ambulance les porte où son modèle a ses feux.
+  const FEUX = { car: { s: [6.6, -19.9, 7.4, 2.6, 1.1], c: [[8.35, -19.5, 7.4, .9, 1.1], [7.95, 19.75, 6.1, 1.3, .7]], r: [4.7, -19.9, 7.4, .9, 1] }, bus: { s: [8, -39.45, 10.5, 3.3, 3.1], c: [[8, -39.45, 13.4, 3.3, 1.6], [10, 39.35, 8.6, 1.5, 1.5]], r: [8, -39.45, 7.8, 3.3, 1.2] } }, feuxDe = (v, r) => (FEUX[v.model] ??= ((x, y) => ({ s: [x, y, 11.3, 1.1, 2.2], c: [[x, y, 9.2, 1.1, 1.4], [x - .4, 30, 5.4, 1.6, .8]], r: [x - 1.4, y, 9.2, .9, 1.2] }))(r[7] ? -r[7][0] - .65 : 9.7, r[7] ? -29.95 : -29.75));
+  const lampe = (v, o, [x, y, z, w, h], s, c, force) => { const q = gl.row(v.al ?? 1, 0, 0); if (q < 0) return; const d = y > 0 ? .06 : .05, X = x * s, Z = z - h / 2; for (let i = 0; i < 12; i += 4) { const a = R[o + i], b = R[o + i + 1], e = R[o + i + 2]; R[q + i] = a * w / 10; R[q + i + 1] = b * d; R[q + i + 2] = e * h / 10; R[q + i + 3] = a * X + b * y + e * Z + R[o + i + 3]; } pal(q, [c, c, c, c, c, c, c, c]); R[q + 228] = force; gl.draw("glow", q, false); }, STOP = rgb("#FF3B2F"), AMBRE = rgb("#FFA51F"), CLAIR = rgb("#FFFFFF");
   const vehicle = (v) => {
-    if (!vis(v.x, v.y, 60)) return; const r = rig[v.model], o = gl.row(v.al ?? 1, 1, 0); if (o < 0) return; writeRigid(R, o, v.x, v.y, v.vel > 4 ? .05 * sin(t * 23) : v.model === "car" ? 0 : .025 * sin(t * 31), v.h, 1, 1, 1, 8); for (const i of [1, 2]) turnBone(R, o, i, r[i], -v.wd / 4);
+    if (!vis(v.x, v.y, 60)) return; const r = rig[v.model], o = gl.row(v.al ?? 1, 1, 0), n = max(3, r.length); if (o < 0) return; writeRigid(R, o, v.x, v.y, 0, v.h, 1, 1, 1, 8); if (v.br) braquer(R, o, 1, r[1], v.br); for (const i of [1, 2]) turnBone(R, o, i, r[i], -v.wd / r[i][2]);
+    const jeu = v.vel > 4 ? .04 * sin(t * 23) : v.model === "car" ? 0 : .02 * sin(t * 31); for (let i = 0; i < n; i++) if (i !== 1 && i !== 2) { if (v.tg || v.rl) turnBone(R, o, i, [0, 0, 4], v.tg, v.rl); R[o + i * 12 + 11] += jeu; }
+    if (v.br != null) { const F = feuxDe(v, r), k = (v.model === "car" || v.model === "bus" || v.avance), bat = v.cli && (t * 1.45 + (v.id || 0) * .37) % 1 < .55; if (k) for (const s of [1, -1]) { lampe(v, o, F.s, s, STOP, v.frein ? 1.3 : .12 + .3 * min(1, night * 2)); if (bat && (v.cli === 2 || v.cli === -s)) for (const c of F.c) lampe(v, o, c, s, AMBRE, 1.2); if (v.rec) lampe(v, o, F.r, s, CLAIR, 1.1); } }
     if (r[3]) { const f = (k) => (v.siren && (v.vel > 2 || v.gyro) ? ((t * 2.6 + k) % 1 < .5 ? 1.25 : .15) : .3); turnBone(R, o, 3, r[3], 0, 0, v.po); turnBone(R, o, 4, r[4], 0, 0, -v.pe); if (v.cab) turnBone(R, o, 7, r[7], 0, 0, -1.15 * v.cab); if (v.open > .01) cellule(v); R[o + 233] = f(0); R[o + 234] = f(.5); } if (v.col) solid(o, v.col); gl.draw(v.model, o);
   };
   const door = (d) => {
@@ -879,9 +887,11 @@ export const createVue = (gl) => {
   const lumiere = () => {
     const k = clamp(night * 1.5, 0, 1), { X1, Y1 } = H;
     dehors.eclairer(k);
+    // Chaque lampe a son halo, dans l'air ; il ne passe pas devant l'hôpital.
+    if (k > .02) for (const [x, y, h, crosse] of VILLE.lampes) if (vis(x, y, 40)) crosse ? gl.halo(x + cos(h) * 7, y + sin(h) * 7, VILLE.haut(x, y) + 31.6, 13, [.30 * k, .22 * k, .10 * k]) : gl.halo(x, y, VILLE.haut(x, y) + 19.4, 10, [.34 * k, .25 * k, .12 * k]);
     if (k < .02) return; for (const d of H.doors) if (d.x === 0) gl.pool(-6, d.y, 1.35, 26, 17, 0, [.5 * k, .42 * k, .26 * k]);
     for (const v of vehs) if (v.open > .05) gl.pool(v.x, v.y + 40, .13, 13, 15, 0, [.5 * k * v.open, .45 * k * v.open, .32 * k * v.open]);      // la cellule éclaire le sol devant elle
-    for (const v of [...dehors.autos, ...vehs]) { const ux = cos(v.h), uy = sin(v.h); if (v.model === "car" || v.vel > 1) gl.pool(v.x + ux * 48, v.y + uy * 48, .12, 32, 15, v.h, [.6 * k, .56 * k, .42 * k], 1); gl.pool(v.x - ux * 24, v.y - uy * 24, .12, 9, 10, 0, [.4 * k, .03 * k, .03 * k]); }
+    for (const v of [...dehors.autos, ...vehs]) { const ux = cos(v.h), uy = sin(v.h); if (v.model === "car" || v.vel > 1) gl.pool(v.x + ux * 48, v.y + uy * 48, .12, 32, 15, v.h, [.6 * k, .56 * k, .42 * k], 1); const f = (v.frein ? .62 : .3) * k; gl.pool(v.x - ux * 24, v.y - uy * 24, .12, 9, 10, 0, [f, .08 * f, .08 * f]); }
   };
   // Les veilleuses de secours : une lueur fixe au pied d'une porte sur deux, et son témoin vert au-dessus.
   const veilleuses = () => {
@@ -893,7 +903,6 @@ export const createVue = (gl) => {
     const { X1, Y1 } = H, P = (n, x, y, h, o) => (vis(x, y, 14) ? thing(n, x, y, floorZ(x, y), h, o) : -1), m = H.byId;
     if (decor === "verglas") {
       for (const [i, [x, y]] of VILLE.bonhommes.entries()) P("snowman", x, y, PI * (.75 + .1 * (i % 2)), { hex: ["#EF4444", "#22A6C7", "#F2B632"][i % 3], sx: i ? 1 : 1.25 });
-      const [a, b, c, e] = VILLE.bornes; for (let i = 0; i < 260; i++) { const u = (t * (.07 + .03 * h1(i)) + h1(i * 3.3)) % 1, x = a + (c - a) * h1(i * 7.1) + 6 * sin(t * .7 + i), y = b + (e - b) * h1(i * 5.3); if (vis(x, y, 50) && !H.rects.some((q) => x > q[0] - 80 * (1 - u) && x < q[2] + 4 && y > q[1] - 80 * (1 - u) && y < q[3] + 4)) thing("dot", x, y, 80 * (1 - u), 0, { hex: "#FFFFFF", sx: .09, sh: false, ink: 0, a: min(1, 6 * u, 8 * (1 - u)) }); }
       for (const a of dehors.passants) { const u = (t * .45 + a.seed) % 1, b = a.body; if (u < .5 && !a.off && b.hx != null) thing("dot", b.hx + cos(a.h) * (3 + 6 * u), b.hy + sin(a.h) * (3 + 6 * u), b.hz + 1 + 4 * u, 0, { hex: "#FFFFFF", sx: .1 + .35 * u, a: .5 * (1 - 2 * u), sh: false, ink: 0 }); }
     }
     if (decor === "canicule") for (const [x, y, h] of [m.geria, m.poste, m.med, m.chir, m.pause].filter(Boolean).slice(0, 3).map((z) => { const c = foule.pan(z, z.w); return c && [c[0], c[1], z.cap(N) - .5]; }).filter(Boolean)) { const o = P("fan", x, y, h + .5 * sin(t * .5 + x), { nb: 3 }); if (o >= 0) turnBone(R, o, 2, rig.fan[2], 0, t * 17); }
@@ -917,6 +926,8 @@ export const createVue = (gl) => {
     for (const q of H.places) if (q.side && q.bed) { const [x, y] = endOf(q.side), ux = cos(q.h), uy = sin(q.h), l = (q.bed[0] - x) * uy - (q.bed[1] - y) * ux, m = 3.5 + (q.tube != null ? 2.6 : { radio: 3, bloc: 2.8 }[q.kind] || (q.fixed ? 4.6 : 3.5)), k = Math.sign(l) * max(0, abs(l) - m); quais.set(q.side, [uy * k, -ux * k, q.h]); if (q.fixed && q.ward) quais.set(q.pat, q.mod.v ? [-.8, 1.8, E] : [1.8, -.8, S_]); } desks = []; for (const k in mach) delete mach[k]; now = S.now; ready = false;
     for (const m of H.mods) for (const q of m.m.props) if (q.t === "screen" && q.a[3] === "S") desks.push({ x: m.glo(q.a[0], q.a[1] + .42)[0], y: m.glo(q.a[0], q.a[1] + .42)[1], v: m.v, z: FL + q.a[2] * 10 + 1.65, mod: m, im: H.places.find((z) => z.mod === m && z.tube != null) });
     dehors = createDehors(VILLE, S.garde.evs, { gl, R, rig, actor, place, lookOf, thing, assis, vis: (x, y, m) => vis(x, y, m), os: turnBone, rigide: writeRigid, pal, solid, rgb, decor }); H.couloirs = meubler(H, S.garde.niveau === "guide" ? 0 : clamp(((AFFLUENCES[S.garde.affluence]?.k ?? 1) - .7) / .8, 0, 1)); cast(); for (const q of H.couloirs.meubles) choses.push({ ...q, z: FL }); foule.load(); drop = fresh ? 0 : 9; gl.ville = enSaison(VILLE, decor); gl.sec = decor === "canicule" ? 1 : 0; gl.layout = [...H.mods.map((m) => ({ m: m.m.id + (m.v ? "V" : ""), x: m.x, y: m.y, z: 0, in: true, v: m.v, mod: m, px: m.x, rang: m.v ? max(0, m.y / 72) : m.row, gap: gaps(m) })), ...H.decor.map((q) => ({ m: q.m, x: q.x, y: q.y, z: 0, in: true, px: q.x, rang: Math.max(0, q.y / 72), gap: q.gap }))];
+    // Le temps qu'il fait (meteo.js), d'accord avec la saison que la ville porte. Forcer la neige en été, dans un essai, amène l'hiver avec elle.
+    { const T = tempsDe(S.garde, gl.ville.saison); if (T === "neige" && gl.ville.saison !== "hiver") gl.ville = enSaison(VILLE, "froid"); gl.snow = T === "neige" ? 1 : 0; gl.pluie = T === "pluie" ? 1 : 0; gl.couvrir(H.rects); }
   };
   /** Les événements du moteur, tels qu'on les voit : à passer à createSim. */
   const on = (k, o) => {
@@ -942,7 +953,7 @@ export const createVue = (gl) => {
   const monte = new Map(), hisse = (a) => { const m = monte.get(a); return m ? Object.create(a, { body: { value: { hx: a.body.hx, hy: a.body.hy, hz: a.body.hz + m } } }) : a; };
   const frame = (d, view) => {
     dt = d; t += d; tr += view.reel ?? d; cadence = view.rate || .36; drop += d; vis = view.vis; saut = !ready || S.now - now > 3 * d * (view.rate || .36) + .05; now = saut ? S.now : min(S.now, max(now + d * cadence, S.now - .2 * cadence)); /* en accéléré, le moteur avance d'un coup et l'image par tranches : chacune prend sa part du chemin */ night = view.night; dirty = new Set(); for (const q of H.places) if (q.dirty && q.cartOf) dirty.add(q.cartOf);
-    for (const ev of demandes.length ? [...S.garde.evs, ...demandes] : S.garde.evs) if (ev.k === "amb" && dehors.arrive.get(ev) - now < 4.3 && ev.t > now - .1 && !called.has(ev)) { called.add(ev); rescue(ev); }
+    for (const ev of demandes.length ? [...S.garde.evs, ...demandes] : S.garde.evs) if (ev.k === "amb" && dehors.arrive.get(ev) - now < dehors.AVANT && ev.t > now - .1 && !called.has(ev)) { called.add(ev); rescue(ev); }
     // Dans l'ordre : ce qui roule, ceux qui poussent, ceux que l'on pousse, puis tous les autres.
     for (const v of vehs) debarquer(v);
     for (const c of S.carts) { let C = carts.get(c.id); if (!C) { const v = vehs.find((q) => q.C === c && q.av && !q.pris); if (v) C = confier(v, c); } if (!C) carts.set(c.id, (C = { h: c.at.h, al: c.pro || c.wheel ? 0 : 1, L: c.wheel ? 1 : 7, R: c.wheel ? 3 : 3.4, pro: c.pro, wheel: c.wheel, wd: 0, jx: 0, jy: 0, c })); if (c.wheel && C.x == null) { const q = folk.get("s" + c.pusher?.id)?.roue; if (q) { C.x = q.x; C.y = q.y; C.h = q.h; C.al = 1; C.wd = q.wd; } } C.bay ??= c.bay; if (c.pro && !C.bay && C.x == null && (c.at === H.west.amb || c.mv?.from === H.west.amb)) trottoir(C); /* plus de place pour son ambulance : il arrive du trottoir */ C.pusher = null; }

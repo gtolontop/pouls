@@ -9,6 +9,7 @@
 //      réduit de l'hôpital (prevoir.js), avec des durées moyennes, et compte l'attente et les retards que cela donne.
 //   3. Il garde le meilleur envoi, puis recommence pour le soignant libre suivant, en tenant compte du précédent. Il peut aussi
 //      détourner quelqu'un en chemin, ou échanger deux trajets ; et n'envoie personne attendre un collègue, une ambulance ou un poste de tri occupé.
+// S.raconte, si quelqu'un l'a posé, reçoit chaque décision avec ce qui l'a faite (pourquoi.js en tire une phrase) ; il ne renvoie rien.
 import { POIDS, LIMITE, gravVue } from "./moteur.js";
 import { prevoir } from "./prevoir.js";
 
@@ -54,7 +55,7 @@ const vitales = (S, roles, k) => {
     if (!b) continue;
     // L'ambulance roule encore, ou il faut être deux et l'autre est retenu : inutile d'attendre les bras croisés, on part pour arriver en même temps.
     if ((q.pretT ?? 0) - S.now - b.c > k.duo || q.mate && (!roles || roles.includes(q.mate.role)) && des(q.mate) - b.c > k.duo) { tenues.add(q); S.poke(); continue; }
-    if (b.s.cur && !b.x) S.drop(b.s.cur, { by: "pouls" }); S.assign(q, b.s, { by: "pouls", front: true, coupe: b.x });
+    S.raconte?.({ quand: "vitale", T: q, s: b.s, coupe: b.x }); if (b.s.cur && !b.x) S.drop(b.s.cur, { by: "pouls" }); S.assign(q, b.s, { by: "pouls", front: true, coupe: b.x });
   }
   return tenues;
 };
@@ -66,6 +67,7 @@ const detours = (S, k, roles) => {
   for (const s of r) if (s.mv.t1 - S.now >= 1) for (const z of S.staff) if (z.role === s.role && S.freeOf(z)) { const d = S.travel(S.pos(z), s.cur); if (d < s.mv.t1 - S.now - k.relais) l.push({ s, z, q: s.cur, u: 9 }); }
   for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) { const s = r[i], z = r[j]; if (s.role !== z.role || s.cur.mate || z.cur.mate) continue; const d = s.mv.t1 + z.mv.t1 - 2 * S.now - S.travel(S.pos(s), z.cur) - S.travel(S.pos(z), s.cur); if (d > k.troc) l.push({ s, z, q: s.cur, q2: z.cur, u: 10 + d }); }
   if (!l.length) return; l.sort((a, b) => b.u - a.u); const b = prevoir(S, k, roles).detour(l.slice(0, k.dn)); if (!b) return; const vire = (s) => { s.cur.vire = (s.cur.vire || 0) + 1; S.drop(s.cur, { by: "pouls" }); };
+  if (S.raconte) { if (b.q2) { const d = { quand: "echange", a: b.s, b: b.z, gain: b.u - 10 }; S.raconte({ ...d, T: b.q, s: b.z }); S.raconte({ ...d, T: b.q2, s: b.s }); } else S.raconte({ quand: b.z ? "relais" : "detour", T: b.q, s: b.z || b.s, a: b.s }); }
   vire(b.s); if (b.q2) { vire(b.z); S.assign(b.q2, b.s, { by: "pouls" }); } S.assign(b.q, b.z || b.s, { by: "pouls" });
 };
 /** Pouls. roles : les métiers qu'il dirige ; null : tous. */
@@ -78,10 +80,10 @@ export const pouls = (roles = null, k = K) => (S) => {
     T = T.filter((q) => { const o = q.mate; if (!o || q.hurry || (roles && !roles.includes(o.role)) || o.state === "wait") return true; const eta = (z) => { const a = S.freeOf(z) ? { t: 0, loc: z.at } : S.avail(z); return a.t + (z.cur === o || z.queue.includes(o) ? 0 : S.travel(a.loc, o)); }, l = o.by ? [o.by] : S.staff.filter((z) => z.role === o.role); return Math.min(...l.map(eta)) < Math.min(...idle.map((z) => S.travel(S.pos(z), q))) + k.tot; });
     while (T.length && idle.length) {
       if (role === "ide" && T.some((q) => q.kind === "tri") && !posteLibre(S, k.poste)) { T = T.filter((q) => q.kind !== "tri"); S.poke(); if (!T.length) break; }
-      const l = []; for (const q of T) { const v = valeur(S, q, k), a = pret(S, q); for (const s of idle) { const c = Math.max(a, S.travel(S.pos(s), q)); l.push({ s, q, v: v / (k.c0 + c + k.dur * q.est) ** k.spt }); } }
+      const l = []; for (const q of T) { const v = valeur(S, q, k), a = pret(S, q); for (const s of idle) { const c = Math.max(a, S.travel(S.pos(s), q)); l.push({ s, q, c, v: v / (k.c0 + c + k.dur * q.est) ** k.spt }); } }
       l.sort((a, b) => b.v - a.v); let b = l[0];
       if (k.essais) { M ||= prevoir(S, k, roles); b = M.choisir(l, idle); if (!b) { S.poke(); break; } }
-      S.assign(b.q, b.s, { by: "pouls" }); M?.envoye(b); T = T.filter((z) => z !== b.q); idle = idle.filter((z) => z !== b.s);
+      S.raconte?.({ quand: "choix", b, l }); S.assign(b.q, b.s, { by: "pouls" }); M?.envoye(b); T = T.filter((z) => z !== b.q); idle = idle.filter((z) => z !== b.s);
     }
   }
   if (k.vire && k.essais) detours(S, k, roles);

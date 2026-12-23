@@ -7,16 +7,25 @@ import { createGL } from "./gl.js";
 import { G, setPivots, animate, poser, lacher, writeBody, writeRigid, writeStick, turnBone } from "./anim.js";
 import { rgb, dress } from "./cast.js";
 import * as L from "./plan.js";
+import { villeDe } from "../jeu/ville.js";
+import { enSaison } from "../jeu/flore.js";
 
 const app = document.querySelector(".app");
 if (app) start().catch((e) => { console.warn(e); still(); });
 // Sans WebGL 2 : l'image du service, sans vie mais juste.
 function still() { app.classList.add("still"); const i = new Image(); i.src = "/assets/art/scene.webp"; i.alt = "Le plan des urgences"; app.querySelector(".plan").replaceChildren(i); }
 
+// Le moteur de rendu sait dessiner la ville du jeu quand il charge les salles du jeu (kit). Ici, à leur place, un seul bâtiment au même format :
+// urgences.json (art/urgences.mjs), avec sa propre lumière. On détourne donc trois adresses, le temps de ce chargement.
+function charger(cv, base, ver) {
+  const ICI = { "kit.json": "urgences.json", "kit.bin.gz": "urgences.bin.gz", "kit.webp": "light.webp" };
+  const vrai = window.fetch; window.fetch = (u, o) => vrai.call(window, typeof u === "string" && u.startsWith(base) ? u.replace(/[^/?]+(?=\?|$)/, (n) => ICI[n] || n) : u, o);
+  return createGL(cv, base, ver, true).finally(() => (window.fetch = vrai));
+}
 async function start() {
   const plan = app.querySelector(".plan"), cv = plan.querySelector("canvas.gl"), ov = plan.querySelector("canvas.ov"), g2 = ov.getContext("2d"), $ = (s) => app.querySelector(s);
-  const params = new URLSearchParams(location.search), gl = await createGL(cv, "/assets/art/", "?v=55"); if (!gl) return still();
-  setPivots(gl.lib);
+  const params = new URLSearchParams(location.search), gl = await charger(cv, "/assets/art/", "?v=55"); if (!gl) return still();
+  const VILLE = enSaison(villeDe(L.terrain)); gl.layout = [{ m: "service", x: 0, y: 0, z: 0, in: true }]; gl.ville = VILLE; setPivots(gl.lib);
   const toasts = [], S = createSim({ toast: (msg, kind) => { toasts.push({ msg, kind }); if (toasts.length > 3) toasts.splice(1, 1); }, sched: SCHED() });
   // Le service tourne déjà quand on arrive : deux heures jouées d'avance, à grands pas, puis le rythme normal.
   S.rate = .5; for (let i = 0, n = Math.min(4000, +(params.get("t") || 240)) * 15; i < n; i++) S.tick(1 / 15); S.rate = RATE.fast;
@@ -32,7 +41,7 @@ async function start() {
   const FIN = [2, 1.5]; let fin = 0, slow = 0, cnt = 0; const pace = (ms) => { if (ms > 250) return; slow += ms; if (++cnt < 90) return; if (slow / cnt > 25 && fin < 1) gl.pr = FIN[++fin]; slow = cnt = 0; };
   const resize = () => {
     const r = plan.getBoundingClientRect(); if (r.width < 60 || r.height < 60) return; W = Math.round(r.width); H = Math.round(r.height);
-    const mob = W < 760; cam.cx = W / 2; cam.cy = mob ? H / 2 : H / 2 + 6; const b = box(mob ? L.FRAME_SM : L.FRAME), all = box(L.FRAME); kMin = Math.min(W / (all[2] - all[0]), H / (all[3] - all[1])) * .92; gl.pr = FIN[fin];
+    const mob = W < 760; cam.cx = W / 2; cam.cy = mob ? H / 2 : H / 2 + 6; const b = box(mob ? L.FRAME_SM : L.FRAME), all = box(L.FRAME); kMin = Math.min(W / (all[2] - all[0]), H / (all[3] - all[1])) * .7; gl.pr = FIN[fin];
     if (!cam.user) { cam.k = mob ? Math.max((W - 10) / (b[2] - b[0]), H / (b[3] - b[1])) : Math.min((W - 20) / (b[2] - b[0]), (H - 6) / (b[3] - b[1])); cam.x = (b[0] + b[2]) / 2; cam.y = (b[1] + b[3]) / 2; } clamp();
     const d = Math.min(2, devicePixelRatio || 1); ov.width = W * d; ov.height = H * d;
   };
@@ -41,7 +50,7 @@ async function start() {
   /* ---------- Le dessin de ce qui vit ---------- */
   const R = gl.rows, WHITE = [1, 1, 1], pal = (o, cols) => { for (let j = 0; j < 8; j++) { const c = cols[j] || WHITE, q = o + (48 + j) * 4; R[q] = c[0]; R[q + 1] = c[1]; R[q + 2] = c[2]; R[q + 3] = 1; } };
   const solid = (o, hex) => pal(o, Array(8).fill(rgb(hex))), sin = Math.sin, PI = Math.PI;
-  const { floorZ } = L;
+  const floorZ = (x, y) => (x > -1 && x < L.X1 + 1 && y > -1 && y < L.Y1 + 1 ? L.FL : VILLE.sol(x, y));
   const alphaOf = (a) => Math.min(a.fading != null ? 1 - (S.t - a.fading) / .6 : 1, a.fadeIn != null ? (S.t - a.fadeIn) / .6 : 1);
   const vis = (x, y, m = 30) => { const [sx, sy] = toScreen(x, y, 6), p = m * cam.k; return sx > -p && sx < W + p && sy > -p && sy < H + p * 1.4; };
   const thing = (name, x, y, z, h, { hex = null, a = 1, sx = 1, sy = sx, sz = sx, nb = 1, sh = true, ink = 1 } = {}) => { const o = gl.row(a, ink, floorZ(x, y)); if (o < 0) return -1; writeRigid(R, o, x, y, z, h, sx, sy, sz, nb); if (hex) solid(o, hex); gl.draw(name, o, sh); return o; };
@@ -105,30 +114,28 @@ async function start() {
     if (vis(140, 162)) { thing("slab", tableX, 162, L.FL + 5.4, PI / 2, { hex: "#F7FAFC", sx: 2, sy: .46, sz: .2 }); const o = on ? gl.row(1, 1, L.FL) : -1; if (o >= 0) { writeRigid(R, o, 133.4, 162, L.FL + 9.8, PI / 2); turnBone(R, o, 0, [0, 0, 0], gant); R[o + 228] = on ? 1 : .25; gl.draw("gantry", o, false); } }
     const ra = L.imaging.radio.on; tube += ((ra ? 3.5 * sin(S.t * .6) : -2) - tube) * Math.min(1, 2 * dt); if (vis(107, 160)) { const o = thing("tubehead", 107.6, 160 + tube, L.FL + 17, PI / 2); if (o >= 0) R[o + 228] = ra && (S.t % 3.2) < .22 ? 1.6 : ra ? .7 : .3; }
   };
-  // Le vent, les oiseaux, les pétales du cerisier, le ballon du coin des enfants.
-  const birds = Array.from({ length: 5 }, (_, i) => ({ x: 30 + i * 55, y: L.Y1 + 14 + i % 2 * 4, z: 0, h: 1, st: "sol", t: 2 + i * 3, i })), cherry = L.trees.filter((q) => q.m === "treeCherry");
+  // Les oiseaux, les plantes, le ballon du coin des enfants. Les arbres et le vent sont ceux de la ville.
+  const birds = Array.from({ length: 5 }, (_, i) => ({ x: 30 + i * 55, y: L.Y1 + 14 + i % 2 * 4, z: 0, h: 1, st: "sol", t: 2 + i * 3, i }));
   const nature = (dt) => {
-    const t = S.t; for (const [i, q] of L.trees.entries()) {
-      if (!vis(q.x, q.y, 34)) continue; const n = rig[q.m].length, o = gl.row(1, 1, 0); if (o < 0) break; writeRigid(R, o, q.x, q.y, q.x > 0 && q.y > L.Y1 + 2 ? 0 : 0, i * 1.7, q.s, q.s, q.s, n);
-      const gust = .6 + .4 * sin(t * .31 + q.x * .02); for (let b = 1; b < n; b++) turnBone(R, o, b, rig[q.m][b], .035 * gust * sin(t * 1.3 + i + b * 1.9), .04 * gust * sin(t * 1.05 + i * 1.3 + b * 2.3), 0, 1 + .012 * sin(t * 1.7 + b + i)); gl.draw(q.m, o, false);
-    }
+    const t = (gl.temps = S.t);
     for (const [i, q] of L.plants.entries()) if (vis(q.x, q.y)) { const o = thing("plant", q.x, q.y, L.FL, i, { nb: 2 }); if (o >= 0) turnBone(R, o, 1, rig.plant[1], .03 * sin(t * .9 + i), .03 * sin(t * .7 + i * 2)); }
     for (const b of birds) {
       b.t -= dt; if (b.st === "sol") { if (b.t < 0) { b.st = "vol"; b.T = 5 + 4 * Math.random(); b.t = b.T; b.x0 = b.x; b.y0 = b.y; b.x1 = 10 + 280 * Math.random(); b.y1 = Math.random() < .5 ? L.Y1 + 12 + 10 * Math.random() : -14 - 12 * Math.random(); b.h = Math.atan2(b.y1 - b.y0, b.x1 - b.x0); } }
       else { const u = 1 - Math.max(0, b.t) / b.T, e = u * u * (3 - 2 * u); b.x = b.x0 + (b.x1 - b.x0) * e; b.y = b.y0 + (b.y1 - b.y0) * e; b.z = 75 * sin(PI * u); if (b.t < 0) { b.st = "sol"; b.t = 4 + 9 * Math.random(); b.z = 0; } }
-      if (!vis(b.x, b.y, 50)) continue; const fl = b.st === "vol", hop = fl ? 0 : Math.max(0, sin(t * 5 + b.i)) * (sin(t * .9 + b.i * 2) > .5 ? .8 : 0), o = thing("bird", b.x, b.y, b.z + hop, b.h, { sx: 1.5, nb: 3 }); if (o < 0) break;
+      if (!vis(b.x, b.y, 50)) continue; const fl = b.st === "vol", hop = fl ? 0 : Math.max(0, sin(t * 5 + b.i)) * (sin(t * .9 + b.i * 2) > .5 ? .8 : 0), o = thing("bird", b.x, b.y, floorZ(b.x, b.y) + b.z + hop, b.h, { sx: 1.5, nb: 3 }); if (o < 0) break;
       const w = fl ? sin(t * 17 + b.i) * .9 : 1.25; turnBone(R, o, 1, rig.bird[1], 0, -w, 0, fl ? 1.5 : .8); turnBone(R, o, 2, rig.bird[2], 0, w, 0, fl ? 1.5 : .8);
     }
-    for (let i = 0; i < 16; i++) { const c = cherry[i % cherry.length], u = (t * .09 + i * .377) % 1, x = c.x + 9 * sin(i * 2.4) + 14 * u, y = c.y + 9 * sin(i * 3.9) + 4 * sin(t + i); if (vis(x, y)) thing("dot", x, y, Math.max(.2, 24 * (1 - u)), t + i, { hex: "#FFB7CE", sx: .09, sy: .05, sz: .03, sh: false, ink: 0 }); }
     const o = thing("balloon", 80, 141, L.FL, 1, { nb: 2, hex: "#F4796B" }); if (o >= 0) turnBone(R, o, 1, rig.balloon[1], .12 * sin(t * .9), .1 * sin(t * .7 + 1));
     thing("cart", 105, 54.6, L.FL, PI, { hex: "#5BB7E5" }); thing("cart", 169.5, 54.6, L.FL, PI, { hex: "#8FCF7A" }); thing("stool", 176, 100, L.FL, 0, { hex: "#FF9F5A" });
   };
   const NIGHT = [[0, .66, .72, .98], [5, .68, .74, .98], [7, 1, .93, .88], [9, 1, 1, 1], [17.5, 1, 1, 1], [19.5, 1, .9, .84], [21.5, .74, .76, .98], [24, .66, .72, .98]];
   const light = () => { const h = (S.clock % 1440) / 60; for (let i = 1; i < NIGHT.length; i++) if (h <= NIGHT[i][0]) { const a = NIGHT[i - 1], b = NIGHT[i], u = (h - a[0]) / (b[0] - a[0]); return [1, 2, 3].map((j) => a[j] + (b[j] - a[j]) * u); } return WHITE; };
+  // Le soir, les réverbères de la rue et du parking.
+  const lampes = (k) => { if (k < .02) return; for (const [x, y, h, crosse] of VILLE.lampes) if (vis(x, y, 40)) { const px = x + Math.cos(h) * 7 * crosse, py = y + sin(h) * 7 * crosse, z = Math.max(.05, VILLE.haut(px, py)) + .1, r = crosse ? 28 : 19, c = [.52, .37, .15].map((v) => v * k); gl.pool(px, py, z, r, r, 0, c); gl.pool(px, py, z, r * .42, r * .42, 0, c.map((v) => v * .5)); } };
   const draw = (dt) => {
     gl.begin(); for (const a of S.folk) person(a, dt); for (const c of S.carts) cartOf(c, dt); for (const v of S.vehs) vehicle(v); for (const a of S.folk) if (a.bucket) a.bucket.h = a.h + PI;
-    for (const q of S.props) if (q.on && vis(q.x, q.y)) thing(q.model, q.x, q.y, L.FL, q.h); for (const d of L.doors) if (vis(d.x, d.y)) door(d); machines(dt); screens(); nature(dt);
-    gl.render([W, H], { k: cam.k, ox: cam.cx - cam.x * cam.k, oy: cam.cy - cam.y * cam.k }, light()); overlay();
+    for (const q of S.props) if (q.on && vis(q.x, q.y)) thing(q.model, q.x, q.y, L.FL, q.h); for (const d of L.doors) if (vis(d.x, d.y)) door(d); machines(dt); screens(); nature(dt); const jour = light(); lampes(Math.min(1, (1 - jour[0]) / .34));
+    gl.render([W, H], { k: cam.k, ox: cam.cx - cam.x * cam.k, oy: cam.cy - cam.y * cam.k }, jour); overlay();
   };
 
   /* ---------- Les repères, par-dessus : gravité, étiquettes des salles, ce que l'on dit ---------- */
@@ -143,7 +150,7 @@ async function start() {
   const overlay = () => {
     const d = ov.width / W; g2.setTransform(d, 0, 0, d, 0, 0); g2.clearRect(0, 0, W, H); g2.lineJoin = "round"; g2.textAlign = "center"; g2.textBaseline = "middle";
     // Les enseignes des salles.
-    const fs = Math.max(8.5, Math.min(12, 5.4 + cam.k * 1.35)); if (cam.k > 1.7) { g2.font = `700 ${fs}px "Space Grotesk",sans-serif`; try { g2.letterSpacing = ".08em"; } catch {} for (const [x, y, s, c] of L.labels) { const [sx, sy] = toScreen(x, y, L.FL + 9.5); if (sx < -60 || sx > W + 60 || sy < -10 || sy > H + 10) continue; const w = g2.measureText(s).width + 12; g2.fillStyle = c; pill(sx - w / 2, sy - fs * .8, w, fs * 1.6, fs * .8); g2.fill(); g2.fillStyle = "#fff"; g2.fillText(s, sx, sy + .5); } try { g2.letterSpacing = "0px"; } catch {} }
+    const fs = Math.max(8.5, Math.min(12, 5.4 + cam.k * 1.35)); if (cam.k > 1.7) { g2.font = `700 ${fs}px "Space Grotesk",sans-serif`; try { g2.letterSpacing = ".04em"; } catch {} for (const [x, y, s, c] of L.labels) { const [sx, sy] = toScreen(x, y, L.FL + 9.5); if (sx < -60 || sx > W + 60 || sy < -10 || sy > H + 10) continue; const w = g2.measureText(s).width + 12; g2.fillStyle = c; pill(sx - w / 2, sy - fs * .8, w, fs * 1.6, 3); g2.fill(); g2.fillStyle = "#fff"; g2.fillText(s, sx, sy + .5); } try { g2.letterSpacing = "0px"; } catch {} }
     const called = S.calling; if (called) { const [x, y] = toScreen(50, 105, 19); g2.font = `700 ${fs}px "Space Grotesk",sans-serif`; const w = g2.measureText(called).width + 16; g2.fillStyle = "#24304A"; pill(x - w / 2, y - fs, w, fs * 2, 5); g2.fill(); g2.fillStyle = "#6CE0F5"; g2.fillText(called, x, y + .5); }
     // Qui est touché ou survolé.
     const cur = sel || hov; if (cur && !cur.dead && !cur.hidden) { const [x, y] = toScreen(cur.x, cur.y, floorZ(cur.x, cur.y)); g2.strokeStyle = "#0891B2"; g2.lineWidth = 2; g2.beginPath(); g2.ellipse(x, y, 4.6 * cam.k, 2.6 * cam.k, 0, 0, 7); g2.stroke(); }
@@ -165,7 +172,7 @@ async function start() {
      chaque renfort ou retrait possible, et propose le meilleur. Une fois appliqué, il compare ce qu'il avait prévu sans le
      changement à l'attente vraiment mesurée. */
   let adv = null, nextAdv = 0, thinking = null; const { fmt, hm } = S, NAME = { doc: ["médecin", "médecins"], ide: ["infirmière", "infirmières"], iao: ["infirmière d'accueil", "infirmières d'accueil"], br: ["brancardier", "brancardiers"], uhcd: ["UHCD", "UHCD"] };
-  const hh = (h) => { h = ((h % 24) + 24) % 24; return h ? `${h} h` : "minuit"; }, euros = (v) => `${Math.abs(Math.round(v)).toLocaleString("fr-FR")} €`;
+  const hh = (h) => { h = ((h % 24) + 24) % 24; return h ? `${h} h` : "minuit"; };
   const think = () => { thinking = prepare({ now: S.clock, sched: S.sched, init: S.snapshot(), events: S.known() }); card(); };
   const thinkStep = () => {
     if (!thinking || !thinking.step(6)) return; const r = thinking.result(); thinking = null;
@@ -186,9 +193,9 @@ async function start() {
     for (const r of ROLES) {
       const q = roles[r], u = r === "uhcd"; put("n" + r, q.n, String(u ? sched.uhcd[h] * P.UHCD : sched[r][h])); q.box.classList.toggle("off", u && !sched.uhcd[h]);
       q.cells.forEach((c, i) => { const n = sched[r][i], inWin = win && win.role === r && [...Array(win.len)].some((_, j) => (win.start + j) % 24 === i); c.style.setProperty("--n", (n + (inWin && win.st === "show" ? win.d : 0)) * (u ? 3 : 1)); c.className = (i === h ? "now " : "") + (inWin ? (win.st === "show" ? "pv" : "ap") : ""); });
-      q.box.classList.toggle("hint", !!(win && win.st === "show" && win.role === r)); cost += sched[r].reduce((s, n) => s + n, 0) * P.COST[r];
+      q.box.classList.toggle("hint", !!(win && win.st === "show" && win.role === r)); if (!u) cost += sched[r].reduce((s, n) => s + n, 0);
     }
-    put("cost", costEl, euros(cost));
+    put("cost", costEl, `${cost} h`);
   };
   const what = (a) => (a.role === "uhcd" ? `${a.d > 0 ? "Ouvrir" : "Fermer"} l'UHCD de ${hh(a.start)} à ${hh(a.start + a.len)}` : `${a.d > 0 ? "+" : "−"} 1 ${NAME[a.role][0]} de ${hh(a.start)} à ${hh(a.start + a.len)}`);
   const why = { doc: "les médecins : trop de patients attendent un premier examen", ide: "les infirmières de box : bilans et ECG prennent du retard", iao: "l'accueil : la file s'allonge avant le tri", br: "les brancardiers : examens et montées à l'étage attendent", uhcd: "les box, occupés par des patients qui attendent un lit d'étage" };
@@ -200,7 +207,7 @@ async function start() {
       if (adv.st === "show") {
         s = adv.d > 0 ? "Blocage prévu" : "Économie possible"; const ps = adv.psaB - adv.psaC >= .5 ? ` et ${Math.round(adv.psaB)} départ${Math.round(adv.psaB) > 1 ? "s" : ""} sans soins` : "", span = `de ${hh(adv.start)} à ${hh(adv.start + adv.len)}`;
         m = adv.d > 0 ? `Goulot : ${why[adv.role].replace(/ : (.)/, (_, c) => ". " + c.toUpperCase())}. Sans changement, ${fmt(adv.baseW)} d'attente ${span}${ps}.` : adv.role === "uhcd" ? `L'UHCD restera vide ${span}.` : `Les ${NAME[adv.role][1]} auront peu à faire ${span}.`;
-        num = adv.d > 0 ? `−${Math.round(adv.gain)} min · +${euros(adv.cost)}` : `${adv.gain < -.5 ? "+" + Math.round(-adv.gain) + " min · " : ""}−${euros(-adv.cost)}`; act = true;
+        num = adv.d > 0 ? `−${Math.round(adv.gain)} min · +${adv.len} h` : `${adv.gain < -.5 ? "+" + Math.round(-adv.gain) + " min · " : ""}−${adv.len} h`; act = true;
       } else { const got = measured(); s = adv.st === "done" ? "Résultat" : "Appliqué"; m = `Prévu : ${fmt(adv.baseW)} sans, ${fmt(adv.candW)} avec.`; num = got == null ? "Mesure en cours" : `${adv.st === "done" ? "Mesuré" : "Mesuré pour l'instant"} : ${fmt(got)}`; }
     }
     put("pst", pst, s); put("pmsg", pmsg, m); put("pwhat", pwhat, w); put("pnum", pnum, num); pc.classList.toggle("act", act); pc.classList.toggle("on", !!adv && adv.st !== "ok");
@@ -212,7 +219,7 @@ async function start() {
   const repEl = $(".rep"); let repT = 0;
   const report = () => {
     const d = S.newDay(); if (!d.arr) return;
-    const rows = [["Patients arrivés", String(d.arr)], ["Attente moyenne avant médecin", d.seen ? fmt(d.w / d.seen) : "aucune"], ["Partis sans soins", String(d.psa)], ["Réorientés vers la ville", String(d.reo)], ["Aggravés en salle d'attente", String(d.late)], ["Hospitalisés", `${d.hosp}${d.uhcd ? ` (dont ${d.uhcd} passés par l'UHCD)` : ""}`], ["Heure la plus dure", `${hh(d.worstH)} · ${fmt(d.worst)}`], ["Coût de l'équipe", euros(d.cost)]];
+    const rows = [["Patients arrivés", String(d.arr)], ["Attente moyenne avant médecin", d.seen ? fmt(d.w / d.seen) : "aucune"], ["Partis sans soins", String(d.psa)], ["Réorientés vers la ville", String(d.reo)], ["Aggravés en salle d'attente", String(d.late)], ["Hospitalisés", `${d.hosp}${d.uhcd ? ` (dont ${d.uhcd} passés par l'UHCD)` : ""}`], ["Heure la plus dure", `${hh(d.worstH)} · ${fmt(d.worst)}`]];
     repEl.querySelector(".rh").textContent = `Bilan, de ${hm(d.from)} à 08:00`; repEl.querySelector(".rb").replaceChildren(...rows.map(([a, b]) => { const r = document.createElement("p"), x = document.createElement("span"), y = document.createElement("b"); x.textContent = a; y.textContent = b; r.append(x, y); return r; })); repEl.classList.add("on"); repT = 14;
   };
   repEl.querySelector("button").addEventListener("click", () => repEl.classList.remove("on"));

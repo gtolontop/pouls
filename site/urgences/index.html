@@ -33,13 +33,14 @@
       <svg viewBox="0 0 96 48" fill="none" aria-hidden="true"><path d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke="#22D3EE" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path class="blip" pathLength="1" d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <span>POULS</span>
     </a>
-    <nav class="links" aria-label="Principal"><a href="/#comment">Comment ça marche</a><a href="/#resultats">Résultats</a><a href="/#questions">Questions</a><a href="/urgences/">Urgences</a></nav>
+    <nav class="links" aria-label="Principal"><a href="/#comment">Comment ça marche</a><a href="/#resultats">Résultats</a><a href="/#questions">Questions</a><a href="/votre-hopital/">Votre hôpital</a><a href="/urgences/">Urgences</a></nav>
     <a class="btn" href="/#contact">Demander une démo <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a>
     <button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span></button>
     <nav class="drop" id="menu" aria-label="Menu">
       <a href="/#comment">Comment ça marche</a>
       <a href="/#resultats">Résultats</a>
       <a href="/#questions">Questions</a>
+      <a href="/votre-hopital/">Votre hôpital</a>
       <a href="/urgences/">Urgences</a>
       <a class="btn" href="/#contact">Demander une démo</a>
     </nav>
@@ -70,7 +71,7 @@
           <div class="role" data-r="iao"><small><span>Accueil</span></small><div class="ctl"><button class="m" aria-label="Une infirmière d'accueil de moins">−</button><b>1</b><button class="p" aria-label="Une infirmière d'accueil de plus">+</button></div><div class="day" aria-hidden="true"></div></div>
           <div class="role" data-r="br"><small><span>Brancardiers</span></small><div class="ctl"><button class="m" aria-label="Un brancardier de moins">−</button><b>1</b><button class="p" aria-label="Un brancardier de plus">+</button></div><div class="day" aria-hidden="true"></div></div>
           <div class="role u" data-r="uhcd"><small><span>Lits d'UHCD</span></small><div class="ctl"><button class="m" aria-label="Fermer l'UHCD">−</button><b>0</b><button class="p" aria-label="Ouvrir l'UHCD">+</button></div><div class="day" aria-hidden="true"></div></div>
-          <div class="cost"><small>Équipe sur 24 h</small><b>0 €</b></div>
+          <div class="cost"><small>Travail sur 24 h</small><b>0 h</b></div>
         </div>
         <div class="hud br pouls" aria-live="polite">
           <div class="ph"><svg viewBox="0 0 96 48" fill="none" aria-hidden="true"><path d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke="#22D3EE" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Pouls</b><span class="pst"></span></div>
@@ -114,16 +115,16 @@
       <div class="tete"><h2>Ce qui est mesuré, ce qui est supposé.</h2></div>
       <div class="trio">
         <div><h3>Mesuré</h3><p>Modes d'arrivée, répartition jour et nuit, âges, motifs principaux, niveaux de tri, examens, hospitalisations, départs sans soins, délais à chaque étape.</p></div>
-        <div><h3>Supposé</h3><p>Durée de chaque geste, effectifs, coûts, effet du jour de la semaine, évolution des constantes. Réglés pour que l'ensemble retombe sur les mesures.</p></div>
+        <div><h3>Supposé</h3><p>Durée de chaque geste, effectifs, coûts horaires qui départagent deux renforts, effet du jour de la semaine, évolution des constantes. Réglés pour que l'ensemble retombe sur les mesures.</p></div>
         <div><h3>Absent</h3><p>Les décès, les transferts vers un autre hôpital, la surveillance en UHCD. Ce n'est pas un outil médical.</p></div>
       </div>
-      <div class="btns"><a class="btn" href="/?garde=12-express">Jouer une garde <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a><a class="btn alt" href="/#resultats">Voir les résultats de Pouls</a></div>
+      <div class="btns"><a class="btn" href="/?garde=12-express">Jouer une garde <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a><a class="btn alt" href="/votre-hopital/">Essayer avec vos chiffres</a></div>
     </section>
   </main>
 
   <footer class="site">
     <a class="logo" href="/" aria-label="Pouls, accueil"><svg viewBox="0 0 96 48" fill="none" aria-hidden="true"><path d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke="#22D3EE" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>POULS</span></a>
-    <nav aria-label="Pied de page"><a href="/">Le jeu</a><a href="/urgences/">Les urgences, heure par heure</a><a href="/mentions-legales/">Mentions légales</a><a href="/confidentialite/">Confidentialité</a><span>© <span class="year">2026</span> Pouls</span></nav>
+    <nav aria-label="Pied de page"><a href="/">Le jeu</a><a href="/votre-hopital/">Votre hôpital</a><a href="/urgences/">Les urgences, heure par heure</a><a href="/mentions-legales/">Mentions légales</a><a href="/confidentialite/">Confidentialité</a><span>© <span class="year">2026</span> Pouls</span></nav>
   </footer>
 </body>
 </html>
