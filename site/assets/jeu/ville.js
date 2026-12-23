@@ -342,7 +342,7 @@ const terrain = ({ bornes: [x0, y0, x1, y1], zones, coins, marques, R }) => {
    Les voitures suivent leur voie, s'arrêtent au feu, laissent passer les piétons, se rangent quand une ambulance arrive ; les passants
    attendent leur tour pour traverser. Rien de tout cela ne touche à la garde : le moteur dit quand une ambulance arrive, c'est tout. */
 const TEINTES = ["#F4796B", "#5BB7E5", "#FFCB47", "#8FCF7A", "#FFFFFF", "#B7A3E8", "#5D7FC9"], VERT = "#4BE08A", ORANGE = "#FFB62E", ROUGE = "#FF4B45";
-const AVANT = 4.6, TRAJET = 4.2;      // une ambulance se voit 4,6 minutes de garde avant de se garer ; elle roule 4,2 minutes, marche arrière comprise
+const DEBARQUE = 2.95, TRAJET = 4.2;      // une ambulance roule 4,2 minutes de garde, marche arrière comprise ; elle se gare 2,95 minutes avant que son brancard ne parte : le temps d'en descendre (vue.js)
 
 /** A : ce que vue.js prête (gl, R, rig, actor, place, lookOf, thing, assis, vis, tour, rigide). */
 export const createDehors = (V, evs, A) => {
@@ -355,13 +355,13 @@ export const createDehors = (V, evs, A) => {
 
   /* ----- Les ambulances ----- */
   // Quand plusieurs arrivent ensemble, elles se suivent. La première prend la place du fond.
-  const arrive = new Map(); { const l = evs.filter((e) => e.k === "amb").sort((a, b) => a.t - b.t); let s = 1e9; for (let i = l.length - 1; i >= 0; i--) { s = min(l[i].t - .3, s - .85); arrive.set(l[i], s); } } const aVenir = (now, d) => { for (const s of arrive.values()) if (s > now && s < now + d) return true; return false; };
+  const arrive = new Map(); { const l = evs.filter((e) => e.k === "amb").sort((a, b) => a.t - b.t); let s = 1e9; for (let i = l.length - 1; i >= 0; i--) { s = min(l[i].t - DEBARQUE, s - .85); arrive.set(l[i], s); } } const aVenir = (now, d) => { for (const s of arrive.values()) if (s > now && s < now + d) return true; return false; };
   const secours = (v, d, now) => {
-    const i = V.quais.indexOf(v.bay), a = arrive.get(v.ev) ?? v.t0 - .3; if (v.C?.gone && v.out == null) v.out = now + .5; else if (!v.C && v.out == null && now > v.t0 + 40) v.out = now;
+    const i = V.quais.indexOf(v.bay), a = arrive.get(v.ev) ?? v.t0 - .3; if (v.C?.gone && v.fini !== false && v.out == null) v.out = now + .5; else if (!v.C && v.out == null && now > v.t0 + 40) v.out = now;
     if (v.out != null && v.go == null && now >= v.out) { v.want = 0; v.pret = v.open < .02 && !aVenir(now, 6) && !v.voisins.some((q) => q !== v && q.go != null && now - q.go < 2.2); if (v.pret && !gens.some((a) => !a.attend && ((a.x > XW - TR && a.x < XW && a.y > co.s - 20 && a.y < co.e + 20) || (abs(a.x - W0) < CH / 2 && a.y < co.e + 20)))) v.go = now + 2.6; }      // on attend que la cour soit libre
     let P, u, av = false; const e = 24; if (v.go == null || now < v.go) { const q = voie.entree[i]; u = clamp((now - a + TRAJET) / TRAJET, 0, 1); if (u < .74) { const k = u / .74, f = k < .72 ? k * 1.163 : 1.163 * k - .5823 * (k - .72) ** 2 / .28 * 1; P = essieux(q.av, 58 + (q.av.len - 58) * min(1, f / 1.0815), e); av = true; } else { P = essieux(q.ar, q.ar.len * ease((u - .77) / .21), e); P[2] = wrap(P[2] + PI); } if (v.out == null) v.want = u >= 1 ? 1 : 0; v.avance = u < 1; }
     else { const C = voie.sortie[i]; u = clamp((now - v.go) / 3.4, 0, 1); const s = C.len * (u < .4 ? u * u / .64 : .25 + (u - .4) * 1.25); P = essieux(C, min(s, C.len - 62), e); v.left = s > 190; v.avance = u < 1; if (s >= C.len - 64) v.dead = true; }
-    const px = v.x, py = v.y; [v.x, v.y, v.h] = P; const m = px == null ? 0 : hyp(v.x - px, v.y - py), dir = px == null || (v.x - px) * cos(v.h) + (v.y - py) * sin(v.h) >= 0 ? 1 : -1; if (m < 200) v.wd += m * dir; v.vel = d ? m / d : 0; v.open += clamp((v.want || 0) - v.open, -1.8 * d, 1.8 * d); v.al = bord(v.x, v.y, 28);
+    const px = v.x, py = v.y; [v.x, v.y, v.h] = P; const m = px == null ? 0 : hyp(v.x - px, v.y - py), dir = px == null || (v.x - px) * cos(v.h) + (v.y - py) * sin(v.h) >= 0 ? 1 : -1; if (m < 200) v.wd += m * dir; v.vel = d ? m / d : 0; if (!v.scene) v.open += clamp((v.want || 0) - v.open, -1.8 * d, 1.8 * d); v.al = bord(v.x, v.y, 28);
   };
   const bord = (x, y, l) => clamp((min(x - bx0, bx1 - x, y - by0, by1 - y) - l) / 24, 0, 1);      // on apparaît, on s'efface avant le bord de la maquette
 
@@ -475,6 +475,6 @@ export const createDehors = (V, evs, A) => {
   };
   /** Les réverbères, les vitrines : k de 0 (jour) à 1 (nuit). */
   const eclairer = (k) => { if (k < .02) return; for (const [x, y, h, crosse] of V.lampes) if (vis(x, y, 40)) { const px = x + cos(h) * 7 * crosse, py = y + sin(h) * 7 * crosse, zz = max(.05, V.haut(px, py)) + .1, r = crosse ? 28 : 19, c = [.52, .37, .15].map((v) => v * k); gl.pool(px, py, zz, r, r, 0, c); gl.pool(px, py, zz, r * .42, r * .42, 0, c.map((v) => v * .5)); } };
-  return { step, dessiner, eclairer, get autos() { return autos.filter((c) => c.model !== "cycliste"); }, get tout() { return autos; }, get gens() { return gens.concat(assisl); }, get passants() { return gens; }, get urgence() { return urgence; }, feu, arrive, AVANT };
+  return { step, dessiner, eclairer, get autos() { return autos.filter((c) => c.model !== "cycliste"); }, get tout() { return autos; }, get gens() { return gens.concat(assisl); }, get passants() { return gens; }, get urgence() { return urgence; }, feu, arrive, TRAJET };
 };
 const melanger = (a, z) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = floor(z() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };

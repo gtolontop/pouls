@@ -532,13 +532,14 @@ def stretcher(name, frame, matt, pad, high=.62, pro=False):
     box((0, .74, h + .1), (.44, .28, .11), 1, pad, bevel=.05, seg=4); cordon((0, .74, h + .1), .44, .28, .05, 1, "#D5DEE6", .004, .005)
     tube([(-.262, .08, h + .05), (.262, .08, h + .05)], .0115, 0, seam, NOINK, u=8)
     # Le bas : le châssis, les roues, puis les vérins du brancard d'hôpital ou le ciseau de celui des ambulances.
-    for x in (-.22, .22): tube([(x, -.6, .2), (x, .6, .2)], .02, 0, MET2, u=9)
+    bas, ca, cb = (9, 7, 8) if pro else (0, 0, 0)                      # celui des secours se replie : le châssis remonte, le ciseau se ferme (vue.js, piètement)
+    for x in (-.22, .22): tube([(x, -.6, .2), (x, .6, .2)], .02, bas, MET2, u=9)
     for y in (-.62, .62):
-        box((0, y, .2), (.56, .055, .045), 0, MET2, bevel=.012)
+        box((0, y, .2), (.56, .055, .045), bas, MET2, bevel=.012)
         for x in (-.26, .26): castor(x, y, 2 + (y > 0) * 2 + (x > 0), frein=True)
     if pro:
         for s in (-1, 1):
-            tube([(s * .2, -.6, .215), (s * .2, .5, h - .13)], .021, 0, "#2B3A4E", u=9); tube([(s * .165, .6, .215), (s * .165, -.5, h - .13)], .021, 0, MET, u=9); cyl((s * .183, .0, .345), .03, .07, 0, MET2, axis="x", u=12, bevel=.005)
+            tube([(s * .2, -.6, .215), (s * .2, .5, h - .13)], .021, ca, "#2B3A4E", u=9); tube([(s * .165, .6, .215), (s * .165, -.5, h - .13)], .021, cb, MET, u=9); cyl((s * .183, .0, .345), .03, .07, ca, MET2, axis="x", u=12, bevel=.005)
             for y in (-.3, .16): box((s * .316, y, h - .02), (.01, .05, .13), 0, "#E5484D", bevel=.003); box((s * .3215, y, h - .035), (.008, .034, .034), 0, "#DCE4EB", NOINK, .003)
         for y in (-.5, .5): tube([(-.2, y, h - .135), (.2, y, h - .135)], .016, 0, MET2, u=8)
     else:
@@ -558,7 +559,7 @@ def stretcher(name, frame, matt, pad, high=.62, pro=False):
         for x in (-.2, .2): tube(courbe([(x, y0, h - .08), (x, y1, h + .1), (x, y2, h + dz)], 3), .0185, 0, MET2, u=9)
         tube([(-.2, y2, h + dz), (.2, y2, h + dz)], .019, 0, MET2, u=10)
         for x in (-1, 1): tube([(x * .07, y2, h + dz), (x * .2, y2, h + dz)], .0265, 0, DK, u=12)
-    RIG[name] = [[0, 0, 0], [0, .08, h], *[[x, y, 0] for y in (-.62, .62) for x in (-.26, .26)], [-.2, .55, 1.605]]     # le cadre, le dossier, les roulettes, la poche
+    RIG[name] = [[0, 0, 0], [0, .08, h], *[[x, y, 0] for y in (-.62, .62) for x in (-.26, .26)], [-.2, .55, 1.605], *([[0, 0, 0]] * 3 if pro else [])]     # le cadre, le dossier, les roulettes, la poche, puis le ciseau et le châssis des secours
 stretcher("stretcher", "#CBD5DE", "#6FC3DA", "#FFFFFF")
 stretcher("stretcherPro", "#F2B632", "#2B3A4E", "#FFFFFF", .6, True)      # celui des ambulances : jaune et noir
 def poche(x, y, z, bone=0):
@@ -607,59 +608,156 @@ def arche(s, x, y, z, r, color=GRIS, t=.035, a=.0):
     """Le passage d'une roue : un fond sombre, au ras de la tôle, et son élargisseur."""
     cyl((s * (x - .05), y, z), r, .11, 0, "#20272F", NOINK, axis="x", u=36, bevel=0); tube([(s * (x + .004), y + math.cos(q) * r, z + math.sin(q) * r) for q in [a + (pi - 2 * a) * i / 18 for i in range(19)]], (t, t * .8), 0, color, u=8)
 def plaque(y, z, s, bone=0): box((0, y, z), (.5, .02, .12), bone, WHITE, bevel=.006); box((-.225, y + s * .008, z), (.05, .012, .12), bone, "#2C6FD1", NOINK, 0); [box((x, y + s * .011, z), (.036, .006, .06), bone, "#20272F", NOINK, 0) for x in (-.155, -.1, -.02, .035, .115, .17)]
-def van(name, body, low, stripe, sign, glow, rig_doors=True):
-    """Une cellule sur cabine, 2,1 × 5,8 m. Os 0 la caisse, 1 et 2 les essieux, 3 et 4 les portes arrière, 5 et 6 les gyrophares."""
-    model(name); SM = "#A9B5C0" if body != "#E23B3B" else "#A82525"
-    prism([(-2.86, .42), (-2.92, .78), (-2.82, 1.12), (-2.2, 1.34), (-1.62, 2.12), (-.95, 2.26), (-.95, .42)], -1.0, 1.0, 0, body, bevel=.12)
-    prism([(-2.225, 1.372), (-1.645, 2.137), (-1.6, 2.09), (-2.17, 1.33)], -.86, .86, 0, GL, GLOSS, .02)
-    box((0, 1.0, 1.52), (2.14, 3.9, 2.1), 0, body, bevel=.16, seg=4); box((0, .0, .5), (1.94, 5.6, .24), 0, GRIS, bevel=.06)
-    # La face : pare-chocs, calandre à lamelles, plaque, essuie-glaces.
-    box((0, -2.88, .55), (2.05, .26, .28), 0, low, bevel=.1, seg=3); box((0, -2.93, .5), (1.1, .2, .1), 0, GRIS, bevel=.03); plaque(-3.02, .6, -1)
-    box((0, -2.905, .93), (.96, .06, .24), 0, "#2B3540", bevel=.04, seg=3); [box((0, -2.937, .865 + .043 * k), (.84, .02, .014), 0, "#8C9AA7", NOINK, .003) for k in range(4)]; cyl((0, -2.94, .93), .075, .03, 0, "#DCE4EB", axis="y", u=18, bevel=.008)
-    tube([(-.92, -2.62, 1.2), (0, -2.66, 1.205), (.92, -2.62, 1.2)], .0085, 0, SM, NOINK, u=5)
-    for x0, x1 in ((-.62, -.12), (.12, .62)): tube([(x0, -2.222, 1.4), (x1, -2.02, 1.665)], .011, 0, "#1B2533", NOINK, u=6)
-    box((0, 2.98, .5), (2.0, .24, .2), 0, GRIS, bevel=.05); [box((-.88 + .22 * k, 3.09, .5), (.11, .03, .1), 0, "#FFD23F", NOINK, .004) for k in range(9) if k not in (3, 4, 5)]; plaque(3.1, .5, 1)
+# Trois vrais gabarits, une unité = 10 cm. Tous ont l'arrière en y = 2,95, le plancher à 56 cm et la même baie arrière (1,72 × 1,78 m).
+#   ambulance : fourgon Renault Master L2H2, 5,55 × 2,07 × 2,50 m, empattement 3,68 m        (type B)
+#   smur      : fourgon Mercedes Sprinter L2H2, 5,93 × 2,02 × 2,62 m, empattement 3,67 m     (type C, l'unité mobile hospitalière)
+#   vsav      : cellule carrée sur plancher-cabine Master, 5,95 × 2,16 × 2,75 m, empattement 3,68 m (type C)
+AR, SOL, BAIE = 2.95, .56, 2.34
+def plus(o, cut=(), garde=(), bevel=0.0, seg=3, lisse=True):
+    """Creuse o de boîtes (x0, x1, y0, y1, z0, z1), ou n'en garde que ce qu'elles contiennent, puis adoucit ses arêtes."""
+    for l, op in ((cut, "DIFFERENCE"), (garde, "INTERSECT")):
+        for x0, x1, y0, y1, z0, z1 in l:
+            bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1); xf(bm, ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), (0, 0, 0), (x1 - x0, y1 - y0, z1 - z0)); me = bpy.data.meshes.new("c"); bm.to_mesh(me); bm.free(); c = bpy.data.objects.new("c", me); scene.collection.objects.link(c)
+            md = o.modifiers.new("t", "BOOLEAN"); md.operation = op; md.solver = "EXACT"; md.object = c
+    if bevel: md = o.modifiers.new("b", "BEVEL"); md.width = bevel; md.segments = seg; md.limit_method = "ANGLE"; md.angle_limit = math.radians(40)
+    if lisse: wn = o.modifiers.new("n", "WEIGHTED_NORMAL"); wn.keep_sharp = False; wn.weight = 80
+    return o
+def tole(rows, bone, color, r=.13):
+    """Une carrosserie d'une pièce, de l'avant à l'arrière : (y, demi-largeur en bas, demi-largeur en haut, bas, haut)."""
+    out = []
+    for y, a, b, z0, z1 in rows:
+        q = min(r, (z1 - z0) * .3); P = [(a, z0)]
+        for i in range(5): t = pi / 2 * i / 4; P.append((b - q + q * math.cos(t), z1 - q + q * math.sin(t)))
+        out.append([(x, y, z) for x, z in P] + [(-x, y, z) for x, z in P[::-1]])
+    return nappe(out, bone, color)
+def mot(texte, x, y, z, h, s, color, bone=0):
+    """Un mot peint sur le flanc s, centré en (y, z), de hauteur h."""
+    cu = bpy.data.curves.new("t", "FONT"); cu.body = texte; cu.align_x = "CENTER"; cu.align_y = "CENTER"; cu.size = h * 1.38; cu.resolution_u = 2; o = bpy.data.objects.new("t", cu); scene.collection.objects.link(o); bpy.context.view_layer.update()
+    me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o); bm = bmesh.new(); bm.from_mesh(me)
+    for v in bm.verts: v.co = (s * x, y + s * v.co.x, z + v.co.y)
+    k = put(bm, bone, color, NOINK, smooth=False); k["net"] = 1      # une lettre ne se simplifie pas
+    if k.data.polygons and k.data.polygons[0].normal.x * s < 0: k.data.flip_normals()
+    return k
+def chevrons(x0, x1, z0, z1, y, bone, c0, c1, sens=1, pas=.17):
+    """Les bandes de sécurité de l'arrière : un fond, et des bandes en biais, coupées net au bord."""
+    box(((x0 + x1) / 2, y, (z0 + z1) / 2), (x1 - x0, .01, z1 - z0), bone, c0, NOINK, 0); bm = bmesh.new()
+    for k in range(-6, 14):
+        P = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]; u = lambda p: sens * p[0] + p[1] - k * 2 * pas - sens * (x0 if sens > 0 else x1) - z0
+        for f in (lambda p: u(p), lambda p: pas - u(p)):
+            Q = []
+            for a, b in zip(P, P[1:] + P[:1]):
+                fa, fb = f(a), f(b)
+                if fa >= 0: Q.append(a)
+                if fa * fb < 0: t = fa / (fa - fb); Q.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+            P = Q
+            if len(P) < 3: break
+        if len(P) > 2: bm.faces.new([bm.verts.new((x, y + .008, z)) for x, z in P[::-1]])
+    o = put(bm, bone, c1, NOINK, smooth=False)
+    for p in o.data.polygons:
+        if p.normal.y < 0: p.flip()
+def van(name, body, low, stripe, sign, glow, F, W, H, essieu, carre=False, c2=None, blanc="#FFFFFF"):
+    """Os 0 la caisse, 1 et 2 les essieux, 3 et 4 les portes arrière, 5 et 6 les gyrophares, 7 la porte du passager. F : le nez ; W, H : largeur, hauteur."""
+    model(name); X = W / 2; ya, yb = essieu; SM = "#A9B5C0" if body != "#E23B3B" else "#A82525"; TRIM = "#2E3843"; p0, p1 = F + 1.06, F + 1.96; Zt = 2.3 if carre else H
+    # La carrosserie : le capot court, le pare-brise couché, le toit surélevé.
+    nez = [(F, X * .8, X * .74, .42, .8), (F + .05, X * .9, X * .86, .4, .95), (F + .2, X * .965, X * .92, .4, 1.09), (F + .72, X, X * .955, .4, 1.3), (F + 1.42, X, X * .93, .4, 2.08), (F + 1.62, X, X * .945, .4, 2.21)]
+    trou = (-1.3, -.42, p0, p1, .62, 2.0); baie = (-.86, .86, .7, AR + .2, SOL, BAIE); porte = (-1.3, -.86, p0 + .012, p1 - .012, .632, 1.985)
+    rows = nez + ([(F + 2.02, X, X * .95, .4, 2.3), (F + 2.3, X, X * .95, .4, 2.3)] if carre else [(F + 2.0, X, X * .965, .4, 2.36), (F + 2.5, X, X * .985, .4, H - .03), (F + 3.0, X, X, .4, H), (AR - .06, X, X, .4, H), (AR, X - .03, X - .03, .42, H - .04)])
+    plus(tole(rows, 0, body), [trou] + ([] if carre else [baie])); plus(tole(rows, 7, body), (), [porte])
+    if carre:
+        y0 = F + 2.12; plus(box((0, (y0 + AR) / 2, (.5 + H) / 2), (W, AR - y0, H - .5), 0, body, bevel=0), [baie], (), .07)
+        prism([(F + 1.72, 2.2), (F + 2.2, 2.64), (F + 2.2, 2.2)], -X * .84, X * .84, 0, body, bevel=.07); box((0, (y0 + AR) / 2, H - .055), (W + .024, AR - y0 + .02, .07), 0, low, bevel=.02)      # la capucine, la ceinture du pavillon
+    glace = lambda a: 1.33 + (a - .77) * 1.125
+    prism([(F + .79, glace(.79) + .012), (F + 1.4, glace(1.4) + .012), (F + 1.42, glace(1.4) - .05), (F + .82, glace(.79) - .05)], -X * .845, X * .845, 0, GL, GLOSS, .02)
+    box((0, (F + AR) / 2, .47), (W - .12, AR - F - .5, .16), 0, TRIM, bevel=.03)
+    # La face : le pare-chocs, la calandre, la plaque, les essuie-glaces.
+    box((0, F + .1, .5), (W * .95, .3, .28), 0, GRIS if not carre else low, bevel=.09, seg=3); box((0, F - .04, .47), (1.0, .06, .1), 0, "#20272F", NOINK, .02); plaque(F - .075, .62, -1)
+    box((0, F + .0, .87), (1.02, .08, .17), 0, "#2B3540", bevel=.04); [box((0, F - .045, .83 + .045 * k), (.9, .012, .014), 0, "#8C9AA7", NOINK, 0) for k in range(3)]; cyl((0, F - .045, .875), .07, .03, 0, "#DCE4EB", axis="y", u=16, bevel=.008)
+    for x0, x1 in ((-.62, -.12), (.12, .62)): tube([(x0, F + .775, 1.355), (x1, F + 1.02, 1.635)], .011, 0, "#1B2533", NOINK, u=5)
+    # L'arrière : le marchepied, sa tôle striée, la plaque, le bandeau du haut.
+    box((0, AR + .1, .4), (W - .1, .26, .12), 0, GRIS, bevel=.03); [box((0, AR + .04 + .05 * k, .463), (1.4, .018, .006), 0, "#8C9AA7", NOINK, 0) for k in range(4)]; plaque(AR + .235, .4, 1); box((0, AR + .004, (BAIE + H) / 2 - .01), (1.5, .02, min(.2, H - BAIE - .1)), 0, stripe[0] if carre else "#E9EEF2", NOINK, 0)
+    if carre: mot("18  POMPIERS  112", 0, 0, 0, .12, 1, low); o = CUR[-1][0]; [setattr(v, "co", Vector((-v.co.y, AR + .02, v.co.z + (BAIE + H) / 2 - .01))) for v in o.data.vertices]
     for s in (1, -1):
-        ball((s * .74, -2.835, .95), (.2, .075, .16), 0, "#2B3540", u=20, v=12); ball((s * .74, -2.865, .955), (.16, .075, .12), 0, "#FFF6D6", GLOW, u=18, v=11); ball((s * .92, -2.755, .77), (.075, .06, .05), 0, "#F59E0B", GLOW, u=12, v=8); cyl((s * .8, -3.0, .52), .055, .03, 0, "#FFF6D6", GLOW, axis="y", u=14, bevel=.008)
-        # La cabine : la vitre, le joint et la poignée de la porte, le rétroviseur, le marchepied.
-        prism([(-2.0, 1.42), (-1.56, 1.98), (-1.1, 2.03), (-1.1, 1.42)], s * .985, s * 1.012, 0, GL, GLOSS, .01)
-        trait([(-1.02, .7), (-1.02, 2.08), (-1.56, 2.035), (-2.08, 1.395), (-2.1, 1.0)], s, 1.003, color=SM); box((s * 1.012, -1.18, 1.27), (.03, .17, .04), 0, GRIS, bevel=.012)
-        tube([(s * .98, -1.93, 1.44), (s * 1.17, -1.99, 1.47)], .026, 0, GRIS, u=9); box((s * 1.2, -1.99, 1.58), (.14, .085, .3), 0, GRIS, bevel=.038, seg=3); box((s * 1.2, -1.945, 1.58), (.1, .012, .24), 0, "#A9D3E6", GLOSS, .02)
-        box((s * 1.0, -1.12, .43), (.14, .42, .06), 0, GRIS, bevel=.02)
-        # La cellule : la bande damier, la porte coulissante et son rail, le jupon.
-        for i in range(13):
-            y = -.86 + (i + .5) * 3.72 / 13
-            box((s * 1.072, y, 1.02), (.016, 3.72 / 13, .3), 0, stripe[i % 2], NOINK, 0)
-        box((s * 1.073, 1.0, 1.225), (.016, 3.72, .05), 0, low, NOINK, 0); box((s * 1.073, 1.0, .845), (.016, 3.72, .03), 0, low, NOINK, 0); box((s * 1.002, -1.75, 1.02), (.016, 1.5, .18), 0, stripe[0], NOINK, 0)
-        trait([(-.76, .66), (-.76, 2.36), (.07, 2.36), (.07, .66)], s, 1.072, color=SM); trait([(-.8, .66), (1.1, .66)], s, 1.072, color=SM); box((s * 1.075, .52, 1.36), (.024, .86, .035), 0, GRIS, bevel=.008); box((s * 1.085, -.03, 1.52), (.03, .05, .2), 0, GRIS, bevel=.012)
-        box((s * 1.072, -.36, 1.92), (.03, .58, .5), 0, GRIS, bevel=.012); box((s * 1.079, -.36, 1.92), (.03, .5, .42), 0, "#BFE0EC", GLOSS, .012); box((s * 1.0955, -.36, 1.82), (.004, .5, .1), 0, WHITE, NOINK, 0)
-        for y in (.35, 2.55): box((s * 1.07, y, 2.36), (.018, .16, .05), 0, "#F59E0B", GLOW, .01)
-        sign(s)
-        box((s * .95, 2.945, .92), (.15, .04, .42), 0, GRIS, bevel=.02); box((s * .95, 2.96, 1.02), (.11, .04, .2), 0, "#EF4444", GLOW, .015); box((s * .95, 2.96, .82), (.11, .04, .12), 0, "#F59E0B", GLOW, .015)
-        arche(s, 1.0, -1.86, .5, .5, a=.0); arche(s, 1.07, 1.75, .5, .5)
-    # Les portes arrière, et derrière elles l'intérieur éclairé.
-    box((0, 2.952, 1.52), (1.78, .02, 1.75), 0, "#FFF4D9", GLOW, .01); box((0, 2.962, .98), (1.5, .02, .55), 0, "#C9D8E2", NOINK, .01); box((.55, 2.966, 1.75), (.5, .02, .4), 0, "#9CC7DA", NOINK, .02); box((-.55, 2.966, 1.75), (.5, .02, .4), 0, "#E9A9A9", NOINK, .02)
-    for x, c in ((.55, "#7FAFC6"), (-.55, "#D18C8C")): box((x, 2.978, 1.75), (.02, .012, .4), 0, c, NOINK, 0); box((x, 2.978, 1.75), (.5, .012, .02), 0, c, NOINK, 0)
+        d = 7 if s < 0 else 0
+        ball((s * X * .78, F + .12, .93), (.17, .1, .12), 0, "#2B3540", u=16, v=9); ball((s * X * .77, F + .075, .94), (.13, .09, .085), 0, "#FFF6D6", GLOW, u=14, v=8); box((s * X * .74, F - .03, .545), (.2, .05, .07), 0, glow, GLOW, .015)
+        # La cabine : la vitre, les joints de la porte, sa poignée, le rétroviseur, le marchepied.
+        prism([(p0 + .05, 1.36), (F + 1.5, 1.93), (p1 - .09, 1.93), (p1 - .09, 1.36)], s * (X - .055), s * (X + .006), d, GL, GLOSS, .012); box((s * (X + .012), p1 - .14, 1.2), (.03, .16, .04), d, GRIS, bevel=.012)
+        if s > 0: trait([(p0, .64), (p0, 1.3), (F + 1.45, 1.99), (p1, 1.99), (p1, .64), (p0, .64)], s, X + .002, color=SM)
+        tube([(s * (X - .02), p0 + .1, 1.38), (s * (X + .16), p0 + .03, 1.42)], .025, d, GRIS, u=8); box((s * (X + .2), p0 + .02, 1.52), (.13, .09, .3), d, GRIS, bevel=.038, seg=3); box((s * (X + .2), p0 + .068, 1.52), (.095, .01, .24), d, "#A9D3E6", GLOSS, 0)
+        box((s * X, (p0 + p1) / 2, .44), (.1, .62, .05), 0, GRIS, bevel=.015); box((s * (X + .003), (p0 + p1) / 2, 1.02), (.012, p1 - p0 - .03, .2), d, stripe[0], NOINK, 0)
+        # La cellule : le damier, la porte latérale de 1,20 m et son rail (à droite), le coffre extérieur (à gauche), la vitre dépolie.
+        z0, a = .98, p1 + .16; n = 13; u = (AR - .1 - a) / n
+        box((s * (X + .003), (a + AR - .1) / 2, z0), (.012, AR - .1 - a, .28), 0, stripe[0], NOINK, 0); [box((s * (X + .006), a + (i + .5) * u, z0 + (.07 if i % 2 else -.07)), (.012, u, .14), 0, stripe[1], NOINK, 0) for i in range(n)]
+        for z, k in ((z0 + .165, .04), (z0 - .16, .025)): box((s * (X + .003), (a + AR - .1) / 2, z), (.012, AR - .1 - a, k), 0, low, NOINK, 0)
+        q0 = p1 + .1; q1 = q0 + (1.2 if s < 0 else .62)
+        trait([(q0, .6), (q0, 2.24), (q1, 2.24), (q1, .6), (q0, .6)] if s < 0 else [(q0, .6), (q0, 1.9), (q1, 1.9), (q1, .6), (q0, .6)], s, X + .001, color=SM)
+        if s < 0: box((s * (X + .008), q1 + .5, 1.34), (.022, 1.0, .035), 0, GRIS, bevel=.008)
+        box((s * (X + .016), (q0 + .08) if s < 0 else q1 - .08, 1.36), (.03, .05, .18), 0, GRIS, bevel=.012)
+        yv = (q0 + q1) / 2 + (.06 if s < 0 else 0); lv = .66 if s < 0 else 0
+        if lv: box((s * (X + .002), yv, 1.86), (.026, lv, .5), 0, GRIS, bevel=.012); box((s * (X + .009), yv, 1.86), (.026, lv - .08, .42), 0, "#BFE0EC", GLOSS, .01); box((s * (X + .0235), yv, 1.76), (.003, lv - .08, .1), 0, WHITE, NOINK, 0)
+        for y in (q1 + .12, AR - .22): box((s * (X + .004), y, H - .2), (.02, .22, .06), 0, glow, GLOW, .01)
+        sign(s, X, q1 + .06 if s < 0 else q0 + .06, AR - .12, H)
+        box((s * (X - .075), AR + .012, 1.0), (.12, .04, .5), 0, GRIS, bevel=.02); box((s * (X - .075), AR + .03, 1.13), (.09, .03, .2), 0, "#EF4444", GLOW, .012); box((s * (X - .075), AR + .03, .92), (.09, .03, .12), 0, "#F59E0B", GLOW, .012)
+        arche(s, X - .005, ya, .4, .43); arche(s, X - .005, yb, .4, .43)
+    # Derrière la porte du passager : le seuil, le siège, le tableau de bord.
+    box((-.71, (p0 + p1) / 2, .64), (.56, p1 - p0 - .02, .03), 0, "#46525E", NOINK, 0); box((-.43, (p0 + p1) / 2, 1.3), (.02, p1 - p0 - .02, 1.36), 0, "#3A4652", NOINK, 0); box((-.66, p1 - .3, .92), (.42, .44, .16), 0, "#54657A", bevel=.05); box((-.66, p1 - .1, 1.28), (.42, .14, .64), 0, "#54657A", bevel=.05); box((-.66, p0 + .1, 1.12), (.42, .18, .22), 0, "#2B3540", bevel=.04)
+    # Les battants : dehors les bandes de sécurité ; dedans, un panneau clair, sa poignée, son feu rouge que l'on voit quand ils sont ouverts.
     for b, s in ((3, 1), (4, -1)):
-        box((s * .455, 2.985, 1.52), (.9, .06, 1.8), b, body, bevel=.03); box((s * .455, 3.012, 1.95), (.66, .02, .56), b, GRIS, bevel=.03); box((s * .455, 3.02, 1.95), (.58, .02, .48), b, GL, GLOSS, .03)
-        for k in range(4): box((s * (.118 + .225 * k), 3.018, 1.02), (.225, .012, .3), b, stripe[(k + (s > 0)) % 2], NOINK, 0)
-        box((s * .455, 3.02, 1.21), (.9, .014, .05), b, low, NOINK, 0); box((s * .08, 3.035, 1.47), (.045, .045, .22), b, GRIS, bevel=.014); [cyl((s * .9, 3.02, z), .02, .12, b, GRIS, u=10, bevel=.004) for z in (.8, 1.55, 2.25)]
+        zc, hz = (.6 + BAIE + .02) / 2, BAIE + .02 - .6; box((s * .455, AR + .025, zc), (.9, .055, hz), b, body, bevel=.025); box((s * .455, AR - .008, zc), (.8, .02, hz - .1), b, "#EEF3F6", bevel=.008)
+        box((s * .45, AR + .05, 1.86), (.64, .02, .6), b, GRIS, bevel=.012); box((s * .45, AR + .057, 1.86), (.56, .02, .52), b, GL, GLOSS, .012); box((s * .45, AR - .016, 1.86), (.6, .02, .56), b, "#8FB6CC", GLOSS, .012)
+        chevrons(*sorted((s * .02, s * .89)), .66, 1.16, AR + .056, b, stripe[1] if carre else blanc, c2 or stripe[0], s)
+        box((s * .45, AR + .055, 1.21), (.87, .012, .04), b, low, NOINK, 0); box((s * .08, AR + .075, 1.38), (.045, .045, .22), b, GRIS, bevel=.014); tube([(s * .12, AR - .025, 1.22), (s * .12, AR - .075, 1.25), (s * .12, AR - .075, 1.45), (s * .12, AR - .025, 1.48)], .016, b, "#F2B632", u=6)
+        box((s * .72, AR - .022, 1.3), (.1, .014, .06), b, "#EF4444", GLOW, 0); [cyl((s * .9, AR + .05, z), .02, .11, b, GRIS, u=8, bevel=.004) for z in (.85, 2.12)]
     # Le toit : la rampe, les feux d'angle, la climatisation.
-    box((0, -1.2, 2.275), (1.5, .34, .11), 0, GRIS, bevel=.04, seg=3); box((0, -1.2, 2.39), (.24, .28, .15), 0, "#DCE4EB", bevel=.04, seg=3)
+    yr = F + 1.98 if not carre else F + 2.5; zr = 2.35 if not carre else H; ln = .19
+    if not carre: box((0, yr, zr + .06), (1.5, .32, .12), 0, GRIS, bevel=.04)
+    zr += .12 if not carre else -.01; box((0, yr, zr + .075), (.24, .27, .14), 0, "#DCE4EB", bevel=.04); box((0, yr, zr + .01), (1.62, .3, .05), 0, GRIS, bevel=.02)
     for b, s in ((5, 1), (6, -1)):
-        box((s * .44, -1.2, 2.39), (.62, .3, .17), b, glow, GLOW, .07, seg=3)
-        for y in (-.8, 2.8): box((s * .86, y, 2.565), (.29, .25, .05), 0, GRIS, bevel=.018); box((s * .86, y, 2.62), (.24, .2, .12), b, glow, GLOW, .05, seg=3)
-    box((0, 1.0, 2.6), (1.0, .8, .12), 0, "#D8E0E7", bevel=.045, seg=3); [box((0, .74 + .13 * k, 2.6615), (.72, .04, .004), 0, "#9FB0C0", NOINK, 0) for k in range(5)]
-    wheels((.9, .965), -1.86, 1.75)
-    RIG[name] = [[0, 0, 0], [0, -1.86, .42], [0, 1.75, .42], [.92, 2.985, 1.52], [-.92, 2.985, 1.52], [0, -1.2, 2.34], [0, -1.2, 2.34]]
-def star(s, y, z, k, c):
-    for i in range(3): box((s * (1.072 + .001 * i), y, z), (.01, .17 * k, .66 * k), 0, c, NOINK, 0, rot=(math.radians(60 * i), 0, 0))
-    tube([(s * 1.074, y, z - .22 * k), (s * 1.074, y, z + .22 * k)], .017 * k, 0, WHITE, NOINK, u=6); tube(courbe([(s * 1.074, y + .06 * k, z - .15 * k), (s * 1.074, y - .06 * k, z - .06 * k), (s * 1.074, y + .06 * k, z + .05 * k), (s * 1.074, y - .05 * k, z + .13 * k)], 4), .013 * k, 0, WHITE, NOINK, u=5)
-def cross(s, y, z, k, c): box((s * 1.078, y, z), (.01, .2 * k, .62 * k), 0, c, NOINK, 0); box((s * 1.0785, y, z), (.01, .62 * k, .2 * k), 0, c, NOINK, 0)
+        box((s * .47, yr, zr + .09), (.68, .28, .15), b, glow, GLOW, .06, seg=3)
+        box((s * (X - .2), AR - .17, H + .015), (.28, .22, .04), 0, GRIS, bevel=.015); box((s * (X - .2), AR - .17, H + .065), (.23, .17, .11), b, glow, GLOW, .045, seg=3)
+    ym = (F + 2.6 + AR) / 2; box((0, ym, H + .04), (.95, .75, .13), 0, "#D8E0E7", bevel=.045); [box((0, ym - .24 + .12 * k, H + .1065), (.68, .04, .004), 0, "#9FB0C0", NOINK, 0) for k in range(5)]
+    wheels((X - .11, X - .11), ya, yb, .355)
+    RIG[name] = [[0, 0, 0], [0, ya, .355], [0, yb, .355], [.92, AR + .025, 1.5], [-.92, AR + .025, 1.5], [0, yr, zr], [0, yr, zr], [-(X - .01), p0, 1.3]]
+def star(s, X, y, z, k, c):
+    X += .006
+    for i in range(3): box((s * (X + .001 * i), y, z), (.01, .17 * k, .66 * k), 0, c, NOINK, 0, rot=(math.radians(60 * i), 0, 0))
+    tube([(s * (X + .006), y, z - .22 * k), (s * (X + .006), y, z + .22 * k)], (.004, .017 * k), 0, WHITE, NOINK, u=5); tube(courbe([(s * (X + .006), y + .06 * k, z - .15 * k), (s * (X + .006), y - .06 * k, z - .06 * k), (s * (X + .006), y + .06 * k, z + .05 * k), (s * (X + .006), y - .05 * k, z + .13 * k)], 3), (.004, .013 * k), 0, WHITE, NOINK, u=5)
+def cross(s, X, y, z, k, c): box((s * (X + .008), y, z), (.01, .2 * k, .62 * k), 0, c, NOINK, 0); box((s * (X + .0085), y, z), (.01, .62 * k, .2 * k), 0, c, NOINK, 0)
 BLUE = "#3FA0FF"
-van("ambulance", "#FBFCFD", "#2C6FD1", ("#2C6FD1", "#FFD23F"), lambda s: star(s, 1.0, 1.88, 1, "#2C6FD1"), BLUE)
-van("vsav", "#E23B3B", "#B72626", ("#FFD84A", "#E23B3B"), lambda s: (box((s * 1.0715, 1.1, 1.85), (.01, 1.5, .5), 0, WHITE, NOINK, 0), cross(s, .65, 1.85, .55, "#E23B3B"), box((s * 1.0785, 1.38, 1.92), (.01, .74, .09), 0, "#E23B3B", NOINK, 0), box((s * 1.0785, 1.28, 1.76), (.01, .54, .07), 0, "#E23B3B", NOINK, 0)), BLUE)
-van("smur", "#FFFFFF", "#F0803C", ("#F0803C", "#FFE27A"), lambda s: (star(s, .62, 1.88, .95, "#2C6FD1"), box((s * 1.0715, 1.55, 1.96), (.01, .86, .14), 0, "#F0803C", NOINK, 0), box((s * 1.0715, 1.44, 1.78), (.01, .64, .07), 0, "#2C6FD1", NOINK, 0)), BLUE)
+def fl_ambulance(s, X, a, b, H): star(s, X, b - .34, 1.78, .8, "#2C6FD1"); mot("AMBULANCE", X + .004, (a + b - .7) / 2, 1.8, .19 if s < 0 else .24, s, "#2C6FD1")
+def fl_vsav(s, X, a, b, H): box((s * (X + .001), (a + b) / 2, 1.82), (.01, b - a, .5), 0, WHITE, NOINK, 0); cross(s, X, b - .26, 1.82, .55, "#E23B3B"); mot("SAPEURS", X + .008, (a + b - .5) / 2, 1.93, .17, s, "#E23B3B"); mot("POMPIERS", X + .008, (a + b - .5) / 2, 1.71, .17, s, "#E23B3B")
+def fl_smur(s, X, a, b, H): star(s, X, b - .3, 1.8, .75, "#2C6FD1"); mot("SMUR", X + .004, (a + b - .62) / 2, 1.9, .28, s, "#F0803C"); mot("SAMU 15", X + .004, (a + b - .62) / 2, 1.6, .15, s, "#2C6FD1")
+van("ambulance", "#FBFCFD", "#2C6FD1", ("#2C6FD1", "#FFD23F"), fl_ambulance, BLUE, -2.6, 2.07, 2.5, (-1.76, 1.92))
+van("vsav", "#E23B3B", "#B72626", ("#FFD84A", "#E23B3B"), fl_vsav, BLUE, -3.0, 2.16, 2.75, (-2.16, 1.52), True, "#FFD84A")
+van("smur", "#FFFFFF", "#F0803C", ("#F0803C", "#FFE27A"), fl_smur, BLUE, -2.98, 2.02, 2.62, (-1.98, 1.69), c2="#F0803C", blanc="#FFE27A")
+
+# La cellule sanitaire, la même pour les trois : on ne la dessine que portes ouvertes. De notre angle, on n'en voit que le plancher et la paroi
+# gauche, sur 1,7 m de profondeur : tout y est rangé, comme dans une vraie, et rien n'est dessiné ailleurs. Os 1 : le chariot du brancard, qui coulisse.
+model("cellule"); PAR, MEU = "#F3F8FA", "#DDE7EE"; ym = (.71 + AR) / 2; lg = AR - .71 - .01
+box((0, ym, SOL + .012), (1.71, lg, .024), 0, "#8FA9BC", NOINK, 0); box((0, ym, BAIE - .012), (1.71, lg, .02), 0, PAR, NOINK, 0); box((0, .715, 1.45), (1.71, .02, 1.76), 0, PAR, NOINK, 0); box((0, AR - .05, SOL + .027), (1.66, .07, .012), 0, "#F2B632", NOINK, 0)
+for s in (1, -1): box((s * .85, ym, 1.45), (.018, lg, 1.77), 0, PAR, NOINK, 0)
+for x in (-.46, .46): box((x, ym, SOL + .026), (.02, lg - .12, .006), 0, "#7391A7", NOINK, 0)      # le lé du sol antidérapant
+for x in (-.17, .17): box((x, 2.02, SOL + .04), (.05, 1.74, .035), 0, "#C6D1DA", bevel=.008)      # le rail, vissé au plancher
+# Au fond, le meuble : les tiroirs, le plan de travail en cuvette, le scope et la prise d'oxygène au-dessus.
+box((.66, 1.62, .86), (.36, .94, .56), 0, MEU, bevel=.02); box((.65, 1.62, 1.16), (.4, .98, .04), 0, "#5BA9BF", bevel=.012)
+for j in range(2):
+    for i, c in enumerate(("#F4796B", "#5BB7E5", "#FFCB47")): box((.475, 1.4 + .45 * j, .69 + .165 * i), (.02, .4, .14), 0, WHITE, bevel=.006); box((.462, 1.4 + .45 * j, .725 + .165 * i), (.012, .16, .022), 0, c, NOINK, 0)
+box((.82, 1.98, 1.33), (.03, 1.5, .05), 0, "#AAB8C4", bevel=.006)      # le rail Airline où tout s'accroche
+box((.68, 1.9, 1.32), (.14, .3, .24), 0, "#39434E", bevel=.03); box((.606, 1.9, 1.34), (.006, .23, .15), 0, "#12333A", NOINK, 0); tube([(.6, 1.8, 1.34), (.6, 1.85, 1.34), (.6, 1.87, 1.39), (.6, 1.89, 1.29), (.6, 1.91, 1.34), (.6, 2.0, 1.34)], .006, 0, "#4BE08A", GLOW, u=4); tube(courbe([(.64, 2.05, 1.28), (.6, 2.12, 1.15), (.64, 2.18, 1.2)], 3), .008, 0, "#2B3A4E", NOINK, u=5)
+# Le siège du soignant, contre la paroi : l'assise, le dossier, la ceinture.
+box((.63, 2.32, .92), (.36, .4, .09), 0, "#2F6FA8", bevel=.035, seg=3); box((.79, 2.32, 1.25), (.09, .4, .52), 0, "#2F6FA8", bevel=.035, seg=3); box((.8, 2.32, 1.58), (.07, .24, .13), 0, "#265A89", bevel=.03); box((.68, 2.32, .73), (.16, .2, .3), 0, "#7E8FA0", bevel=.02); tube([(.735, 2.16, 1.5), (.735, 2.46, 1.02)], (.006, .022), 0, "#E5484D", NOINK, u=5)
+# Près de la porte : la bouteille d'oxygène dans son berceau, le manodétendeur, la barre pour monter.
+cyl((.73, 2.71, .86), .075, .54, 0, WHITE, u=16, bevel=.03); cyl((.73, 2.71, 1.17), .05, .1, 0, "#F4F7F9", u=14, r2=.03); box((.73, 2.71, 1.25), (.07, .1, .06), 0, "#39434E", bevel=.012); cyl((.66, 2.71, 1.25), .034, .02, 0, "#5BB7E5", axis="x", u=12, bevel=.004); [ring((.73, 2.71, z), .079, .009, 0, "#E5484D", NOINK, u=16, v=5) for z in (.74, 1.0)]; box((.654, 2.71, .87), (.008, .07, .12), 0, "#2C6FD1", NOINK, 0)
+tube([(.81, 2.86, 1.05), (.76, 2.86, 1.09), (.76, 2.86, 1.62), (.81, 2.86, 1.66)], .018, 0, "#F2B632", u=8); tube([(.1, 2.88, 2.2), (.1, 2.84, 2.1), (.1, 1.9, 2.1)], .017, 0, "#F2B632", u=8)
+# En haut, les placards à portes translucides, ce qu'on y range, et la rampe de lumière dessous.
+box((.72, 2.12, 1.98), (.24, 1.44, .36), 0, MEU, bevel=.02)
+for j in range(3):
+    y = 1.65 + .47 * j; box((.603, y, 1.98), (.01, .43, .3), 0, "#BFE3EE", GLOSS, 0); box((.594, y + .17, 1.98), (.012, .02, .1), 0, "#7E9BAE", NOINK, 0)
+    for k, c in enumerate(("#F4A79B", "#8FD0EE", "#FFE09A")): box((.5965, y - .11 + .11 * k, 1.92 + .025 * (k == 1)), (.004, .085, .12 + .05 * (k == 1)), 0, c, NOINK, 0)
+box((.63, 2.12, 1.785), (.05, 1.38, .02), 0, "#FFFBEA", GLOW, 0); box((.845, 2.9, 1.95), (.012, .03, .6), 0, "#FFFBEA", GLOW, 0)
+# Le sac d'intervention, sanglé au pied du siège.
+box((.6, 2.55, .72), (.24, .15, .28), 0, "#E5484D", bevel=.045, seg=3); box((.475, 2.55, .68), (.012, .1, .12), 0, "#C93A3F", NOINK, 0); box((.474, 2.55, .8), (.014, .15, .022), 0, "#FFE9A8", NOINK, 0)
+box((0, 2.02, SOL + .062), (.46, 1.72, .02), 1, "#DCE4EB", bevel=.006); box((0, 2.86, SOL + .085), (.46, .04, .05), 1, "#F2B632", bevel=.01); [box((x, 2.02, SOL + .078), (.02, 1.7, .03), 1, "#8FA0B1", bevel=.004) for x in (-.225, .225)]
+RIG["cellule"] = [[0, 0, 0], [0, 2.02, SOL]]
 model("car")                                                         # la voiture de tout le monde ; sa couleur est celle de l'instance
 prism([(-1.95, .36), (-2.0, .62), (-1.88, .84), (-1.0, .98), (1.5, 1.0), (1.92, .9), (1.98, .6), (1.94, .36)], -.86, .86, 0, "prop", bevel=.12)
 prism([(-1.0, .9), (-.42, 1.42), (.82, 1.46), (1.56, .9)], -.75, .75, 0, "prop", bevel=.08)
@@ -1113,7 +1211,7 @@ for _ in range(3):
     for i, n in pousse.items(): tous[i][7] += (n * .003).astype(np.float32)
     print("  faces confondues", len(pousse))
     if not pousse: break
-niv = niveaux([(q[2], 1 if q[6] else .7) for q in tous], .1)
+niv = niveaux([(q[2], 1e-3 if MODELS[q[0]][q[1]][0].get("net") else 1 if q[6] else .7) for q in tous], .1)
 # Un modèle, à chaque détail : où commencent ses triangles, combien, puis de même ceux de son trait (souvent les premiers des précédents).
 for name in MODELS:
     v0, lods = nv, [([], [], []) for _ in range(3)]

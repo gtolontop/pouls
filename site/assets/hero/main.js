@@ -89,7 +89,7 @@ async function start() {
   };
   const vehicle = (v) => {
     if (!vis(v.x, v.y, 60)) return; const r = rig[v.model], o = gl.row(1, 1, 0); if (o < 0) return; const on = v.vel > 4, jig = on ? .05 * sin(S.t * 23) : v.model === "car" ? 0 : .025 * sin(S.t * 31); writeRigid(R, o, v.x, v.y, jig, v.h, 1, 1, 1, 8);
-    for (const i of [1, 2]) turnBone(R, o, i, r[i], -v.wd / 4); if (r[3]) { const e = v.open * v.open * (3 - 2 * v.open); turnBone(R, o, 3, r[3], 0, 0, 1.75 * e); turnBone(R, o, 4, r[4], 0, 0, -1.75 * e); const f = (k) => (v.siren ? ((S.t * 2.6 + k) % 1 < .5 ? 1.25 : .15) : .3); R[o + 228 + 5] = f(0); R[o + 228 + 6] = f(.5); }
+    for (const i of [1, 2]) turnBone(R, o, i, r[i], -v.wd / 4); if (r[3]) { const e = v.open * v.open * (3 - 2 * v.open); turnBone(R, o, 3, r[3], 0, 0, 1.75 * e); turnBone(R, o, 4, r[4], 0, 0, -1.75 * e); if (e > .01) { const q = gl.row(v.alpha ?? 1, 1, 0); if (q >= 0) { R[q + 227] = 2; writeRigid(R, q, v.x, v.y, 0, v.h, 1, 1, 1, 2); gl.draw("cellule", q, false); } } const f = (k) => (v.siren ? ((S.t * 2.6 + k) % 1 < .5 ? 1.25 : .15) : .3); R[o + 228 + 5] = f(0); R[o + 228 + 6] = f(.5); }
     if (v.col) solid(o, v.col); gl.draw(v.model, o);
   };
   // Les portes : deux vantaux de verre, un seul pour les petites, qui rentrent dans le mur.
