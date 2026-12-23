@@ -1,11 +1,13 @@
 // Vérifie le tirage des plans et la géométrie des murs : toutes les salles y sont, rien ne se chevauche, tout se rejoint, aucun mur
-// n'en traverse un autre, aucune face ne se confond avec une autre, aucun trou.   node art/plans.mjs [plans par taille = 300]
+// n'en traverse un autre, aucune face ne se confond avec une autre, aucun trou.   node art/plans.mjs [plans par profil = 60]
 import { readFileSync } from "node:fs";
-import { build, layout, TAILLES } from "../site/assets/jeu/hopital.js";
+import { build, layout } from "../site/assets/jeu/hopital.js";
+import { CLES, lieuDe } from "../site/assets/jeu/profils.js";
 import { MODULES } from "../site/assets/jeu/modules.js";
 import { grille, maille } from "../site/assets/jeu/murs.js";
-const N = +(process.argv[2] || 300), FL = 1.21, D = 46;
-const KINDS = ["tri", "box", "sauv", "dock", "radio", "scan", "irm", "bloc", "reveil", "lit", "dialyse", "onco", "consult", "kine"], IDS = ["sas", "hall", "tri", "logis", "poste", "pharma", "labo"], WARDS = ["rea", "chir", "med", "mater", "pedia"];
+const N = +(process.argv[2] || 60), FL = 1.21, D = 46;
+// Ce que tout hôpital a, quel que soit son profil ; le reste doit être exactement ce que le profil annonce.
+const KINDS = ["tri", "box", "sauv", "dock", "radio", "lit"], IDS = ["sas", "hall", "tri", "logis", "poste", "pharma", "labo"];
 
 /** Les faces des murs, telles qu'elles partent à la carte : une seule est permise à chaque endroit d'un même plan. */
 const faces = (H) => {
@@ -43,18 +45,18 @@ for (const [id, M] of Object.entries(MODULES)) {
 console.log(gene.length ? gene.join("\n") : "objets : aucun dans un mur, devant une porte ou sur un chemin de service");
 
 const tableau = {};
-for (const taille of Object.keys(TAILLES)) {
+for (const cle of ["moyen", ...CLES]) {
   const formes = new Set(); let ms = 0, pire = 0, msM = 0, bad = 0, W = 0, h = 0, salles = 0, dbl = 0, trou = 0, noeuds = 0, vantaux = 0, tri = 0, sols = 0;
   for (let s = 1; s <= N; s++) {
-    let t = performance.now(); const P = layout(s, taille), H = build(s, P), d = performance.now() - t; ms += d; pire = Math.max(pire, d); t = performance.now(); H.decor; msM += performance.now() - t; formes.add(P.blocs.map((b) => [b.w, b.rows, b.y]).join("|")); W += H.X1; h += H.Y1 - H.Y0; salles += H.mods.length;
-    const pourquoi = new Set(); for (const id of IDS) if (!H.byId[id]) pourquoi.add("sans " + id); for (const k of KINDS) if (!H.of(k).length) pourquoi.add("sans place " + k); for (const w of WARDS) if (!H.places.some((p) => p.ward === w)) pourquoi.add("sans lit " + w); if (new Set(H.places.map((p) => p.id)).size !== H.places.length) pourquoi.add("deux places du même nom");
+    const lieu = cle === "moyen" ? cle : lieuDe(s, cle); let t = performance.now(); const P = layout(s, lieu), H = build(s, P), d = performance.now() - t; ms += d; pire = Math.max(pire, d); t = performance.now(); H.decor; msM += performance.now() - t; formes.add(P.blocs.map((b) => [b.w, b.rows, b.y]).join("|")); W += H.X1; h += H.Y1 - H.Y0; salles += H.mods.length;
+    const pourquoi = new Set(); for (const id of IDS) if (!H.byId[id]) pourquoi.add("sans " + id); for (const k of KINDS) if (!H.of(k).length) pourquoi.add("sans place " + k); if (lieu.n) for (const k of ["dechoc", "tri", "radio", "scan", "irm", "rea", "cardio", "chir", "med", "geria", "pedia", "mater", "psy", "dialyse", "onco", "consult", "kine", "poste"]) if (H.mods.filter((m) => m.sorte === k).length !== lieu.n[k]) pourquoi.add(`${k} : ${H.mods.filter((m) => m.sorte === k).length} au lieu de ${lieu.n[k]}`); if (H.mods.length > 63) pourquoi.add(H.mods.length + " salles"); if (new Set(H.places.map((p) => p.id)).size !== H.places.length) pourquoi.add("deux places du même nom");
     for (const a of H.mods) for (const b of H.mods) if (a !== b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + 72 && b.y < a.y + 72) pourquoi.add("salles qui se chevauchent");
     for (const p of H.places) if (!(H.length(H.west.amb, p.pat || p.cart) < 3000)) pourquoi.add("place injoignable"); for (const m of H.mods) if (!(H.length(H.west.exit, { n: m.node, h: 0, in: [H.nodes[m.node]] }) < 3000)) pourquoi.add("salle injoignable");
-    for (const b of Object.values(layout(s, taille).mods)) if (!P.mods.some((a) => a.id === b.id && a.x === b.x && a.y === b.y)) pourquoi.add("tirage instable");
+    for (const b of Object.values(layout(s, lieu).mods)) if (!P.mods.some((a) => a.id === b.id && a.x === b.x && a.y === b.y)) pourquoi.add("tirage instable");
     const F = faces(H), T = trous(H), z = H.decor.find((q) => q.m.lot).m.lot.noeuds; dbl += F.double; tri += F.tri; trou += T; noeuds += z; if (F.habit) pourquoi.add(F.habit + " pans de façade à l'intérieur, ou l'inverse"); if (F.double) pourquoi.add(F.double + " faces confondues"); if (T) pourquoi.add(T + " trous"); if (z) pourquoi.add(z + " angles qui se touchent");
     for (const d of H.doors) if (!(d.a <= (d.ax === "x" ? d.x : d.y) - d.w / 2 && d.b >= (d.ax === "x" ? d.x : d.y) + d.w / 2)) vantaux++;
-    if (pourquoi.size) { bad++; console.log(taille, "plan", s, ":", [...pourquoi].join(", ")); }
+    if (pourquoi.size) { bad++; console.log(cle, "plan", s, ":", [...pourquoi].join(", ")); }
   }
-  tableau[taille] = { plans: N, formes: formes.size, "à revoir": bad, "faces confondues": dbl, trous: trou, angles: noeuds, vantaux, salles: +(salles / N).toFixed(1), largeur: Math.round(W / N), hauteur: Math.round(h / N), "triangles des murs": Math.round(tri / N), "ms plan": +(ms / N).toFixed(1), pire: Math.round(pire), "ms murs": +(msM / N).toFixed(1) };
+  tableau[cle] = { plans: N, formes: formes.size, "à revoir": bad, "faces confondues": dbl, trous: trou, angles: noeuds, vantaux, salles: +(salles / N).toFixed(1), largeur: Math.round(W / N), hauteur: Math.round(h / N), "triangles des murs": Math.round(tri / N), "ms plan": +(ms / N).toFixed(1), pire: Math.round(pire), "ms murs": +(msM / N).toFixed(1) };
 }
 console.table(tableau);

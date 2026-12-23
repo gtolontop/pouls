@@ -5,6 +5,7 @@ import { createVue, label, bref, DIT, DIT_E, GEMIT } from "./vue.js";
 import { createReperes, anchor } from "./reperes.js";
 import { tirer, SCENARIOS, NIVEAUX } from "./garde.js";
 import { build, layout, FL, floorZ } from "./hopital.js";
+import { profilDe, traitsDe } from "./profils.js";
 import { villeDe } from "./ville.js";
 import { createSim, appliquer, nomDe, gravVue } from "./moteur.js";
 import { ageDit, lignes, parleur } from "./contexte.js";
@@ -14,12 +15,12 @@ import { fantome, tranches, page, resume, premiere, quoi, hm, min1 } from "./bil
 import { jouer, son, basculer, vibrer } from "./son.js";
 import { triLevel } from "../hero/data.js";
 import { personne, ligne, memoire, contexte, equipe, choisir as dialogue, seul, dire as accorde, plateau, SOUVENIRS } from "./dialogues.js";
-import { annonceDe, texteDe, PAROLES, FAMILLES, TAILLE, un, mots, bas, motifDe, plainteDe } from "./textes.js";
+import { annonceDe, texteDe, PAROLES, FAMILLES, un, mots, bas, motifDe, plainteDe } from "./textes.js";
 
 const V = "?v=52", RATE = .36, C30 = Math.cos(Math.PI / 6), clampv = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (u) => u * u * (3 - 2 * u), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const mem = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("pouls-" + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem("pouls-" + k, JSON.stringify(v)); } catch {} } };
-// L'hôpital d'une garde : son plan dépend de la graine et de la taille tirée avec elle. cle : son nom dans la mémoire du navigateur ; le 3 écarte les scores d'avant, quand les mêmes graines donnaient d'autres gardes.
-const hopital = (g) => build(g.seed, layout(g.seed, g.taille)), cle = (g) => "3:" + g.seed + g.niveau, alea = (l) => l[Math.floor(Math.random() * l.length)];
+// L'hôpital d'une garde : son plan dépend de la graine et du profil tiré avec elle. cle : son nom dans la mémoire du navigateur ; le 4 écarte les scores d'avant, quand les mêmes graines donnaient d'autres gardes.
+const hopital = (g) => build(g.seed, layout(g.seed, g.lieu || g.taille)), cle = (g) => "4:" + g.seed + g.niveau, alea = (l) => l[Math.floor(Math.random() * l.length)];
 /** Ce que fait quelqu'un : le geste qui a son propre nom le garde. */
 const fait = (T, mot = label) => (T.nom ? bas(T.nom) + (T.p ? ", " + T.p.nom : "") : mot(T));
 const app = document.querySelector(".jeu"); if (app) start().catch((e) => { console.warn(e); window.sansJeu?.(); });
@@ -102,7 +103,7 @@ async function start() {
     if (k === "home") { reussi(p, p.info.f ? "Soignée" : "Soigné", "soigne"); rejoue(E.sor.parentNode, "bond"); } if (k === "worse" || k === "late") rejoue(E.pire.parentNode, "bond");
     if (k === "amb") { annonce(mot(p.info.grav === 4 ? "smur" : "amb", p), p.info.grav === 4 ? "rouge" : ""); jouer("amb"); } if (k === "arret") { annonce(mot("arret", p), "rouge", p); jouer("alerte"); }
     if (k === "worse") { annonce(mot("worse", p), "orange", p); rate(p, "S'aggrave"); } if (k === "late") { annonce(mot("late", p), "rouge", p); rate(p, "Trop tard"); } if (k === "psa") { annonce(mot("psa", p), "orange", p); dire_(p, PAROLES.psa, 3, "bad"); rate(p, p.info.f ? "Partie" : "Parti"); } if (k === "baby") { annonce(mot("baby", p), "vert", p); jouer("bebe"); }
-    if (k === "panne") annonce(mot((o.on ? "on_" : "off_") + o.mod.id), o.on ? "orange" : "vert");
+    if (k === "panne") annonce(mot((o.on ? "on_" : "off_") + o.mod.sorte + (H.mods.filter((m) => m.sorte === o.mod.sorte).length > 1 && /^(radio|scan|irm)$/.test(o.mod.sorte) ? "1" : "")), o.on ? "orange" : "vert");
   };
   const heureLa = () => ((garde.start + S.now) / 60) % 24;
   /** Une annonce, dans une de ses variantes : toujours la même pour la même garde. q : un patient ou un soignant. */
@@ -157,7 +158,7 @@ async function start() {
     const { k, p, s } = o; if (k === "alerte") { annonce(mot(o.cle, null, { k: o.n }), "orange"); return jouer("amb"); }
     if (k === "panne" || k === "coupure" || k === "lits") return annonce(mot((o.on ? "on_" : "off_") + (o.quoi || k)), o.on ? "orange" : "vert"); if (k === "fuite") return annonce(mot(k), "orange");
     if (s) { if (k === "renfort") faireEquipe(); if (sel?.sig) choix(sel); annonce(mot(k === "absence" ? ABS[o.cause] || o.cause : k, s), k === "absence" ? "orange" : "vert"); if (k !== "absence") dire_(s, PAROLES[k], 2.2, "good"); return; }
-    annonce(mot(k, p), ["colere", "fugue", "chute"].includes(k) ? "orange" : "", p); if (PAROLES[k]) dire_(p, PAROLES[k], 3, k === "colere" ? "bad" : "");
+    annonce(mot(k === "transfert" && /^(scan|bloc|rea|psy|mater|pedia|lit)$/.test(o.pour) ? "transfert_" + o.pour : k, p), ["colere", "fugue", "chute"].includes(k) ? "orange" : "", p); if (PAROLES[k]) dire_(p, PAROLES[k], 3, k === "colere" ? "bad" : "");
   };
   const poser = (seed, niveau, { fresh = true, force = null } = {}) => { if (veut !== fin) gl.pr = FIN[fin = veut]; garde = tirer(seed, niveau, force); H = hopital(garde); cadre(); S = null; M = memoire(); gens = new Map(); entendu = new Set(); plat = scene_(); fondT = dernierFond = 0; duel = null; const s = createSim(garde, H, { on: evt }); S = s; vue.load(s, { fresh: fresh && !calm }); sel = hov = null; portraits = new Map(); chips = []; courbe = [0]; file.length = 0; annT = 0; traits = []; effets = []; guide = null; app.classList.remove("guide"); E.mom.dataset.m = ""; devant = 0; devantT = 0; bientot = exploit = false; but = null; E.luin.textContent = "À battre"; E.lui.style.color = "var(--ink)"; E.lui.parentNode.style.display = niveau === "guide" ? "none" : ""; E.moi.parentNode.classList.remove("mene"); ncmd = 0; duel = null; E.mom.classList.remove("on"); return s; };
   // Ce que Pouls décide, au moment où il le décide : un trait, de celui qui part à celui qui l'attend.
@@ -171,14 +172,17 @@ async function start() {
   const ecran = async (on) => { if (!tactile) return; try { if (on) { await document.documentElement.requestFullscreen?.({ navigationUI: "hide" }); await screen.orientation?.lock?.("landscape"); } else if (document.fullscreenElement) await document.exitFullscreen(); } catch {} mesurer(); };
   const passe = (g) => mem.get("gardes", []).find((q) => q.k === cle(g)); let defi = 0;
   let choisi = { seed: 1, niveau: "express", force: null };
-  const intro = (seed = Math.floor(Math.random() * 8999) + 1, niveau = choisi.niveau, fresh = true) => {
+  const intro = (seed = neuve(), niveau = choisi.niveau, fresh = true) => {
     etat = "intro"; app.dataset.etat = etat; choisi = { seed, niveau, force: null }; plein(true); poser(seed, niveau, { fresh }); fant = null; mesurer(); cadrer(); const C = SCENARIOS[garde.scenario];
     const old = passe(garde), rec = defi ? `À battre : <b>${min1(defi)} min</b> d'attente par patient.` : old?.w ? `Votre meilleur : <b>${min1(old.w)} min</b> par patient. ${old.b != null ? `À battre : ${min1(old.b)}.` : ""}` : "";
     carte(`<small>${nomGarde(garde)}, ${hm(garde.start)} – ${hm(garde.start + garde.duree)}</small><h2>${defi ? "On vous lance un défi." : "Votre garde commence."}</h2><p>${rec || texteDe(C, garde.seed, garde.start / 60)}</p><footer><button class="b1" data-a="partir">Commencer</button></footer>`, "intro");
   };
-  const nomGarde = (g) => `${un(TAILLE[g.taille], g.seed)}, ${bas(SCENARIOS[g.scenario].nom)}`;
+  // Le nom de l'hôpital et ce qui le distingue : « Hôpital de montagne : 4 radios, pas d'IRM, 2 médecins ».
+  const nomGarde = (g) => (g.lieu ? `${g.lieu.nom} : ${traitsDe(g.lieu, g.staff)}` : "Première garde");
+  // Une garde au hasard, dans une sorte d'hôpital que l'on n'a pas vue depuis longtemps.
+  const neuve = () => { const vus = mem.get("profils", []); let s = 1; for (let k = 0; k < 40; k++) { s = Math.floor(Math.random() * 8999) + 1; if (!vus.includes(profilDe(s))) break; } return s; }, vu = (g) => { if (g.profil) mem.set("profils", [...mem.get("profils", []).filter((k) => k !== g.profil), g.profil].slice(-9)); };
   // Jouer : la garde s'ouvre tout de suite, sans écran entre les deux. La toute première fois, on vous accompagne.
-  const lancer = (seed = Math.floor(Math.random() * 8999) + 1, niveau = "express") => { plein(true); const g = !mem.get("guide", 0); poser(g ? GUIDE : seed, g ? "guide" : niveau); fant = null; partir(); if (g) guide = { i: 0, T: null, qui: null, t: 0 }; else { annonce(`<b>${nomGarde(garde)}.</b> ${texteDe(SCENARIOS[garde.scenario], garde.seed, garde.start / 60)}`); annonce("<b>À battre :</b> premier arrivé, premier servi"); }; app.classList.toggle("guide", g); };
+  const lancer = (seed = neuve(), niveau = "express") => { plein(true); const g = !mem.get("guide", 0); poser(g ? GUIDE : seed, g ? "guide" : niveau); fant = null; partir(); if (g) guide = { i: 0, T: null, qui: null, t: 0 }; else { annonce(`<b>${nomGarde(garde)}.</b> ${texteDe(SCENARIOS[garde.scenario], garde.seed, garde.start / 60)}`); annonce("<b>À battre :</b> premier arrivé, premier servi"); }; app.classList.toggle("guide", g); };
   /* La première garde : un geste par métier, puis une urgence vitale. L'horloge s'arrête à chaque question ; une phrase à la fois, et jamais d'autre écran. */
   let guide = null; const GUIDE = 101, LECON = [
     { k: "syn", mot: "{n} attend ses résultats : c'est au médecin." }, { k: "move", mot: "{n} doit passer une radio : c'est au brancardier." },
@@ -197,7 +201,7 @@ async function start() {
   };
   const partir = () => {
     if (!document.fullscreenElement) ecran(true);
-    fermer(); etat = "jeu"; app.dataset.etat = etat; if (garde.seul.length) S.policy = pouls(garde.seul); vitesse = 1; ordres = 0; courbe = [0]; faireEquipe(); vit(1); mesurer(); cadrer(); jouer("debut"); const g = garde; setTimeout(() => { if (garde === g && etat === "jeu") { if (g.niveau !== "guide") but = fantome(g, hopital(g), true); fant = fantome(g, hopital(g)); } }, 900);
+    fermer(); etat = "jeu"; app.dataset.etat = etat; if (garde.seul.length) S.policy = pouls(garde.seul); vitesse = 1; ordres = 0; courbe = [0]; faireEquipe(); vit(1); mesurer(); cadrer(); jouer("debut"); const g = garde; setTimeout(() => { if (garde === g && etat === "jeu") { if (g.niveau !== "guide") but = fantome(g, hopital(g), true); fant = fantome(g, hopital(g)); } }, 900); vu(garde);
     history.replaceState(null, "", `?garde=${garde.seed}-${garde.niveau}`);
   };
   const quitter = () => { retenir(); E.mom.classList.remove("on"); ecran(false); plein(false); history.replaceState(null, "", location.pathname); vitrine(); };
@@ -231,7 +235,7 @@ async function start() {
   const presse = (T) => (T.p ? gravVue(T.p) || 1.6 : T.kind === "clean" ? 1.5 : .5), tri = (a, b) => presse(b) - presse(a) || a.t0 - b.t0;
   const rows = new Map(), reste = document.createElement("li"); let hudT = 0; reste.style.cssText = "padding:0 14px;font-size:13px;line-height:34px;color:var(--mute)";
   // Le lieu, en assez court pour tenir sur la ligne : « Méd. 2, lit 1 ».
-  const lieuBref = (n) => n.replace("Médecine", "Méd.").replace("Chirurgie", "Chir.").replace("Cardiologie", "Cardio").replace("Réanimation", "Réa").replace("Gériatrie", "Gér.").replace("Psychiatrie", "Psy").replace("Déchocage", "Déch.").replace("Consultation", "Consult.").replace("Oncologie, fauteuil", "Onco").replace("Dialyse, fauteuil", "Dialyse").replace("Sas des ambulances", "Sas");
+  const lieuBref = (n) => n.replace("Médecine", "Méd.").replace("Chirurgie", "Chir.").replace("Cardiologie", "Cardio").replace("Réanimation", "Réa").replace("Gériatrie", "Gér.").replace("Psychiatrie", "Psy").replace("Déchocage", "Déch.").replace("Consultation", "Consult.").replace("Oncologie, fauteuil", "Onco").replace(/^Oncologie (\d+), fauteuil/, "Onco $1,").replace(/^(Dialyse \d+), fauteuil/, "$1,").replace(/^Psychiatrie (\d+), lit 1/, "Psy $1").replace("Bloc op.", "Bloc").replace("Dialyse, fauteuil", "Dialyse").replace("Sas des ambulances", "Sas");
   const hud = (dt) => {
     const c = S.score(), put = (e, v) => { if (e.textContent !== v) e.textContent = v; }; put(E.heure, hm(garde.start + S.now)); E.fil.style.transform = `scaleX(${Math.min(1, S.now / garde.duree)})`; const mn = (e, v) => { const s = min1(v); if (e.dataset.v !== s) { e.dataset.v = s; e.innerHTML = `${s}<span> min</span>`; } };
     const F = etat === "revoir" ? null : but; mn(E.moi, etat === "revoir" ? revue.courbes[0][Math.min(garde.duree, Math.floor(S.now))] ?? c.wait : c.wait); const m = Math.min(garde.duree, Math.floor(S.now)), lu = F && F.c[Math.min(m, F.c.length - 1)]; mn(E.lui, etat === "revoir" ? c.wait : lu || 0); if (etat === "jeu" && F) { if (F.c.length > m) duelDe(c.wait, lu, fant?.c.length > m ? fant.c[m] : null); if (!bientot && S.now > garde.duree - 10) { bientot = true; annonce("Fin de garde dans <b>10 minutes</b>"); } } put(E.sor, String(c.out)); put(E.pire, String(c.worse + c.late)); E.pire.parentNode.classList.toggle("mal", c.worse + c.late > 0);

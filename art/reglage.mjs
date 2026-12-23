@@ -10,7 +10,7 @@ import { pouls, file, K } from "../site/assets/jeu/pouls.js";
 const MIX = [["express", 150, .7, 50000], ["normal", 22, .2, 51000], ["dur", 8, .1, 52000]], FIXE = ["essais", "tirages", "pen", "seuil", "dn", "vmax"];
 if (!isMainThread) {
   const set = [], jouer = (g, H, f) => { const S = createSim(g, H); S.policy = f; S.advance(g.duree); return S.score(); }, somme = (f) => { const R = {}; for (const [g, H, niv] of set) { const q = jouer(g, H, f), b = (R[niv] ??= { w: 0, ww: 0, l: 0, x: 0 }); b.w += q.wait; b.ww += q.ww; b.l += q.late; b.x += q.worse + q.psa; } return R; };
-  for (const [niv, n, , s0] of MIX) for (let i = 0; i < n; i++) { const g = tirer(s0 + i, niv); set.push([g, build(g.seed, layout(g.seed, g.taille)), niv]); }
+  for (const [niv, n, , s0] of MIX) for (let i = 0; i < n; i++) { const g = tirer(s0 + i, niv); set.push([g, build(g.seed, layout(g.seed, g.lieu || g.taille)), niv]); }
   const B = somme(file); parentPort.on("message", (k) => { const R = somme(pouls(null, k)); let v = 0; for (const [niv, n, w] of MIX) { const r = R[niv], b = B[niv]; v += w * (r.w / b.w + .25 * r.ww / b.ww + (.02 * r.l + .006 * r.x) / n); } parentPort.postMessage(v); }); parentPort.postMessage(null);
 } else {
   const fin = Date.now() + 6e4 * (process.argv[2] || 10); let best = { ...K }, bv = 1e9, sd = .5, sans = 0, premier = true;

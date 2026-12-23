@@ -230,7 +230,7 @@ export const tracer = (H) => {
   for (const [x, y, h] of [[XW - 11, out[1] + 24, PI / 2], [XW + 40, YN - 10.6, 0]]) if (tenu(x, y) === "trottoir") { pose("poubelle", x, y, h, Z); pose("boite", x, y - (h ? 6 : 0) + (h ? 0 : 0), h, { ...Z, x: h ? x : x + 7 }); }
 
   /* ---------- Les feux ---------- */
-  const feux = []; for (const [i, c] of carrefours.entries()) { const k = CH / 2, b = [[c.x + k + 3.4, c.y + k + 17, 0, "NS"], [c.x - k - 3.4, c.y - k - 17, PI, "NS"], [c.x - k - 17, c.y + k + 3.4, PI / 2, "EO"], [c.x + k + 17, c.y - k - 3.4, -PI / 2, "EO"]]; for (const [x, y, h, axe] of b) { pose("feu", x, y, h, Z); feux.push({ x, y, h, axe, c: i }); } }
+  const feux = []; for (const [i, c] of carrefours.entries()) { const k = CH / 2, b = [[c.x + k + 3.4, c.y + k + 17, 0, "NS"], [c.x - k - 3.4, c.y - k - 17, PI, "NS"], [c.x - k - 17, c.y + k + 3.4, PI / 2, "EO"], [c.x + k + 17, c.y - k - 3.4, -PI / 2, "EO"]]; for (const [x0, y0, h, axe] of b) { /* une sortie de garage au coin de la rue : le feu se décale, il reste sur le trottoir */ let x = x0, y = y0; for (const d of [0, -4, -8, 5, 10, 16, 24, 34]) { const u = axe === "NS" ? x0 : x0 + Math.sign(x0 - c.x) * d, v = axe === "NS" ? y0 + Math.sign(y0 - c.y) * d : y0; if ([-8, 0, 8].every((e) => /trottoir|route/.test(tenu(axe === "NS" ? u : u + e, axe === "NS" ? v + e : v))) && tenu(u, v) === "trottoir") { [x, y] = [u, v]; break; } } pose("feu", x, y, h, Z); feux.push({ x, y, h, axe, c: i }); } }
 
   /* ---------- Le terrain, en un seul maillage ---------- */
   const T = terrain({ bornes, zones, coins, marques, R, X0, amb, out }), sol = T.sol;
