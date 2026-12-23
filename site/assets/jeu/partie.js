@@ -7,6 +7,7 @@ import { tirer, SCENARIOS, NIVEAUX } from "./garde.js";
 import { build, layout, FL, floorZ } from "./hopital.js";
 import { profilDe, traitsDe } from "./profils.js";
 import { villeDe } from "./ville.js";
+import { lumiereA } from "./meteo.js";
 import { createSim, appliquer, nomDe, gravVue } from "./moteur.js";
 import { ageDit, lignes, parleur } from "./contexte.js";
 import { pouls } from "./pouls.js";
@@ -56,7 +57,7 @@ async function start() {
   const cadrer = (doux = false) => { const f = fitK(), k = Math.max(f, jeuOn() ? (court ? 1.75 : 2.05) : 1), m = H.byId.hall, q = [(ALL[0] + ALL[2]) / 2, (ALL[1] + ALL[3]) / 2], z = iso(m.x + 105, m.y + 30), u = k > f * 1.02 ? .75 : 0; q[0] += (z[0] - q[0]) * u; q[1] += (z[1] - q[1]) * u; cam.user = false; if (doux) cam.to = { x: q[0], y: q[1], k }; else { [cam.x, cam.y] = q; cam.k = k; cam.to = null; } };
   const aller = (x, y, k = cam.k) => { const [u, v] = iso(x, y, 6); cam.to = { x: u, y: v, k }; };
   // Trop lent : la finesse baisse d'un cran, mais seulement entre deux gardes ; en pleine partie, le changement se verrait.
-  const FIN = [2, 1.5, 1.15]; let fin = 0, lent = 0, nb = 0, veut = 0; /* si l'appareil ne suit pas, l'image s'adoucit d'un cran, tout de suite ; elle ne remonte pas, pour ne pas osciller */ const pace = (ms) => { if (ms > 250 || !vue.built) return; lent += ms; if (++nb < 120) return; if (lent / nb > 22 && veut < 2) { veut = fin + 1; gl.pr = FIN[fin = veut]; } lent = nb = 0; };
+  const FIN = [2, 1.5, 1.15]; let fin = 0, lent = 0, nb = 0, veut = 0; /* si l'appareil ne suit pas, l'image s'adoucit d'un cran, tout de suite ; elle ne remonte pas, pour ne pas osciller */ const pace = (ms) => { if (ms > 250 || !vue.built) return; lent += ms; if (++nb < 120) return; if (lent / nb > 22 && veut < 2) { veut = fin + 1; gl.pr = FIN[fin = veut]; gl.riche = false; } lent = nb = 0; };
   const mesurer = () => {
     const grand = app.classList.contains("plein"), tour = grand && tactile && innerHeight > innerWidth && innerWidth < 760; if (tour !== tourne) { tourne = tour; app.classList.toggle("tourne", tour); } app.style.width = tour ? innerHeight + "px" : ""; app.style.height = tour ? innerWidth + "px" : "";
     const cs = getComputedStyle(E.choc), en = ["Top", "Right", "Bottom", "Left"].map((k) => parseFloat(cs["padding" + k]) || 0), w0 = scene.clientWidth, h0 = scene.clientHeight; if (w0 < 60 || h0 < 60) return; W = w0; Hh = h0; court = grand && Hh < 520; const mob = W < 760 && !court, on = jeuOn(); pad = on ? (court ? [48, 6, 54, 6] : mob ? [64, 6, 104, 6] : [66, W > 1080 && etat === "jeu" ? 306 : 10, 96, 10]) : etat === "vitrine" ? (mob ? [10, 6, 74, 6] : [8, 8, 8, 8]) : etat === "intro" ? [14, 14, 14, 14] : [66, 10, 20, 10];
@@ -64,8 +65,7 @@ async function start() {
   };
   new ResizeObserver(mesurer).observe(scene); addEventListener("resize", mesurer);
   const vis = (x, y, m = 30) => { const [a, b] = toScreen(x, y, 6), p = m * cam.k; return a > -p && a < W + p && b > -p && b < Hh + p * 1.4; };
-  const NUIT = [[0, .66, .72, .98], [5, .68, .74, .98], [7, 1, .93, .88], [9, 1, 1, 1], [17.5, 1, 1, 1], [19.5, 1, .9, .84], [21.5, .74, .76, .98], [24, .66, .72, .98]];
-  const jour = () => { const h = (((garde.start + S.now) / 60) % 24 + 24) % 24; for (let i = 1; i < NUIT.length; i++) if (h <= NUIT[i][0]) { const a = NUIT[i - 1], b = NUIT[i], u = (h - a[0]) / (b[0] - a[0]); return [1, 2, 3].map((j) => a[j] + (b[j] - a[j]) * u); } return [1, 1, 1]; };
+  const jour = () => lumiereA((((garde.start + S.now) / 60) % 24 + 24) % 24);
   // En vitrine, la caméra suit Pouls : une décision, celui qu'il envoie, le geste auprès du patient, puis la suivante. De temps
   // en temps, l'hôpital entier. Un ressort amorti la porte : ni à-coup, ni coupe. La souris reprend la main ; au repos, le film repart.
   let film = null, prises = 0, vus = [], touche = 0; const ress = { x: 0, y: 0, k: 0 }, phrase = $(".vitrine p"), dit = (h) => { if (phrase.dataset.h !== h) { phrase.dataset.h = h; phrase.innerHTML = `<span>${h}</span>`; } };

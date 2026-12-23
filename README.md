@@ -90,6 +90,7 @@ site/                  le site, en HTML, CSS et JS, sans build
 │   ├── dialogues.js           les échanges et la mémoire des personnages
 │   ├── garde.js               le tirage d'une garde ; les situations et les affluences
 │   ├── modules.js  hopital.js les salles ; leur assemblage et les chemins
+│   ├── meteo.js               la lumière et le temps du dehors ; ?heure=jour|soir|nuit et ?temps=clair|pluie|neige les forcent
 │   ├── vue.js  chemins.js     ce que l'on voit : gestes, brancards, ménage, visites, secours, rue
 │   ├── reperes.js  bilan.js   les bulles et les noms ; le bilan de fin de garde
 │   └── icones.js  son.js      les icônes ; les sons, synthétisés
@@ -100,7 +101,8 @@ site/                  le site, en HTML, CSS et JS, sans build
 │   ├── data.js                les données du modèle et leurs sources ; les constantes des patients
 │   ├── plan.js                leur plan : murs, meubles, lieux, chemins
 │   ├── anim.js  cast.js       les poses, la marche, les pieds tenus au sol ; les tenues et les soins visibles
-│   └── gl.js                  le rendu WebGL 2
+│   ├── gl.js                  le rendu WebGL 2
+│   └── relief.js              de près, les rondeurs recalculées à part, sans rien télécharger
 ├── assets/art/            ce que Blender produit : décor et modèles en maillages, lumière du sol
 ├── assets/img/            les images des pages, prises dans le vrai moteur ; l'image de partage
 ├── assets/                style.css (toutes les pages), jeu.css, page.js, polices, icônes
