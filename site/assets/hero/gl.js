@@ -48,7 +48,7 @@ void main(){ vec3 jour = uNight * mix(uDim, uHall, smoothstep(46., 48., vL.y)); 
 // Les écrans : un rectangle tourné vers nous, dont l'image est calculée au pixel près.
 const VS_SCR = COMMON + `
 uniform vec4 uO; uniform vec4 uS; out vec2 vU; const vec2 Q[4] = vec2[4](vec2(0.), vec2(1., 0.), vec2(0., 1.), vec2(1.));
-void main(){ vec2 q = Q[gl_VertexID]; vU = q; gl_Position = clip(uO.xyz + vec3((q.x - .5) * uS.x, 0., q.y * uS.y), .12); }`;
+void main(){ vec2 q = Q[gl_VertexID]; vU = q; gl_Position = clip(uO.xyz + (uS.w > 0. ? vec3(0., (.5 - q.x) * uS.x, q.y * uS.y) : vec3((q.x - .5) * uS.x, 0., q.y * uS.y)), .12); }`;
 const FS_SCR = `#version 300 es
 precision highp float;
 in vec2 vU; uniform vec4 uS; uniform vec4 uD; out vec4 o;
@@ -294,6 +294,7 @@ export async function createGL(canvas, base, ver = "", kit = false) {
     /** Les salles posées : { m: son modèle, x, y, z, in: à l'intérieur (éclairée la nuit), dim: de 0 (allumée) à 1 (noire) }. */
     layout: kit ? [] : [{ m: "tout", x: 0, y: 0, z: 0 }],
     /** Un écran : son bord bas au centre (x, y, z), sa taille, son genre (1 scope, 2 poste, 3 scanner) et ce qu'il montre. */
+    /** Un écran vivant ; w négatif : il regarde vers x, pas vers y. */
     screen(x, y, z, w, h, type, ...d) { scr.push([x, y, z, w, h, type, d]); },
     /** Une lumière au sol en (x, y, z), de demi-axes a et b, tournée de h ; phare : elle s'évase vers l'avant. */
     pool(x, y, z, a, b, h, rgb, phare = 0) { pools.push([x, y, z, a, b, Math.cos(h), Math.sin(h), rgb, phare]); },
@@ -325,7 +326,7 @@ export async function createGL(canvas, base, ver = "", kit = false) {
       gl.enable(gl.CULL_FACE); gl.frontFace(gl.CW); gl.cullFace(gl.BACK); use(pSet); gl.uniform1i(pSet.u.uL, 0); gl.uniform1f(pSet.u.uPied, 2 * ink / cam.k + .25); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, lt); gl.uniform1i(pSet.u.uInk, 0); set(false, 0);
       if (avec) { trierVille(a0, a1, b0, b1); use(pV); gl.uniform1f(pV.u.uT, this.temps); gl.uniform1f(pV.u.uPied, 2 * ink / cam.k + .25); gl.uniform1f(pV.u.uSnow, sn); gl.uniform1f(pV.u.uSec, this.sec); gl.uniform4f(pV.u.uBase, ...ville.V.bornes); gl.uniform3fv(pV.u.uFond, fond); gl.uniform1i(pV.u.uInk, 0); dessinerVille(lv, 0); gl.uniform1i(pV.u.uInk, 1); gl.uniform1f(pV.u.uPx, ink); gl.cullFace(gl.FRONT); dessinerVille(lv, 1); gl.cullFace(gl.BACK); use(pSet); gl.uniform1f(pSet.u.uPied, 2 * ink / cam.k + .25); }
       gl.uniform1i(pSet.u.uInk, 1); gl.uniform1f(pSet.u.uPx, ink); gl.cullFace(gl.FRONT); set(false, 1); gl.disable(gl.CULL_FACE);
-      if (scr.length) { use(pScr); gl.bindVertexArray(ev); for (const [x, y, z, w, h, t, d] of scr) { gl.uniform4f(pScr.u.uO, x, y, z, 0); gl.uniform4f(pScr.u.uS, w, h, t, 0); gl.uniform4f(pScr.u.uD, d[0] || 0, d[1] || 0, d[2] || 0, d[3] || 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } }
+      if (scr.length) { use(pScr); gl.bindVertexArray(ev); for (const [x, y, z, w, h, t, d] of scr) { gl.uniform4f(pScr.u.uO, x, y, z, 0); gl.uniform4f(pScr.u.uS, Math.abs(w), h, t, w < 0 ? 1 : 0); gl.uniform4f(pScr.u.uD, d[0] || 0, d[1] || 0, d[2] || 0, d[3] || 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } }
       if (pools.length) { use(pP); gl.bindVertexArray(ev); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); for (const [x, y, z, a, b, c, s, k, f] of pools) { gl.uniform4f(pP.u.uO, x, y, z, 0); gl.uniform4f(pP.u.uS, a, b, c, s); gl.uniform4f(pP.u.uD, k[0], k[1], k[2], f); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } gl.depthMask(true); gl.disable(gl.BLEND); }
       if (!nrow) return;
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, rt); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ROWW, nrow, gl.RGBA, gl.FLOAT, rows);

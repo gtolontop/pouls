@@ -12,11 +12,11 @@ const rgb = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)), C = { 
 /** Le tracé : des lignes droites { ax, f (la coordonnée fixe), a, b, trous: [centre, largeur] }. C'est la seule description des murs. */
 export const lignes = (H) => {
   const l = [], X = (f, a, b, trous = []) => l.push({ ax: "x", f, a, b, trous }), Y = (f, a, b, trous = []) => l.push({ ax: "y", f, a, b, trous }), G = H.galeries;
-  for (const m of H.mods) { const M = m.m, seuil = M.id === "hall"; X(m.y, m.x, m.x + m.w, seuil ? [[m.x + M.door, 17]] : []); if (!seuil && M.id !== "sas") Y(m.x, m.y, m.y + CORR); if (!M.open) X(m.y + CORR, m.x, m.x + m.w, M.doors.map((d) => [m.x + d.x, d.w])); }
+  for (const m of H.mods) { const M = m.m; if (m.v) { Y(m.x, m.y, m.y + m.w); X(m.y, m.x, m.x + CORR); X(m.y + m.w, m.x, m.x + CORR); Y(m.x + CORR, m.y, m.y + m.w, M.doors.map((d) => [m.y + d.x, d.w])); continue; } const seuil = M.id === "hall"; X(m.y, m.x, m.x + m.w, seuil ? [[m.x + M.door, 17]] : []); if (!seuil && M.id !== "sas") Y(m.x, m.y, m.y + CORR); if (!M.open) X(m.y + CORR, m.x, m.x + m.w, M.doors.map((d) => [m.x + d.x, d.w])); }
   for (const r of H.plan.rangs) {
-    const x1 = r.x + r.w; Y(r.x, r.y, r.y + CORR); Y(x1, r.y, r.y + CORR); if (!r.k) Y(r.x, r.y + CORR, r.y + 72, r.q < 2 ? [[r.y + 59, 19]] : []); if (!G.some((g) => g.x === x1)) Y(x1, r.y + CORR, r.y + 72);
+    const x1 = r.x + r.w; Y(r.x, r.y, r.y + CORR); Y(x1, r.y, r.y + CORR); if (r.f > x1) X(r.y + CORR, x1, r.f); if (!r.k) Y(r.x, r.y + CORR, r.y + 72, r.q < 2 ? [[r.y + 59, 19]] : []); if (!G.some((g) => g.x === r.f)) Y(r.f, r.y + CORR, r.y + 72);
     // Le mur du fond : celui des salles d'en dessous, s'il y en a ; sinon il est à lui.
-    let u = r.x; for (const m of H.mods.filter((m) => m.k === r.k && m.y === r.y + 72).sort((a, b) => a.x - b.x)) { if (m.x > u) X(r.y + 72, u, m.x); u = Math.max(u, m.x + m.w); } if (u < x1) X(r.y + 72, u, x1);
+    let u = r.x; for (const m of H.mods.filter((m) => m.k === r.k && m.y === r.y + 72).sort((a, b) => a.x - b.x)) { if (m.x > u) X(r.y + 72, u, m.x); u = Math.max(u, m.x + m.w); } if (u < r.f) X(r.y + 72, u, r.f);
   }
   for (const g of G) { X(g.y0, g.x, g.x + 26); X(g.y1, g.x, g.x + 26); for (const e of [0, 1]) for (const [a, b] of pansGalerie(H, g, e)) Y(g.x + 26 * e, a, b); }
   return l;
@@ -43,7 +43,7 @@ export const courses = (H, G = grille(H)) => {
 export const maille = (H) => {
   const G = grille(H), { xs, ys, nx, ny, at } = G, dedans = (x, y) => H.rects.some((r) => x > r[0] - .02 && x < r[2] + .02 && y > r[1] - .02 && y < r[3] + .02);      // la couture entre une aile et sa galerie est dedans
   const chunks = new Map(), hotes = H.mods, chez = (x, y) => {
-    for (const m of hotes) if (x > m.x - h && x < m.x + m.w - h && y > m.y - h && y < m.y + CORR + h) return m; return null;
+    for (const m of hotes) if (m.v ? x > m.x - h && x < m.x + CORR + h && y > m.y - h && y < m.y + m.w - h : x > m.x - h && x < m.x + m.w - h && y > m.y - h && y < m.y + CORR + h) return m; return null;
   }, chunk = (x, y) => {
     const m = chez(x, y); let k = m, ox, oy; if (m) { ox = m.x; oy = m.y; } else { const r = H.rects.findIndex((q) => x > q[0] - h && x < q[2] + h && y > q[1] - h && y < q[3] + h), R = H.rects[Math.max(0, r)], u = Math.max(0, Math.floor((x - R[0]) / 160)), v = Math.max(0, Math.floor((y - R[1]) / 72)); k = r * 1e4 + u * 100 + v; ox = R[0] + u * 160; oy = R[1] + v * 72; }
     let c = chunks.get(k); if (!c) chunks.set(k, (c = { hote: m, ox, oy, v: [], vus: new Map(), l: [[], [], []] })); return c;
@@ -88,16 +88,20 @@ export const maille = (H) => {
     for (const [r, z, col] of [[.5, .035, C.rail], [.1, .05, C.inox]]) { const a = q - w / 2, b = q + w / 2, P = X ? [[a, f - r], [b, f - r], [b, f + r], [a, f + r]] : [[f - r, a], [f + r, a], [f + r, b], [f - r, b]]; quad(c, P.map((p) => [...p, FL + z]), [0, 0, 1], null, col, 0, 0); }
   }
   // La main courante de bois, le long des couloirs : d'une porte à la suivante, même d'une salle à l'autre.
-  for (const y of new Set(H.mods.filter((m) => !m.m.open).map((m) => m.y + CORR))) {
+  for (const y of new Set(H.mods.filter((m) => !m.m.open && !m.v).map((m) => m.y + CORR))) {
     const j = ys.findIndex((v) => Math.abs(v - (y - h)) < .03); for (let i = 0; i < nx - 1; i++) {
       if (at(i, j) !== MUR || at(i, j + 1)) continue; let k = i; while (at(k, j) === MUR && !at(k, j + 1)) k++; const a = xs[i] + .7, b = xs[k] - .7; i = k;
-      if (b - a < 1.6 || dehors(i - 1, j + 1)) continue; const c = chunk((a + b) / 2, y); if (!hotes.some((m) => !m.m.open && m.y + CORR === y && a > m.x - 3 && a < m.x + m.w)) continue;
+      if (b - a < 1.6 || dehors(i - 1, j + 1)) continue; const c = chunk((a + b) / 2, y); if (!hotes.some((m) => !m.m.open && !m.v && m.y + CORR === y && a > m.x - 3 && a < m.x + m.w)) continue;
       pave(c, a, y + h + .06, FL + 4, b, y + h + .42, FL + 4.75, C.bois); for (const q of b - a < 7.6 ? [(a + b) / 2] : [a + 1.1, (a + b) / 2, b - 1.1]) pave(c, q - .2, y + h, FL + 3.7, q + .2, y + h + .3, FL + 4, C.inox, 1);
     }
   }
+  for (const m of H.mods) if (m.v) {
+    const x = m.x + CORR, seul = (y, s) => !H.mods.some((q) => q.v && q.x === m.x && (s < 0 ? q.y + q.w === y : q.y === y)); let u = m.y + (seul(m.y, -1) ? 1.6 : 0); const fin = m.y + m.w - (seul(m.y + m.w, 1) ? 1.6 : 0);
+    for (const [a, b] of [...m.m.doors].sort((p, q) => p.x - q.x).map((d) => [m.y + d.x - d.w / 2 - 1.2, m.y + d.x + d.w / 2 + 1.2]).concat([[fin, fin]])) { if (a - u > 1.6) { const c = chunk(m.x + CORR, (u + a) / 2); pave(c, x + h + .06, u, FL + 4, x + h + .42, a, FL + 4.75, C.bois); for (const q of a - u < 7.6 ? [(a + u) / 2] : [u + 1.1, (a + u) / 2, a - 1.1]) pave(c, x + h, q - .2, FL + 3.7, x + h + .3, q + .2, FL + 4, C.inox, 1); } u = b; }
+  }
   // Le sol des couloirs : la remontée de plinthe le long des murs, et les lignes à suivre depuis l'entrée.
   { const plat = (P, col, z) => quad(chunk((P[0][0] + P[2][0]) / 2, (P[0][1] + P[2][1]) / 2), P.map((p) => [...p, FL + z]), [0, 0, 1], null, col, 0, 0), bande = (x0, y0, x1, y1) => plat([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], C.liseré, .02);
-    for (const m of H.mods) if (!m.m.open) bande(m.x, m.y + CORR + h, m.x + m.w, m.y + CORR + h + 1.5); const hall = H.byId.hall; for (const r of H.plan.rangs) if (hall.k !== r.k || hall.y !== r.y + 72) bande(r.x, r.y + 72 - h - 1.5, r.x + r.w, r.y + 72 - h);
+    for (const m of H.mods) if (m.v) bande(m.x + CORR + h, m.y, m.x + CORR + h + 1.5, m.y + m.w); else if (!m.m.open) bande(m.x, m.y + CORR + h, m.x + m.w, m.y + CORR + h + 1.5); for (const r of H.plan.rangs) if (r.f > r.x + r.w) bande(r.x + r.w + h, r.y + CORR + h, r.f - h, r.y + CORR + h + 1.5); const hall = H.byId.hall; for (const r of H.plan.rangs) if (hall.k !== r.k || hall.y !== r.y + 72) bande(r.x, r.y + 72 - h - 1.5, r.f, r.y + 72 - h);
     for (const g of H.galeries) for (const e of [0, 1]) for (const [a, b] of pansGalerie(H, g, e)) { const x = e ? g.x + 26 - h - 1.5 : g.x + h; bande(x, a + h, x + 1.5, b - h); }
     for (const [k, { col, pts }] of guides(H).entries()) {
       const e = .34, c = rgb(TEINTES[col]), z = .06 + .01 * k, P = []; for (const p of pts) { const q = P.at(-1); if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) > .25) { for (let l = q ? Math.hypot(p[0] - q[0], p[1] - q[1]) : 0, m = Math.ceil(l / 110), i = 1; i < m; i++) P.push([q[0] + (p[0] - q[0]) * i / m, q[1] + (p[1] - q[1]) * i / m]); P.push(p); } }

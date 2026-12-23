@@ -1002,6 +1002,12 @@ def pose(props):
     for o in col_main.objects:
         if not o.name.startswith(OUTSIDE): o.location.z += FL
     for o in col_glass.objects: o.location.z += FL
+MIROIR = Matrix(((0, -1, 0, 0), (-1, 0, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1)))      # x et y du jeu échangés
+def coucher():
+    """La salle posée en travers : le fond à l'ouest, les portes à l'est. Les lettres, elles, se relisent à l'endroit."""
+    bpy.context.view_layer.update()
+    for c in (col_main, col_shade, col_glass):
+        for o in c.objects: o.matrix_world = MIROIR @ o.matrix_world @ (Matrix.Diagonal((-1, 1, 1, 1)) if o.type == "FONT" else Matrix())
 def vider():
     for c in (col_main, col_shade, col_glass):
         for o in list(c.objects): bpy.data.objects.remove(o)
@@ -1023,12 +1029,12 @@ def decor():
     for o in list(col_main.objects) + list(col_glass.objects):
         me = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
         if not me.polygons: continue
-        me.calc_loop_triangles(); objs.append((o, me, np.array(o.matrix_world)))
+        me.calc_loop_triangles(); objs.append((o, me, np.array(o.matrix_world)))      # un déterminant négatif : une salle couchée, dont les faces se retournent
     # Deux faces confondues : la plus petite avance de quatre millimètres
     for _ in range(3):
         F = []
         for o, me, M in objs:
-            V, T = sommets(me) @ M[:3, :3].T + M[:3, 3], triangles(me); a = V[T]; n = np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]); mt = o.material_slots[0].material
+            V, T = sommets(me) @ M[:3, :3].T + M[:3, 3], triangles(me)[:, ::-1 if np.linalg.det(M[:3, :3]) < 0 else 1]; a = V[T]; n = np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]); mt = o.material_slots[0].material
             F.append((V / U, T[n @ VUE > 1e-9], mt["c"], (o.name.startswith(FLAT), mt["a"] < 1)))
         pousse = confondues(F)
         for i, n in pousse.items(): objs[i][2][:3, 3] += n * .04 * U
@@ -1036,6 +1042,7 @@ def decor():
         if not pousse: break
     cells = {}                                                        # de très loin, le décor perd ses détails mais garde ses formes : des boîtes dont les arêtes cassées portent le trait
     for (o, me, M), (e, niv) in zip(objs, niveaux([(q[1], 1) for q in objs], U, (0, .08, .08))):
+        if np.linalg.det(M[:3, :3]) < 0: niv = [[q[:, ::-1] if getattr(q, "ndim", 0) == 3 else q for q in L_] for L_ in niv]
         mt = o.material_slots[0].material; flat = o.name.startswith(FLAT); dims = sorted(o.dimensions)
         ink = 3 if flat else 4 if o.name.startswith("socle") else 0 if mt["f"] == 1 or o.name.startswith(("texte", "filet")) else 2 if dims[1] > .1 else 1 if dims[1] > .022 else 0
         c0, c1 = rgb(mt["c"]), rgb(mt.get("c2", mt["c"])); size = round(mt.get("s", 0) * 100); N3 = np.linalg.inv(M[:3, :3]).T
@@ -1479,10 +1486,13 @@ else:
     for name, M in SC["modules"].items():
         if only and name not in only.split(","): continue
         vider(); w = M["w"]
-        pose(M["props"]); places[name] = empreinte(name)
+        pose(M["props"])
+        if M.get("v"): EMPREINTE.clear()
+        else: places[name] = empreinte(name)
         if M.get("ombres"):                                            # les murs d'à côté font de l'ombre, sans être dessinés
             for a in M["ombres"]: box(a[0], a[1], FL, a[2], a[3], WALL_H + CAP + FL, CREAM, 0, name="ombre")
             for o in col_shade.objects: o.visible_camera = False
+        if M.get("v"): coucher()
         raw, idx, parts, v0 = decor(); jumeau = vus.setdefault(bytes(raw), len(alli))      # deux salles identiques partagent leur maillage
         for q in parts: q["l"] = [[i + jumeau, *n] for i, *n in q["l"]]
         if jumeau == len(alli): alli += [nv + i for i in idx]; nv += v0; allv += raw

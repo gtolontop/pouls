@@ -63,15 +63,15 @@ export const manoeuvre = (H, mv, lane, avant = null) => {
   const tourner = (h) => { const n = Z.p.length - 1, h0 = Z.h[n], g = wrap(h - h0); if (Math.abs(g) < .02) return; for (let k = 1; k <= 8; k++) { const u = k / 8; add(...Z.p[n], h0 + g * u * u * (3 - 2 * u)); } };
   // Un bout de ligne droite : tiré (les pieds devant) en sortant, poussé (la tête devant) ensuite.
   const droit = (a, b, tire) => { const dx = b[0] - a[0], dy = b[1] - a[1]; if (hyp(dx, dy) < .3) return; const h = Math.atan2(dy, dx) + (tire ? 0 : PI); if (!Z.p.length) add(a[0], a[1], h, tire ? 1 : 0); else tourner(h); add(b[0], b[1], h, tire ? 1 : 0); };
-  const mid = []; r.pts.forEach((q, i) => { if (i >= r.n0 && i < r.pts.length - r.n1) mid.push(q); }); const dedans = (q) => (q[0] < 0 ? q : [q[0], q[1] - QUAI]);
+  const mid = []; r.pts.forEach((q, i) => { if (i >= r.n0 && i < r.pts.length - r.n1) mid.push(q); }); const dedans = (q, l = null) => (q[0] < 0 ? q : l?.v ? [q[0] - QUAI, q[1]] : [q[0], q[1] - QUAI]);      // v : une salle posée en travers, sa porte est à l'ouest du couloir
   if (avant) { for (let i = 1; i < avant.length; i++) droit(avant[i - 1], avant[i], true); }
-  else { const s = [...mv.from.in].reverse(); for (let i = 1; i < s.length; i++) droit(s[i - 1], s[i], true); droit(s[s.length - 1], dedans(mid[0]), true); }
+  else { const s = [...mv.from.in].reverse(); for (let i = 1; i < s.length; i++) droit(s[i - 1], s[i], true); droit(s[s.length - 1], dedans(mid[0], mv.from), true); }
   // Le couloir : les points alignés n'en font qu'un, chacun tient sa droite, les angles sont arrondis.
   const L = [...(avant ? [avant[avant.length - 1]] : []), ...mid].filter((q, i, l) => !i || hyp(q[0] - l[i - 1][0], q[1] - l[i - 1][1]) > .3); const M = L.filter((q, i) => !i || i === L.length - 1 || Math.abs((q[0] - L[i - 1][0]) * (L[i + 1][1] - q[1]) - (q[1] - L[i - 1][1]) * (L[i + 1][0] - q[0])) > .01);
   if (M.length > 1) {
     const S = M.slice(1).map((q, i) => { const x = q[0] - M[i][0], y = q[1] - M[i][1], l = hyp(x, y); return { x: x / l, y: y / l, l, a: M[i], b: q }; }), n = S.length, dec = (s, q, k) => [q[0] - s.y * k, q[1] + s.x * k], Q = [];
     for (let i = 1; i < n; i++) { const a = S[i - 1], b = S[i], cr = a.x * b.y - a.y * b.x, A = dec(a, a.b, lane), C = dec(b, b.a, lane), u = Math.abs(cr) > .2 ? ((C[0] - A[0]) * b.y - (C[1] - A[1]) * b.x) / cr : 0; Q.push([A[0] + a.x * u, A[1] + a.y * u]); }
-    const d0 = Z.p.length ? Z.p[Z.p.length - 1] : dedans(M[0]), d1 = dedans(M[M.length - 1]), cap = (s) => Math.atan2(s.y, s.x) + PI;
+    const d0 = Z.p.length ? Z.p[Z.p.length - 1] : dedans(M[0], mv.from), d1 = dedans(M[M.length - 1], mv.to), cap = (s) => Math.atan2(s.y, s.x) + PI;
     if (!Z.p.length) add(d0[0], d0[1], cap(S[0])); else tourner(cap(S[0]));
     for (let i = 0; i < n; i++) {
       const s = S[i], h = cap(s), pre = i ? 10 : 0, post = i < n - 1 ? 10 : 0, k = min(16, s.l * .4);
@@ -80,7 +80,7 @@ export const manoeuvre = (H, mv, lane, avant = null) => {
       else { const b = S[i + 1], q = Q[i], m = min(10, s.l * .45, b.l * .45), g = wrap(cap(b) - h), A = [q[0] - s.x * m, q[1] - s.y * m], C = [q[0] + b.x * m, q[1] + b.y * m]; for (let j = 0; j <= 10; j++) { const u = j / 10, v = 1 - u; add(v * v * A[0] + 2 * u * v * q[0] + u * u * C[0], v * v * A[1] + 2 * u * v * q[1] + u * u * C[1], h + g * u); } }
     }
   }
-  { const e = mv.to.in; let a = Z.p[Z.p.length - 1] || dedans(mid[0]); for (const q of e) { droit(a, q, false); a = q; } }
+  { const e = mv.to.in; let a = Z.p[Z.p.length - 1] || dedans(mid[0], mv.from); for (const q of e) { droit(a, q, false); a = q; } }
   if (!Z.p.length) add(...endOf(mv.to), mv.to.h); Z.len = len; return lisser(Z);
 };
 // Quatre roues folles : un brancard tourne en roulant. On fond les pivots dans l'avancée, le cap plus largement que la position, puis on

@@ -103,56 +103,77 @@ export const layout = (seed, taille = "moyen") => {
 const BREF = { "Bloc opératoire": "Bloc op.", "Salle de réveil": "Réveil", "Salle de plâtre": "Plâtre", "Poste de soins": "Poste", "Salle de pause": "Pause" };
 /* ---------- D'une grille à un vrai bâtiment ----------
    Sur les plans d'étage d'hôpitaux réels, rien ne s'aligne : des cours éclairent les ailes, les ailes n'ont pas la même longueur, un couloir
-   se décale d'une aile à l'autre ou finit en impasse. On part des rangées tirées plus haut, et on les défait. L'entrée (les deux premières
-   rangées de l'aile ouest) ne bouge pas. Rend rangs [{ k, q, x, w, y }] et galeries [{ x, y0, y1, coin }]. */
+   se décale d'une aile à l'autre ou finit en impasse, et l'hospitalisation part en travers, le long de son propre couloir. On part des
+   rangées tirées plus haut, et on les défait. L'entrée (l'aile ouest) garde ses rangées. Rend rangs [{ k, q, x, w, y, f }] (f : jusqu'où va le
+   couloir, au-delà des salles), galeries [{ x, y0, y1, coin, aile }], et des salles couchées (v) le long des galeries qui ont une aile. */
+/** Les salles que l'on sait poser en travers : le fond à l'ouest, les portes à l'est. Pour la caméra, c'est la même salle, vue dans un miroir. */
+export const TOURNE = ["med", "chir", "cardio", "geria", "rea", "psy", "mater", "mere", "pedia", "uhcd", "palliatif", "isolement", "brules", "cadres", "archives", "steri"];
 export const naturel = (seed, P) => {
-  const r = rng(seed * 104729 + 71), of = (a) => a[Math.floor(r() * a.length)], n = P.blocs.length, libre = (id) => !/^(sas|hall|tri|urg|dechoc|logis|patio)/.test(id), rangs = [], aere = .25 + .5 * r();
+  const r = rng(seed * 104729 + 71), of = (a) => a[Math.floor(r() * a.length)], n = P.blocs.length, large = (l) => l.reduce((a, id) => a + W(id), 0), libre = (id) => !/^(sas|hall|tri|urg|dechoc|logis|patio)/.test(id), aere = .25 + .5 * r();
+  let L = P.blocs.flatMap((b, k) => Array.from({ length: b.rows }, (_, q) => ({ k, q, mods: P.mods.filter((m) => m.k === k && m.row === q).sort((a, c) => a.x - c.x).map((m) => m.id) }))); const de = (k) => L.filter((l) => l.k === k && l.mods.length);
+  // Les ailes en travers : après un bloc du milieu, ou tout au bout. Chacune prend trois à six salles aux rangées, le même pôle d'abord.
+  const ailes = new Map(), bouts = melange(r, Array.from({ length: n - 1 }, (_, i) => i + 1)); { const dispo = () => L.filter((l) => l.k).flatMap((l) => l.mods.filter((id) => TOURNE.includes(id)).map((id) => ({ l, id }))), part = .72 * large(dispo().map((q) => q.id)), nb = Math.min(bouts.length, part > 560 ? 3 : part > 280 ? 2 : 1); let pris = 0;
+    for (const k of bouts.slice(0, nb)) { const but = Math.min(part / nb, 340) * (.75 + .5 * r()), ids = []; let pole = null; for (let t = 0; t < 12 && large(ids) < but; t++) {
+      const c = melange(r, dispo()).filter(({ l }) => l.mods.length > 1 || de(l.k).length > 1), q = c.find((q) => POLE[q.id] === pole) || c[0]; if (!q || (pris + W(q.id) > part + 40 && ids.length > 1)) break; q.l.mods.splice(q.l.mods.indexOf(q.id), 1); ids.push(q.id); pris += W(q.id); pole = POLE[q.id]; }
+      if (ids.length > 1) ailes.set(k, ids); else for (const id of ids) de(k)[0].mods.push(id); } }
+  // Les impasses : une rangée du milieu perd sa dernière salle, qui va à la dernière aile ; celle-ci donne sur le jardin et s'arrête où elle veut.
+  const pose = (id, sauf) => { const c = de(n - 1).filter((l) => l !== sauf && large(l.mods) < P.blocs[n - 1].w + 70).sort((a, b) => large(a.mods) - large(b.mods)); if (!c.length) return false; c[Math.floor(r() * Math.min(2, c.length))].mods.push(id); return true; };
+  for (let k = 1; k < n - 1; k++) if (!ailes.has(k)) { let m = Math.floor(de(k).length / 2); for (const l of melange(r, de(k))) if (m > 0 && l.mods.length > 2 && libre(l.mods.at(-1)) && r() < .7) { const id = l.mods.pop(); if (pose(id)) m--; else l.mods.push(id); } }
+  if (!ailes.has(n - 1)) for (const l of melange(r, de(n - 1))) if (l.mods.length > 1 && large(l.mods) - W(l.mods.at(-1)) >= 60 && libre(l.mods.at(-1)) && r() < .6) { const id = l.mods.pop(); if (!pose(id, l)) l.mods.push(id); }
+  // Les places : les rangées d'un bloc se suivent, une cour entre deux de temps en temps.
+  L = L.filter((l) => l.mods.length); let x = 0; const galeries = [], mods = [];
   for (const [k, b] of P.blocs.entries()) {
-    let y = b.y + (k ? of([-24, -12, 0, 12, 24]) : 0), cours = 0; for (let q = 0; q < b.rows; q++) { rangs.push({ k, q, x: b.x, w: b.w, y, mods: P.mods.filter((m) => m.k === k && m.row === q).sort((a, c) => a.x - c.x).map((m) => m.id) }); y += PITCH; if (q < b.rows - 1 && (k || q) && cours < 2 && r() < aere) { y += of([36, 48, 60]); cours++; } }
+    let y = b.y + (k ? of([-24, -12, 0, 12, 24]) : 0), cours = 0; const l = de(k), w = Math.max(...l.map((q) => large(q.mods))); if (k && l.length < b.rows - 1) y += PITCH * Math.floor((b.rows - l.length) / 2);
+    for (const [i, q] of l.entries()) { q.x = x; q.w = large(q.mods); q.y = y; q.f = x + q.w; y += PITCH; if (i < l.length - 1 && (k || i) && cours < 2 && r() < aere) { y += of([36, 48, 60]); cours++; } }
+    const A = ailes.get(k); x += w + (A ? D : 0); if (k === n - 1 && !A) break; galeries.push({ x, k, coin: !A && r() < .5, aile: A || null });
+    // Qui rejoint la galerie : avec une aile, une seule rangée la traverse ; sinon toutes les plus longues, et une partie des autres par une passerelle.
+    if (A) [...l].sort((p, q) => Math.abs(p.y - PITCH) - Math.abs(q.y - PITCH))[0].f = x; else for (const q of l) if (!k || (q.f < x && r() < .55)) q.f = x; x += GAL;
   }
-  const large = (l) => l.mods.reduce((a, id) => a + W(id), 0), fin = rangs.filter((l) => l.k === n - 1), pose = (id, sauf) => { const c = fin.filter((l) => l !== sauf && large(l) < P.blocs[n - 1].w + 70).sort((a, b) => large(a) - large(b)); if (!c.length) return false; const l = c[Math.floor(r() * Math.min(2, c.length))]; l.mods.push(id); return true; };
-  // Les impasses : une aile du milieu perd sa dernière salle, et ne rejoint plus la galerie suivante. La moitié au moins la rejoint encore.
-  for (let k = 1; k < n - 1; k++) { let m = Math.floor(P.blocs[k].rows / 2); for (const l of melange(r, rangs.filter((l) => l.k === k))) if (m > 0 && l.mods.length > 2 && libre(l.mods.at(-1)) && r() < .7) { const id = l.mods.pop(); if (pose(id)) m--; else l.mods.push(id); } }
-  // La dernière aile donne sur le jardin : chaque rangée s'y arrête où elle veut.
-  for (const l of melange(r, fin)) if (l.mods.length > 1 && large(l) - W(l.mods.at(-1)) >= 60 && libre(l.mods.at(-1)) && r() < .6) { const id = l.mods.pop(); if (!pose(id, l)) l.mods.push(id); }
-  const mods = []; for (const l of rangs) { let u = l.x; for (const id of l.mods) { mods.push({ id, k: l.k, row: l.q, x: u, y: l.y }); u += W(id); } l.w = u - l.x; }
-  const galeries = P.blocs.slice(0, -1).map((b, k) => { const x = b.x + b.w, t = rangs.filter((l) => (l.k === k && l.x + l.w === x) || l.k === k + 1), haut = Math.min(...t.map((l) => l.y)), coin = r() < .5; return { x, y0: haut + (coin ? 0 : D), y1: Math.max(...t.map((l) => l.y + PITCH)), coin }; });
-  return { ...P, mods, rangs, galeries };
+  const Y0 = Math.min(...L.map((l) => l.y)), Y1 = Math.max(...L.map((l) => l.y + PITCH));
+  for (const [i, g] of galeries.entries()) {
+    const t = L.filter((l) => l.f === g.x || l.x === g.x + GAL), h = t.map((l) => l.y + (g.coin ? 0 : D)), b = t.map((l) => l.y + PITCH);
+    if (g.aile) { const c = L.find((l) => l.f === g.x); let u = c.y + D, d = c.y + PITCH, nh = 0; g.salles = []; for (const id of g.aile) { const w = W(id), haut = Math.max(0, Y0 - u + w) - Math.max(0, Y0 - u), bas = Math.max(0, d + w - Y1) - Math.max(0, d - Y1); if (haut < bas || (haut === bas && (nh ? r() < .5 : u - Y0 >= w))) { u -= w; nh++; g.salles.push({ id, y: u }); } else { g.salles.push({ id, y: d }); d += w; } } g.salles.sort((p, q) => p.y - q.y); h.push(u); b.push(d); for (const [j, s] of g.salles.entries()) mods.push({ id: s.id, v: 1, g: i, k: -1 - i, row: j, x: g.x - D, y: s.y }); }
+    g.y0 = Math.min(...h); g.y1 = Math.max(...b);
+  }
+  for (const l of L) { let u = l.x; for (const id of l.mods) { mods.push({ id, k: l.k, row: l.q, x: u, y: l.y }); u += W(id); } }
+  return { ...P, mods, rangs: L, galeries };
 };
-/** Les pans de mur d'une galerie, d'un côté : là où aucun couloir ne débouche. est : le mur de droite. */
-export const pansGalerie = (H, g, est) => { const X = est ? g.x + GAL : g.x, l = [], T = H.plan.rangs.filter((q) => (est ? q.x === X : q.x + q.w === X)).sort((a, b) => a.y - b.y); let u = g.y0; for (const q of T) { if (q.y + D > u) l.push([u, q.y + D]); u = Math.max(u, q.y + PITCH); } if (u < g.y1) l.push([u, g.y1]); return l; };
+/** Les pans de mur d'une galerie, d'un côté : là où ne débouche aucun couloir et où ne s'ouvre aucune salle. est : le mur de droite. */
+export const pansGalerie = (H, g, est) => { const X = est ? g.x + GAL : g.x, l = [], T = H.plan.rangs.filter((q) => (est ? q.x === X : q.f === X)).map((q) => [q.y + D, q.y + PITCH]); if (!est) for (const m of H.mods) if (m.v && m.x + D === X) T.push([m.y, m.y + m.w]); T.sort((a, b) => a[0] - b[0]); let u = g.y0; for (const [a, b] of T) { if (a > u) l.push([u, a]); u = Math.max(u, b); } if (u < g.y1) l.push([u, g.y1]); return l; };
 
 /* ---------- L'hôpital prêt à vivre ---------- */
 /** Une salle de plus d'une même sorte prend un numéro : scan, scan2… (byId.scan reste la première ; m.id dit toujours laquelle). */
 export const build = (seed, plan = layout(seed)) => {
   if (!plan.rangs) plan = naturel(seed, plan); const mods = [], byId = {}, nodes = {}, edges = [], places = [], doors = [], RG = plan.rangs; let passage = null;
   const node = (id, x, y) => { nodes[id] = [x, y]; return id; }, link = (a, b) => edges.push([a, b]);
-  const X1 = Math.max(...RG.map((l) => l.x + l.w)), Y0 = Math.min(...RG.map((l) => l.y)), Y1 = Math.max(...RG.map((l) => l.y + PITCH));
+  const X1 = Math.max(...RG.map((l) => l.f), ...plan.galeries.map((g) => g.x + GAL)), Y0 = Math.min(...RG.map((l) => l.y), ...plan.galeries.map((g) => g.y0)), Y1 = Math.max(...RG.map((l) => l.y + PITCH), ...plan.galeries.map((g) => g.y1)), axes = plan.galeries.map(() => new Map());
   const rows = plan.blocs.map((b) => Array.from({ length: b.rows }, () => [])); for (const q of [0, 1]) rows[0][q].push([node("w" + q, 7, q * PITCH + AXIS), 7]);
   // La première d'une sorte est la plus proche de l'entrée.
   const num = new Map(); for (const id of new Set(plan.mods.map((q) => q.id))) plan.mods.filter((q) => q.id === id).sort((a, b) => a.x - b.x || a.y - b.y).forEach((q, i) => num.set(q, i + 1));
   // Deux sortes de blocs portent le même nom : leurs numéros, et ceux de leurs tables, se suivent. Un nom numéroté se raccourcit.
   const noms = new Map(), rangs = new Map(), tables = new Map(); let nt = 0; for (const q of [...plan.mods].sort((a, b) => a.x - b.x || a.y - b.y)) { const n = MODULES[q.id].name; if (!n) continue; const k = (noms.get(n) || 0) + 1; noms.set(n, k); rangs.set(q, k); if (n === "Bloc opératoire") { tables.set(q, nt); nt += MODULES[q.id].places.length; } }
   for (const [i, q] of plan.mods.entries()) {
-    const M = MODULES[q.id], ox = q.x, oy = q.y, no = num.get(q), nn = rangs.get(q), id = q.id + (no > 1 ? no : ""), nom = (s) => (nn > 1 && M.name ? s.replace(M.name, (BREF[M.name] || M.name) + " " + nn) : s), R = rows[q.k][q.row], N_ = new Map();
-    const at = (x) => { const k = Math.round(x * 10); if (!N_.has(k)) { const n = node(`n${i}.${k}`, ox + x, oy + AXIS); N_.set(k, n); R.push([n, ox + x]); } return N_.get(k); }, n = at(M.door);
-    const inst = { id, sorte: M.id, no, m: M, row: q.row, k: q.k, x: ox, y: oy, w: M.w, node: n, name: nom(M.name) }; mods.push(inst); byId[id] = inst;
+    const M = MODULES[q.id], ox = q.x, oy = q.y, no = num.get(q), nn = rangs.get(q), id = q.id + (no > 1 ? no : ""), nom = (s) => (nn > 1 && M.name ? s.replace(M.name, (BREF[M.name] || M.name) + " " + nn) : s), v = !!q.v, R = v ? null : rows[q.k][q.row], N_ = new Map();
+    // Le repère d'une salle : u le long de son couloir, d depuis son mur du fond. Couchée (v), elle échange x et y ; un cap se retourne de même.
+    const glo = v ? (u, d) => [ox + d, oy + u] : (u, d) => [ox + u, oy + d], loc_ = v ? (x, y) => [y - oy, x - ox] : (x, y) => [x - ox, y - oy], cap = v ? (h) => S - h : (h) => h;
+    const at = (x) => { const k = Math.round(x * 10); if (!N_.has(k)) { const [X, Y] = glo(x, AXIS), G = v ? axes[q.g] : null, n = G?.get(Y) || node(`n${i}.${k}`, X, Y); N_.set(k, n); if (v) G.set(Y, n); else R.push([n, X]); } return N_.get(k); }, n = at(M.door);
+    const inst = { id, sorte: M.id, no, m: M, row: q.row, k: q.k, x: ox, y: oy, w: M.w, v, X: v ? PITCH : M.w, Y: v ? M.w : PITCH, glo, loc: loc_, cap, node: n, name: nom(M.name) }; mods.push(inst); byId[id] = inst;
     if (id === "hall") { const u = node("u" + i, ox + M.door, oy - PITCH + AXIS); rows[q.k][q.row - 1].push([u, ox + M.door]); link(u, n); passage = [u, n]; }
-    const P = ([x, y]) => [x + ox, y + oy], loc = (l) => ({ n: at(l.nx ?? M.door), h: l.h, [l.roll ? "salle" : "m"]: M.open ? null : id, roll: l.roll, in: l.in.map(([x, y]) => [x + ox, y + oy]), ...(l.pose && { pose: l.pose, qui: l.qui }), ...((l.pos || l.siege) && { pos: P(l.pos || l.siege), z: l.z ?? l.assis }) }), conv = (v) => (Array.isArray(v) ? v.map((z) => (z?.in ? loc(z) : P(z))) : v?.in ? loc(v) : v);
-    for (const p of M.places) { const o = { ...p, mod: inst, id: id + M.places.indexOf(p) }; for (const k of Object.keys(o)) if (o[k]?.in) o[k] = loc(o[k]); for (const k of ["bed", "sit", "mon", "perf"]) if (o[k]) o[k] = P(o[k]); if (o.tube != null) o.tube += ox; o.name = o.name ? (M.id === "bloc" || M.id === "blocS" || M.id === "reveil" || M.id === "dechoc" ? o.name.replace(/\d+/, (v) => +v + (tables.get(q) ?? 2 * (no - 1))) : nom(o.name)) : inst.name; places.push(o); }
+    const P = ([x, y]) => glo(x, y), loc = (l) => ({ n: at(l.nx ?? M.door), h: cap(l.h), v, [l.roll ? "salle" : "m"]: M.open ? null : id, roll: l.roll, in: l.in.map(P), ...(l.pose && { pose: l.pose, qui: l.qui }), ...((l.pos || l.siege) && { pos: P(l.pos || l.siege), z: l.z ?? l.assis }) }), conv = (v) => (Array.isArray(v) ? v.map((z) => (z?.in ? loc(z) : P(z))) : v?.in ? loc(v) : v);
+    for (const p of M.places) { const o = { ...p, h: cap(p.h), mod: inst, id: id + M.places.indexOf(p) }; for (const k of Object.keys(o)) if (o[k]?.in) o[k] = loc(o[k]); for (const k of ["bed", "sit", "mon", "perf"]) if (o[k]) o[k] = P(o[k]); if (o.tube != null) o.tube += ox; o.name = o.name ? (M.id === "bloc" || M.id === "blocS" || M.id === "reveil" || M.id === "dechoc" ? o.name.replace(/\d+/, (v) => +v + (tables.get(q) ?? 2 * (no - 1))) : nom(o.name)) : inst.name; places.push(o); }
     inst.spots = Object.fromEntries(Object.entries(M.spots).map(([k, v]) => [k, conv(v)])); inst.seats = (M.seats || []).map((s) => ({ ...s, pos: P(s.pos), loc: loc(s.loc) })); inst.stands = (M.stands || []).map((s) => ({ ...s, pos: P(s.pos), loc: loc(s.loc) }));
-    for (const d of M.doors) doors.push({ ax: "x", x: ox + d.x, y: oy + D, w: d.w, glass: d.w > 13.5 && M.places.some((z) => z.bed), mod: inst, o: 0 });
+    for (const d of M.doors) doors.push({ ax: v ? "y" : "x", x: glo(d.x, D)[0], y: glo(d.x, D)[1], w: d.w, glass: d.w > 13.5 && M.places.some((z) => z.bed), mod: inst, o: 0 });
   }
   /* Les galeries : leurs sols, mis bout à bout. Les murs, eux, se calculent d'un seul tenant (murs.js). */
-  const decor = [], rects = RG.map((l) => [l.x, l.y, l.x + l.w, l.y + PITCH]), galeries = [], plants = [], pose = (m, x, y, o = {}) => decor.push({ m, x, y, ...o });
-  const touche = (l, x) => l.x + l.w === x; for (const l of RG) { if (!l.k && l.q > 1) plants.push([4.6, l.y + 67.4]); if (!plan.galeries.some((g) => touche(l, g.x))) plants.push([l.x + l.w - 4.6, l.y + 67.4]); }
+  const decor = [], rects = [...RG.map((l) => [l.x, l.y, l.x + l.w, l.y + PITCH]), ...RG.filter((l) => l.f > l.x + l.w).map((l) => [l.x + l.w, l.y + D, l.f, l.y + PITCH]), ...mods.filter((m) => m.v).map((m) => [m.x, m.y, m.x + PITCH, m.y + m.w])], galeries = [], plants = [], pose = (m, x, y, o = {}) => decor.push({ m, x, y, ...o });
+  const touche = (l, x) => l.f === x, carreaux = (m, a, b, f) => { let u = a; for (const [k, h] of m) while (b - u >= h - .01) { f(k, u); u += h; } }; for (const l of RG) { carreaux([["ponF", 40], ["ponD", 12], ["galP_", 2]], l.x + l.w, l.f, (m, u) => pose(m, u, l.y + D)); if (!l.k && l.q > 1) plants.push([4.6, l.y + 67.4]); if (!plan.galeries.some((g) => touche(l, g.x))) plants.push([l.f - 4.6, l.y + 67.4]); }
   for (const [k, g] of plan.galeries.entries()) {
-    const { x, y0, y1 } = g, G = { x, y0, y1, cx: x + GAL / 2, k }, at = new Map(), L = RG.filter((l) => l.k === k && touche(l, x)).sort((a, b) => a.y - b.y); galeries.push(G); rects.push([x, y0, x + GAL, y1]);
+    const { x, y0, y1 } = g, G = { x, y0, y1, cx: x + GAL / 2, k, aile: !!g.aile }, at = axes[k], L = [...RG.filter((l) => touche(l, x)).map((l) => ({ y: l.y, o: g.aile })), ...mods.filter((m) => m.v && m.x + D === x).map((m) => ({ y: m.y, v: m.w }))].sort((a, b) => a.y + (a.o ? D : 0) - b.y - (b.o ? D : 0)); galeries.push(G); rects.push([x, y0, x + GAL, y1]);
     // Le sol, en morceaux : devant une salle, devant un couloir, et ce qu'il faut entre les deux.
-    const sol = (a, b) => { let y = a; for (const [m, h] of [["galP", 2], ["galF", STEP], ["galD", 12]]) { if (h === 2) { if (Math.round(b - y) % 12 === 2) { pose(m, x, y); y += 2; } continue; } while (b - y >= h - .01) { pose(m, x, y); y += h; } } };
-    let u = y0; for (const l of L) { if (l.y >= u) { sol(u, l.y); pose("galM", x, l.y); u = l.y + D; } if (l.y + D >= u) { sol(u, l.y + D); pose("galO", x, l.y + D, { gap: l.y + PITCH < y1 ? [-9, 99, 0, 0] : null }); u = l.y + PITCH; } } sol(u, y1);
+    const sol = (a, b) => carreaux([["galF", STEP], ["galD", 12], ["galP", 2]], a, b, (m, y) => pose(m, x, y));
+    let u = y0; for (const l of L) { if (l.v) { sol(u, l.y); u = l.y + l.v; continue; } if (l.y >= u && !l.o) { sol(u, l.y); pose("galM", x, l.y); u = l.y + D; } if (l.y + D >= u) { sol(u, l.y + D); pose("galO", x, l.y + D, { gap: l.y + PITCH < y1 ? [-9, 99, 0, 0] : null }); u = l.y + PITCH; } } sol(u, y1);
     if (g.coin) { pose(["coin", "coin2", "coin3"][(seed + k) % 3], x, y0); plants.push([x + 4.4, y0 + 20.5], [x + GAL - 4.4, y0 + 20.5]); }
-    for (const l of RG) if ((l.k === k && touche(l, x)) || l.k === k + 1) { const y = l.y + AXIS; if (!at.has(y)) at.set(y, node(`g${k}.${y}`, G.cx, y)); rows[l.k][l.q].push([at.get(y), G.cx]); }
+    for (const l of RG) if (touche(l, x) || l.x === x + GAL) { const y = l.y + AXIS; if (!at.has(y)) at.set(y, node(`g${k}.${y}`, G.cx, y)); rows[l.k][l.q].push([at.get(y), G.cx]); }
     const l = [...at].sort((p, q) => p[0] - q[0]); for (let i = 1; i < l.length; i++) link(l[i - 1][1], l[i][1]);
   }
   for (const row of rows.flat()) { row.sort((a, b) => a[1] - b[1]); for (let i = 1; i < row.length; i++) if (row[i][0] !== row[i - 1][0]) link(row[i - 1][0], row[i][0]); }
@@ -192,12 +213,12 @@ export const build = (seed, plan = layout(seed)) => {
     // Quand le sas est plein, les brancards se rangent dehors l'un à côté de l'autre, les pieds vers le trottoir, en s'éloignant de la porte. À l'écart de l'entrée des piétons (y 131) et du passage des ambulances (x < -45).
     rang: [80, 93, 106, 119, 146, 159, 172, 185].map((y) => ({ ...at("amb", E, [-8, y], [-28, y]), roll: true, dehors: true })) };
   /** La salle où tombe un point (couloir compris) ; un point est-il dans un couloir ? */
-  const modAt = (x, y) => mods.find((m) => x >= m.x && x < m.x + m.w && y >= m.y && y < m.y + PITCH) || null, hall = (x, y) => { if (x < 0) return true; const m = modAt(x, y); return !m || y - m.y > 47; };
+  const modAt = (x, y) => mods.find((m) => x >= m.x && x < m.x + m.X && y >= m.y && y < m.y + m.Y) || null, hall = (x, y) => { if (x < 0) return true; const m = modAt(x, y); return !m || m.loc(x, y)[1] > 47; };
   const h = { seed, plan, taille: plan.taille || "moyen", mods, byId, nodes, places, doors, rects, galeries, X1, Y0, Y1, modAt, hall, length, route, west, at, of: (k) => places.filter((p) => p.kind === k) };
   // Les murs se calculent quand on les demande : le moteur, qui rejoue la garde en coulisse, n'en a pas besoin.
   courses(h); let tout = null; Object.defineProperty(h, "decor", { get: () => (tout ??= [...decor, ...maille(h)]) });
-  h.labels = mods.filter((m) => m.name).map((m) => ({ x: m.x + m.w / 2, y: m.y, text: m.name, col: m.m.col, mod: m }));
-  h.plants = [...plants, ...mods.flatMap((m) => (m.m.plants || []).map(([x, y]) => [m.x + x, m.y + y]))].map(([x, y]) => ({ x, y })); h.frame = [-10, Y0 - 6, X1 + 6, Y1 + 4]; h.trees = jardin(h); return h;
+  h.labels = mods.filter((m) => m.name).map((m) => ({ x: m.glo(m.w / 2, 0)[0], y: m.glo(m.w / 2, 0)[1], text: m.name, col: m.m.col, mod: m }));
+  h.plants = [...plants, ...mods.flatMap((m) => (m.m.plants || []).map(([x, y]) => m.glo(x, y)))].map(([x, y]) => ({ x, y })); h.frame = [-10, Y0 - 6, X1 + 6, Y1 + 4]; h.trees = jardin(h); return h;
 };
 /* ---------- Ce qui pousse dans le patio ; dehors, c'est ville.js ---------- */
 const jardin = (H) => {
