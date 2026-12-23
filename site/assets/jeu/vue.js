@@ -7,6 +7,7 @@ import { motifDe } from "./textes.js";
 import { vitals, live } from "../hero/data.js";
 import { floorZ, poserBati, FL, endOf } from "./hopital.js";
 import { villeDe, createDehors } from "./ville.js";
+import { enSaison } from "./flore.js";
 import { BRAS, gravVue } from "./moteur.js";
 import { AXIS } from "./modules.js";
 import { contourner, buildPath, locate, headAlong, manoeuvre, poseA, capMarche, allure } from "./chemins.js";
@@ -743,10 +744,9 @@ export const createVue = (gl) => {
     }
   };
   const nature = () => {
-    const { X1, Y0, Y1, trees } = H, cherry = VILLE.cerisiers;
-    for (const [i, q] of trees.entries()) { if (!vis(q.x, q.y, 34)) continue; const n = rig[q.m].length, o = gl.row(1, 1, 0), gust = .6 + .4 * sin(t * .31 + q.x * .02); if (o < 0) break; R[o + 226] = q.z; writeRigid(R, o, q.x, q.y, q.z, i * 1.7, q.s, q.s, q.s, n); for (let b = 1; b < n; b++) turnBone(R, o, b, rig[q.m][b], .035 * gust * sin(t * 1.3 + i + b * 1.9), .04 * gust * sin(t * 1.05 + i * 1.3 + b * 2.3), 0, 1 + .012 * sin(t * 1.7 + b + i)); gl.draw(q.m, o); }
+    const { chutes } = gl.ville;
     for (const [i, q] of H.plants.entries()) if (vis(q.x, q.y)) { const o = thing("plant", q.x, q.y, FL, i, { nb: 2 }); if (o >= 0) turnBone(R, o, 1, rig.plant[1], .03 * sin(t * .9 + i), .03 * sin(t * .7 + i * 2)); }
-    for (let i = 0; i < 18 && cherry.length; i++) { const c = cherry[i * 7 % cherry.length], u = (t * .09 + i * .377) % 1, x = c[0] + 9 * sin(i * 2.4) + 14 * u, y = c[1] + 9 * sin(i * 3.9) + 4 * sin(t + i); if (vis(x, y)) thing("dot", x, y, max(.2, 24 * (1 - u)), t + i, { hex: "#FFB7CE", sx: .09, sy: .05, sz: .03, sh: false, ink: 0 }); }
+    for (let i = 0; i < 18 && chutes.length; i++) { const c = chutes[i * 7 % chutes.length], u = (t * .09 + i * .377) % 1, x = c[0] + 9 * sin(i * 2.4) + 14 * u, y = c[1] + 9 * sin(i * 3.9) + 4 * sin(t + i); if (vis(x, y)) thing("dot", x, y, max(.2, 24 * (1 - u)), t + i, { hex: c[2], sx: .09, sy: .05, sz: .03, sh: false, ink: 0 }); }
     const P = H.byId.pedia, T_ = P && foule.meuble(P, "toys"), o = T_ ? thing("balloon", T_[0] + (P.v ? 2.6 : -1.6), T_[1] + (P.v ? -1.6 : 2.6), FL, 1, { nb: 2, hex: "#F4796B" }) : -1; if (o >= 0) turnBone(R, o, 1, rig.balloon[1], .12 * sin(t * .9), .1 * sin(t * .7 + 1));
   };
 
@@ -790,7 +790,7 @@ export const createVue = (gl) => {
     // À quai : entre le brancard et le lit, plus d'écart que celui des barrières.
     for (const q of H.places) if (q.side && q.bed) { const [x, y] = endOf(q.side), ux = cos(q.h), uy = sin(q.h), l = (q.bed[0] - x) * uy - (q.bed[1] - y) * ux, m = 3.5 + (q.tube != null ? 2.6 : { radio: 3, bloc: 2.8 }[q.kind] || (q.fixed ? 4.6 : 3.5)), k = Math.sign(l) * max(0, abs(l) - m); quais.set(q.side, [uy * k, -ux * k, q.h]); if (q.fixed && q.ward) quais.set(q.pat, q.mod.v ? [-.8, 1.8, E] : [1.8, -.8, S_]); } desks = []; for (const k in mach) delete mach[k]; now = S.now; ready = false;
     for (const m of H.mods) for (const q of m.m.props) if (q.t === "screen" && q.a[3] === "S") desks.push({ x: m.glo(q.a[0], q.a[1] + .42)[0], y: m.glo(q.a[0], q.a[1] + .42)[1], v: m.v, z: FL + q.a[2] * 10 + 1.65, mod: m, im: H.places.find((z) => z.mod === m && z.tube != null) });
-    dehors = createDehors(VILLE, S.garde.evs, { gl, R, rig, actor, place, lookOf, thing, assis, vis: (x, y, m) => vis(x, y, m), os: turnBone, rigide: writeRigid, pal, solid, rgb, decor }); H.couloirs = meubler(H, S.garde.niveau === "guide" ? 0 : clamp(((AFFLUENCES[S.garde.affluence]?.k ?? 1) - .7) / .8, 0, 1)); cast(); for (const q of H.couloirs.meubles) choses.push({ ...q, z: FL }); foule.load(); drop = fresh ? 0 : 9; gl.ville = VILLE; gl.sec = decor === "canicule" ? 1 : 0; gl.layout = [...H.mods.map((m) => ({ m: m.m.id + (m.v ? "V" : ""), x: m.x, y: m.y, z: 0, in: true, mod: m, px: m.x, rang: m.v ? max(0, m.y / 72) : m.row, gap: gaps(m) })), ...H.decor.map((q) => ({ m: q.m, x: q.x, y: q.y, z: 0, in: true, px: q.x, rang: Math.max(0, q.y / 72), gap: q.gap }))];
+    dehors = createDehors(VILLE, S.garde.evs, { gl, R, rig, actor, place, lookOf, thing, assis, vis: (x, y, m) => vis(x, y, m), os: turnBone, rigide: writeRigid, pal, solid, rgb, decor }); H.couloirs = meubler(H, S.garde.niveau === "guide" ? 0 : clamp(((AFFLUENCES[S.garde.affluence]?.k ?? 1) - .7) / .8, 0, 1)); cast(); for (const q of H.couloirs.meubles) choses.push({ ...q, z: FL }); foule.load(); drop = fresh ? 0 : 9; gl.ville = enSaison(VILLE, decor); gl.sec = decor === "canicule" ? 1 : 0; gl.layout = [...H.mods.map((m) => ({ m: m.m.id + (m.v ? "V" : ""), x: m.x, y: m.y, z: 0, in: true, mod: m, px: m.x, rang: m.v ? max(0, m.y / 72) : m.row, gap: gaps(m) })), ...H.decor.map((q) => ({ m: q.m, x: q.x, y: q.y, z: 0, in: true, px: q.x, rang: Math.max(0, q.y / 72), gap: q.gap }))];
   };
   /** Les événements du moteur, tels qu'on les voit : à passer à createSim. */
   const on = (k, o) => {

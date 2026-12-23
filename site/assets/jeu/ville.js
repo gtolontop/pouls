@@ -4,6 +4,7 @@
 // villeDe(H) rend { bornes, terrain (un maillage, gl.js), objets (des exemplaires d'art/ville.py), sol(x, y), rues, feux, lampes… }.
 // createDehors anime ce qui vit dehors : voitures, bus, vélos, passants, un chien, des oiseaux.
 import { rng } from "./hopital.js";
+import { planter } from "./flore.js";
 
 const PI = Math.PI, N = -PI / 2, S = PI / 2, E = 0, O = PI, { min, max, abs, hypot: hyp, cos, sin, floor, round } = Math;
 const clamp = (v, a, b) => max(a, min(b, v)), wrap = (a) => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; }, ease = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
@@ -11,17 +12,17 @@ const clamp = (v, a, b) => max(a, min(b, v)), wrap = (a) => { while (a > PI) a -
 export const TR = 14, CH = 56, RUE = CH + 2 * TR, H0 = 1.2;
 
 /* ---------- Les ambiances de quartier ---------- */
-const TUILE = ["#E58A6B", "#D9775B", "#E39A6E", "#CB6B58"], ARDOISE = ["#6C83A3", "#5D7396", "#7F8FA8"], VERTS = ["#6BBF7F", "#5DB88C", "#7CC68D", "#86C870"], CERISE = "#F7B9CB", VIFS = ["#3FB8AF", "#5BB7E5", "#F4796B", "#FFCB47", "#8FCF7A", "#B7A3E8"];
+const TUILE = ["#E58A6B", "#D9775B", "#E39A6E", "#CB6B58"], ARDOISE = ["#6C83A3", "#5D7396", "#7F8FA8"], VIFS = ["#3FB8AF", "#5BB7E5", "#F4796B", "#FFCB47", "#8FCF7A", "#B7A3E8"];
 export const AMBIANCES = {
-  pavillons: { nom: "quartier de maisons", murs: ["#FFF3E0", "#FDE3C8", "#F9D9CF", "#E8EEF7", "#E3F1E6", "#FFF0C2"], toits: TUILE, feuilles: [...VERTS, CERISE], limite: "haie", rue: "arbreRond",
+  pavillons: { nom: "quartier de maisons", murs: ["#FFF3E0", "#FDE3C8", "#F9D9CF", "#E8EEF7", "#E3F1E6", "#FFF0C2"], toits: TUILE, limite: "haie",
     haut: ["maisonB", "maisonA", "maisonB", "pavillon", "maisonA", "boutique", "maisonB"], bas: ["maisonA", "maisonB", "maisonA", "jeux", "pavillon"], ancres: ["ecole", "square"], etages: [0, 1] },
-  bourg: { nom: "vieux bourg", murs: ["#FFEBCB", "#F6D7B8", "#F3E4F7", "#FCE1D4", "#EFE3CF", "#DDEBF3"], toits: [...ARDOISE, TUILE[1]], feuilles: [...VERTS, VERTS[0]], limite: "grille", rue: "arbreRue",
+  bourg: { nom: "vieux bourg", murs: ["#FFEBCB", "#F6D7B8", "#F3E4F7", "#FCE1D4", "#EFE3CF", "#DDEBF3"], toits: [...ARDOISE, TUILE[1]], limite: "grille",
     haut: ["boutique", "rang", "boutique", "immB", "rang", "boutique"], bas: ["rang", "maisonA", "echoppe", "rang", "maisonB"], ancres: ["mairie", "square"], etages: [1, 2] },
-  centre: { nom: "centre-ville", murs: ["#F4F0E8", "#E9EEF4", "#FBE5D3", "#E2ECE9", "#F6E0DC", "#EDE6F6"], toits: ARDOISE, feuilles: [VERTS[1], VERTS[0], VERTS[2]], limite: "grille", rue: "arbreRue",
+  centre: { nom: "centre-ville", murs: ["#F4F0E8", "#E9EEF4", "#FBE5D3", "#E2ECE9", "#F6E0DC", "#EDE6F6"], toits: ARDOISE, limite: "grille",
     haut: ["immA", "boutique", "immC", "immB", "immA", "boutique", "immB"], bas: ["echoppe", "rang", "echoppe", "jeux", "pavillon"], ancres: ["marche", "caserne", "square"], etages: [2, 4] },
-  parc: { nom: "bord de parc", murs: ["#FFFFFF", "#F4F7FA", "#FFF7EA", "#E9F2EC"], toits: ["#34507A", "#4A6A8F", "#5B7F78"], feuilles: ["#5DB88C", "#6BBF7F", "#8CCB6E", "#4FA58A"], limite: "haie", rue: "arbreRond",
+  parc: { nom: "bord de parc", murs: ["#FFFFFF", "#F4F7FA", "#FFF7EA", "#E9F2EC"], toits: ["#34507A", "#4A6A8F", "#5B7F78"], limite: "haie",
     haut: ["parc", "pavillon", "parc", "immA", "pavillon", "parc"], bas: ["pavillon", "parc", "maisonA", "parc"], ancres: ["ecole", "etang"], etages: [1, 2] },
-  canal: { nom: "bord de canal", murs: ["#FDE3C8", "#DDEBF3", "#FFF0C2", "#F9D9CF", "#E3F1E6", "#F3E4F7"], toits: [TUILE[1], ARDOISE[0], TUILE[3], ARDOISE[2]], feuilles: [...VERTS, CERISE, CERISE], limite: "haie", rue: "arbreRue",
+  canal: { nom: "bord de canal", murs: ["#FDE3C8", "#DDEBF3", "#FFF0C2", "#F9D9CF", "#E3F1E6", "#F3E4F7"], toits: [TUILE[1], ARDOISE[0], TUILE[3], ARDOISE[2]], limite: "haie",
     haut: ["rang", "boutique", "maisonB", "rang", "immB", "boutique"], bas: ["maisonA", "rang", "echoppe", "maisonB"], ancres: ["marche", "square"], etages: [1, 2], canal: true },
 };
 const TIRAGE = { petit: ["pavillons", "bourg", "parc", "canal"], moyen: ["pavillons", "bourg", "centre", "parc", "canal"], grand: ["centre", "bourg", "canal", "centre", "parc"] };
@@ -81,7 +82,7 @@ export const tracer = (H) => {
   const LN = 66, LW = 66, LS = 64, LE = est ? 60 : 72, xo = XW - RUE, yn = YN - RUE, ys = YS + RUE, xe = est ? XE + RUE : XE, bornes = [xo - LW, yn - LN, xe + LE, ys + LS], [bx0, by0, bx1, by1] = bornes;
 
   /* Les zones peintes l'une sur l'autre, les coins ronds, les marques au sol, les objets. */
-  const signes = [], barrieres = [], zones = [], coins = [], marques = [], objets = [], batiments = [], occ = [], lampes = [], cerisiers = [];
+  const signes = [], barrieres = [], zones = [], coins = [], marques = [], objets = [], batiments = [], occ = [], lampes = [];
   const peins = (t, a, b, c, d) => { a = clamp(a, bx0, bx1); c = clamp(c, bx0, bx1); b = clamp(b, by0, by1); d = clamp(d, by0, by1); if (c - a > .05 && d - b > .05) zones.push([t, a, b, c, d]); };
   /** Un coin rond : (x, y) la pointe, (sx, sy) vers l'intérieur du trottoir, sous : ce qui apparaît dans l'angle. */
   const rond = (x, y, sx, sy, r, t, sous) => { coins.push({ x, y, sx, sy, r, t, sous }); };
@@ -91,8 +92,10 @@ export const tracer = (H) => {
   const libre = (x, y, r) => !occ.some((q) => x > q[0] - r && x < q[2] + r && y > q[1] - r && y < q[3] + r), loinH = (x, y, r) => !R.some((q) => x > q[0] - r && x < q[2] + r && y > q[1] - r && y < q[3] + r);
   /** Ce qui monte à h en (x, y) cacherait-il l'hôpital ? La caméra regarde depuis (1, 1, 1). */
   const cache_ = (x, y, h) => R.some((q) => max(0, x - q[2] - 1, y - q[3] - 1) < min(h, x - q[0] + 1, y - q[1] + 1));
-  const FE = (i) => A.feuilles[i % A.feuilles.length], arbre = (x, y, s = 1, m = null) => { const c = de(A.feuilles), M = m || de(cle === "parc" ? ["arbreRond", "arbreHaut", "conifere", "arbreRond"] : ["arbreRond", "arbreHaut", "arbreRond"]); if (cache_(x, y, 44)) return buisson(x, y, s); const k = M === "conifere" || M === "cypres" ? "#4FA58A" : c; if (k === CERISE && loinH(x, y, 0)) cerisiers.push([x, y]); pose(M, x, y, z() * 6.28, { s: s * (.88 + .24 * z()), c0: k, arbre: 1 }); prend(x, y, 9); };
-  const buisson = (x, y, s = 1) => { pose("arbuste", x, y, z() * 6.28, { s: s * (.85 + .4 * z()), c0: de(A.feuilles.filter((c) => c !== CERISE)), c2: de(VIFS) }); prend(x, y, 7); };
+  // Un arbre, un buisson : ici, seulement leur place. L'espèce se choisit à la fin, quand tout est posé (flore.js), selon le lieu : jardin, parc,
+  // hôpital ou rive. saute : des tirages que l'on jette, pour qu'une ville garde son tracé d'une version à l'autre.
+  let lieu = "hopital"; const saute = (n) => { while (n--) z(); }, arbre = (x, y, s = 1) => { saute(2); if (cache_(x, y, 44)) return buisson(x, y, s); pose("arbre", x, y, z() * 6.28, { s: s * (.88 + .24 * z()), arbre: 1, lieu }); prend(x, y, 9); };
+  const buisson = (x, y, s = 1) => { const h = z() * 6.28, k = s * (.85 + .4 * z()); saute(2); pose("arbuste", x, y, h, { s: k }); prend(x, y, 7); };
 
   /* ----- Les rues ----- */
   const rues = [{ id: "N", ax: "x", c: YN - TR - CH / 2 }, { id: "S", ax: "x", c: YS + TR + CH / 2 }, { id: "W", ax: "y", c: XW - TR - CH / 2 }, ...(est ? [{ id: "E", ax: "y", c: XE + TR + CH / 2 }] : [])], rh = rues.filter((q) => q.ax === "x"), rv = rues.filter((q) => q.ax === "y");
@@ -177,9 +180,9 @@ export const tracer = (H) => {
   for (const B of bandes) {
     const { P } = B, rp = (t, u0, v0, u1, v1) => { const [a, b] = P(u0, v0), [c, d] = P(u1, v1); peins(t, min(a, c), min(b, d), max(a, c), max(b, d)); }, ob = (m, u, v, h = 0, o = {}) => { const [x, y] = P(u, v); return pose(m, x, y, B.h + h, o); };
     const corps = (u, v, w, d, h, nom) => { const a = P(u - w / 2, v - d / 2), b = P(u + w / 2, v + d / 2), q = { x0: min(a[0], b[0]), y0: min(a[1], b[1]), x1: max(a[0], b[0]), y1: max(a[1], b[1]), h, nom }; batiments.push(q); occ.push([q.x0, q.y0, q.x1, q.y1]); return q; };
-    const teintes = () => ({ c0: de(A.murs), c1: de(A.toits), c2: de(VIFS) }), vert = (u, v, s = 1, m = null) => { const [x, y] = P(u, v); if (libre(x, y, 5)) arbre(x, y, s, m); }, bui = (u, v) => { const [x, y] = P(u, v); if (libre(x, y, 4)) buisson(x, y); };
-    const cloture = (u0, u1, v, trou = null, m = null, c = BLANC) => { const seg = (a, b) => { const n = max(1, round((b - a) / 20)), l = (b - a) / n; if (b - a < 4) return; for (let i = 0; i < n; i++) ob(m || "cloture", a + l * (i + .5), v, 0, { sx: l / 20, c0: m === "haie" ? FE(i) === CERISE ? VERTS[0] : FE(0) : c }); }; if (trou) { seg(u0, trou[0]); seg(trou[1], u1); } else seg(u0, u1); };
-    const flanc = (u, v0, v1, m = "haie") => { const n = max(1, round((v1 - v0) / 20)), l = (v1 - v0) / n; for (let i = 0; i < n; i++) ob(m, u, v0 + l * (i + .5), PI / 2, { sx: l / 20, c0: m === "haie" ? VERTS[0] : BLANC }); };
+    const teintes = () => ({ c0: de(A.murs), c1: de(A.toits), c2: de(VIFS) }), vert = (u, v, s = 1) => { const [x, y] = P(u, v); if (libre(x, y, 5)) arbre(x, y, s); }, bui = (u, v) => { const [x, y] = P(u, v); if (libre(x, y, 4)) buisson(x, y); };
+    const cloture = (u0, u1, v, trou = null, m = null, c = BLANC) => { const seg = (a, b) => { const n = max(1, round((b - a) / 20)), l = (b - a) / n; if (b - a < 4) return; for (let i = 0; i < n; i++) ob(m || "cloture", a + l * (i + .5), v, 0, { sx: l / 20, c0: c }); }; if (trou) { seg(u0, trou[0]); seg(trou[1], u1); } else seg(u0, u1); };
+    const flanc = (u, v0, v1, m = "haie") => { const n = max(1, round((v1 - v0) / 20)), l = (v1 - v0) / n; for (let i = 0; i < n; i++) ob(m, u, v0 + l * (i + .5), PI / 2, { sx: l / 20, c0: BLANC }); };
     const fond = B.d, g = B.sg;
     // Le jardin derrière une maison : devant nous au sud et à l'est, il se voit tout entier.
     const jardin = (u, w, v) => { const D = fond - v; if (D < 14) return; const l = melange(["piscine", "potager", "transat", "jeu", "arbres", "serre"]).slice(0, 2), c = [u - w / 4, u + w / 4]; l.forEach((k, i) => { const q = c[i], m = v + D / 2 + 1; if (k === "piscine" && D > 20) { rp("dalle", q - 16, m - 11, q + 16, m + 11); ob("piscine", q, m, 0); const [x, y] = P(q, m); prend(x, y, 34, 24); } else if (k === "potager" && D > 18) { ob("potager", q, m); const [x, y] = P(q, m); prend(x, y, 24, 24); } else if (k === "serre" && D > 24) { ob("serre", q, m); const [x, y] = P(q, m); prend(x, y, 30, 22); } else if (k === "transat") { ob("transat", q - 4, m, g > 0 ? 0 : PI, { c2: de(VIFS) }); ob("transat", q + 4, m, 0, { c2: de(VIFS) }); const [x, y] = P(q, m); prend(x, y, 16, 14); } else if (k === "jeu" && D > 18) { ob("balancoire", q, m); const [x, y] = P(q, m); prend(x, y, 26, 14); } }); for (let i = 0; i < 4; i++) vert(u - w / 2 + 7 + (w - 14) * z(), v + 6 + (D - 12) * z(), .8); bui(u - w / 2 + 6, v + 5); };
@@ -217,14 +220,15 @@ export const tracer = (H) => {
     }
     const ordre = melange(l), jeu = reste / (ordre.length + 1); let u = B.a + (ordre.length ? 0 : 0);
     const bouche = (a, b) => { if (b - a < 9) return; const m = (a + b) / 2, w = b - a; for (let v = 9; v < fond - 6; v += 15) for (let q = a + 7; q <= b - 6; q += 17) { const [x, y] = P(q + (z() - .5) * 4, v + (z() - .5) * 5); if (z() < .34 && libre(x, y, 8)) arbre(x, y, .85); else if (libre(x, y, 4)) buisson(x, y); } if (w > 30) { ob("banc", m, 6, PI, { z: H0 }); prend(...P(m, 6), 18); } };
-    for (const k of ordre) { bouche(u, u + jeu); u += jeu; const w = KINDS[k][0]; KINDS[k][1](u + w / 2, w); B.lots.push([k, u, u + w]); u += w; } bouche(u, B.b);
+    for (const k of ordre) { bouche(u, u + jeu); u += jeu; const w = KINDS[k][0]; lieu = /^(square|jeux|parc|etang)$/.test(k) ? "parc" : "jardin"; KINDS[k][1](u + w / 2, w); lieu = "jardin"; B.lots.push([k, u, u + w]); u += w; } bouche(u, B.b);
   }
-  if (canal) {      // le quai : des péniches, des bancs, des platanes ; de l'autre côté, l'eau va jusqu'au bord
+  lieu = "rive"; if (canal) {      // le quai : des péniches, des bancs, des arbres ; de l'autre côté, l'eau va jusqu'au bord
     for (const [a, b] of coupe(bx0, bx1, rvs)) { const n = floor((b - a) / 118); for (let i = 0; i < n; i++) { const x = a + (b - a) * (i + .5) / n; pose("peniche", x + (z() - .5) * 20, (canal.y0 + canal.y1) / 2 + 4, z() < .5 ? 0 : PI, { z: -4, zs: -2.3, c0: de(A.murs), c2: de(["#34507A", "#4E7F6B", "#A8493F"]) }); } for (let x = a + 16, i = 0; x < b - 10; x += 30, i++) { if (i % 2) arbre(x, canal.y1 + 17, .95); else { pose("banc", x, canal.y1 + 9, PI, { z: H0 }); if (i % 4 === 0) { pose("lampeB", x + 14, canal.y1 + 5, 0, { z: H0 }); lampes.push([x + 14, canal.y1 + 5, 0, 0]); } } } for (let x = a + 5; x < b - 2; x += 12) pose("borne", x, canal.y1 + 2, 0, { z: H0, s: .8 }); }
   }
 
   /* ---------- L'enceinte, le mobilier ---------- */
-  const pan = (axe, f, a, b, trous = [], m = A.limite) => { const c = de(VERTS), l = []; let u = a; for (const [p, q] of trous.sort((p, q) => p[0] - q[0])) { if (p > u) l.push([u, p]); u = max(u, q); } if (b > u) l.push([u, b]); for (const [p, q] of l) { if (q - p < 5) continue; const n = max(1, round((q - p) / 20)), k = (q - p) / n; for (let i = 0; i < n; i++) { const w = p + k * (i + .5); axe === "x" ? pose(m, w, f, 0, { sx: k / 20, c0: c }) : pose(m, f, w, PI / 2, { sx: k / 20, c0: c }); } } };
+  lieu = "hopital";
+  const pan = (axe, f, a, b, trous = [], m = A.limite) => { saute(1); const l = []; let u = a; for (const [p, q] of trous.sort((p, q) => p[0] - q[0])) { if (p > u) l.push([u, p]); u = max(u, q); } if (b > u) l.push([u, b]); for (const [p, q] of l) { if (q - p < 5) continue; const n = max(1, round((q - p) / 20)), k = (q - p) / n; for (let i = 0; i < n; i++) { const w = p + k * (i + .5); axe === "x" ? pose(m, w, f, 0, { sx: k / 20 }) : pose(m, f, w, PI / 2, { sx: k / 20 }); } } };
   const troue = (nom, i) => parkings.filter((p) => p.nom === nom).map((p) => p.trou.map((u) => p.P(u, 0)[i]));
   pan("x", YN + 3.4, XW + 1, XE - 1, [[lg.x0 + 53, lg.x1 - 1], ...troue("personnel nord", 0)]); pan("x", YS - 3.4, XW + 1, XE - 1, [[X0 - 18, X0 + 2], ...troue("visiteurs", 0), [X0 - 74, X0 - 28]]); pan("y", XE - 3.4, YN + 7, YS - 7, troue("personnel est", 1)); pan("y", XW + 3.6, YN + 7, co.s - 21); pan("y", XW + 3.6, co.e + 18, co.y1 - 3); pan("x", co.y0 - 4, XW + 8, X0 - 8, [], "haie"); pan("y", XW + 3.6, dm.y1 + 3, YS - 7);
   pan("x", co.y1 + 4, XW + 5, X0 - 46, [], "haie");
@@ -232,7 +236,7 @@ export const tracer = (H) => {
   for (const y of [out[1] - 14, out[1] + 14]) pose("pilier", XW + 4, y, 0, Z); for (const y of [out[1] - 9, out[1] - 3, out[1] + 3, out[1] + 9]) pose("borne", XW + 4, y, 0, Z); { const seg = (a, b) => { const n = round((b - a) / 20), k = (b - a) / n; for (let i = 0; i < n; i++) pose("grille", XW + 4, a + k * (i + .5), PI / 2, { ...Z, sx: k / 20 }); }; seg(co.y1 + 8, out[1] - 17); seg(out[1] + 17, pv[3] + 2); }
   for (const x of [X0 - 18, X0 + 2]) pil(x, YS - 3.4); for (const [a, b] of troue("visiteurs", 0)) { pil(a, YS - 3.4); pil(b, YS - 3.4); }
   // Le parvis : le totem, l'œuvre, les drapeaux, des bancs, des bacs ; les brancards et la porte gardent leur passage.
-  const py = out[1], cx = X0 - 66; bp("totem", XW + 16, py - 38, 0); bp("arbreRue", X0 - 56, py - 36, 0, { c0: FE(0) }); bp("banc", X0 - 66, py - 22, 0); for (const x of [XW + 14, X0 - 48]) for (const y of [py - 15, py + 15]) bp("bac", x, y, 0, { c2: "#34507A" });
+  const py = out[1], cx = X0 - 66; bp("totem", XW + 16, py - 38, 0); bp("arbreRue", X0 - 56, py - 36, 0, { pied: 1 }); bp("banc", X0 - 66, py - 22, 0); for (const x of [XW + 14, X0 - 48]) for (const y of [py - 15, py + 15]) bp("bac", x, y, 0, { c2: "#34507A" });
   bp("oeuvre", cx, py + 38, 0); for (const [x, y, h] of [[cx, py + 22, 0]]) bp("banc", x, y, h); for (const [k, c] of ["#5BB7E5", "#FFCB47", "#F4796B"].entries()) pose("drapeau", XW + 11 + 9 * k, py + 56, 0, { ...Z, c2: c }); bp("velogare", X0 - 50, py + 38, 0, { c2: "#F4796B" }); bp("poubelle", X0 - 62, py - 24);
   pose("lampeB", XW + 12, py - 24, 0, Z); pose("lampeB", X0 - 48, py + 26, 0, Z); lampes.push([XW + 12, py - 24, 0, 0], [X0 - 48, py + 26, 0, 0]);
   // Le terre-plein de la dépose-minute, ce qui la borde.
@@ -242,7 +246,7 @@ export const tracer = (H) => {
   const bus = { x: X0 - 50, y: YS + 28, abri: [X0 - 51, YS - 4.6] }; peins("dalle", X0 - 74, YS - 11, X0 - 28, YS); pose("abribus", ...bus.abri, 0, { ...Z, c2: "#5BB7E5" }); panneau("arretbus", bus.x - 27, YS + 10.6, PI / 2); for (const y of [YS + TR + 1.6, YS + TR + 25.4]) for (let x = bus.x - 44; x < bus.x + 40; x += 8) trace(x, y - .5, x + 5, y + .5, JAUNE);
   // Les parkings : la guérite, les barrières, les bornes de recharge, un arbre et un lampadaire en bout de rangée, les voitures garées.
   pose("guerite", ax + 36, YS - 30, 0, { c2: "#5BB7E5" }); for (const b of [[ax + 30, YS - 16, PI], [ax + 42, YS - 16, 0]]) { pose("barriere", ...b); barrieres.push(b); } panneau("panneauP", ax + 78, YS + 10.6, 0);
-  const reverbere = (x, y, h) => { pose("lampe", x, y, h); lampes.push([x, y, h + S, 1]); }; for (const [i, [x, y]] of pk.ilots.entries()) if (i % 4 === 0) { pose("arbreRue", x, y, z() * 6, { c0: FE(i / 4), s: .82 }); prend(x, y, 9); } else if (i % 4 === 3) reverbere(x, y, PI / 2); else pose("arbuste", x, y, z() * 6, { s: .7, c0: VERTS[1], c2: de(VIFS) }); if (!pk.ilots.length) { if (pk.x1 + 6 < XE - 8) reverbere(pk.x1 + 5, pk.ay, PI / 2); reverbere(X0 + 5, pk.ay + 26, -PI / 2); }
+  const reverbere = (x, y, h) => { pose("lampe", x, y, h); lampes.push([x, y, h + S, 1]); }; for (const [i, [x, y]] of pk.ilots.entries()) if (i % 4 === 0) { pose("arbreRue", x, y, z() * 6, { s: .82 }); prend(x, y, 9); } else if (i % 4 === 3) reverbere(x, y, PI / 2); else { const h = z() * 6; saute(1); pose("arbuste", x, y, h, { s: .7 }); } if (!pk.ilots.length) { if (pk.x1 + 6 < XE - 8) reverbere(pk.x1 + 5, pk.ay, PI / 2); reverbere(X0 + 5, pk.ay + 26, -PI / 2); }
   for (const p of parkings) { const { P } = p; if (p === pk) continue; const u = p.eu, h = (a, b) => { const o = P(0, 0), q = P(a, b); return Math.atan2(q[1] - o[1], q[0] - o[0]); }; for (const [a, d] of [[1.6, 1], [46.4, -1]]) { const b = [...P(u + a, 14), h(d, 0)]; pose("barriere", ...b); barrieres.push(b); } const s = P(u + 56, -10.6); panneau("panneauP", s[0], s[1], 0); const [x, y] = P(p.L + 5, p.va + 12); if (loinH(x, y, 4) && x < XE - 6 && y < pk.y0 - 10) reverbere(x, y, h(-1, 0) - S); }
   for (const q of pk.places) if (q.genre === "elec") pose("recharge", q.x + 10.4, q.fy + (q.h > 0 ? 1.8 : -1.8), q.h > 0 ? PI : 0);
   const garee = (q, k = z()) => { const c = de(PEINTURES), a = k < .5, m = a ? .9 : 3, f = z() < .62 ? 0 : PI, d = (z() - .5) * 2 * m; q.pris = 1; pose(a ? "auto" : "citadine", q.x + cos(q.h) * d - sin(q.h) * (z() - .5) * 1.6, q.y + sin(q.h) * d + cos(q.h) * (z() - .5) * 1.6, q.h - S + f + (z() - .5) * .03, { c0: c, c1: z() < .7 ? c : BLANC, c2: de(VIFS) }); };
@@ -260,21 +264,21 @@ export const tracer = (H) => {
   for (const r of R) { for (let x = r[0] + 9; x < r[2] - 4; x += 15) for (const y of [r[3] + 13.5, r[1] - 13.5]) if (z() < .72 && loinH(x, y, 11) && vertes(x, y) && libre(x, y, 3)) z() < .75 ? buisson(x, y, .95) : (pose("fleurs", x, y, z() * 6, { c2: de(VIFS), s: 1.4 }), prend(x, y, 5)); for (let y = r[1] + 9; y < r[3] - 4; y += 15) { const x = r[2] + 13.5; if (z() < .72 && loinH(x, y, 11) && vertes(x, y) && libre(x, y, 3)) buisson(x, y, .95); } }
   // Un salon de plein air là où la façade recule assez : bancs, table, massif.
   { let n = 0; const vus = []; for (const [w, d] of [[60, 34], [44, 26]]) for (let x = X0 + 30; x < X1 && n < (grand ? 4 : 2); x += 12) for (const c of [bas(x - w / 2, x + w / 2) + 14 + d / 2, haut(x - w / 2, x + w / 2) - 14 - d / 2]) { if (vus.some((q) => abs(q[0] - x) < 90 && abs(q[1] - c) < 60)) continue; let ok = c - d / 2 > YN + 9 && c + d / 2 < YS - 9 && x + w / 2 < XE - 9; for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) ok &&= vertes(x + a * w / 2, c + b * d / 2) && libre(x + a * w / 2, c + b * d / 2, 2) && loinH(x + a * w / 2, c + b * d / 2, 10); if (!ok) continue; vus.push([x, c]); n++;
-    const k = d / 2 - 3; peins("allee", x - w / 2 + 6, c - k, x + w / 2 - 6, c + k); pose("massif", x, c, 0, { c2: de(VIFS) }); pose("banc", x - w / 2 + 14, c, PI * 1.5); pose("banc", x + w / 2 - 14, c, PI / 2); if (w > 50) { pose("piquenique", x - 1, c + (c > (Y0 + Y1) / 2 ? 0 : 0) + 40, 0, {}); objets.pop(); } prend(x, c, w - 8, d - 4); const v = c > (Y0 + Y1) / 2 ? bas(x - 4, x + 4) + 8 : haut(x - 4, x + 4) - 8; peins("allee", x - 4, min(v, c), x + 4, max(v, c)); prend(x, (v + c) / 2, 10, abs(v - c)); pose("lampeB", x + w / 2 - 9, c - k + 2); lampes.push([x + w / 2 - 9, c - k + 2, 0, 0]); } }
+    const k = d / 2 - 3; peins("allee", x - w / 2 + 6, c - k, x + w / 2 - 6, c + k); pose("massif", x, c, 0, { c2: de(VIFS), seul: 1 }); pose("banc", x - w / 2 + 14, c, PI * 1.5); pose("banc", x + w / 2 - 14, c, PI / 2); if (w > 50) { pose("piquenique", x - 1, c + (c > (Y0 + Y1) / 2 ? 0 : 0) + 40, 0, {}); objets.pop(); } prend(x, c, w - 8, d - 4); const v = c > (Y0 + Y1) / 2 ? bas(x - 4, x + 4) + 8 : haut(x - 4, x + 4) - 8; peins("allee", x - 4, min(v, c), x + 4, max(v, c)); prend(x, (v + c) / 2, 10, abs(v - c)); pose("lampeB", x + w / 2 - 9, c - k + 2); lampes.push([x + w / 2 - 9, c - k + 2, 0, 0]); } }
   { const pas = 21, gx = floor((XE - XW) / pas), gy = floor((YS - YN) / pas), ph = z() * 9; for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++) { const x = XW + 13 + i * pas + (z() - .5) * 9, y = YN + 14 + j * pas + (z() - .5) * 9, dense = .5 + .5 * sin(x * .037 + ph) * cos(y * .045 + ph); if (!vertes(x, y) || x > XE - 10 || y > YS - 10 || !loinH(x, y, 13)) continue; if (z() < (dense > .56 ? .5 : .07) && libre(x, y, 9) && !cache_(x, y, 44)) arbre(x, y, 1); else if (z() < (dense > .5 ? .3 : .1) && libre(x, y, 3)) buisson(x, y); else if (libre(x, y, 1)) pose(z() < .5 ? "herbes" : "fleurs", x, y, z() * 6, { c0: "#9ED584", c2: de(VIFS), ombre: false }); } }
   // Les rues : côté hôpital, un réverbère tous les seize mètres ; en face, un alignement d'arbres, un tous les sept mètres. Rien devant une porte, un passage ou un arrêt.
   const tenu = (x, y) => { let t = null; for (const q of zones) if (x > q[1] && x < q[3] && y > q[2] && y < q[4]) t = q[0]; return t; };
   for (const r of rues) for (const s of [-1, 1]) { const X = r.ax === "x", [a0, a1] = X ? [bx0, bx1] : [by0, by1], f = r.c + s * (CH / 2 + 3.6), tr = (X ? rv : rh).map((q) => q.c), face = X ? (s > 0 ? PI : 0) : (s > 0 ? PI / 2 : -PI / 2), lampe = s === (r.c < (X ? YN + YS : XW + XE) / 2 ? 1 : -1), pas = lampe ? 160 : 72; let vu = -1e9; for (let u = a0 + 12; u < a1 - 6; u += 8) {
     if (u - vu < pas) continue;
     if (tr.some((c) => abs(u - c) < CH / 2 + 24)) continue; const [x, y] = X ? [u, f] : [f, u]; if (signes.some((q) => hyp(q[0] - x, q[1] - y) < 15)) continue; if ([-9, 0, 9].some((e) => tenu(X ? u + e : f, X ? f : u + e) !== "trottoir")) continue; if (!X && r.id === "W" && abs(u - passage.y) < 17) continue; if (X && r.id === "S" && s < 0 && u > bus.x - 34 && u < bus.x + 34) continue;
-    vu = u; if (lampe) { pose("lampe", x, y, face, Z); lampes.push([x, y, face + PI / 2, 1]); } else { const M = A.rue, c = de(A.feuilles); pose(M === "arbreRue" ? M : "arbreRue", x, y, M === "arbreRue" ? 0 : z() * 6, { ...Z, c0: c, s: .92 + .12 * z(), arbre: 1 }); if (c === CERISE) cerisiers.push([x, y]); } } }
+    vu = u; if (lampe) { pose("lampe", x, y, face, Z); lampes.push([x, y, face + PI / 2, 1]); } else { pose("arbreRue", x, y, z() * 6, { ...Z, arbre: 1 }); } } }
   for (const [x, y, h] of [[XW - 11, out[1] + 24, PI / 2], [XW + 40, YN - 10.6, 0]]) if (tenu(x, y) === "trottoir") { pose("poubelle", x, y, h, Z); pose("boite", x, y - (h ? 6 : 0) + (h ? 0 : 0), h, { ...Z, x: h ? x : x + 7 }); }
 
   /* ---------- Les feux ---------- */
   const feux = []; for (const [i, c] of carrefours.entries()) { const k = CH / 2, b = [[c.x + k + 3.4, c.y + k + 17, 0, "NS"], [c.x - k - 3.4, c.y - k - 17, PI, "NS"], [c.x - k - 17, c.y + k + 3.4, PI / 2, "EO"], [c.x + k + 17, c.y - k - 3.4, -PI / 2, "EO"]]; for (const [x0, y0, h, axe] of b) { /* une sortie de garage au coin de la rue : le feu se décale, il reste sur le trottoir */ let x = x0, y = y0; for (const d of [0, -4, -8, 5, 10, 16, 24, 34]) { const u = axe === "NS" ? x0 : x0 + Math.sign(x0 - c.x) * d, v = axe === "NS" ? y0 + Math.sign(y0 - c.y) * d : y0; if ([-8, 0, 8].every((e) => /trottoir|route/.test(tenu(axe === "NS" ? u : u + e, axe === "NS" ? v + e : v))) && tenu(u, v) === "trottoir") { [x, y] = [u, v]; break; } } pose("feu", x, y, h, Z); feux.push({ x, y, h, axe, c: i }); } }
 
-  /* ---------- Le terrain, en un seul maillage ---------- */
-  const T = terrain({ bornes, zones, coins, marques, R, X0, amb, out }), sol = T.sol;
+  /* ---------- Le terrain, en un seul maillage, puis ce qui y pousse ---------- */
+  const T = terrain({ bornes, zones, coins, marques, R, X0, amb, out }), sol = T.sol, F = planter({ cle, graine: H.seed, objets, batiments, zones, rues, canal, campus: [XW, YN, XE, YS], type: T.type }, H);
   for (const q of objets) { if (q.z == null) q.z = max(0, T.haut(q.x, q.y)); q.zs ??= (q.x > XW && q.x < XE && q.y > YN && q.y < YS ? q.z : max(q.z, H0)) + .08; }
   /* ---------- Où l'on roule, où l'on marche ---------- */
   const voies = [], sens = (id, dir) => { const r = rues.find((q) => q.id === id), X = r.ax === "x", d = dir * (X ? 1 : -1) * 14, a = dir > 0 ? (X ? bx0 : by0) - 30 : (X ? bx1 : by1) + 30, b = dir > 0 ? (X ? bx1 : by1) + 30 : (X ? bx0 : by0) - 30; return { id, dir, X, f: r.c + d, a, b }; }, ligne = (v) => (v.X ? [[v.a, v.f], [v.b, v.f]] : [[v.f, v.a], [v.f, v.b]]), route = (o) => voies.push({ ...o, C: o.C || courbe(o.P, o.r || 20) });
@@ -289,7 +293,7 @@ export const tracer = (H) => {
   const lignesPied = []; for (const r of rues) for (const s of [-1, 1]) { const f = r.c + s * (CH / 2 + 9.2), X = r.ax === "x"; lignesPied.push({ X, f, id: r.id, s }); }
   const oiseaux = []; for (const q of objets) if (q.arbre && loinH(q.x, q.y, 14)) oiseaux.push([q.x + 13, q.y + 5]);
   const bonhommes = [[X0 - 60, sw[1] + 30], [pk.x1 + 14, YS - 58], [X1 + 22, (Y0 + Y1) / 2]].filter(([x, y]) => libre(x, y, 3) && x < XE - 8);
-  return { cle, graine: H.seed, nom: A.nom, barrieres, bancs: objets.filter((q) => q.m === "banc"), haut: T.haut, bornes, campus: [XW, YN, XE, YS], hopital: [X0, Y0, X1, Y1], terrain: T.mesh, objets, batiments, zones, coins, sol, type: T.type, rues, carrefours, passage, feux, lampes, voies, voie, quais, co, dm, boucle, pk, parkings, bus, pad, lignesPied, cerisiers, oiseaux, bonhommes, bandes, canal, est, taille, lg };
+  return { cle, graine: H.seed, nom: A.nom, barrieres, bancs: objets.filter((q) => q.m === "banc"), haut: T.haut, bornes, campus: [XW, YN, XE, YS], hopital: [X0, Y0, X1, Y1], terrain: T.mesh, objets, batiments, zones, coins, sol, type: T.type, rues, carrefours, passage, feux, lampes, voies, voie, quais, co, dm, boucle, pk, parkings, bus, pad, lignesPied, flore: F.flore, cour: F.cour, oiseaux, bonhommes, bandes, canal, est, taille, lg };
 };
 
 /* ---------- Le maillage du sol ----------
