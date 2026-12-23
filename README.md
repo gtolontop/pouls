@@ -158,6 +158,7 @@ node art/export_plan.mjs                                       # plan.js, module
 blender -b --factory-startup -P art/models.py                  # personnages, objets, véhicules
 blender -b --factory-startup -P art/build.py                   # le décor (set.bin.gz) et sa lumière, dans art/out/
 python art/export_assets.py                                    # art/out/ → site/assets/art/
+node art/urgences.mjs                                          # le bâtiment de /urgences/ sans son terrain ; la ville du jeu l'entoure
 blender -b --factory-startup -P art/build.py -- --kit --out site/assets/art     # les salles du jeu, une par une
 python art/export_assets.py kit                                # leur lumière, dans kit.webp
 ```

@@ -89,7 +89,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var
 .hud.tr{top:var(--in);right:var(--in)}
 .st{display:flex;flex-direction:column;justify-content:center;gap:6px;padding:9px 16px;border-left:1px solid rgba(10,22,40,.06)}
 .st:first-child{border:0}
-.st small,.role small,.cost small{font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);white-space:nowrap}
+.st small,.role small,.cost small{font-size:12px;font-weight:500;color:var(--mute);white-space:nowrap}
 .st b{font:700 20px/1 var(--title);letter-spacing:-.01em;color:var(--ink);white-space:nowrap}
 
 /* L'équipe : par métier, le nombre de l'heure, − et +, et la journée en 24 barres. */
