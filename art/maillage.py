@@ -67,10 +67,12 @@ def niveaux(items, unite, tol3=TOL):
     for e, l0, l1, l2, _ in out: l1 = l1 or l0; res.append((e, [l0, vide if e < DROP[1] else l1, vide if e < DROP[2] else l2 or l1]))
     return res
 
-def confondues(faces, seuil=.015):
+def confondues(faces, seuil=.07, ecart=.1, plat=.04):
     """Les faces de même plan qui se recouvrent, de couleurs différentes : sur un téléphone, on verrait tantôt l'une, tantôt l'autre.
-    faces : par morceau (sommets, triangles, couleur, groupe), en unités de jeu ; ne regarde que les groupes égaux. Rend { morceau : normale }
-    pour ceux qu'il faut avancer d'un rien : le plus petit de chaque paire."""
+    faces : par morceau (sommets, triangles, couleur, groupe), en unités de jeu ; ne regarde que les groupes égaux. Rend { morceau : décalage }
+    pour le plus petit de chaque paire : devant s'il est devant ou à ras, plus loin derrière s'il est déjà derrière.
+    Une face debout ou penchée : à moins de seuil l'une de l'autre, un téléphone les confond (il arrondit chaque sommet à une fraction de pixel) ;
+    on les met à ecart. Une face à plat a une profondeur constante (gl.js, clip) : moins de .015 est confondu, plat suffit."""
     tri, nor, dist, own, aire = [], [], [], [], []
     for i, (V, T, c, g) in enumerate(faces):
         a = V[T].astype(np.float64); n = np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]); s = np.linalg.norm(n, axis=1); ok = s > .004; n = n[ok] / s[ok, None]; a = a[ok]
@@ -87,16 +89,19 @@ def confondues(faces, seuil=.015):
                 a, b = p @ ax / l, q @ ax / l
                 if a.max() <= b.min() + .02 or b.max() <= a.min() + .02: return False
         return True
-    res, vus = {}, set()
+    res, vus, sup = {}, set(), np.where(np.abs(nor[:, 2]) > .98, .015, seuil)
     for ids in groups.values():
         if len(ids) < 2: continue
         ids = np.array(ids); n = nor[ids[0]]; ax = np.argsort(np.abs(n))[:2]; B0, B1 = tri[ids][:, :, ax].min(1), tri[ids][:, :, ax].max(1)
         for a in range(len(ids)):
-            m = np.nonzero((own[ids] > own[ids[a]]) & (np.abs(dist[ids] - dist[ids[a]]) < seuil) & (B0 < B1[a] - .02).all(1) & (B1 > B0[a] + .02).all(1))[0]
+            m = np.nonzero((own[ids] > own[ids[a]]) & (np.abs(dist[ids] - dist[ids[a]]) < sup[ids[a]]) & (B0 < B1[a] - .02).all(1) & (B1 > B0[a] + .02).all(1))[0]
             for b in m:
                 i, j = own[ids[a]], own[ids[b]]
                 if (i, j) in vus or faces[i][2] == faces[j][2]: continue
-                if touche(tri[ids[a]][:, ax], tri[ids[b]][:, ax]): vus.add((i, j)); w = i if aire[i] < aire[j] else j; res[w] = nor[ids[a]]
+                if touche(tri[ids[a]][:, ax], tri[ids[b]][:, ax]): 
+                    vus.add((i, j)); w = i if aire[i] < aire[j] else j; d = (dist[ids[a]] - dist[ids[b]]) * (1 if w == i else -1); e = plat if abs(nor[ids[a]][2]) > .98 else ecart
+                    v = nor[ids[a]] * ((e - d) if d > -.012 else -(e + d))
+                    if w not in res or np.linalg.norm(v) > np.linalg.norm(res[w]): res[w] = v
     return res
 
 def paquet(raw, nv, idx):

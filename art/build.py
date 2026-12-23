@@ -1030,14 +1030,14 @@ def decor():
         me = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
         if not me.polygons: continue
         me.calc_loop_triangles(); objs.append((o, me, np.array(o.matrix_world)))      # un déterminant négatif : une salle couchée, dont les faces se retournent
-    # Deux faces confondues : la plus petite avance de quatre millimètres
-    for _ in range(3):
+    # Deux faces confondues : la plus petite avance d'un rien
+    for _ in range(5):
         F = []
         for o, me, M in objs:
             V, T = sommets(me) @ M[:3, :3].T + M[:3, 3], triangles(me)[:, ::-1 if np.linalg.det(M[:3, :3]) < 0 else 1]; a = V[T]; n = np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]); mt = o.material_slots[0].material
             F.append((V / U, T[n @ VUE > 1e-9], mt["c"], (o.name.startswith(FLAT), mt["a"] < 1)))
         pousse = confondues(F)
-        for i, n in pousse.items(): objs[i][2][:3, 3] += n * .04 * U
+        for i, n in pousse.items(): objs[i][2][:3, 3] += n * U
         print("  faces confondues", len(pousse))
         if not pousse: break
     cells = {}                                                        # de très loin, le décor perd ses détails mais garde ses formes : des boîtes dont les arêtes cassées portent le trait
@@ -1212,7 +1212,7 @@ def pendule(x, y, z=1.05):
     box(x - 2.4, y - .33, .11, x + 2.4, y - .1, z + .26, PALE, .01); box(x - 2.5, y - .33, z + .25, x + 2.5, y + .06, z + .29, NAVY, .008); cyl(x, z, y - .1, y + .2, .2, WHITE, "Y", verts=36, bevel=.01); anneau(x, y + .2, z, .195, .015, TEAL, "Y", 30, 6); filet(x - .1, y + .18, z - .01, x + .1, y + .26, z + .13, DARK); filet(x - .1, y + .18, z - .012, x + .9, y + .26, z + .012, DARK); [cyl(x + 1.55 * math.sin(k * math.pi / 2), z + .155 * math.cos(k * math.pi / 2), y + .19, y + .25, .013, DARK, "Y", verts=8, bevel=0, name="filet") for k in range(4)]
 def frise(y0, y1, l="points", x=.78):
     """Un décor peint sur le mur de gauche, sous la tranche : points, fleurs, cœurs ou animaux."""
-    n = max(2, round((y1 - y0) / 5)); X = x + .14
+    n = max(2, round((y1 - y0) / 5)); X = x + .24      # à un dixième du mur (.9) : plus près, un téléphone les confond
     def rond(y, z, r_, c, e=0): cyl(z, y, x, X + e, r_, m(c), "X", verts=16, bevel=0, name="filet")
     for i in range(n):
         y = y0 + (i + .5) * (y1 - y0) / n; c = ["#F4796B", "#FFCB47", "#5BB7E5", "#8FDCB8", "#B7A3E8"][i % 5]

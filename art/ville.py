@@ -15,7 +15,7 @@ import bpy, bmesh, gzip, json, math, os, struct, sys
 import numpy as np
 from mathutils import Vector, Matrix
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from maillage import niveaux, paquet
+from maillage import niveaux, paquet, confondues, sommets, triangles
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 def arg(name, default): return argv[argv.index(name) + 1] if name in argv else default
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.abspath(arg("--out", os.path.join(HERE, "..", "site", "assets", "art")))
@@ -105,11 +105,11 @@ def sur(face, W, D, u0, u1, z0, z1, e0, e1, col, **k):
     """Une boîte posée sur la façade d'un corps de demi-largeur W et de demi-profondeur D, qui dépasse de e0 à e1."""
     if face in "SN": s = 1 if face == "S" else -1; return box(u0, s * (D + e0), z0, u1, s * (D + e1), z1, col, **k)
     s = 1 if face == "E" else -1; return box(s * (W + e0), u0, z0, s * (W + e1), u1, z1, col, **k)
-def vitre(face, W, D, u0, u1, z0, z1, e=.12, col=JOUR): return sur(face, W, D, u0, u1, z0, z1, -.2, e, col, f=VITRE, trait=0, col2=SOIRS[int(hsh(face, u0, z0, len(CUR)) * 3)])
+def vitre(face, W, D, u0, u1, z0, z1, e=.12, col=JOUR): return sur(face, W, D, u0, u1, z0, z1, -.08, e, col, f=VITRE, trait=0, col2=SOIRS[int(hsh(face, u0, z0, len(CUR)) * 3)])
 def fen(face, W, D, u, z, w=6.5, h=9, volets=None, croix=True, appui=True, cadre=BLANC):
     a, b = u - w / 2, u + w / 2; sur(face, W, D, a - .8, b + .8, z - .8, z + h + .8, -.2, .45, cadre, trait=1); vitre(face, W, D, a, b, z, z + h, .62)
     if croix: sur(face, W, D, u - .3, u + .3, z, z + h, .5, .85, cadre, trait=0); sur(face, W, D, a, b, z + h * .6, z + h * .6 + .55, .5, .8, cadre, trait=0)
-    if appui: sur(face, W, D, a - 1.4, b + 1.4, z - 1.5, z - .7, -.2, 1.3, PIERRE, trait=1)
+    if appui: sur(face, W, D, a - 1.4, b + 1.4, z - 1.5, z - .7, -.35, 1.3, PIERRE, trait=1)
     if volets:
         for s in (-1, 1): m = u + s * (w / 2 + 2.3); sur(face, W, D, m - 1.5, m + 1.5, z - .5, z + h + .5, -.1, .8, volets, trait=1); sur(face, W, D, m - .9, m + .9, z + h * .5 - .3, z + h * .5 + .3, .7, 1.0, volets + ":.8" if volets[0] == "@" else volets, trait=0)
 def porte(face, W, D, u, w=8, h=16.5, col="@1", vitree=False, seuil=True):
@@ -250,7 +250,7 @@ box(-8.4, -2.2, 0, 8.4, 2.2, 1.6, "#C9BFB0", .3); box(-7.6, -1.7, 1.2, 7.6, 1.7,
 model("enseigneH")                                                   # le mur d'entrée : HÔPITAL, en lettres pleines
 box(-27, -2.2, 0, 27, 2.2, 9.6, PIERRE, .4); box(-28, -2.8, 9.4, 28, 2.8, 10.8, ENCRE, .3); texte("HÔPITAL", 2.6, 2.4, 5.4, 6.6, ENCRE, ep=.5); [box(-24.6 + a, 2, b, -24.6 + c, 2.9, d, "#F4796B", trait=0) for a, b, c, d in ((0, 4.6, 6, 6.8), (1.9, 2.7, 4.1, 8.7))]
 for i in range(9): ball(-24 + 6 * i, 4.6, 1, (2.4, 1.8, 1.4), (VERT, VERT2)[i % 2], FEUIL, 8, 6)
-for i in range(16): ball(-25 + 3.3 * i, 5.4 + .6 * (i % 2), 2, .62, ("#FFCB47", "#FFFFFF", "#F4796B")[i % 3], u=6, v=4, trait=0)
+for i in range(18): ball(-24 + 6 * (i // 2) + (1.05 if i % 2 else -.95), 6, 1.85 - .5 * (i % 2), .55, ("#FFCB47", "#FFFFFF", "#F4796B")[i % 3], u=6, v=4, trait=0)
 model("drapeau"); cyl(0, 0, 0, 1, 1.6, PIERRE, n=12); tube([(0, 0, 0), (0, 0, 40)], [.55, .35], "#DCE4EC", 7); ball(0, 0, 40.4, .8, "#FFCB47", u=8, v=6)
 P_ = [(.4 + 12 * t, 1.1 * sin(t * 5.2) * t) for t in [k / 6 for k in range(7)]]
 def etoffe(a, b, dy=0): return [[(P_[i][0], P_[i][1] + dy, a - .8 * i / 6), (P_[i + 1][0], P_[i + 1][1] + dy, a - .8 * (i + 1) / 6), (P_[i + 1][0], P_[i + 1][1] + dy, b - .8 * (i + 1) / 6), (P_[i][0], P_[i][1] + dy, b - .8 * i / 6)] for i in range(6)]
@@ -311,7 +311,7 @@ def ombrelle(r, z, h, col="@2"):
 def chaise(x, y, a):
     c, s = cos(a), sin(a); q = lambda u, v: (x + c * u - s * v, y + s * u + c * v)
     prisme([q(-1.6, -1.6), q(1.6, -1.6), q(1.6, 1.6), q(-1.6, 1.6)], 4, 4.6, "@2:.9", "z", trait=1); prisme([q(-1.6, 1.2), q(1.6, 1.2), q(1.6, 1.7), q(-1.6, 1.7)], 4.6, 8.8, "@2:.9", "z", trait=1); [tube([(*q(u, v), 0), (*q(u, v), 4)], .22, GRIS, 4, trait=0) for u in (-1.3, 1.3) for v in (-1.3, 1.3)]
-model("terrasse"); cyl(0, 0, 0, .6, 2.2, GRIS, n=12); tube([(0, 0, .5), (0, 0, 21.4)], .35, BLANC, 6); cyl(0, 0, 6.8, 7.4, 3.8, BLANC, n=16, bevel=.15); ombrelle(9.6, 23, 4.4); [chaise(cos(a) * 6, sin(a) * 6, a - pi / 2) for a in (.2, 2.3, 4.2)]      # une table, son parasol, trois chaises
+model("terrasse"); cyl(0, 0, 0, .6, 2.2, GRIS, n=12); tube([(0, 0, .5), (0, 0, 7)], .35, BLANC, 6); cyl(0, 0, 6.8, 7.4, 3.8, "@2", n=16, bevel=.15); [chaise(cos(a) * 6, sin(a) * 6, a - pi / 2) for a in (.2, 2.3, 4.2)]      # une table et trois chaises, sous le store
 model("chevalet"); prisme([(-1.6, 0), (-.2, 9.4), (.2, 9.4), (1.6, 0)], -2.6, 2.6, "#2B3A4E", trait=1)
 model("etal"); box(-9, -4, 0, 9, 4, 6, BOISF, .2)
 for i in range(3):
@@ -350,9 +350,9 @@ model("citadine")                                                    # 16 × 33,
 prisme([(-16, 3.4), (-16.4, 6), (-15.8, 10), (11, 9.8), (15.8, 8.2), (16.6, 6), (16, 3.4)], -8, 8, "@0", bevel=1.1); prisme([(-15.2, 9), (-13, 16), (4, 15.8), (10.6, 9)], -7.2, 7.2, "@1", bevel=.9); prisme([(10.2, 9.8), (4.5, 15.7), (3.8, 15.2), (9, 9.5)], -6, 6, "#24435C", f=BRIL, trait=0); prisme([(-15.7, 10.2), (-13.6, 15.6), (-13, 15.2), (-15, 10)], -5.8, 5.8, "#24435C", f=BRIL, trait=0); carreau([(8, 10), (3.6, 14.8), (-11.8, 15), (-13.4, 10)], 7.2); [box(s * 7, -3.4, 9.8, s * 7.5, -2.4, 15, "@1", trait=0) for s in (-1, 1)]
 box(-7.7, -14.4, 2.8, 7.7, 14.4, 4.4, "#39434E", .3); chocs(7.7, 3.4, 5.6, (-15.4, -1), (15.4, 1)); roues(8.1, -10, 10.2, 3.2); phares(5.6, -16.2, 15.8, 7.2)
 model("fourgon")                                                     # l'utilitaire : 20 × 50
-prisme([(-24, 3.6), (-24.6, 7), (-24, 23.4), (10, 24), (16.4, 14.6), (23.6, 12), (25, 7), (24, 3.6)], -9.8, 9.8, "@0", bevel=1.2); prisme([(16.6, 14.7), (10.6, 23.3), (10, 22.8), (15.6, 14.2)], -8.4, 8.4, "#24435C", f=BRIL, trait=0); carreau([(14.4, 14.6), (9.6, 21.4), (3, 21.6), (3, 14.6)], 9.8); [box(s * 9.6, -22, 11, s * 10.05, .6, 16, "@2", trait=0) for s in (-1, 1)]; box(-9.4, -22, 2.8, 9.4, 21, 4.6, "#39434E", .3); chocs(9.4, 3.4, 6, (-23.6, -1), (23.8, 1)); roues(9.9, -15, 15.4, 3.6); phares(7, -24.6, 24.2, 9); box(-.3, -24.9, 5, .3, -24.4, 23, "#8C9AA7", trait=0)
+prisme([(-24, 3.6), (-24.6, 7), (-24, 23.4), (10, 24), (16.4, 14.6), (23.6, 12), (25, 7), (24, 3.6)], -9.8, 9.8, "@0", bevel=1.2); prisme([(16.85, 14.85), (10.85, 23.45), (10, 22.8), (15.6, 14.2)], -8.4, 8.4, "#24435C", f=BRIL, trait=0); carreau([(14.4, 14.6), (9.6, 21.4), (3, 21.6), (3, 14.6)], 9.8); [box(s * 9.6, -22, 11, s * 10.05, .6, 16, "@2", trait=0) for s in (-1, 1)]; box(-9.4, -22, 2.8, 9.4, 21, 4.6, "#39434E", .3); chocs(9.4, 3.4, 6, (-23.6, -1), (23.8, 1)); roues(9.9, -15, 15.4, 3.6); phares(7, -24.6, 24.2, 9); box(-.3, -24.9, 5, .3, -24.4, 23, "#8C9AA7", trait=0)
 model("camion")                                                      # le camion de livraison : 23 × 66
-box(-11.5, -33, 7, 11.5, 13, 34, "@0", .6); [box(s * 11.2, -30, 16, s * 11.8, 10, 25, "@2", trait=0) for s in (-1, 1)]; prisme([(14.5, 4), (14.5, 26), (24, 26), (31, 17), (32.4, 10), (32, 4)], -10.6, 10.6, "@2", bevel=1); prisme([(31, 17), (24.6, 25.4), (24, 24.8), (30, 16.6)], -9, 9, "#24435C", f=BRIL, trait=0); carreau([(29, 16.6), (24, 23.6), (17, 23.6), (17, 16.6)], 10.6); box(-9, -31, 4, 9, 30, 7.2, "#39434E", .3); roues(11, -20, 23, 4.4); phares(7.6, -33, 32, 8); box(-10.4, -33.5, 8, 10.4, -33, 32.6, "#DCE4EC", trait=1); box(-.3, -33.8, 8, .3, -33.3, 32.6, GRIS, trait=0)
+box(-11.5, -33, 7, 11.5, 13, 34, "@0", .6); [box(s * 11.2, -30, 16, s * 11.8, 10, 25, "@2", trait=0) for s in (-1, 1)]; prisme([(14.5, 4), (14.5, 26), (24, 26), (31, 17), (32.4, 10), (32, 4)], -10.6, 10.6, "@2", bevel=1); prisme([(31.25, 17.2), (24.9, 25.6), (24, 24.8), (30, 16.6)], -9, 9, "#24435C", f=BRIL, trait=0); carreau([(29, 16.6), (24, 23.6), (17, 23.6), (17, 16.6)], 10.6); box(-9, -31, 4, 9, 30, 7.2, "#39434E", .3); roues(11, -20, 23, 4.4); phares(7.6, -33, 32, 8); box(-10.4, -33.5, 8, 10.4, -33, 32.6, "#DCE4EC", trait=1); box(-.3, -33.8, 8, .3, -33.3, 32.6, GRIS, trait=0)
 
 # ---------------------------------------------------------------- les arbres : la couleur du feuillage vient de l'exemplaire
 BOSSES = [(i * 2.4, 1 - (i + .5) / 11 * 1.8) for i in range(11)]
@@ -573,6 +573,12 @@ def paquets(M, vivant):
     for name, L in M.items():
         for i, (o, c, f, t, c2, b) in enumerate(L):
             me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); me.calc_loop_triangles(); d = sorted(np.ptp(np.array([v.co for v in me.vertices]), axis=0)); tous.append((name, i, me, c, f, (2 if d[1] > 1 else 1 if d[1] > .22 else 0) if t is None else t, c2, b))
+    # Deux faces confondues, sur le même os : la plus petite avance d'un rien
+    for _ in range(5):
+        pousse = confondues([(sommets(q[2]), triangles(q[2]), str(q[3]) + str(q[4]), (q[0], q[7])) for q in tous], .1, .14, .06)
+        for i, n in pousse.items(): V_ = sommets(tous[i][2]) + n; tous[i][2].vertices.foreach_set("co", V_.astype(np.float32).ravel()); tous[i][2].update()
+        print("  faces confondues", len(pousse))
+        if not pousse: break
     niv = niveaux([(q[2], 1) for q in tous], 1.0, (0, .1, .3) if vivant else (0, .15, .5)); V, I, index, nv, k_ = bytearray(), [], {}, 0, 100 if vivant else 50
     for name in M:
         v0, lods = nv, [([], [], []) for _ in range(3)]; bb = [1e9, 1e9, -1e9, -1e9, 0]

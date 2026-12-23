@@ -1,15 +1,19 @@
 // Le rendu : le décor et tout ce qui vit, en vrais maillages modélisés dans Blender, dans le même tampon de profondeur. Un
 // personnage passe derrière un mur sans qu'on ait rien à trier, et tout reste net quand on zoome.
 //
-// Une vue isométrique vraie : ux = (x - y)·cos30, uy = (x + y)/2 - z. La profondeur d'un point est x + y + z.
+// Une vue isométrique vraie : ux = (x - y)·cos30, uy = (x + y)/2 - z. La profondeur d'un point est x + y + z,
+// soit 2·uy + 3z : à un pixel donné uy est le même pour tous, il ne reste donc que 3z. Un sol a partout la même profondeur, à l'unité près de la puce :
+// deux sols posés l'un sur l'autre ne se disputent plus aucun pixel, et toute la précision sert à la hauteur (PMIN à PMAX, en 3z).
 // Chaque chose qui bouge a une ligne dans une texture de nombres : ses os (3 × 4), sa palette, ses réglages.
-const KMIN = -1100, KMAX = 1900;
+const PMIN = -160, PMAX = 900;
 const COMMON = `#version 300 es
 precision highp float; precision highp int;
 const float C30 = 0.8660254;
 uniform vec4 uCam; uniform vec2 uView;
 vec4 clip(vec3 g, float bias){ vec2 p = vec2((g.x - g.y) * C30, (g.x + g.y) * .5 - g.z) * uCam.x + uCam.yz;
-  return vec4(p.x / uView.x * 2. - 1., 1. - p.y / uView.y * 2., clamp((${KMAX}. - (g.x + g.y + g.z + bias)) / ${KMAX - KMIN}., 0., 1.) * 2. - 1., 1.); }`;
+  return vec4(p.x / uView.x * 2. - 1., 1. - p.y / uView.y * 2., clamp((${PMAX}. - (3. * g.z + bias)) / ${PMAX - PMIN}., 0., 1.) * 2. - 1., 1.); }
+// Le trait : le sommet s'écarte de e points vers q, mais garde la profondeur de son objet, pas celle de l'endroit de l'écran où il arrive.
+vec4 ecarte(vec4 c, vec2 q, float e){ float l = length(q); q *= e / (l > .001 ? l : 1.); return vec4(c.xy + q / uView * 2., c.z - 4. * q.y / uCam.x / ${PMAX - PMIN}., 1.); }`;
 
 // Ce qui donne sa matière à un aplat, commun aux trois nuanceurs. arete : l'arrondi qui regarde la lumière accroche un filet clair ; reflet : sur ce qui
 // est lisse et plat (vitre, inox, plastique verni), deux barres de lumière en biais, qui s'effacent avant de devenir plus fines qu'un pixel.
@@ -24,7 +28,7 @@ uniform float uPx; uniform float uPied; uniform bool uInk; uniform vec3 uOff; ou
 void main(){ vec3 g = aP / vec3(50., 50., 400.), n = normalize(aN.xyz); vL = g; g += uOff; vW = g; vN = n; vC = aC; vD = aD.rgb; vF = vec2(aF.x, aN.w < 0. ? aN.w * 127. + 256. : aN.w * 127.);
   int k = int(aF.y + .5);                           // 0 sans trait, 1 fin, 2 plein, 3 un sol, 4 un socle, qui a son trait : reculé de ce que descend le trait à ce zoom, sinon il mange le trait au pied des murs, par points
   if (uInk) { if (k == 0 || k == 3) { gl_Position = vec4(2., 2., 2., 1.); return; }
-    vec4 c = clip(g, -.03); vec2 q = vec2((n.x - n.y) * C30, n.z - (n.x + n.y) * .5); float l = length(q); gl_Position = c + vec4((l > .001 ? q / l : q) * uPx * (k == 1 ? .62 : 1.) / uView * 2., 0., 0.); }
+    gl_Position = ecarte(clip(g, -.03), vec2((n.x - n.y) * C30, n.z - (n.x + n.y) * .5), uPx * (k == 1 ? .62 : 1.)); }
   else gl_Position = clip(g, k > 2 ? -uPied : 0.); }`;
 const FS_SET = `#version 300 es
 precision highp float;
@@ -57,7 +61,7 @@ void main(){ vec3 jour = uNight * mix(uDim, uHall, smoothstep(46., 48., uFade < 
 // Les écrans : un rectangle tourné vers nous, dont l'image est calculée au pixel près.
 const VS_SCR = COMMON + `
 uniform vec4 uO; uniform vec4 uS; out vec2 vU; const vec2 Q[4] = vec2[4](vec2(0.), vec2(1., 0.), vec2(0., 1.), vec2(1.));
-void main(){ vec2 q = Q[gl_VertexID]; vU = q; gl_Position = clip(uO.xyz + (uS.w > 0. ? vec3(0., (.5 - q.x) * uS.x, q.y * uS.y) : vec3((q.x - .5) * uS.x, 0., q.y * uS.y)), .12); }`;
+void main(){ vec2 q = Q[gl_VertexID]; vU = q; gl_Position = clip(uO.xyz + (uS.w > 0. ? vec3(0., (.5 - q.x) * uS.x, q.y * uS.y) : vec3((q.x - .5) * uS.x, 0., q.y * uS.y)), .9); }`;
 const FS_SCR = `#version 300 es
 precision highp float;
 in vec2 vU; uniform vec4 uS; uniform vec4 uD; out vec4 o;
@@ -104,8 +108,7 @@ void main(){
   int b = int(aB.x + .5); if (int(aF + .5) == 1) vG = b < 4 ? T(57)[b] : b < 8 ? T(58)[b - 4] : 1.;
   if (uInk) {
     if (int(aF + .5) == 3 || int(aF + .5) == 1) { gl_Position = vec4(2., 2., 2., 1.); return; }
-    vec4 c = clip(g, aB.w > .5 ? .2 : -.5); vec2 n = vec2((vN.x - vN.y) * C30, vN.z - (vN.x + vN.y) * .5); float l = length(n);
-    gl_Position = c + vec4((l > .001 ? n / l : n) * uPx * p.y / uView * 2., 0., 0.);
+    gl_Position = ecarte(clip(g, aB.w > .5 ? .2 : -.5), vec2((vN.x - vN.y) * C30, vN.z - (vN.x + vN.y) * .5), uPx * p.y);
   } else gl_Position = clip(g, .35);
 }`;
 const FS_M = (fondu) => `#version 300 es
@@ -155,7 +158,7 @@ uniform float uPx; uniform float uPied; uniform bool uInk; out vec3 vL; out vec3
 void main(){ vec3 l = loc(), g = tourne(l) + iA.xyz, n = normalize(tourne(aN.xyz)); int s = int(aC.a * 255. + .5), k = int(aF.y + .5); vN = n; vD = aD; vP = aP * .02; vS = float(s);
   vC = s == 0 ? iC.rgb * aC.rgb * 1.275 : s == 1 ? iD.rgb * aC.rgb * 1.275 : s == 2 ? iE.rgb * aC.rgb * 1.275 : aC.rgb; vL = vec3(g.xy, l.z); vF = vec3(aF.x, aN.w * 127., iB.z);
   if (uInk) { if (k == 0 || k == 3) { gl_Position = vec4(2., 2., 2., 1.); return; }
-    vec4 c = clip(g, -.03); vec2 q = vec2((n.x - n.y) * C30, n.z - (n.x + n.y) * .5); float m = length(q); gl_Position = c + vec4((m > .001 ? q / m : q) * uPx * (k == 1 ? .62 : 1.) / uView * 2., 0., 0.); }
+    gl_Position = ecarte(clip(g, -.03), vec2((n.x - n.y) * C30, n.z - (n.x + n.y) * .5), uPx * (k == 1 ? .62 : 1.)); }
   else gl_Position = clip(g, k > 2 ? -uPied : 0.); }`;
 const FS_V = `#version 300 es
 precision highp float;

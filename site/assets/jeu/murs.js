@@ -7,7 +7,7 @@ import { guides, TEINTES } from "./couloirs.js";
 import { pansGalerie } from "./hopital.js";
 const FL = 1.21, EP = 1.8, h = EP / 2, CADRE = .5, HAUT = 6.2, COIFFE = 6.7, CORR = 46;
 const VIDE = 0, MUR = 1, HUIS = 3;                       // une huisserie compte comme du mur pour ses voisins, mais se dessine à part
-const rgb = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)), C = { mur: rgb("#FFFDF8"), fac: rgb("#FFF3E0"), pli: rgb("#9CCFD8"), plf: rgb("#E9A15B"), top: rgb("#34507A"), huis: rgb("#DCE4EC"), soc: rgb("#D9CFC0"), bois: rgb("#EFC48A"), inox: rgb("#9FB0C0"), rail: rgb("#C3CDD6"), nuit: rgb("#16205A"), liseré: rgb("#A9CBD3") };
+const rgb = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)), C = { mur: rgb("#FFFDF8"), fac: rgb("#FFF3E0"), pli: rgb("#9CCFD8"), plf: rgb("#E9A15B"), top: rgb("#34507A"), huis: rgb("#DCE4EC"), soc: rgb("#D9CFC0"), bois: rgb("#EFC48A"), inox: rgb("#9FB0C0"), rail: rgb("#C3CDD6"), nuit: rgb("#16205A"), fond: rgb("#E9ECEA"), liseré: rgb("#A9CBD3") };
 
 /** Le tracé : des lignes droites { ax, f (la coordonnée fixe), a, b, trous: [centre, largeur] }. C'est la seule description des murs. */
 export const lignes = (H) => {
@@ -54,7 +54,8 @@ export const maille = (H) => {
     const [p, q, r] = P, u = q.map((v, i) => v - p[i]), w = r.map((v, i) => v - p[i]), z = (u[1] * w[2] - u[2] * w[1]) * n[0] + (u[2] * w[0] - u[0] * w[2]) * n[1] + (u[0] * w[1] - u[1] * w[0]) * n[2], I = P.map((t, i) => som(c, t, N ? N[i] : n, col, k, a)); if (z < 0) I.reverse(); const t = c.l[liste];
     if (I[0] !== I[1] && I[1] !== I[2] && I[0] !== I[2]) t.push(I[0], I[1], I[2]); if (I[0] !== I[2] && I[2] !== I[3] && I[0] !== I[3]) t.push(I[0], I[2], I[3]);
   };
-  const uni = (v) => { const l = Math.hypot(...v) || 1; return v.map((q) => q / l); };
+  // Vue dans l'axe de la caméra, une normale ne pousse le trait nulle part : ce sommet reste où il est.
+  const FIXE = [.5774, .5774, .5774], uni = (v) => { const l = Math.hypot(...v) || 1; return v.map((q) => q / l); };
   /** Un pavé seul : ses trois faces vues, et les trois autres pour le trait. */
   const pave = (c, x0, y0, z0, x1, y1, z1, col, trait = 2) => {
     const S = (x, y, z) => [x ? x1 : x0, y ? y1 : y0, z ? z1 : z0], N = (x, y, z) => uni([x * 2 - 1, y * 2 - 1, z * 2 - 1]);
@@ -78,14 +79,14 @@ export const maille = (H) => {
       if (face) {
         if (d) { bande(.4, .04 - FL, .4, .06, C.soc); bande(.4, .06, 0, .06, C.soc, [0, 0, 1]); } bande(.1, d ? .06 : 0, .1, 1.1, pli); bande(.1, 1.1, 0, 1.1, pli, [0, 0, 1]); bande(0, 1.1, 0, HAUT, mur); bande(.16, HAUT, .16, 6.5, C.top); bande(.16, 6.5, -.06, COIFFE, C.top, uni([n[0], n[1], 1]));
         const o = d ? .4 : .1, z = d ? .04 - FL : 0; dos(o, z, -1, -.5, z, -1, d ? C.soc : pli, [0, 0, -1]);
-      } else { if (d && n[1]) dos(.4, .04 - FL, -1, .4, .06, 1, C.soc); dos(.1, 0, -1, .1, 1.1, 0, pli); dos(0, 1.1, 0, 0, HAUT, 0, mur); dos(.16, HAUT, 0, .16, 6.5, 1, C.top); dos(.16, 6.5, 1, -.06, COIFFE, 1, C.top, uni([n[0], n[1], 1])); }
+      } else { if (d && n[1]) dos(.4, .04 - FL, -1, .4, .06, 1, C.soc); dos(.1, 0, -1, .1, 1.1, 0, pli); dos(0, 1.1, 0, 0, HAUT, 0, mur); dos(.16, HAUT, 0, .16, 6.5, 1, C.top); dos(.16, 6.5, 1, -.06, COIFFE, 1, C.top, uni([n[0], n[1], 1])); quad(c, [P(A, -.1, COIFFE), P(B, -.1, COIFFE), P(B, -.06, COIFFE), P(A, -.06, COIFFE)], [0, 0, -1], [FIXE, FIXE, nn(B, 1), nn(A, 1)], C.top, 1); /* du dessus jusqu'au trait, sans jour : de près, on voyait le sol entre les deux, par points */ }
     }
   }
   function dehors(a, b) { return !dedans((a < 0 ? xs[0] - 1 : a >= nx - 1 ? xs[nx - 1] + 1 : (xs[a] + xs[a + 1]) / 2), (b < 0 ? ys[0] - 1 : b >= ny - 1 ? ys[ny - 1] + 1 : (ys[b] + ys[b + 1]) / 2)); }
   // Les huisseries, un peu plus larges et plus hautes que le mur, et le rail au sol.
   for (const { ax, f, trous } of G.L) for (const [q, w] of trous) {
     const X = ax === "x", e = h + .22, c = X ? chunk(q, f) : chunk(f, q); for (const a of [q - w / 2 - CADRE, q + w / 2]) X ? pave(c, a, f - e, FL, a + CADRE, f + e, FL + COIFFE + .25, C.huis) : pave(c, f - e, a, FL, f + e, a + CADRE, FL + COIFFE + .25, C.huis);
-    for (const [r, z, col] of [[.5, .035, C.rail], [.1, .05, C.inox]]) { const a = q - w / 2, b = q + w / 2, P = X ? [[a, f - r], [b, f - r], [b, f + r], [a, f + r]] : [[f - r, a], [f + r, a], [f + r, b], [f - r, b]]; quad(c, P.map((p) => [...p, FL + z]), [0, 0, 1], null, col, 0, 0); }
+    for (const [r, z, col] of [[.5, .035, C.rail], [.1, .05, C.inox]]) { const a = q - w / 2, b = q + w / 2, P = X ? [[a, f - r], [b, f - r], [b, f + r], [a, f + r]] : [[f - r, a], [f + r, a], [f + r, b], [f - r, b]]; quad(c, P.map((p) => [...p, FL + z]), [0, 0, 1], null, col, 0, 3); }
   }
   // La main courante de bois, le long des couloirs : d'une porte à la suivante, même d'une salle à l'autre.
   for (const y of new Set(H.mods.filter((m) => !m.m.open && !m.v).map((m) => m.y + CORR))) {
@@ -100,7 +101,9 @@ export const maille = (H) => {
     for (const [a, b] of [...m.m.doors].sort((p, q) => p.x - q.x).map((d) => [m.y + d.x - d.w / 2 - 1.2, m.y + d.x + d.w / 2 + 1.2]).concat([[fin, fin]])) { if (a - u > 1.6) { const c = chunk(m.x + CORR, (u + a) / 2); pave(c, x + h + .06, u, FL + 4, x + h + .42, a, FL + 4.75, C.bois); for (const q of a - u < 7.6 ? [(a + u) / 2] : [u + 1.1, (a + u) / 2, a - 1.1]) pave(c, x + h, q - .2, FL + 3.7, x + h + .3, q + .2, FL + 4, C.inox, 1); } u = b; }
   }
   // Le sol des couloirs : la remontée de plinthe le long des murs, et les lignes à suivre depuis l'entrée.
-  { const plat = (P, col, z) => quad(chunk((P[0][0] + P[2][0]) / 2, (P[0][1] + P[2][1]) / 2), P.map((p) => [...p, FL + z]), [0, 0, 1], null, col, 0, 0), bande = (x0, y0, x1, y1) => plat([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], C.liseré, .02);
+  { const plat = (P, col, z) => quad(chunk((P[0][0] + P[2][0]) / 2, (P[0][1] + P[2][1]) / 2), P.map((p) => [...p, FL + z]), [0, 0, 1], null, col, 0, 3), bande = (x0, y0, x1, y1) => plat([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], C.liseré, .02);
+    // Un fond pâle sous les sols : entre deux carreaux qui se touchent, un pixel vide montrait la terre, en pointillé.
+    for (const [a, b, c, d] of H.rects) for (let y = b; y < d; y += 72) for (let x = a; x < c; x += 160) plat([[x, y], [Math.min(c, x + 160), y], [Math.min(c, x + 160), Math.min(d, y + 72)], [x, Math.min(d, y + 72)]], C.fond, -.1);
     for (const m of H.mods) if (m.v) bande(m.x + CORR + h, m.y, m.x + CORR + h + 1.5, m.y + m.w); else if (!m.m.open) bande(m.x, m.y + CORR + h, m.x + m.w, m.y + CORR + h + 1.5); for (const r of H.plan.rangs) if (r.f > r.x + r.w) bande(r.x + r.w + h, r.y + CORR + h, r.f - h, r.y + CORR + h + 1.5); const hall = H.byId.hall; for (const r of H.plan.rangs) if (hall.k !== r.k || hall.y !== r.y + 72) bande(r.x, r.y + 72 - h - 1.5, r.f, r.y + 72 - h);
     for (const g of H.galeries) for (const e of [0, 1]) for (const [a, b] of pansGalerie(H, g, e)) { const x = e ? g.x + 26 - h - 1.5 : g.x + h; bande(x, a + h, x + 1.5, b - h); }
     for (const [k, { col, pts }] of guides(H).entries()) {

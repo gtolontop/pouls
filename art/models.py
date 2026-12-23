@@ -1208,10 +1208,10 @@ for name, parts in MODELS.items():
     objet = name in RIG and name not in ("duvet", "baby")              # un objet montre aussi ses traits intérieurs
     for i, (o, bone, color, flag) in enumerate(parts):
         me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); me.calc_loop_triangles(); tous.append([name, i, me, bone, color, flag, objet, np.zeros(3, np.float32)])
-# Deux faces confondues, sur le même os : la plus petite avance de trois millimètres
-for _ in range(3):
-    pousse = confondues([((sommets(q[2]) + q[7]) * 10, triangles(q[2]), str(q[4]), (q[0], q[1] if callable(q[3]) else -1 - q[3])) for q in tous])
-    for i, n in pousse.items(): tous[i][7] += (n * .003).astype(np.float32)
+# Deux faces confondues, sur le même os : la plus petite avance d'un rien
+for _ in range(5):
+    pousse = confondues([((sommets(q[2]) + q[7]) * 10, triangles(q[2]), str(q[4]), (q[0], q[1] if callable(q[3]) else -1 - q[3])) for q in tous], .045, .06, .03)
+    for i, n in pousse.items(): tous[i][7] += (n * .1).astype(np.float32)
     print("  faces confondues", len(pousse))
     if not pousse: break
 niv = niveaux([(q[2], 1e-3 if MODELS[q[0]][q[1]][0].get("net") else 1 if q[6] else .7) for q in tous], .1)
