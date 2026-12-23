@@ -92,6 +92,7 @@ site/                  le site, en HTML, CSS et JS, sans build
 │   ├── modules.js  hopital.js les salles ; leur assemblage et les chemins
 │   ├── meteo.js               la lumière et le temps du dehors ; ?heure=jour|soir|nuit et ?temps=clair|pluie|neige les forcent
 │   ├── vue.js  chemins.js     ce que l'on voit : gestes, brancards, ménage, visites, secours, rue
+│   ├── ville.js  conduite.js  la ville et ses rues ; comment on y conduit : trajectoires, volant, freins, ressorts
 │   ├── reperes.js  bilan.js   les bulles et les noms ; le bilan de fin de garde
 │   └── icones.js  son.js      les icônes ; les sons, synthétisés
 ├── assets/hero/           les urgences seules, et ce que le jeu en partage (gl, anim, cast, data)
@@ -181,6 +182,7 @@ node art/mesure.mjs       # la page Votre hôpital, recalculée sans navigateur
 node art/calibrage.mjs    # le modèle comparé à l'enquête Urgences 2023 de la DREES, ligne à ligne
 node art/hopitaux.mjs     # mille hôpitaux : ce qu'ils ont, en quoi ils diffèrent, face aux statistiques de la DREES
 node art/plans.mjs        # le tirage des plans : tout y est, rien ne se chevauche, tout se rejoint
+node art/conduite.mjs     # regarde rouler la ville : chocs, glissades, virages trop serrés, à-coups, roues sur le trottoir
 node art/moteur.mjs       # le conseil de Pouls, et le temps qu'il lui faut
 ```
 
