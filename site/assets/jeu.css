@@ -15,7 +15,7 @@
 .scene.tire{cursor:grabbing}.scene.vise{cursor:pointer}
 .scene canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .5s;pointer-events:none}
 .pret .scene canvas{opacity:1}
-.jeu.still{background:#B9E3A0 url(/assets/art/scene.webp) center/cover}
+.jeu.still{background:#E4ECF2 url(/assets/art/scene.webp) center/cover}
 .pan{position:absolute;z-index:2;background:#fff;box-shadow:0 0 0 1px rgba(10,22,40,.08),0 10px 24px -18px rgba(10,22,40,.5);touch-action:manipulation;transition:opacity .25s,transform .35s var(--ease)}
 .jeu button{border:0;background:none;color:var(--ink);font:500 14px/1 var(--font);cursor:pointer;transition:background .15s,color .15s}
 .jeu button:focus-visible{outline:2px solid var(--cyan-deep);outline-offset:-2px}

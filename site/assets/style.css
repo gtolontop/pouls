@@ -132,7 +132,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var
 .hud .pfoot .go{color:#fff;background:var(--ink);font-weight:600}
 .hud .pfoot .go:hover{background:var(--cyan);color:var(--ink)}
 
-.plan{position:relative;flex:1;min-height:0;overflow:hidden;background:#B9E3A0}
+.plan{position:relative;flex:1;min-height:0;overflow:hidden;background:#E4ECF2}
 .plan canvas,.plan img{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
 .plan canvas{opacity:0;transition:opacity .6s}
 .plan.ready canvas{opacity:1}
@@ -280,14 +280,14 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var
 .tab tbody th small{display:block;font-size:13px;font-weight:400;color:var(--mute)}
 .tab tr>:last-child{padding-right:0;text-align:right}
 .barre{display:flex;align-items:center;gap:10px;white-space:nowrap}
-.barre i{flex:none;display:block;width:calc(var(--v) / 69 * (100% - 66px));height:14px;background:#A9B8C6}
+.barre i{flex:none;display:block;width:calc(var(--v) / 72 * (100% - 66px));height:14px;background:#A9B8C6}
 .barre.p i{background:var(--cyan-deep)}
 .barre.p{font-weight:600}
 .essai td:first-of-type,.essai td:nth-of-type(2){width:33%}
 .mesures td,.mesures tr>:last-child{text-align:left}
 
 /* Une grande vue, bord à bord comme le hero. */
-.large{position:relative;margin-top:clamp(72px,11vw,128px);border-block:8px solid var(--ink);background:#B9E3A0}
+.large{position:relative;margin-top:clamp(72px,11vw,128px);border-block:8px solid var(--ink);background:#E4ECF2}
 .large img{height:clamp(300px,38vw,640px);object-fit:cover}
 .large + .bande{margin-top:clamp(36px,4.4vw,60px)}
 
