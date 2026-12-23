@@ -74,7 +74,7 @@ const planLieu = (seed, L) => {
 };
 /** Le plan d'une graine. taille : l'hôpital que décrit profils.js (garde.lieu) ; sinon "moyen", celui de la première garde. */
 export const layout = (seed, taille = "moyen") => {
-  if (taille.near) return planLieu(seed, taille);
+  if (taille.near) return Object.assign(planLieu(seed, taille), { profil: taille.profil });
   const T = TAILLES[taille], r = rng(seed * 7919 + 13), of = (a) => a[Math.floor(r() * a.length)], shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }, BASE = sum([...T.near, ...T.rest, "hall", "tri", "sas"]);
   const T0 = Math.max(W("hall") + W("tri"), W("sas") + 40), tetes = [0, 20, 40, 60, 80].map((v) => T0 + v).filter((v) => v - W("hall") - W("tri") !== 20 && v - W("sas") !== 20), total = 2 * T.forme * Math.sqrt((BASE + (T.plus[0] + T.plus[1]) / 2) * PITCH);
   // Trop de salles pour la largeur du terrain : des ailes plus hautes. Un tirage difficile finit par accepter un plan un peu plus étiré.
@@ -144,7 +144,7 @@ export const pansGalerie = (H, g, est) => { const X = est ? g.x + GAL : g.x, l =
 /* ---------- L'hôpital prêt à vivre ---------- */
 /** Une salle de plus d'une même sorte prend un numéro : scan, scan2… (byId.scan reste la première ; m.id dit toujours laquelle). */
 export const build = (seed, plan = layout(seed)) => {
-  if (!plan.rangs) plan = naturel(seed, plan); const mods = [], byId = {}, nodes = {}, edges = [], places = [], doors = [], RG = plan.rangs; let passage = null;
+  const profil = plan.profil; if (!plan.rangs) plan = naturel(seed, plan); const mods = [], byId = {}, nodes = {}, edges = [], places = [], doors = [], RG = plan.rangs; let passage = null;
   const node = (id, x, y) => { nodes[id] = [x, y]; return id; }, link = (a, b) => edges.push([a, b]);
   const X1 = Math.max(...RG.map((l) => l.f), ...plan.galeries.map((g) => g.x + GAL)), Y0 = Math.min(...RG.map((l) => l.y), ...plan.galeries.map((g) => g.y0)), Y1 = Math.max(...RG.map((l) => l.y + PITCH), ...plan.galeries.map((g) => g.y1)), axes = plan.galeries.map(() => new Map());
   const rows = plan.blocs.map((b) => Array.from({ length: b.rows }, () => [])); for (const q of [0, 1]) rows[0][q].push([node("w" + q, 7, q * PITCH + AXIS), 7]);
@@ -214,7 +214,7 @@ export const build = (seed, plan = layout(seed)) => {
     rang: [80, 93, 106, 119, 146, 159, 172, 185].map((y) => ({ ...at("amb", E, [-8, y], [-28, y]), roll: true, dehors: true })) };
   /** La salle où tombe un point (couloir compris) ; un point est-il dans un couloir ? */
   const modAt = (x, y) => mods.find((m) => x >= m.x && x < m.x + m.X && y >= m.y && y < m.y + m.Y) || null, hall = (x, y) => { if (x < 0) return true; const m = modAt(x, y); return !m || m.loc(x, y)[1] > 47; };
-  const h = { seed, plan, taille: plan.taille || "moyen", mods, byId, nodes, places, doors, rects, galeries, X1, Y0, Y1, modAt, hall, length, route, west, at, of: (k) => places.filter((p) => p.kind === k) };
+  const h = { seed, profil, plan, taille: plan.taille || "moyen", mods, byId, nodes, places, doors, rects, galeries, X1, Y0, Y1, modAt, hall, length, route, west, at, of: (k) => places.filter((p) => p.kind === k) };
   // Les murs se calculent quand on les demande : le moteur, qui rejoue la garde en coulisse, n'en a pas besoin.
   courses(h); let tout = null; Object.defineProperty(h, "decor", { get: () => (tout ??= [...decor, ...maille(h)]) });
   h.labels = mods.filter((m) => m.name).map((m) => ({ x: m.glo(m.w / 2, 0)[0], y: m.glo(m.w / 2, 0)[1], text: m.name, col: m.m.col, mod: m }));

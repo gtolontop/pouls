@@ -57,14 +57,14 @@ ancienne, urgences vitales d'abord (`art/jeu.mjs`) :
 
 | | Premier arrivé, premier servi | Pouls | Gardes où Pouls fait mieux |
 |:-|-:|-:|-:|
-| Express (le jeu) | 21,6 min | 19,0 min | 91 % |
-| Calme | 41,0 min | 35,6 min | 91 % |
-| Chargée | 52,5 min | 47,2 min | 85 % |
-| Saturée | 66,6 min | 59,9 min | 85 % |
-| Crise | 73,1 min | 66,2 min | 84 % |
+| Express (le jeu) | 22,2 min | 19,4 min | 91 % |
+| Calme | 42,7 min | 37,3 min | 86 % |
+| Chargée | 54,0 min | 48,7 min | 81 % |
+| Saturée | 67,7 min | 60,2 min | 88 % |
+| Crise | 74,4 min | 66,7 min | 90 % |
 
-En express, le gain dépend surtout de la taille : 5 % dans un petit hôpital, 10 % dans un moyen, 17 % dans un grand ; il est nul dans un petit hôpital sur trois heures saturées.
-Les urgences vitales vues après plus de 7 minutes passent de 0,56 à 0,41 par garde ; en ne comptant que les minutes où quelqu'un pouvait venir, comme dans le jeu, de 0,52 à 0,10. Graines 700000 à 700199, jamais vues au réglage (`node art/jeu.mjs 200 700000`).
+En express, le gain dépend surtout de la taille : 7 % dans un petit hôpital, 11 % dans un moyen, 18 % dans un grand ; dans un petit hôpital, sur trois heures, il n'est plus que de 1 à 4 %.
+Les urgences vitales vues après plus de 7 minutes passent de 0,62 à 0,41 par garde ; en ne comptant que les minutes où quelqu'un pouvait venir, comme dans le jeu, de 0,55 à 0,10. Graines 700000 à 700199, jamais vues au réglage (`node art/jeu.mjs 200 700000`).
 
 ## Les urgences, heure par heure
 
