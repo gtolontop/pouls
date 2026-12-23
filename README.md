@@ -98,7 +98,8 @@ site/                  le site, en HTML, CSS et JS, sans build
 │   ├── data.js                les données du modèle et leurs sources ; les constantes des patients
 │   ├── plan.js                leur plan : murs, meubles, lieux, chemins
 │   ├── anim.js  cast.js       les poses, la marche, les pieds tenus au sol ; les tenues et les soins visibles
-│   └── gl.js                  le rendu WebGL 2
+│   ├── gl.js                  le rendu WebGL 2
+│   └── relief.js              de près, les rondeurs recalculées à part, sans rien télécharger
 ├── assets/art/            ce que Blender produit : décor et modèles en maillages, lumière du sol
 ├── assets/img/            les images des pages, prises dans le vrai moteur ; l'image de partage
 ├── assets/                style.css (toutes les pages), jeu.css, page.js, polices, icônes
