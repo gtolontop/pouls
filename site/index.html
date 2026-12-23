@@ -18,15 +18,15 @@
   <meta property="og:image:alt" content="L'hôpital simulé de Pouls, vu de haut : urgences, scanner, bloc et chambres.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#FFFFFF">
-  <link rel="icon" href="/assets/favicon.svg?v=55" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=55">
+  <link rel="icon" href="/assets/favicon.svg?v=56" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=56">
   <link rel="preload" href="/assets/fonts/space-grotesk-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/style.css?v=55">
-  <link rel="stylesheet" href="/assets/jeu.css?v=55">
-  <script type="module" src="/assets/page.js?v=55"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=56">
+  <link rel="stylesheet" href="/assets/jeu.css?v=56">
+  <script type="module" src="/assets/page.js?v=56"></script>
   <script>/* Le jeu ne s'est pas chargé : une image de l'hôpital, et un bouton qui mène ailleurs. */function sansJeu() { const j = document.querySelector(".jeu"), b = document.querySelector("[data-jouer]"); if (!j || !b) return; j.classList.add("still"); b.href = "/urgences/"; b.firstChild.data = "Voir les urgences "; }</script>
-  <script type="module" src="/assets/jeu/partie.js?v=55" onerror="sansJeu(); addEventListener('DOMContentLoaded', sansJeu)"></script>
+  <script type="module" src="/assets/jeu/partie.js?v=56" onerror="sansJeu(); addEventListener('DOMContentLoaded', sansJeu)"></script>
   <noscript><style>.jeu{background:#E4ECF2 url(/assets/art/scene.webp) center/cover}</style></noscript>
 </head>
 <body>
@@ -69,7 +69,7 @@
       <ol class="cases">
         <li class="case"><div class="vue"><img src="/assets/img/modeliser-1280.webp" srcset="/assets/img/modeliser-640.webp 640w, /assets/img/modeliser-1280.webp 1280w" sizes="(max-width: 760px) 92vw, 640px" width="1280" height="960" loading="lazy" decoding="async" alt="Un hôpital simulé entier, vu de haut : une cinquantaine de salles reliées par des couloirs, entourées d'arbres."></div><div class="txt"><h3>Modéliser</h3><p>Les services, les lits, les soignants et les couloirs. Une distance à parcourir est du temps perdu, elle compte aussi.</p></div></li>
         <li class="case"><div class="vue"><img src="/assets/img/simuler-1280.webp" srcset="/assets/img/simuler-640.webp 640w, /assets/img/simuler-1280.webp 1280w" sizes="(max-width: 760px) 92vw, 640px" width="1280" height="960" loading="lazy" decoding="async" alt="L'accueil, la salle d'attente, le tri et les chambres de l'hôpital simulé, en pleine activité."></div><div class="txt"><h3>Simuler</h3><p>Des journées entières, patient par patient, avec les pics d'arrivées et les urgences vitales. Quelques secondes suffisent.</p></div></li>
-        <li class="case"><div class="vue"><img src="/assets/img/comparer-1280.webp" srcset="/assets/img/comparer-640.webp 640w, /assets/img/comparer-1280.webp 1280w" sizes="(max-width: 760px) 92vw, 640px" width="1280" height="960" loading="lazy" decoding="async" alt="La même salle d'attente au même instant, deux fois. À gauche, les patients sont servis dans l'ordre d'arrivée ; à droite, Pouls décide et moins de monde attend."><div class="duel"><span>Premier arrivé<b>50 min</b></span><span>Avec Pouls<b>36 min</b></span></div></div><div class="txt"><h3>Comparer</h3><p>Mêmes patients, mêmes minutes, deux façons de décider. Ici la garde n° 113 : même salle d'attente, au même instant. Elle est parmi les plus nettes ; les moyennes sont plus bas.</p></div></li>
+        <li class="case"><div class="vue"><img src="/assets/img/comparer-1280.webp" srcset="/assets/img/comparer-640.webp 640w, /assets/img/comparer-1280.webp 1280w" sizes="(max-width: 760px) 92vw, 640px" width="1280" height="960" loading="lazy" decoding="async" alt="La même salle d'attente au même instant, deux fois. À gauche, les patients sont servis dans l'ordre d'arrivée ; à droite, Pouls décide et moins de monde attend."><div class="duel"><span>Premier arrivé<b>53 min</b></span><span>Avec Pouls<b>39 min</b></span></div></div><div class="txt"><h3>Comparer</h3><p>Mêmes patients, mêmes minutes, deux façons de décider. Ici la garde n° 113 : même salle d'attente, au même instant. Elle est parmi les plus nettes ; les moyennes sont plus bas.</p></div></li>
         <li class="case"><div class="vue"><img src="/assets/img/decider-1280.webp" srcset="/assets/img/decider-640.webp 640w, /assets/img/decider-1280.webp 1280w" sizes="(max-width: 760px) 92vw, 640px" width="1280" height="960" loading="lazy" decoding="async" alt="La fiche de Pouls, posée sur le service d'urgences simulé : il propose un renfort et en chiffre le gain et le coût."></div><div class="txt"><h3>Décider</h3><p>Pouls propose le changement le plus utile, avec son heure, son gain en minutes et son coût. La décision reste la vôtre.</p></div></li>
       </ol>
     </section>
