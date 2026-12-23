@@ -8,7 +8,7 @@ import { build, layout } from "../site/assets/jeu/hopital.js";
 import { tirer } from "../site/assets/jeu/garde.js";
 import { createSim, rejouer } from "../site/assets/jeu/moteur.js";
 import { pouls, file } from "../site/assets/jeu/pouls.js";
-const N = +(process.argv[2] || 40), A = +(process.argv[3] || 300000), hop = (g) => build(g.seed, layout(g.seed, g.taille)), trace = (S, T = Infinity) => S.cmds.filter((c) => c.t <= T).map((c) => `${c.t}|${c.k}|${c.key}|${c.s}|${c.front}|${c.coupe}`).join("\n");
+const N = +(process.argv[2] || 40), A = +(process.argv[3] || 300000), hop = (g) => build(g.seed, layout(g.seed, g.lieu || g.taille)), trace = (S, T = Infinity) => S.cmds.filter((c) => c.t <= T).map((c) => `${c.t}|${c.k}|${c.key}|${c.s}|${c.front}|${c.coupe}`).join("\n");
 const jouer = (g, f, T = g.duree, on) => { const S = createSim(g, hop(g), { on }); S.policy = f; S.advance(T); return S; };
 // Ce que l'écran ne dit jamais, puis ce qu'il dit à partir d'un certain moment : le motif et la gravité au tri (ou quand on le voit s'aggraver), les examens après le médecin, la suite après les résultats.
 const JAMAIS = ["fe", "fr", "patience", "agg", "col", "transf", "worsen", "uTri", "avis", "cache", "social", "app", "ctx", "cause", "sais", "h"], QUAND = { motif: (p) => p.known, grav: (p) => p.known, bio: (p) => p.vu, ecg: (p) => p.vu, radio: (p) => p.vu, scan: (p) => p.vu, irm: (p) => p.vu, reo: (p) => p.known, hosp: (p) => p.su, surg: (p) => p.su, ward: (p) => p.su };

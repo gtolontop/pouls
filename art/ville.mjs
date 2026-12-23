@@ -1,11 +1,12 @@
 // Vérifie la ville qui entoure l'hôpital : les rues se rejoignent et vont jusqu'au bord, tout ce qui roule reste sur la chaussée, aucun
 // bâtiment ne déborde ni ne cache l'hôpital, chaque porte donne sur la rue. Puis on laisse vivre quelques villes : personne ne se heurte.
-//   node art/ville.mjs [villes par taille = 300] [villes animées par taille = 12]
+//   node art/ville.mjs [villes par profil = 15] [villes animées par profil = 2]
 import { readFileSync } from "node:fs";
-import { build, layout, TAILLES } from "../site/assets/jeu/hopital.js";
+import { build, layout } from "../site/assets/jeu/hopital.js";
+import { CLES, lieuDe } from "../site/assets/jeu/profils.js";
 import { AMBIANCES, createDehors, surCourbe, tracer, villeDe } from "../site/assets/jeu/ville.js";
 import { tirer } from "../site/assets/jeu/garde.js";
-const N = +(process.argv[2] || 300), VIE = +(process.argv[3] ?? 12), { abs, cos, sin, max, floor } = Math, M = JSON.parse(readFileSync(new URL("../site/assets/art/ville.json", import.meta.url))).decor.models;
+const N = +(process.argv[2] || 15), VIE = +(process.argv[3] ?? 2), { abs, cos, sin, max, floor } = Math, M = JSON.parse(readFileSync(new URL("../site/assets/art/ville.json", import.meta.url))).decor.models;
 const ROULE = /^(route|cour|place)$/, MARCHE = /^(trottoir|parvis|dalle|allee|sentier)$/, GARE = /^(auto|citadine|fourgon|camion|quai|barriere|guerite|recharge)$/, fautes = {}, vues = {}, note = (k, m) => { fautes[k] = (fautes[k] || 0) + 1; if ((vues[k] = (vues[k] || 0) + 1) < 5) console.log("  ", k, m); };
 const coupe = (a, b, e = 0) => a[0] < b[2] - e && a[2] > b[0] + e && a[1] < b[3] - e && a[3] > b[1] + e;
 
@@ -50,10 +51,11 @@ const vivre = (g, H, V, secondes) => {
 };
 
 const t0 = performance.now(), quartiers = {}; let nb = 0, pire = 0, images = 0, chocs = 0;
-for (const ta of Object.keys(TAILLES)) for (let s = 1; s <= N; s++) {
-  const H = build(s, layout(s, ta)), a = performance.now(), V = tracer(H); if (s > 3) pire = max(pire, performance.now() - a); nb++; (quartiers[ta] ??= {})[V.cle] = (quartiers[ta][V.cle] || 0) + 1; tracee(H, V, `${ta} ${s}`);
-  if (s % 25 === 1) { const Z = tracer(build(s, layout(s, ta))); if (JSON.stringify(Z.objets) !== JSON.stringify(V.objets) || Buffer.compare(Buffer.from(Z.terrain.buf), Buffer.from(V.terrain.buf))) note("tirage instable", `${ta} ${s}`); }
-  if (s <= VIE) { const [c, n] = vivre(tirer(s, s % 2 ? "normal" : "dur", s % 3 ? null : "car"), H, villeDe(H), 240); chocs += c; images += n; if (c > n * .02) note("circulation", `${ta} ${s} ${c} images sur ${n}`); }
+const de = (s, ta) => layout(s, ta === "moyen" ? ta : lieuDe(s, ta));
+for (const ta of ["moyen", ...CLES]) for (let s = 1; s <= N; s++) {
+  const H = build(s, de(s, ta)), a = performance.now(), V = tracer(H); if (s > 3) pire = max(pire, performance.now() - a); nb++; (quartiers[ta] ??= {})[V.cle] = (quartiers[ta][V.cle] || 0) + 1; tracee(H, V, `${ta} ${s}`);
+  if (s % 25 === 1) { const Z = tracer(build(s, de(s, ta))); if (JSON.stringify(Z.objets) !== JSON.stringify(V.objets) || Buffer.compare(Buffer.from(Z.terrain.buf), Buffer.from(V.terrain.buf))) note("tirage instable", `${ta} ${s}`); }
+  if (s <= VIE) { const [c, n] = vivre(tirer(s, s % 2 ? "normal" : "dur", s % 3 ? null : "car", ta === "moyen" ? null : ta), H, villeDe(H), 240); chocs += c; images += n; if (c > n * .02) note("circulation", `${ta} ${s} ${c} images sur ${n}`); }
 }
 const total = Object.values(fautes).reduce((a, b) => a + b, 0); console.log(`${nb} villes en ${((performance.now() - t0) / 1000).toFixed(1)} s, tracé le plus long ${pire.toFixed(0)} ms ; quartiers ${JSON.stringify(quartiers)}`); console.log(`${images} instants de rue, ${chocs} où deux silhouettes se frôlent`);
 if (Object.keys(AMBIANCES).length < 4) note("ambiances", "moins de quatre"); console.log(total ? `${total} défauts ${JSON.stringify(fautes)}` : "aucun défaut"); process.exit(total ? 1 : 0);

@@ -88,19 +88,19 @@
     <section class="bande" id="resultats">
       <div class="tete"><h2>Plus l'hôpital est grand, plus l'ordre compte.</h2><p>Mille gardes simulées, 200 par affluence, jouées deux fois : une équipe qui prend toujours la tâche la plus ancienne, puis la même équipe dirigée par Pouls.</p></div>
       <dl class="chiffres">
-        <div><dt>d'attente par patient dans un grand hôpital, en une heure de garde : 15,1 min au lieu de 18,4, sans personne de plus. Dans un petit, le gain tombe à 5 %, et disparaît sur une longue garde chargée.</dt><dd>−18 %</dd></div>
-        <div><dt>urgence vitale prise en charge après plus de 7 minutes par garde d'une heure, au lieu de 0,59.</dt><dd>0,36</dd></div>
-        <div><dt>des gardes d'une heure où Pouls fait mieux, petits et grands hôpitaux confondus.</dt><dd>91 %</dd></div>
+        <div><dt>d'attente par patient dans un grand hôpital, en une heure de garde : 16,9 min au lieu de 20,3, sans personne de plus. Dans un petit, le gain tombe à 7 %, et disparaît sur une longue garde saturée.</dt><dd>−17 %</dd></div>
+        <div><dt>urgence vitale prise en charge après plus de 7 minutes par garde d'une heure, au lieu de 0,58.</dt><dd>0,36</dd></div>
+        <div><dt>des gardes d'une heure où Pouls fait mieux, petits et grands hôpitaux confondus.</dt><dd>89 %</dd></div>
       </dl>
       <table class="tab essai">
         <caption>Attente moyenne par patient, selon l'affluence</caption>
         <thead><tr><th scope="col">Affluence</th><th scope="col">Premier arrivé, premier servi</th><th scope="col">Pouls</th><th scope="col">Gardes où Pouls fait mieux</th></tr></thead>
         <tbody>
-            <tr><th scope="row">Express<small>une heure, 23 patients</small></th><td data-l="Premier arrivé, premier servi"><span class="barre" style="--v:19.6"><i></i>19,6 min</span></td><td data-l="Pouls"><span class="barre p" style="--v:17.2"><i></i>17,2 min</span></td><td data-l="Gardes où Pouls fait mieux">91 %</td></tr>
-            <tr><th scope="row">Calme<small>trois heures, 19 patients</small></th><td data-l="Premier arrivé, premier servi"><span class="barre" style="--v:34.2"><i></i>34,2 min</span></td><td data-l="Pouls"><span class="barre p" style="--v:30.0"><i></i>30 min</span></td><td data-l="Gardes où Pouls fait mieux">88 %</td></tr>
-            <tr><th scope="row">Chargée<small>trois heures, 31 patients</small></th><td data-l="Premier arrivé, premier servi"><span class="barre" style="--v:46.0"><i></i>46 min</span></td><td data-l="Pouls"><span class="barre p" style="--v:42.6"><i></i>42,6 min</span></td><td data-l="Gardes où Pouls fait mieux">80 %</td></tr>
-            <tr><th scope="row">Saturée<small>trois heures, 44 patients</small></th><td data-l="Premier arrivé, premier servi"><span class="barre" style="--v:59.9"><i></i>59,9 min</span></td><td data-l="Pouls"><span class="barre p" style="--v:56.0"><i></i>56 min</span></td><td data-l="Gardes où Pouls fait mieux">81 %</td></tr>
-            <tr><th scope="row">Crise<small>trois heures, 50 patients</small></th><td data-l="Premier arrivé, premier servi"><span class="barre" style="--v:68.4"><i></i>68,4 min</span></td><td data-l="Pouls"><span class="barre p" style="--v:63.6"><i></i>63,6 min</span></td><td data-l="Gardes où Pouls fait mieux">85 %</td></tr>
+            <tr><th scope="row">Express<small>une heure, 23 patients</small></th><td data-l="Premier arrivé, premier servi"><span class="barre" style="--v:20.9"><i></i>20,9 min</span></td><td data-l="Pouls"><span class="barre p" style="--v:18.5"><i></i>18,5 min</span></td><td data-l="Gardes où Pouls fait mieux">89 %</td></tr>
+            <tr><th scope="row">Calme<small>trois heures, 19 patients</small></th><td data-l="Premier arrivé, premier servi"><span class="barre" style="--v:38.4"><i></i>38,4 min</span></td><td data-l="Pouls"><span class="barre p" style="--v:33.4"><i></i>33,4 min</span></td><td data-l="Gardes où Pouls fait mieux">88 %</td></tr>
+            <tr><th scope="row">Chargée<small>trois heures, 33 patients</small></th><td data-l="Premier arrivé, premier servi"><span class="barre" style="--v:50.8"><i></i>50,8 min</span></td><td data-l="Pouls"><span class="barre p" style="--v:45.7"><i></i>45,7 min</span></td><td data-l="Gardes où Pouls fait mieux">86 %</td></tr>
+            <tr><th scope="row">Saturée<small>trois heures, 46 patients</small></th><td data-l="Premier arrivé, premier servi"><span class="barre" style="--v:64.7"><i></i>64,7 min</span></td><td data-l="Pouls"><span class="barre p" style="--v:58.5"><i></i>58,5 min</span></td><td data-l="Gardes où Pouls fait mieux">86 %</td></tr>
+            <tr><th scope="row">Crise<small>trois heures, 52 patients</small></th><td data-l="Premier arrivé, premier servi"><span class="barre" style="--v:71.4"><i></i>71,4 min</span></td><td data-l="Pouls"><span class="barre p" style="--v:65.1"><i></i>65,1 min</span></td><td data-l="Gardes où Pouls fait mieux">85 %</td></tr>
         </tbody>
       </table>
       <p class="source">Ce sont des gardes simulées, pas des mesures faites dans un hôpital. Dans les deux cas, les urgences vitales passent d'abord et l'équipe ne connaît pas la suite. Le jeu, lui, ne compte en retard que les minutes où quelqu'un pouvait venir.</p>
