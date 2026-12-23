@@ -68,6 +68,8 @@ Les urgences vitales vues après plus de 7 minutes passent de 0,62 à 0,41 par g
 
 Une garde sur douze porte un événement rare, tiré de sa graine par un tirage à part (`evenements.js`) : accident de car, canicule, grippe, longue panne du scanner. Le tableau ne compte que les gardes ordinaires ; en les laissant venir (`EVENEMENT=oui node art/jeu.mjs 200 700000`), l'express passe à 22,4 et 19,6 min, 91 % de gardes gagnées. Pour en voir un : `?garde=12-express&evenement=car` (ou `canicule`, `grippe`, `scanner`, `non`).
 
+Dans les grands hôpitaux seulement, une arrivée vitale vient parfois du ciel (`helico.js`, une grande garde sur huit) : c'est une ambulance déjà prévue par la garde, au même instant, avec le même patient. L'appareil se pose avant, l'équipe descend par l'ascenseur et entre dans le sas à la minute dite ; aucun temps ne change. `?garde=15-express&evenement=helico` pour le voir.
+
 ## Les urgences, heure par heure
 
 La page [`/urgences/`](https://hopital.votrefacade.com/urgences/) simule un seul service, calé sur l'enquête nationale.
@@ -90,6 +92,7 @@ site/                  le site, en HTML, CSS et JS, sans build
 │   ├── dialogues.js           les échanges et la mémoire des personnages
 │   ├── garde.js               le tirage d'une garde ; les situations et les affluences
 │   ├── evenements.js rares.js les événements rares : ce qu'ils changent à la garde, ce que l'on en voit
+│   ├── helico.js              l'hélicoptère des grands hôpitaux : le vol, la plateforme, l'ascenseur
 │   ├── modules.js  hopital.js les salles ; leur assemblage et les chemins
 │   ├── vue.js  chemins.js     ce que l'on voit : gestes, brancards, ménage, visites, secours, rue
 │   ├── reperes.js  bilan.js   les bulles et les noms ; le bilan de fin de garde
@@ -152,7 +155,7 @@ Il faut Blender 5 et Python avec Pillow.
 
 ```sh
 node art/export_plan.mjs                                       # plan.js, modules.js → art/scene.json, art/kit.json
-blender -b --factory-startup -P art/models.py                  # personnages, objets, véhicules
+blender -b --factory-startup -P art/models.py                  # personnages, objets, véhicules (et art/helico.py)
 blender -b --factory-startup -P art/build.py                   # le décor (set.bin.gz) et sa lumière, dans art/out/
 python art/export_assets.py                                    # art/out/ → site/assets/art/
 blender -b --factory-startup -P art/build.py -- --kit --out site/assets/art     # les salles du jeu, une par une

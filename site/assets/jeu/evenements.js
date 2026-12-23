@@ -1,7 +1,7 @@
 // Les événements rares : un accident de car, une vague de chaleur, une épidémie de grippe, une longue panne du scanner.
 // Une garde sur douze environ en porte un, tiré de sa graine par un tirage à part : les autres gardes restent exactement ce qu'elles étaient.
 // L'événement s'ajoute à la garde déjà tirée (garde.js) : le joueur et Pouls reçoivent les mêmes patients et les mêmes pannes, et Pouls ne l'apprend qu'à la minute où il commence (art/triche.mjs).
-// Adresse d'essai : ?garde=12-express&evenement=car (ou canicule, grippe, scanner, non).
+// Adresse d'essai : ?garde=12-express&evenement=car (ou canicule, grippe, scanner, helico, non).
 import { rng } from "./hopital.js";
 import { CAUSES } from "./textes.js";
 
@@ -42,6 +42,10 @@ export const jouerEvenement = (cle, r, o) => {
   for (const k of [0, 1]) { const i = o.ed(!k, un(k ? [8, 11, 43] : [14, 2]), { grav: k ? 2 : 3 }); i.scan = true; o.arrive(t + entre(2, 6) + 7 * k, !k, i); }
   return { t, fin: t + m };
 };
+/** L'hélicoptère (helico.js) : dans un grand hôpital, il amène parfois une urgence vitale que la garde avait déjà, à la même minute. Rien d'autre n'y change. */
+export const helicoDe = (g, force = null) => {
+  if (force === false || force === "non" || g.taille !== "grand") return null; const l = g.evs.filter((e) => e.k === "amb" && e.i.grav === 4 && !e.burst && e.t > 14.5 && e.i.age > 9), r = rng(g.seed * 9173 + 29); if (!l.length || (r() >= .3 && force !== "helico")) return null; return l[Math.floor(r() * l.length)];
+};
 /** Ce que racontent les blessés du car, par motif (CAUSES, textes.js, en connaît déjà deux). */
 Object.assign(CAUSES.car, {
   1: [["Main coupée par une vitre du car", "Avant-bras entaillé, accident de car"], ["La vitre a éclaté.", "Ça ne s'arrête pas de saigner.", "Je suis sorti{e} par la lunette arrière."]],
@@ -56,5 +60,6 @@ export const MOTS = {
   evt_car: ["Accident de car : le SAMU annonce {k} blessés", "Un car s'est renversé : {k} blessés en route"], evt_car_fin: ["Dernier blessé du car arrivé", "Le SAMU lève l'alerte : tous les blessés du car sont là"],
   evt_canicule: ["Alerte canicule : des patients âgés vont arriver", "Vigilance canicule : hydratez, rafraîchissez, surveillez"],
   evt_grippe: ["Pic de grippe : masques pour tous", "La grippe arrive en ville : masques à l'accueil"], evt_malade: ["{n} a de la fièvre et rentre", "{n} est malade à son tour"],
+  evt_helico: ["Hélicoptère du SAMU en approche", "Le SAMU arrive en hélicoptère"],
   evt_scanner: ["Scanner en panne : un technicien intervient", "Le scanner s'arrête, un technicien est en route"],
 };

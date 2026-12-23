@@ -678,6 +678,9 @@ for s in (1, -1):
 wheels((.76, .76), -1.22, 1.24, .34)
 RIG["car"] = [[0, 0, 0], [0, -1.22, .34], [0, 1.24, .34]]
 
+# ---------------------------------------------------------------- l'hélicoptère, l'hélistation et son monte-malade
+exec(compile(open(os.path.join(HERE, "helico.py"), encoding="utf8").read(), "helico.py", "exec"), dict(globals()))      # à part : ses noms ne touchent pas à ceux d'ici
+
 # ---------------------------------------------------------------- la nature : os 0 le tronc, 1 à 4 les touffes, qui se balancent
 def bosse(p, seed):
     """Le rayon d'une touffe dans la direction p : treize bosses rondes."""
