@@ -84,6 +84,8 @@ site/                  le site, en HTML, CSS et JS, sans build
 │   ├── partie.js              les écrans, la caméra, les gestes, les panneaux
 │   ├── moteur.js              la garde : patients, tâches, trajets, événements ; aucun dessin
 │   ├── pouls.js               l'algorithme, et la règle « premier arrivé » qui lui sert de repère
+│   ├── mesure.js              un hôpital à la taille demandée, soixante gardes avec et sans Pouls ; mesure-worker.js le calcule à part
+│   ├── pourquoi.js            la raison de chaque envoi de Pouls, en une phrase, tirée des termes qui l'ont décidé
 │   ├── contexte.js            antécédents, barrières, accompagnants
 │   ├── dialogues.js           les échanges et la mémoire des personnages
 │   ├── garde.js               le tirage d'une garde ; les situations et les affluences
@@ -102,7 +104,9 @@ site/                  le site, en HTML, CSS et JS, sans build
 ├── assets/art/            ce que Blender produit : décor et modèles en maillages, lumière du sol
 ├── assets/img/            les images des pages, prises dans le vrai moteur ; l'image de partage
 ├── assets/                style.css (toutes les pages), jeu.css, page.js, polices, icônes
+├── votre-hopital.js .css  la page Votre hôpital : la saisie, le résultat (resultat.js : comment il se dit ; cout.js : le temps libéré ; rapport.js : la page A4)
 ├── urgences/              la page des urgences seules
+├── votre-hopital/         la même simulation, à la taille que l'on indique
 ├── mentions-legales/  confidentialite/  404.html
 └── robots.txt  sitemap.xml
 art/                   les sources Blender (maillage.py nettoie et allège les modèles) et les essais
@@ -114,11 +118,13 @@ deploy/                serveur du site, service systemd, mise en ligne
 ## Les pages
 
 Toutes partagent la même barre, le même pied de page et `style.css`. Sans build : la barre et le pied sont recopiés dans chaque
-fichier, une modification se reporte donc dans les cinq.
+fichier, une modification se reporte donc dans les six.
 
 - **Accueil** : le jeu, la méthode, le parcours d'un patient, les résultats, les urgences, un projet, les questions, le contact.
   Les chiffres viennent de `art/jeu.mjs` ; s'ils changent, reporter le tableau, les trois grands chiffres et la garde n° 56.
 - **Urgences** : le service simulé, son mode d'emploi, l'écart avec l'enquête (`art/calibrage.mjs`) et les limites.
+- **Votre hôpital** : trois nombres (passages, box, médecins), soixante gardes jouées avec et sans Pouls dans le navigateur, puis le jeu dans cet
+  hôpital (`/#chez=70-9-2-4-2`). Rien n'est écrit d'avance dans la page : tout vient de `jeu/mesure.js`, que `art/mesure.mjs` vérifie.
 - **Contact** : `contact@votrefacade.com`, en lien `mailto:`, sans formulaire. Les balises `email_off` empêchent Cloudflare de le masquer.
 - **Mentions légales** : reprises de votrefacade.com ; si elles changent là-bas, les reporter ici et dans Confidentialité.
 - **Confidentialité** : décrit les trois clés que le jeu garde dans le navigateur. Une nouvelle clé s'y ajoute.
@@ -152,6 +158,7 @@ node art/export_plan.mjs                                       # plan.js, module
 blender -b --factory-startup -P art/models.py                  # personnages, objets, véhicules
 blender -b --factory-startup -P art/build.py                   # le décor (set.bin.gz) et sa lumière, dans art/out/
 python art/export_assets.py                                    # art/out/ → site/assets/art/
+node art/urgences.mjs                                          # le bâtiment de /urgences/ sans son terrain ; la ville du jeu l'entoure
 blender -b --factory-startup -P art/build.py -- --kit --out site/assets/art     # les salles du jeu, une par une
 python art/export_assets.py kit                                # leur lumière, dans kit.webp
 ```
@@ -165,8 +172,10 @@ dans `index.html` et `main.js`.
 ```sh
 node art/jeu.mjs 200      # Pouls contre « premier arrivé, premier servi », sur 200 gardes par affluence
 node art/triche.mjs       # Pouls ne lit jamais l'avenir : on change la suite, ses décisions passées ne bougent pas
+node art/pourquoi.mjs     # les raisons que Pouls donne : raconter ne change aucun ordre, et le compte des termes est juste
 node art/reglage.mjs      # cherche de meilleurs poids pour Pouls, sur d'autres gardes
 node art/essai.mjs 72     # 72 minutes de jeu sans dessin (14 heures d'horloge) : personne ne reste coincé, durées des trajets
+node art/mesure.mjs       # la page Votre hôpital, recalculée sans navigateur
 node art/calibrage.mjs    # le modèle comparé à l'enquête Urgences 2023 de la DREES, ligne à ligne
 node art/hopitaux.mjs     # mille hôpitaux : ce qu'ils ont, en quoi ils diffèrent, face aux statistiques de la DREES
 node art/plans.mjs        # le tirage des plans : tout y est, rien ne se chevauche, tout se rejoint

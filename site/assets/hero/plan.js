@@ -81,7 +81,8 @@ put("lift", 238, 132, 32, 50); put("shelf", 272, 176, 30, 4); put("shelf", 299, 
 // Dehors.
 put("bay", -20, 18); put("bay", -47, 18); put("totem", -7, 98); put("benchOut", -9, 158); put("zebra", -110, 120, 46, 16);
 
-/* ---------- Ce qui est vivant dans le décor : arbres, plantes, portes ---------- */
+/* ---------- Ce qui est vivant dans le décor : plantes, portes ----------
+   Les arbres ne servent plus qu'à l'export Blender (scene.json) : à l'écran, ce sont ceux de la ville. */
 export const trees = [];
 {
   const T = (m, x, y, s = 1) => trees.push({ m, x, y, s });
@@ -106,9 +107,9 @@ export const doors = [
 ].map((d) => ({ ...d, o: 0 }));
 
 export const labels = [
-  [28, 0, "DÉCHOCAGE", "#F0605F"], ...BOX_X.map((x, i) => [x + 16, 0, "BOX " + (i + 1), "#2FA9A0"]), [276, 0, "LABO", "#8A6FD1"],
-  [26, 73, "ATTENTE COUCHÉE", "#E58A2E"], [68, 72, "TRI", "#E58A2E"], [27, 101, "ACCUEIL", "#2C8FCB"], [132, 72, "POSTE DE SOINS", "#2C8FCB"], [180, 72, "PLÂTRES", "#D9772B"], [212, 72, "PAUSE", "#7C9A3C"], [274, 72, "UHCD", "#5B7FD6"],
-  [103, 132, "RADIO", "#8A6FD1"], [148, 132, "SCANNER", "#8A6FD1"], [190, 132, "CONSULT. 1", "#3A9E6E"], [222, 132, "CONSULT. 2", "#3A9E6E"], [254, 132, "ÉTAGES", "#5D6E82"], [287, 132, "LINGE", "#5D6E82"],
+  [28, 0, "Déchocage", "#F0605F"], ...BOX_X.map((x, i) => [x + 16, 0, "Box " + (i + 1), "#2FA9A0"]), [276, 0, "Laboratoire", "#8A6FD1"],
+  [26, 73, "Attente couchée", "#E58A2E"], [68, 72, "Tri", "#E58A2E"], [27, 101, "Accueil", "#2C8FCB"], [132, 72, "Poste de soins", "#2C8FCB"], [180, 72, "Plâtres", "#D9772B"], [212, 72, "Salle de pause", "#7C9A3C"], [274, 72, "UHCD", "#5B7FD6"],
+  [103, 132, "Radio", "#8A6FD1"], [148, 132, "Scanner", "#8A6FD1"], [190, 132, "Consultation 1", "#3A9E6E"], [222, 132, "Consultation 2", "#3A9E6E"], [254, 132, "Vers les étages", "#5D6E82"], [287, 132, "Linge", "#5D6E82"],
 ];
 
 /* ---------- Les couloirs : un petit graphe ---------- */
@@ -222,10 +223,14 @@ export const imaging = {
 export const lift = { loc: at("b254", S, [254, 138], [254, 156]), busy: null };
 export const exit = at("outF", S), street = at("outF", N), staffDoor = at("ruN", N);
 
-// Les ambulances remontent la rue, se rangent devant leur porte, l'arrière vers nous : le brancard en sort et file dans le couloir.
+/** Ce que la ville du jeu (jeu/ville.js) doit savoir de ce bâtiment : son emprise, la porte des ambulances, celle des patients. */
+export const terrain = { seed: 5, taille: "petit", rects: [[X0, Y0, X1, Y1]], nodes: { amb: [-8, 77], out: [-10, 128], outF: [-5.5, 162] }, trees: [] };
+/** La rue devant l'hôpital, telle que cette ville la trace : on roule à droite. */
+export const rue = { monte: -126, descend: -154, y0: -300, y1: 520, trottoir: -105 };
+// Les ambulances remontent la rue, entrent dans la cour, reculent jusqu'à leur porte : le brancard en sort et file dans le couloir.
 export const amb = {
-  start: [-74, 330], leave: [[-74, -40], [-74, -150]],
-  hold: [[-74, 150], [-74, 220]].map(([x, y]) => ({ x, y, by: null })),
-  bays: [-20, -47].map((x) => ({ x, y: 18, by: null, app: [[-74, 130], [x, 62], [x, 18]], out: [[x, 0], [-74, -46], [-74, -150]], rear: at("outN", N, [x, 61]), inside: [x, 38], out0: [x, 58], clean: at("outN", O, [x + 10, 58]) })),
+  start: [rue.monte, 380],
+  hold: [[rue.monte, 60], [rue.monte, 130]].map(([x, y]) => ({ x, y, by: null })),
+  bays: [-20, -47].map((x) => ({ x, y: 18, by: null, app: [[rue.monte, 0], [rue.monte, -40], [x, -40], [x, -62]], recule: [x, 18], out: [[x, -44], [x, -68], [rue.monte, -68], [rue.monte, rue.y0]], rear: at("outN", N, [x, 61]), inside: [x, 38], out0: [x, 58], clean: at("outN", O, [x + 10, 58]) })),
   hand: at("aW", E, [18, 61]),
 };

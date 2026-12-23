@@ -3,11 +3,13 @@
 //   2. Les secrets : pendant qu'il décide, chaque donnée que l'écran ne montre pas (ou pas encore) est piégée ; la lire se voit.
 //      La règle « file », à laquelle on le compare, passe le même contrôle : les deux ignorent la gravité avant le tri.
 //   3. L'aléa : même garde, même Pouls, mêmes ordres et même résultat ; et ses ordres, rejoués sans lui, donnent ce même résultat.
+//   « raconte » en troisième argument : Pouls donne aussi ses raisons (pourquoi.js) pendant le contrôle ; elles ne doivent rien lire de plus.
 //   4. Les mêmes patients : le joueur et Pouls reçoivent les mêmes arrivées, aux mêmes instants, quoi que chacun décide.
 import { build, layout } from "../site/assets/jeu/hopital.js";
 import { tirer } from "../site/assets/jeu/garde.js";
 import { createSim, rejouer } from "../site/assets/jeu/moteur.js";
 import { pouls, file } from "../site/assets/jeu/pouls.js";
+import { raconter } from "../site/assets/jeu/pourquoi.js";
 const N = +(process.argv[2] || 40), A = +(process.argv[3] || 300000), hop = (g) => build(g.seed, layout(g.seed, g.lieu || g.taille)), trace = (S, T = Infinity) => S.cmds.filter((c) => c.t <= T).map((c) => `${c.t}|${c.k}|${c.key}|${c.s}|${c.front}|${c.coupe}`).join("\n");
 const jouer = (g, f, T = g.duree, on) => { const S = createSim(g, hop(g), { on }); S.policy = f; S.advance(T); return S; };
 // Ce que l'écran ne dit jamais, puis ce qu'il dit à partir d'un certain moment : le motif et la gravité au tri (ou quand on le voit s'aggraver), les examens après le médecin, la suite après les résultats.
@@ -16,7 +18,7 @@ const pieges = (g0, f) => {
   const vus = {}; let decide = false, S = null; const note = (k) => { if (decide) vus[k] = (vus[k] || 0) + 1; }, cache = (o, k, ok) => { let v = o[k]; Object.defineProperty(o, k, { configurable: true, enumerable: true, get() { if (decide && !ok?.()) note(k); return v; }, set(x) { v = x; } }); };
   const g = { ...g0, evs: g0.evs.map((e) => { const o = { ...e }; if (o.i) { const i = (o.i = { ...e.i }), qui = () => S?.pts.find((p) => p.info === i); for (const k of JAMAIS) cache(i, k); for (const k in QUAND) cache(i, k, () => { const p = qui(); return p && (p.old || QUAND[k](p)); }); } for (const k of ["t", "u", "v", "m"]) cache(o, k); return o; }) };
   // La durée vraie d'un geste (dur) est cachée ; sa durée habituelle (est) est affichée.
-  S = createSim(g, hop(g), { on: (k, T) => { if (k === "task") cache(T, "dur"); } }); const nu = (n) => { const h = S[n]; S[n] = (...a) => { const d = decide; decide = false; try { return h(...a); } finally { decide = d; } }; }; nu("assign"); nu("drop");
+  S = createSim(g, hop(g), { on: (k, T) => { if (k === "task") cache(T, "dur"); } }); if (process.argv[4]) raconter(S); const nu = (n) => { const h = S[n]; S[n] = (...a) => { const d = decide; decide = false; try { return h(...a); } finally { decide = d; } }; }; nu("assign"); nu("drop");
   Object.defineProperty(S, "garde", { get() { note("garde"); return g; } }); const vu_ = new WeakSet(); S.policy = (S) => { for (const p of S.pts) if (!vu_.has(p)) { vu_.add(p); cache(p, "grav", () => p.known || p.old || p.worse); } decide = true; try { f(S); } finally { decide = false; } }; S.advance(g.duree); return { vus, S };
 };
 let rate = 0; const dire = (nom, bon, total, plus = "") => { if (bon !== total) rate++; console.log(`${bon === total ? "oui" : "NON"}  ${nom} : ${bon} sur ${total}${plus}`); };
