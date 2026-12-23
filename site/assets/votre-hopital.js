@@ -20,12 +20,12 @@ const suivre = (montre) => {
 for (const k of NOMS) { champ(k).addEventListener("input", () => { if (k !== "visites") touches.add(k); suivre(); }); champ(k).addEventListener("change", () => suivre(k)); }
 
 /* ---------- Le calcul ---------- */
-let partie = null;
+let partie = null; const premieres = (l) => { l = [...l].sort((a, b) => a.seed - b.seed); const n = l.findIndex((r, i) => r.seed !== GRAINE + i); return n < 0 ? l : l.slice(0, n); };
 const arreter = () => { for (const w of partie?.w || []) w.terminate(); partie = null; marche.hidden = true; form.hidden = false; };
 const lancer = (v) => {
   arreter(); sansRapport(); sortie.hidden = true; form.hidden = true; marche.hidden = false; const J = (partie = { v, w: [], R: [], i: 0, t: performance.now() }), barre = $("progress", marche), mot = $("p", marche), stop = $("button", marche); barre.value = 0; mot.textContent = "Les premières gardes commencent."; stop.textContent = "Arrêter"; dit.textContent = "Simulation en cours."; stop.focus({ preventScroll: true });
   const recu = (r) => {
-    if (partie !== J) return false; J.R.push(r); const n = J.R.length, s = (performance.now() - J.t) / 1000 * (GARDES - n) / n; barre.value = n; mot.textContent = `${n}${NB}gardes sur ${GARDES}, jouées deux fois.${n > 5 && s > 3 ? ` Encore ${s > 90 ? pl(Math.round(s / 60), "minute") : pl(Math.ceil(s / 5) * 5, "seconde")} environ.` : ""}`; if (n === ASSEZ) stop.textContent = `S'arrêter là`;
+    if (partie !== J) return false; J.R.push(r); const n = J.R.length, s = (performance.now() - J.t) / 1000 * (GARDES - n) / n; barre.value = n; mot.textContent = `${n}${NB}gardes sur ${GARDES}, jouées deux fois.${n > 5 && s > 3 ? ` Encore ${s > 90 ? pl(Math.round(s / 60), "minute") : pl(Math.ceil(s / 5) * 5, "seconde")} environ.` : ""}`; if (premieres(J.R).length >= ASSEZ) stop.textContent = `S'arrêter là`;
     if (n < GARDES) return true; finir(J, J.R); return false;
   };
   // Autant de travailleurs que l'appareil en supporte, en lui laissant de quoi respirer. Sans eux, une garde à la fois, entre deux images.
@@ -33,7 +33,7 @@ const lancer = (v) => {
   try { for (let k = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 2) - 1)); k--;) { const w = new Worker("/assets/jeu/mesure-worker.js", { type: "module" }), va = () => { if (J.i < GARDES) w.postMessage({ seed: GRAINE + J.i++, v }); }; J.w.push(w); w.onmessage = ({ data }) => { if (recu(data)) va(); }; w.onerror = (e) => { e.preventDefault?.(); secours(); }; va(); } } catch { secours(); }
 };
 // Arrêtée en route : on ne garde que les premières gardes, dans l'ordre. Les plus courtes finissent avant les autres ; les prendre toutes fausserait la moyenne.
-$("button", marche).addEventListener("click", () => { const J = partie; if (!J) return; const l = J.R.sort((a, b) => a.seed - b.seed), n = l.findIndex((r, i) => r.seed !== GRAINE + i), R = n < 0 ? l : l.slice(0, n); if (R.length >= ASSEZ) return finir(J, R); arreter(); dit.textContent = "Simulation arrêtée."; $("button", form).focus(); });
+$("button", marche).addEventListener("click", () => { const J = partie; if (!J) return; const R = premieres(J.R); if (R.length >= ASSEZ) return finir(J, R); arreter(); dit.textContent = "Simulation arrêtée."; $("button", form).focus(); });
 const finir = (J, R) => { R.sort((a, b) => a.seed - b.seed); const v = J.v; arreter(); montrer(v, resumer(R)); };
 form.addEventListener("submit", (e) => { e.preventDefault(); suivre(true); const v = valider(lire()); if (v) return lancer(v); const k = NOMS.find((k) => !bon(k)); if (k === "ide" || k === "br") $(".affiner").open = true; champ(k).focus(); });
 

@@ -11,6 +11,8 @@ export const temps = (q) => { const m = (h) => Math.round(h * 60) || 0, t = { do
 export const calcul = (q) => { const t = temps(q), l = POSTES.filter(([k]) => taux[k] != null).map(([k, , nom]) => ({ nom, min: t[k], taux: taux[k], euros: Math.round(t[k] / 60 * taux[k] * 100) / 100 })); return { lignes: l, total: Math.round(100 * l.reduce((a, x) => a + x.euros, 0)) / 100 }; };
 export const enEuros = euros, avecSigne = (m) => (m < 0 ? "−" : "") + duree(m);
 export const plage = ([a, b]) => { const f = (m) => (m < 0 ? `${duree(m)} en plus` : `${duree(m)} en moins`); return `de ${f(a)} à ${f(b)}`; };
+/** Un service qui déborde laisse des soins non faits : ce temps-là n'est pas gagné. */
+export const MANQUE = "Attention : ce service déborde, et une partie de l'écart peut venir de soins qui n'ont pas été donnés.";
 export const RESERVE = "Du temps libéré n'est pas de l'argent économisé : tant que les postes et les horaires ne changent pas, la dépense reste la même. Ce montant dit seulement ce que vaut ce temps, à votre coût, s'il sert à d'autres patients.";
 
 const lire = (s) => { const x = s.trim().replace(/[\s\u00a0\u202f€]/g, "").replace(",", "."); return x === "" ? null : /^\d+(\.\d{1,2})?$/.test(x) && +x <= MAX ? +x : NaN; };
@@ -19,7 +21,7 @@ export const cout = (q, sortie) => {
   const t = temps(q), sens = (m) => (m < 0 ? "en plus" : "en moins"), role = (k, un) => `${un} ${signee(t[k])}`;
   sortie.querySelector(".chiffres").insertAdjacentHTML("beforeend", `<div><dt>de brancard occupé ${sens(t.lit)}, par garde simulée de trois heures.</dt><dd>${signee(t.lit)}</dd></div><div><dt>de travail ${sens(t.equipe)} pour les mêmes patients, par garde simulée. ${role("doc", "Médecins")}, ${role("ide", "infirmiers")}, ${role("br", "brancardiers")}.</dt><dd>${signee(t.equipe)}</dd></div>`);
   sortie.querySelector(".btns.fin").insertAdjacentHTML("beforebegin", `<section class="cout" aria-labelledby="t-cout"><h3 id="t-cout">Ce que vaut ce temps, à vos coûts</h3>
-    <p>D'une garde simulée à l'autre, huit fois sur dix : brancards, ${plage(t.litE)} ; soignants, ${plage(t.equipeE)}. Le temps de travail compte les soins, les trajets et l'attente d'un collègue.</p>
+    <p>D'une garde simulée à l'autre, huit fois sur dix : brancards, ${plage(t.litE)} ; soignants, ${plage(t.equipeE)}. Le temps de travail compte les soins, les trajets et l'attente d'un collègue.${q.deborde ? " " + MANQUE : ""}</p>
     <p>Nous ne proposons aucun montant. Si vous connaissez vos coûts horaires, saisissez-les : le calcul se fait ici, rien n'est envoyé ni enregistré.</p>
     <div class="taux">${POSTES.map(([k, nom]) => `<div class="champ"><label for="t-${k}">${nom} (€ par heure)</label><input id="t-${k}" data-taux="${k}" type="text" inputmode="decimal" autocomplete="off" maxlength="8" aria-describedby="m-${k}" value="${taux[k] == null ? "" : String(taux[k]).replace(".", ",")}"><p id="m-${k}"></p></div>`).join("")}</div>
     <div class="calcul" aria-live="polite"></div></section>`.replace(/ ([:;?!])/g, NB + "$1"));
