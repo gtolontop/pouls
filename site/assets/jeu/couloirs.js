@@ -73,8 +73,11 @@ const passage = (H, blocs) => {
 
 /* ---------- Au sol ---------- */
 export const TEINTES = { rouge: "#E5686B", bleu: "#4C93D9", vert: "#55B98C" };
+/** Les virages, adoucis : chaque angle est coupé deux fois, jamais à plus d'une unité ; de tout près la courbe reste une courbe. */
+const adoucir = (l) => { for (let k = 0; k < 2; k++) l = l.flatMap((q, i) => { const a = l[i - 1], b = l[i + 1]; if (!a || !b) return [q]; const u = [a[0] - q[0], a[1] - q[1]], v = [b[0] - q[0], b[1] - q[1]], m = Math.hypot(...u), n = Math.hypot(...v); if (!m || !n || Math.abs(u[0] * v[1] - u[1] * v[0]) < .02 * m * n) return [q];
+  const c = Math.min(.25, 1 / m), d = Math.min(.25, 1 / n); return [[q[0] + u[0] * c, q[1] + u[1] * c], [q[0] + v[0] * d, q[1] + v[1] * d]]; }); return l; };
 /** Les lignes à suivre depuis l'entrée : une couleur par destination, jusqu'à la porte. [{ col, pts }] */
 export const guides = (H) => {
   if (H.guides_) return H.guides_; const hall = H.byId.hall, dep = { n: hall.node, h: 0, m: null, in: [[hall.x + hall.m.door, hall.y + AXIS]] }, vers = (re) => H.mods.filter((m) => re.test(m.sorte) && !m.m.open).sort((a, b) => H.length(dep, porte(a)) - H.length(dep, porte(b)))[0], porte = (m) => ({ n: m.node, h: N, m: m.id, in: [m.glo(m.m.door, D + 3.4)] }), l = [];
-  for (const [col, re, k] of [["rouge", /^(urg|box|dechoc|sauv)/, -1.5], ["bleu", /^(radio|scan|irm|echo)/, 0], ["vert", /^(med|chir|geria|cardio|consult|mater)/, 1.5]]) { const m = vers(re); if (!m) continue; const P = buildPath(H, { from: dep, to: porte(m) }, k, 5); if (P.len > 20) l.push({ col, pts: P.p }); } return (H.guides_ = l);
+  for (const [col, re, k] of [["rouge", /^(urg|box|dechoc|sauv)/, -1.5], ["bleu", /^(radio|scan|irm|echo)/, 0], ["vert", /^(med|chir|geria|cardio|consult|mater)/, 1.5]]) { const m = vers(re); if (!m) continue; const P = buildPath(H, { from: dep, to: porte(m) }, k, 5); if (P.len > 20) l.push({ col, pts: adoucir(P.p) }); } return (H.guides_ = l);
 };
