@@ -8,6 +8,7 @@ import { vitals, live } from "../hero/data.js";
 import { floorZ, poserBati, FL, endOf } from "./hopital.js";
 import { villeDe, createDehors } from "./ville.js";
 import { enSaison } from "./flore.js";
+import { tempsDe } from "./meteo.js";
 import { BRAS, gravVue } from "./moteur.js";
 import { AXIS } from "./modules.js";
 import { contourner, buildPath, locate, headAlong, manoeuvre, poseA, capMarche, allure } from "./chemins.js";
@@ -770,7 +771,6 @@ export const createVue = (gl) => {
     const { X1, Y1 } = H, P = (n, x, y, h, o) => (vis(x, y, 14) ? thing(n, x, y, floorZ(x, y), h, o) : -1), m = H.byId;
     if (decor === "verglas") {
       for (const [i, [x, y]] of VILLE.bonhommes.entries()) P("snowman", x, y, PI * (.75 + .1 * (i % 2)), { hex: ["#EF4444", "#22A6C7", "#F2B632"][i % 3], sx: i ? 1 : 1.25 });
-      const [a, b, c, e] = VILLE.bornes; for (let i = 0; i < 260; i++) { const u = (t * (.07 + .03 * h1(i)) + h1(i * 3.3)) % 1, x = a + (c - a) * h1(i * 7.1) + 6 * sin(t * .7 + i), y = b + (e - b) * h1(i * 5.3); if (vis(x, y, 50) && !H.rects.some((q) => x > q[0] - 80 * (1 - u) && x < q[2] + 4 && y > q[1] - 80 * (1 - u) && y < q[3] + 4)) thing("dot", x, y, 80 * (1 - u), 0, { hex: "#FFFFFF", sx: .09, sh: false, ink: 0, a: min(1, 6 * u, 8 * (1 - u)) }); }
       for (const a of dehors.passants) { const u = (t * .45 + a.seed) % 1, b = a.body; if (u < .5 && !a.off && b.hx != null) thing("dot", b.hx + cos(a.h) * (3 + 6 * u), b.hy + sin(a.h) * (3 + 6 * u), b.hz + 1 + 4 * u, 0, { hex: "#FFFFFF", sx: .1 + .35 * u, a: .5 * (1 - 2 * u), sh: false, ink: 0 }); }
     }
     if (decor === "canicule") for (const [x, y, h] of [m.geria, m.poste, m.med, m.chir, m.pause].filter(Boolean).slice(0, 3).map((z) => { const c = foule.pan(z, z.w); return c && [c[0], c[1], z.cap(N) - .5]; }).filter(Boolean)) { const o = P("fan", x, y, h + .5 * sin(t * .5 + x), { nb: 3 }); if (o >= 0) turnBone(R, o, 2, rig.fan[2], 0, t * 17); }
@@ -794,6 +794,8 @@ export const createVue = (gl) => {
     for (const q of H.places) if (q.side && q.bed) { const [x, y] = endOf(q.side), ux = cos(q.h), uy = sin(q.h), l = (q.bed[0] - x) * uy - (q.bed[1] - y) * ux, m = 3.5 + (q.tube != null ? 2.6 : { radio: 3, bloc: 2.8 }[q.kind] || (q.fixed ? 4.6 : 3.5)), k = Math.sign(l) * max(0, abs(l) - m); quais.set(q.side, [uy * k, -ux * k, q.h]); if (q.fixed && q.ward) quais.set(q.pat, q.mod.v ? [-.8, 1.8, E] : [1.8, -.8, S_]); } desks = []; for (const k in mach) delete mach[k]; now = S.now; ready = false;
     for (const m of H.mods) for (const q of m.m.props) if (q.t === "screen" && q.a[3] === "S") desks.push({ x: m.glo(q.a[0], q.a[1] + .42)[0], y: m.glo(q.a[0], q.a[1] + .42)[1], v: m.v, z: FL + q.a[2] * 10 + 1.65, mod: m, im: H.places.find((z) => z.mod === m && z.tube != null) });
     dehors = createDehors(VILLE, S.garde.evs, { gl, R, rig, actor, place, lookOf, thing, assis, vis: (x, y, m) => vis(x, y, m), os: turnBone, rigide: writeRigid, pal, solid, rgb, decor }); H.couloirs = meubler(H, S.garde.niveau === "guide" ? 0 : clamp(((AFFLUENCES[S.garde.affluence]?.k ?? 1) - .7) / .8, 0, 1)); cast(); for (const q of H.couloirs.meubles) choses.push({ ...q, z: FL }); foule.load(); drop = fresh ? 0 : 9; gl.ville = enSaison(VILLE, decor); gl.sec = decor === "canicule" ? 1 : 0; gl.layout = [...H.mods.map((m) => ({ m: m.m.id + (m.v ? "V" : ""), x: m.x, y: m.y, z: 0, in: true, v: m.v, mod: m, px: m.x, rang: m.v ? max(0, m.y / 72) : m.row, gap: gaps(m) })), ...H.decor.map((q) => ({ m: q.m, x: q.x, y: q.y, z: 0, in: true, px: q.x, rang: Math.max(0, q.y / 72), gap: q.gap }))];
+    // Le temps qu'il fait (meteo.js), d'accord avec la saison que la ville porte. Forcer la neige en été, dans un essai, amène l'hiver avec elle.
+    { const T = tempsDe(S.garde, gl.ville.saison); if (T === "neige" && gl.ville.saison !== "hiver") gl.ville = enSaison(VILLE, "froid"); gl.snow = T === "neige" ? 1 : 0; gl.pluie = T === "pluie" ? 1 : 0; gl.couvrir(H.rects); }
   };
   /** Les événements du moteur, tels qu'on les voit : à passer à createSim. */
   const on = (k, o) => {
