@@ -104,7 +104,7 @@ export const createVue = (gl) => {
   const gabarit = (C) => { if (C.wheel) return [4.4, 4.2, 0]; const v = C.v > 1 ? min(11, .6 * C.v) : 0; return [10.7 + v / 2, 4.4, C.rev ? v / 2 : -v / 2]; };
   const demeler = () => {
     const L = all.filter((a) => !a.lying && !a.porte && a.al > .3), M = [...carts.values()].filter((C) => C.x != null && C.al > .3), F = H.couloirs.blocs, lim = 45 * dt; assis_ = L.filter((a) => a.sitting && !a.on && inHall(a.x, a.y));
-    for (const a of L) if (a.sitting && !a.on && !a.pas && a.seen && !saut && (hyp(a.cx, a.cy) > 2.2 || hyp(a.ex, a.ey) > 3)) { a.sitting = a.fixed = false; a.pose = "walk"; a.th = Math.atan2(-a.cy - a.ey, -a.cx - a.ex); }      // retenu en route : il finit de venir à son siège, debout
+    for (const a of L) if (a.sitting && !a.on && !a.pas && a.seen && !saut && hyp(a.cx + a.ex + a.sx, a.cy + a.ey + a.sy) > 2.4) { a.sitting = a.fixed = false; a.pose = "walk"; a.th = Math.atan2(-a.cy - a.ey - a.sy, -a.cx - a.ex - a.sx); }      // retenu en route : il finit de venir à son siège, debout
     for (const a of L) { a.x0 = a.x; a.y0 = a.y; a.poids = a.sitting && a.pas && a.moved > .05 && !a.on ? .4 : a.sitting || a.on || a.push ? 0 : a.prise ? .06 : a.par ? .5 : a.fixed ? (a.fond ? .6 : a.s ? .2 : .35) : 1; } for (const C of M) { if (C.pusher) C.pusher.poids = 0; for (const [i, a] of (C.crew || []).entries()) a.poids = i ? .7 : 0; } for (const C of foule.ranges) M.push(C);
     L.sort((a, b) => a.x - b.x);
     for (let n = 0; n < 6; n++) { let bouge = false;
