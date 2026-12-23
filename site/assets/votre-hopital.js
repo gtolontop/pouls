@@ -1,9 +1,10 @@
 // Votre hôpital : trois nombres, soixante gardes simulées deux fois, et ce que cela donne. Le calcul est dans jeu/mesure.js, joué par des
 // travailleurs : la page reste libre. Rien n'est envoyé, rien n'est enregistré.
 import { CHAMPS, GARDES, ASSEZ, GRAINE, DUREE, habituel, suppose, valider, comparer, resumer } from "./jeu/mesure.js";
+import { nb, signe, pl, chiffres, verdict, etendue, nuage, RANGS } from "./resultat.js";
+import { cout } from "./cout.js";
 
 const $ = (s, e = document) => e.querySelector(s), NB = "\u00a0", form = $(".saisie"), marche = $(".marche"), dit = $(".dit"), sortie = $("#resultat");
-export const r1 = (v) => Math.round(v * 10) / 10 || 0, nb = (v, d = 1) => r1(v).toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d }).replace("-", "−"), signe = (v, d = 1) => (r1(v) > 0 ? "+" : "") + nb(v, d), pl = (n, un, des = un + "s") => `${n}${NB}${n > 1 ? des : un}`;
 
 /* ---------- La saisie ---------- */
 const champ = (k) => form.elements[k], NOMS = Object.keys(CHAMPS), touches = new Set(), lire = () => Object.fromEntries(NOMS.map((k) => [k, champ(k).value.trim()]));
@@ -36,19 +37,6 @@ const finir = (J, R) => { R.sort((a, b) => a.seed - b.seed); const v = J.v; arre
 form.addEventListener("submit", (e) => { e.preventDefault(); suivre(true); const v = valider(lire()); if (v) return lancer(v); const k = NOMS.find((k) => !bon(k)); if (k === "ide" || k === "br") $(".affiner").open = true; champ(k).focus(); });
 
 /* ---------- Le résultat ---------- */
-/** Les nombres à montrer, arrondis une fois pour toutes : l'écart affiché est toujours la différence des deux nombres affichés. */
-export const chiffres = (q) => { const a = r1(q.sans.attente), b = r1(q.avec.attente); return { a, b, g: r1(a - b), pc: a ? Math.round(100 * (a - b) / a) : 0 }; };
-/** Le verdict, en une phrase. Un gain nul ou négatif se dit aussi simplement qu'un gain. */
-export const verdict = (q) => { const { g } = chiffres(q); return q.verdict === "gain" ? `${nb(g)}${NB}minutes d'attente en moins par patient.` : q.verdict === "moins" ? "Ici, Pouls fait moins bien que la règle simple." : Math.abs(q.gain) >= 1 ? "Ici, l'écart se confond avec le hasard." : "Ici, Pouls ne change presque rien."; };
-export const etendue = (q) => { const [x, y] = q.etendue.map(r1), dire = (m) => (m < 0 ? `${nb(-m)}${NB}min perdues` : `${nb(m)}${NB}min gagnées`); return `Dans huit gardes sur dix, l'écart va de ${dire(x)} à ${dire(y)} par patient. Pouls fait mieux dans ${q.mieux}${NB}gardes sur ${q.compte}, moins bien dans ${q.pire}.`; };
-/** Deux lignes de points, un par garde : on voit la moyenne, et tout ce qu'elle cache. */
-export const nuage = (q) => {
-  const M = Math.ceil(Math.max(10, ...q.points.flat()) / 10) * 10, pas = M > 120 ? 60 : M > 60 ? 30 : M > 30 ? 20 : 10, { a, b } = chiffres(q), ligne = (i, nom, m) => `<div class="rang ${i ? "p" : ""}"><span>${nom}</span><div>${q.points.map((p, j) => `<i style="left:${(100 * p[i] / M).toFixed(1)}%;top:${18 + (j * 37 % 60)}%"></i>`).join("")}<b style="left:${(100 * m / M).toFixed(1)}%"></b></div><strong>${nb(m)}${NB}min</strong></div>`;
-  return `<figure class="nuage"><figcaption>Attente par patient, en minutes. Un point par garde, un trait à la moyenne.</figcaption><div role="img" aria-label="Sans Pouls, ${nb(a)} minutes en moyenne ; avec Pouls, ${nb(b)} minutes. ${etendue(q)}">${ligne(0, "Sans Pouls", a)}${ligne(1, "Avec Pouls", b)}<div class="rang axe"><span></span><div>${Array.from({ length: Math.floor(M / pas) + 1 }, (_, i) => `<small style="left:${100 * i * pas / M}%">${i * pas}</small>`).join("")}</div><strong></strong></div></div></figure>`;
-};
-const nb2 = (v) => v.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-export const RANGS = [["Attente par patient", (c) => `${nb(c.attente)}${NB}min`], ["De l'arrivée à la sortie", (c) => `${Math.round(c.passage)}${NB}min`], ["Urgences vitales prises trop tard, par garde", (c) => nb2(c.retard)], ["Partis sans voir de médecin, par garde", (c) => nb2(c.partis)]];
-const suites = []; /** Ce qui s'ajoute au résultat : le coût, le rapport. */ export const ajouter = (f) => suites.push(f);
 const montrer = (v, q) => {
   const { a, b, g, pc } = chiffres(q), nul = q.verdict !== "gain";
   sortie.innerHTML = `<div class="tete"><h2>${verdict(q)}</h2><p>${nb(b)}${NB}min avec Pouls, ${nb(a)}${NB}min sans, en moyenne sur ${q.gardes}${NB}gardes simulées de trois heures. Pour ${v.visites}${NB}passages par jour, ${v.box}${NB}box et ${pl(v.doc, "médecin")}.</p></div>
@@ -57,7 +45,7 @@ const montrer = (v, q) => {
   ${nuage(q)}<p class="source">${etendue(q)} Ce sont des gardes simulées, pas des mesures faites chez vous.</p>
   <table class="tab mesures"><caption>Les mêmes patients, deux façons de choisir</caption><thead><tr><th scope="col">Simulé</th><th scope="col">Sans Pouls</th><th scope="col">Avec Pouls</th></tr></thead><tbody>${RANGS.map(([n, f]) => `<tr><th scope="row">${n}</th><td>${f(q.sans)}</td><td>${f(q.avec)}</td></tr>`).join("")}</tbody></table>
   <div class="btns fin"><a class="btn" href="/#chez=${NOMS.map((k) => v[k]).join("-")}">Jouer dans cet hôpital</a><button class="btn alt" type="button" data-refaire>Changer les nombres</button></div>`.replace(/ ([:;?!])/g, NB + "$1");
-  for (const f of suites) f({ v, q, sortie });
+  cout(q, sortie);
   $("[data-refaire]", sortie).addEventListener("click", () => { $("#nombres").scrollIntoView(); champ("visites").focus({ preventScroll: true }); });
   sortie.hidden = false; dit.textContent = "Simulation terminée. " + verdict(q); sortie.focus({ preventScroll: true }); sortie.scrollIntoView();
   if (new URLSearchParams(location.search).has("test")) window.__mesure = { v, q };

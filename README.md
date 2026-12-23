@@ -103,7 +103,7 @@ site/                  le site, en HTML, CSS et JS, sans build
 ├── assets/art/            ce que Blender produit : décor et modèles en maillages, lumière du sol
 ├── assets/img/            les images des pages, prises dans le vrai moteur ; l'image de partage
 ├── assets/                style.css (toutes les pages), jeu.css, page.js, polices, icônes
-├── votre-hopital.js .css  la page Votre hôpital : la saisie, le résultat
+├── votre-hopital.js .css  la page Votre hôpital : la saisie, le résultat (resultat.js : comment il se dit ; cout.js : le temps libéré)
 ├── urgences/              la page des urgences seules
 ├── votre-hopital/         la même simulation, à la taille que l'on indique
 ├── mentions-legales/  confidentialite/  404.html
