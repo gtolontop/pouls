@@ -48,7 +48,7 @@ export const createFoule = (K) => {
   /** Ce qu'une salle dit de sa vie : ses figurants, le poste de son agent, ses sièges, la place d'une visite. vue : quelqu'un y vit déjà (cast, vue.js). */
   const DEJA = [["hall", /agent/, null], ["pharma", null, /care/], ["reserve", null, /care/], ["pedia", null, /play/], ["labo", null, /exam/], ["tri", null, null, 0]];
   const vie = (z) => (z.vie_ ??= (() => {
-    const s = z.spots || {}, l = [], k = z.sorte || z.id, met = (q, o = {}) => { if (q?.in) l.push({ loc: q, z, pose: q.pose || "idle", qui: q.qui || "as", pos: q.pos || null, h: q.h, sz: q.z ?? 4.5, cede: /^(scan|irm)/.test(k) && q.pose === "gel", ...o }); };      // cede : on travaille contre la table ; un patient arrive, on laisse la place
+    const s = z.spots || {}, l = [], k = z.sorte || z.id, met = (q, o = {}) => { if (q?.in) l.push({ loc: q, z, pose: q.pose || "idle", qui: q.qui || "as", pos: q.pos || null, h: q.h, sz: q.z ?? 4.5, cede: /^(scan|irm)/.test(k) && q.pose === "gel" ? 1 : /^(urg|dechoc)/.test(k) ? 9.5 : 0, ...o }); };      // cede : on travaille contre la table ; un patient arrive, on laisse la place
     for (const [i, q] of (s.vie || []).entries()) met(q, { vue: DEJA.some(([m, r, p, j]) => k.startsWith(m) && (!r || r.test(q.qui)) && (!p || p.test(q.pose)) && (j == null || j === i)) || (k === "logis" && !Z("reserve")) });
     for (const q of [].concat(s.sieges || [])) met(q); if (s.agent) { const S = SERVICE[k] || []; met(s.agent, { pose: s.agent.pose || S[2] || "write", qui: s.agent.qui || S[0] || "as", doing: S[1], agent: 1 }); } if (s.visite) met(s.visite, { pose: "listen", qui: "visiteur", passe: 1 }); return l;
   })());
@@ -76,8 +76,8 @@ export const createFoule = (K) => {
     yield* leve(a); if (avec) for (const [b] of avec) yield* leve(b); if (!garde) prend(to, a); if (a.loc === to) return true;
     const P = buildPath(K.H, { from: a.loc, to }, lane, 4), S0 = P.len; let s = 0, u = 0; a.fixed = false; a.loc = to;
     while (s < S0) {
-      const q = barre(a, P, s) ? 0 : 1; u += clamp(q - u, -5 * K.dt, 2.6 * K.dt); s = min(S0, s + v * (a.look.pas ?? 1) * K.dt * max(.12 * q, u) * min(1, .3 + (S0 - s) / 7)); const z = locate(P, s); K.place(a, z[0], z[1], z[2] || z[3] ? capMarche(P, s) : a.th, v + 24); a.give = q ? 7 : 9; a.pose = u < .2 && !q ? "listen" : pas; a.add = [...(a.porte_ || [])]; a.held = a.tient || null; fait?.(a);
-      if (avec) for (const [b, d, w] of avec) { const e = s - d; if (e < 0) { b.fixed = true; continue; } const z = locate(P, e), k = K.H.hall(z[0], z[1]) ? w : 0; b.lat = (b.lat || 0) + clamp(k - (b.lat || 0), -4 * K.dt, 4 * K.dt); b.fixed = false; K.place(b, z[0] - z[3] * b.lat, z[1] + z[2] * b.lat, capMarche(P, e), v + 24); b.pose = b.pas_ || pas; b.add = [...(b.porte_ || [])]; b.held = b.tient || null; b.give = 7; b.loc = to; }
+      const q = barre(a, P, s) ? 0 : 1; u += clamp(q - u, -5 * K.dt, 2.6 * K.dt); s = min(S0, s + v * (a.look.pas ?? 1) * K.dt * max(.12 * q, u) * min(1, .3 + (S0 - s) / 7)); const z = locate(P, s); const [X, Y] = K.bord(z[0], z[1]); K.place(a, X, Y, z[2] || z[3] ? capMarche(P, s) : a.th, v + 24); a.give = q ? 7 : 9; a.pose = u < .2 && !q ? "listen" : pas; a.add = [...(a.porte_ || [])]; a.held = a.tient || null; fait?.(a);
+      if (avec) for (const [b, d, w] of avec) { const e = s - d; if (e < 0) { b.fixed = true; continue; } const z = locate(P, e), k = K.H.hall(z[0], z[1]) ? w : 0; b.lat = (b.lat || 0) + clamp(k - (b.lat || 0), -4 * K.dt, 4 * K.dt); b.fixed = false; const [X, Y] = K.bord(z[0] - z[3] * b.lat, z[1] + z[2] * b.lat); K.place(b, X, Y, capMarche(P, e), v + 24); b.pose = b.pas_ || pas; b.add = [...(b.porte_ || [])]; b.held = b.tient || null; b.give = 7; b.loc = to; }
       if (stop?.()) break; yield;
     }
     const [x, y] = endOf(to); if (s >= S0) K.place(a, x, y, to.h, v + 24); a.fixed = true; pose(a, "idle"); return s >= S0;
@@ -103,7 +103,7 @@ export const createFoule = (K) => {
   const voisin = (c, sauf = [], r = 48, kid = false) => { let b = null, m = r; for (const a of gens) { if (a === c || sauf.includes(a) || a.enScene || a.tx == null || a.al < .8 || !a.fixed || a.sleeping || !!a.look.kid !== kid) continue; const d = hyp(a.x - c.x, a.y - c.y) - (a.sitting ? 12 : 0); if (d < m) { m = d; b = a; } } return b; };
   const guichetier = (c) => { let b = null, m = 26; for (const a of K.extra) if (/^adm\d/.test(a.key)) { const d = hyp(a.x - c.x, a.y - c.y); if (d < m) { m = d; b = a; } } return b; };
   /** Celui qui vient de descendre du taxi. */
-  const descend = ([x, y]) => { if (guide) return; const a = cree("taxi", passantLook()); a.doing = "arrive en taxi"; const l = K.H.at("out", O, [x, y]); pose_(a, l); a.porte_ = ["bag"]; a.tient = "bag"; fais(a, "visiteur", (function* () { yield* pause(1.4, () => pose(a, "wave")); const c = chambre(a); if (c) yield* visiteA(a, c); else { const g = guichet() || rampe(a); if (g) { yield* va(a, g); yield* demande(a, g); } } a.porte_ = null; a.tient = null; yield* sort(a); })()); };
+  const descend = ([x, y]) => { if (guide || compte("depose") > 1) return; const a = cree("depose", passantLook()); a.doing = "vient d'arriver en voiture"; pose_(a, depose(x, y)); a.porte_ = ["bag"]; a.tient = "bag"; fais(a, "depose", (function* () { yield* pause(1.4, () => pose(a, "wave")); const c = chambre(a); if (c) yield* visiteA(a, c); else { const g = guichet() || rampe(a); if (g) { yield* va(a, g); yield* demande(a, g); } } a.porte_ = null; a.tient = null; yield* sort(a); })()); };
   const nomme = (k) => K.extra.find((a) => a.key === k);
 
   /* ---------- Le hall ---------- */
@@ -113,7 +113,14 @@ export const createFoule = (K) => {
   const rampe = (moi) => { const l = places().filter((q) => bon(q, moi)); return l.length ? l[Math.floor(l.length * (.3 + .5 * de()))] : null; };
   const siegeLibre = (moi) => { const l = Z("hall").seats, occ = (q) => pris.has(q.loc) || K.S.pts.some((p) => !p.gone && (p.seat === q || p.sit?.pos === q.pos || p.mv?.to === q.loc)) || encombre(q.pos[0], q.pos[1], 3, moi), c = l.filter((q) => !occ(q)); if (c.length < 3) return null; return c[Math.floor(c.length * h1(seed + (n += .7)) ** .8)]; };
   const perdu = (q) => K.S.pts.some((p) => !p.gone && (p.seat === q || p.mv?.to === q.loc));
-  const rue = () => K.H.at("outF", S_, [-15 + 11 * de(), 286]), dehors = (x = -12, y = 208) => K.H.at("outS", S_, [x, y]);
+  // Dehors, tout se lit dans la ville (ville.js) : la grille de l'entrée, le portillon du sud, l'arrêt de bus, la dépose-minute. On ne marche que sur le parvis et les trottoirs.
+  const rue = () => {
+    const V = K.ville, [XW, , , YS] = V.campus, [X0] = V.hopital, y = V.passage.y, x = K.H.nodes.outF[0], u = de(), s = de() < .5 ? -1 : 1, l = 26 + 26 * de(); let q;
+    if (u < .4) q = K.H.at("out", s > 0 ? S_ : N, [XW + 12, y + 6 * s], [XW - 4.6, y + 6 * s], [XW - 4.6, y + (6 + l) * s]);      // la grande entrée, entre deux bornes, puis le trottoir
+    else if (u < .7) q = K.H.at("outF", O, [x + 2, YS + 3.6], [V.bus.abri[0] + 14, YS + 3.6], [V.bus.abri[0] + 4, YS + 3.4]);      // l'arrêt de bus
+    else q = K.H.at("outF", E, [x + 2, YS + 3.6], [X0 + 8 + l, YS + 3.6]); return q;
+  };
+  const dehors = (dx = 0) => K.H.at("out", S_, [K.ville.hopital[0] - 24 + dx, K.ville.passage.y + 20]), depose = (x, y) => K.H.at("outS", N, [K.ville.hopital[0] - 11, y == null ? (K.ville.dm.y0 + K.ville.dm.y1) / 2 - 8 : y - 8]);
 
   /* ---------- Entrer en scène, en sortir ---------- */
   const cree = (k, look, o = {}) => { const a = K.actor(k + nb++, look, o.graine ?? de(), { nom: "", f: !!look.f_, own: true, scn: courant, fond: 1, al: 0, add: [], pose: "idle", th: S_, run: () => {}, give: 7, ...o }); gens.push(a); K.extra.push(a); return a; };
@@ -142,7 +149,7 @@ export const createFoule = (K) => {
   /** Au guichet : une question, une réponse. Un patient arrive ? On lui laisse la place. */
   function* demande(a, g) { const b = guichetier(a), l = un(PORTES.accueil), cede = () => K.S.pts.some((p) => p.mv?.to === g); a.th = N; yield* pause(.6); if (cede()) return; if (b && K.visible(a) && !scene.length && de() < .7) { yield* dit(a, l[0], "talk", b); if (!cede()) yield* repond(b, l[1], "talk", a); } else { pose(a, "talk"); joue(b, "listen", 2, a); yield* pause(2.2); joue(b, "talk", 2, a); pose(a, "listen"); yield* pause(2, () => {}); } yield* pause(.3); }
   const chambre = (moi) => { const l = L.filter((q) => (q.passe || q.place?.ward) && !coupe(q) && bon(q, moi)); return l.length ? un(l) : null; };
-  const coupe = (q) => (q.place ? K.S.open.some((T) => T.p && T.p === q.place.who && (T.state === "doing" || T.state === "go")) : K.S.staff.some((s) => s.cur?.place?.mod === q.z && !q.z.m.open && (q.mou || q.cede)));
+  const coupe = (q) => (q.cede > 1 ? K.S.staff.some((s) => { const a = !s.mv && s.cur?.place?.mod === q.z && K.folk.get("s" + s.id), [x, y] = endOf(q.loc); return a && a.tx != null && hyp(a.x - x, a.y - y) < q.cede; }) : q.place ? K.S.open.some((T) => T.p && T.p === q.place.who && (T.state === "doing" || T.state === "go")) : K.S.staff.some((s) => s.cur?.place?.mod === q.z && !q.z.m.open && (q.mou || q.cede)));
   function* visiteA(a, q) { a.doing = "rend visite à un proche"; yield* va(a, q.loc); yield* pause(14 + 16 * de(), () => { if (!a.force) pose(a, ["talk", "listen", "idle", "talk"][Math.floor(K.t / 5 + a.seed * 4) % 4]); if (coupe(q)) a.vite = 1; }); }
   function* visiteur(a, la) { if (la) pose_(a, la); else pose_(a, rue()); if (a.look.kid !== true && de() < .55) { a.porte_ = [un(["bouquet", "bag", "sachet"])]; a.tient = "bag"; if (a.porte_[0] === "bouquet") a.tient = "sip"; } if (!la && de() < .55) { const g = guichet() || rampe(a); if (g) { yield* va(a, g); yield* demande(a, g); } } const c = chambre(a); if (c) yield* visiteA(a, c); a.porte_ = null; a.tient = null; if (de() < .4) { const c2 = niche(a); if (c2) { yield* va(a, c2); pose(a, "phoneCall"); yield* pause(8); } } yield* sort(a); }
   /** Deux qui viennent ensemble : ils se parlent en chemin. */
@@ -233,7 +240,7 @@ export const createFoule = (K) => {
   const habille = (L, id) => { const A = ALLURE[id]; if (!A) return L; let w = L.wear.filter((n) => !A[0].some((re) => re.test(n))); w.push(...A[1]); if (w.includes("sleevesL")) w = w.filter((n) => n !== "sleevesS"); L.wear = [...new Set(w)]; L.col = { ...L.col, ...A[2] }; ["top", "bottom", "shoes", "accent"].forEach((k, i) => (L.pal[2 + i] = rgb(L.col[k]))); return L; };
   const figure = (id, o = {}) => { const F = FIGURES[id]; return cree("fig_" + id, habille(lookOf(F.graine ?? 41.7 + 13.31 * Object.keys(FIGURES).indexOf(id), { age: F.age, f: !!F.f, vie: false, ...o.look }), id), { nom: F.nom, doing: F.doing, f: !!F.f, figure: id, enScene: true, fond: .35, graine: h1(F.age + id.length * 3.1), ...o }); };
   const autre = (seed_, o, p = {}) => cree("avec", lookOf(seed_, { vie: false, ...o }), { enScene: true, f: !!o.f, fond: .35, ...p });
-  const entree = (a, la = null) => { if (la) return pose_(a, la); for (const y of [150, 176, 204, 232]) if (!K.visible({ x: -10, y })) return pose_(a, K.H.at("outS", S_, [-10, y])); pose_(a, K.H.at("outF", S_, [-12, 250])); };
+  const entree = (a, la = null) => { if (la) return pose_(a, la); const [x, y0] = K.H.nodes.out, y1 = K.H.nodes.outF[1]; for (const u of [.12, .28, .45, .63, .9]) { const y = y0 + (y1 - y0) * u; if (!K.visible({ x, y }) || u > .8) return pose_(a, K.H.at(u < .57 ? "outS" : "outF", N, [x, y])); } };
   /** Le vigile vient, puis retourne à sa porte. */
   function* vigile(l, b) { const g = nomme("guard"); if (!g) return null; for (const f = K.t + 14; g.enScene && K.t < f; ) yield; if (g.enScene) return null; g.enScene = true; g.loc ??= g.poste; yield* va(g, l, { v: 19 }); if (b) vers(g, b); return g; }
   function* congedie(g) { if (!g) return; yield* va(g, g.poste); g.enScene = false; rend(g); }
@@ -345,5 +352,5 @@ export const createFoule = (K) => {
     if (k === "done" && o?.kind === "arret") { silence = max(silence, K.tr + 8); const a = gens.find((a) => a.fixed && !a.sleeping && !a.enScene && !a.look.kid && K.visible(a)); if (a && !guide) fais(cree("mot", a.look, { al: 0, hide: true }), "mot", (function* () { while (K.tr < silence) yield; if (!a.fin) K.murmure(a, SALLE.calme, 2.4); })()); }
     if (k === "home" && o?.info && !guide) { const a = folkDe(o); if (a && sorties++ % 2 === 0) fais(cree("mot", a.look, { hide: true }), "mot", (function* () { const h = Z("hall"); for (const f = K.t + 60; K.t < f && !o.gone; ) { if (a.x > h.x && a.x < h.x + h.w && a.y > h.y + 20 && a.y < h.y + 72 && K.visible(a)) { if (K.tr < silence) return; echo(a, "bravo", 3, .7, 46); const w = voisin(a, [], 46, true), q = w || voisin(a, [], 46); if (q && parlent() < 2) K.murmure(q, w && o.info.age >= 15 ? [SALLE.enfant[o.info.f ? 1 : 0], SALLE.enfant[2]] : SALLE.sortie, 2.2, "good"); return; } yield; } })()); }
   };
-  return { load, pas, sur, descend, sieges, pans, pan, vie, aSoi, devant, meuble, seuil, lieu, dehors, roles: metierDe, encombre, get niches() { return niches; }, get vus() { return vus; }, get scene() { return scene.map((q) => q.id); }, get gens() { return gens; }, force: ouvre, get ordre() { return ordre; }, set ordre(v) { ordre = v; } };
+  return { load, pas, sur, descend, sieges, pans, pan, vie, aSoi, devant, meuble, seuil, lieu, dehors, depose, roles: metierDe, encombre, get niches() { return niches; }, get vus() { return vus; }, get scene() { return scene.map((q) => q.id); }, get gens() { return gens; }, force: ouvre, get ordre() { return ordre; }, set ordre(v) { ordre = v; } };
 };
