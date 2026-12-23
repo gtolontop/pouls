@@ -294,7 +294,7 @@ export const createFoule = (K) => {
 
   /* ---------- Combien ils sont ---------- */
   const densite = () => { const h = heure(); return h >= 21 || h < 6.5 ? .16 : h < 8.5 ? .6 : h < 19 ? 1 : h < 20 ? .75 : .45; };
-  const TAILLE = { petit: [4, 4, 2], moyen: [6, 7, 3], grand: [6, 10, 5] };      // assis au hall, en chemin, en visite
+  const TAILLE = { petit: [4, 4, 2], moyen: [6, 7, 3], grand: [5, 6, 3] };      // assis au hall, en chemin, en visite
   const compte = (k) => gens.reduce((s, a) => s + (a.sorte_ === k && !a.fin ? 1 : 0), 0);
   const fais = (a, k, g) => { a.sorte_ = k; a.gen = g; return a; };
   const peuple = (tot) => {
