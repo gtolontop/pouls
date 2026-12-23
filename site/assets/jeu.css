@@ -98,7 +98,7 @@
 .chip .av{position:absolute;left:44px;right:0;bottom:0;height:3px;overflow:hidden}
 .chip .av u{display:block;height:100%;background:#C5D0DB;transform-origin:0 50%;transform:scaleX(0)}
 .chip.fait .av u{background:var(--m)}
-.chip em{position:absolute;top:0;right:0;font:700 12px/20px var(--title);min-width:20px;text-align:center;background:var(--ink);color:#fff}
+.chip em{position:absolute;top:0;left:0;font:700 12px/20px var(--title);min-width:20px;text-align:center;background:var(--ink);color:#fff}
 .chip em:empty{display:none}
 .chip:hover{background:#F3F7FA}
 .jeu .chip.sel{background:var(--ink);color:#fff}.chip.sel small{color:#A9BACB}
@@ -135,9 +135,9 @@
 .fiche small{display:block;margin-top:5px;font-size:13px;line-height:1.4;color:var(--mute)}
 .fiche q{display:block;margin-top:5px;font-size:13.5px;line-height:1.4;font-style:italic;color:var(--text);quotes:none}
 .fiche ol{margin:6px 0 0 16px;font-size:13px;color:var(--text)}
-.annonce{position:absolute;z-index:3;top:calc(var(--in) + var(--st,0px));left:50%;transform:translate(-50%,-70px);padding:0 18px;background:var(--ink);color:#fff;font-size:14px;line-height:48px;white-space:nowrap;opacity:0;pointer-events:none;transition:transform .4s var(--ease),opacity .25s;cursor:pointer}
+.annonce{position:absolute;z-index:3;top:calc(var(--in) + var(--st,0px));left:50%;transform:translate(-50%,-8px);padding:0 18px;background:var(--ink);color:#fff;font-size:14px;line-height:48px;white-space:nowrap;opacity:0;pointer-events:none;transition:transform .4s var(--ease),opacity .25s;cursor:pointer}
 .annonce.on{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
-@container jeu (max-width:1500px){.annonce{top:66px;transform:translate(-50%,-130px)}}
+@container jeu (max-width:1500px){.annonce{top:66px;transform:translate(-50%,-8px)}}
 .annonce b{font-weight:600}
 .annonce.rouge{background:var(--alert)}.annonce.orange{background:#B45309}.annonce.vert{background:#15803D}
 .jeu:not([data-etat=jeu],[data-etat=revoir]) .annonce{display:none}
@@ -237,7 +237,7 @@
   .sc{padding:0 9px;min-width:0}.sc b{font-size:16px}.sc small{font-size:11px}.sc.n{display:none}.sc.pire.mal{display:flex}.tr:has(.mal) [data-a=son]{display:none}.sc.moi{min-width:0}.sc.moi small{font-size:0}.sc.moi small::before{content:"Vous";font-size:11px}
   .tr .ic{width:36px}
   .tl,.tr{height:46px}
-  .annonce{top:58px;white-space:normal;line-height:1.35;padding:11px 14px;width:calc(100% - 12px);font-size:13.5px;transform:translate(-50%,-130px);display:block}
+  .annonce{top:58px;white-space:normal;line-height:1.35;padding:11px 14px;width:calc(100% - 12px);font-size:13.5px;transform:translate(-50%,-8px);display:block}
   .fiche{top:58px;max-width:210px}
   .equipe{left:calc(var(--in) + var(--sl,0px));right:calc(var(--in) + var(--sr,0px));max-width:none;transform:translateY(20px)!important}
   [data-etat=jeu] .equipe,[data-etat=revoir] .equipe{transform:none!important}
@@ -255,7 +255,7 @@
   .jeu>*{--in:6px}
   .plein .tl,.plein .tr{height:40px}.heure{width:74px;padding:0 10px;gap:4px}.heure b{font-size:16px}.vit button{min-width:36px;font-size:13px}
   .plein .sc{padding:0 10px;min-width:0;gap:3px}.plein .sc b{font-size:15px}.plein .sc small{font-size:11px}.tr .ic{width:38px}
-  .annonce{top:calc(52px + var(--st,0px));transform:translate(-50%,-60px);font-size:13px;line-height:34px;padding:0 14px}
+  .annonce{top:calc(52px + var(--st,0px));transform:translate(-50%,-8px);font-size:13px;line-height:34px;padding:0 14px}
   .fiche{top:calc(52px + var(--st,0px));max-width:220px;padding:9px 12px}
   .liste{display:none}[data-etat=jeu] .suite{display:block;right:calc(6px + var(--sr,0px));bottom:calc(58px + var(--sb,0px));height:38px;padding:0 14px;font-weight:600}
   .equipe{bottom:calc(6px + var(--sb,0px));left:calc(6px + var(--sl,0px));right:calc(6px + var(--sr,0px));width:max-content;max-width:calc(100% - 12px - var(--sl,0px) - var(--sr,0px));margin-inline:auto;transform:translateY(20px)!important}[data-etat=jeu] .equipe,[data-etat=revoir] .equipe{transform:none!important}.chip{width:auto;flex:0 1 auto;min-width:62px;height:46px;gap:5px;padding-right:6px}.chip canvas{width:28px;height:46px}.chip small{display:none}.chip b{font-size:12px;text-overflow:clip}.chip em{right:auto;left:0;min-width:0;padding:0 4px;font-size:11px;line-height:16px}.chip.libre b{color:var(--cyan-deep)}.chip.sel b{color:#fff}.chip .av{left:28px}

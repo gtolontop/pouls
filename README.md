@@ -61,7 +61,7 @@ ancienne, urgences vitales d'abord (`art/jeu.mjs`) :
 | Calme | 38,4 min | 33,4 min | 88 % |
 | Chargée | 50,8 min | 45,7 min | 86 % |
 | Saturée | 64,7 min | 58,5 min | 86 % |
-| Crise | 71,4 min | 65,1 min | 85 % |
+| Crise | 71,5 min | 65,1 min | 85 % |
 
 En express, le gain dépend surtout de la taille : 7 % dans un petit hôpital, 10 % dans un moyen, 17 % dans un grand ; il est nul dans un petit hôpital sur trois heures saturées.
 Les urgences vitales vues après plus de 7 minutes passent de 0,58 à 0,36 par garde ; en ne comptant que les minutes où quelqu'un pouvait venir, comme dans le jeu, de 0,54 à 0,07. Graines 700000 à 700199, jamais vues au réglage (`node art/jeu.mjs 200 700000`).

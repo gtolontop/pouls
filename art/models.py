@@ -1021,7 +1021,7 @@ model("caneG"); tube(courbe([(SX, -.06, HZ - .012), (SX, -.03, HZ + .003), (SX, 
 held("pavillon", lambda x, y, z, b: (cyl((x, y - .055, z), .032, .018, b, "#C9D3DC", GLOSS, axis="y", u=18, bevel=.004), cyl((x, y - .066, z), .024, .005, b, "#7E8FA0", NOINK, axis="y", u=16, bevel=0), tube(courbe([(x, y - .045, z + .01), (x + .02, y - .03, z + .07), (x + .05, y + .03, z + .11), (x + .03, y + .1, z + .1)], 3), .009, b, "#1D3A5C", NOINK, u=6)))
 model("aides")                                                       # deux appareils auditifs, de couleur vive : la coque derrière l'oreille, le fil
 for _, s in SIDES: tube(courbe([(s * .262, .035, HC - .04), (s * .272, .05, HC + .01), (s * .262, .03, HC + .045), (s * .258, -.005, HC + .035)], 3), [.013, .017, .017, .012, .009, .007], B["head"], "#E64C9B", u=9); ball((s * .266, -.012, HC - .012), .013, B["head"], "#E64C9B", NOINK, u=9, v=7)
-model("kippa"); ball((0, .055, HC + .175), (.135, .135, .075), B["head"], "accent", u=24, v=12, rot=(math.radians(-14), 0, 0)); ring((0, .06, HC + .182), .128, .007, B["head"], WHITE, NOINK, u=26, v=6, rot=(math.radians(-14), 0, 0))
+model("kippa"); ball((0, .055, HC + .182), (.135, .135, .085), B["head"], "accent", u=24, v=12, rot=(math.radians(-14), 0, 0)); ring((0, .06, HC + .189), .131, .009, B["head"], WHITE, NOINK, u=26, v=6, rot=(math.radians(-14), 0, 0))
 model("turban")                                                      # cinq tours d'étoffe, croisés sur le front
 scalp(1.09, .03, .012, .07, "accent", .4, .3, creux=0)
 for k in range(5): ring((0, .012 + .012 * k, HC + .115 + .038 * k), .238 - .026 * k - .004 * k * k, .038, B["head"], "accent", u=28, v=8, s=(1, .98, 1), rot=(math.radians(-12 - 3 * k), math.radians(9 if k % 2 else -9), 0))
@@ -1033,7 +1033,7 @@ model("hairPuff"); scalp(1.045, .02, creux=0)                          # les che
 for i in range(16):
     a = i * 2.399963; z = 1 - (i + .5) / 16 * 1.5; q = math.sqrt(max(0, 1 - z * z)); ball((math.cos(a) * q * .095, .05 + math.sin(a) * q * .09, HC + .29 + z * .075), .06, B["head"], "hair", u=10, v=7)
 bord(1.06, .02, .03, .07, .5, .3, "accent", .012, .026)
-model("toque"); bord(1.06, .02, .012, .1, .2, .1, WHITE, .016, .05, .1); cyl((0, .02, HC + .235), .205, .1, B["head"], WHITE, u=28, r2=.2, bevel=.01)
+model("toque"); scalp(1.09, .03, .012, .13, WHITE, .2, .1, creux=0); bord(1.06, .02, .012, .1, .2, .1, WHITE, .016, .05, .1); cyl((0, .02, HC + .235), .205, .1, B["head"], WHITE, u=28, r2=.2, bevel=.01)
 for i in range(9): a = 2 * pi * i / 9; ball((math.sin(a) * .15, .02 - math.cos(a) * .15, HC + .335), (.095, .095, .08), B["head"], WHITE, u=14, v=9)
 ball((0, .02, HC + .37), (.15, .15, .075), B["head"], WHITE, u=18, v=10)
 model("casqueC"); _cc = (1.15, .035, .012, .08, .3, .2); scalp(*_cc[:4], "#FFC93C", _cc[4], _cc[5], creux=0); bord(*_cc, "#F0B429", .014, .014); visiere(*_cc, "#FFC93C", 52, .08, .012, .014)      # le casque de chantier
@@ -1056,6 +1056,20 @@ model("vitiligo"); tache([(33, 24, .042), (24, 27, .03), (-31, -19, .036), (-24,
 model("tacheVin"); tache([(-39, -5, .04), (-44, 6, .034), (-36, -16, .03), (-48, -4, .034), (-41, 17, .024)], "#C4607A")
 model("cicatrice"); ligne([face(29, 34, 1.004), face(33, 24, 1.004), face(35, 14, 1.004), face(39, -2, 1.004)], .0055, B["head"], "#F2A79C", 3, 6); [ligne([face(a - 3.4, e, 1.007), face(a + 3.4, e + 2, 1.007)], .0035, B["head"], "#F2A79C", 0, 5) for a, e in ((31, 28), (34, 18), (37, 5))]
 model("dentaire"); tube([face(a, -15.4 - 3.4 * math.cos(math.radians(a * 7)), 1.006) for a in range(-10, 11, 4)], (.0085, .005), B["mouth"], WHITE, NOINK, u=6); [ball(face(a, -15.4 - 3.4 * math.cos(math.radians(a * 7)), 1.02), .0055, B["mouth"], "#5BB7E5", NOINK, u=7, v=5) for a in range(-9, 10, 6)]
+# ---------------------------------------------------------------- les cheveux sous un chapeau
+def plaque(p):
+    """Un point d'une chevelure, une coiffe par-dessus : au-dessus du bord il rentre contre le crâne, en dessous il ne bouge pas."""
+    z0 = HC + .035 + .3 * max(0, -p.y) - .42 * max(0, p.y); w = ss(z0 - .05, z0, p.z); c = Vector((0, .012, HC + .022)); d = p - c; e = math.sqrt((d.x / HR[0]) ** 2 + (d.y / HR[1]) ** 2 + (d.z / HR[2]) ** 2); lim = 1.02 + .025 * min(1, max(0, e - 1) * 4)
+    return c + d * (lim / e if e > lim else 1) if w >= 1 else p.lerp(c + d * (lim / e if e > lim else 1), w)
+for nom in [n for n in MODELS if n.startswith("hair") and n not in ("hairBald", "hairBuzz")]:
+    model(nom + "C")
+    for o, bone, color, flag in MODELS[nom]:
+        me = o.data.copy(); os_ = [v.co.copy() for v in me.vertices]
+        for v in me.vertices: v.co = plaque(v.co)
+        q = o.copy(); q.data = me; scene.collection.objects.link(q)
+        # Une boule ou un chouchou entièrement rentré ne se voit plus : on ne l'exporte pas.
+        if len(os_) < 400 and all((a - v.co).length > .004 for a, v in zip(os_, me.vertices)): bpy.data.objects.remove(q); continue
+        CUR.append((q, bone, color, flag))
 # ---------------------------------------------------------------- l'export
 def rgb(h): h = h.lstrip("#"); return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
 bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get()

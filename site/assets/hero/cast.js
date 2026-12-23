@@ -104,7 +104,7 @@ const silhouette = (L, r, pick, { role, age, f, sk, nuit, decor, motif, sorte })
 };
 /** Les modèles à dessiner : la tenue, moins ce que la chemise d'hôpital remplace, plus les soins et ce qui est tenu. */
 const UNDER = new Set(["sleevesL", "sleevesS", "coat", "tunic", "hood", "stripes", "scarf", "dress", "skirt", "legs", "legsBare", "torso", "tie", "vest", "backpack", "chemise", "cardigan", "doudoune", "salopette", "imprimeCoeur", "imprimeRond", "imprimeEclair", "besace", "casquette", "bonnet", "casqueAudio", "solaires", "tablier", "dossard", "sacCube", "survie", "bob", "toque", "casqueC", "canneB"]);
-const GONFLE = /^hair(Quiff|Afro|Bun|Side|Short|Curls|Spiky|Manbun|Pixie|Dreads)$/, COIFFE = /^(cap|casquette|bonnet|bandHead|turban|bob|toque|casqueC)$/;      // les coupes qui dépassent, ce qui les plaque
+const GONFLE = /^hair(Quiff|Afro|Bun|Side|Short|Curls|Spiky|Manbun|Pixie|Dreads)$/, COIFFE = /^(cap|casquette|bonnet|bandHead|turban|bob|toque|casqueC|casqueAudio|kippa)$/;      // les coupes qui dépassent ; ce qui se pose par-dessus les cheveux
 export const dress = (L, { gown = false, add = [], assis = false } = {}) => {
   const w = gown ? [...L.wear.filter((n) => !UNDER.has(n)), "gown", L.trait === "lame" ? "legsLame" : "legsBare"] : [...L.wear];
   for (const n of add) if (n && !w.includes(n)) w.push(n);
@@ -114,8 +114,10 @@ export const dress = (L, { gown = false, add = [], assis = false } = {}) => {
   if (w.includes("bandHead")) for (let i = 0; i < w.length; i++) if (/^(calot|cap|casquette|bonnet|serretete|casqueAudio|kippa|turban|bob|toque|casqueC)$/.test(w[i])) w[i] = "";
   if (w.includes("solaires") || w.includes("oeil")) for (let i = 0; i < w.length; i++) if (w[i] === "glasses") w[i] = "";
   if (w.includes("imprimeCoeur") || w.includes("imprimeRond") || w.includes("imprimeEclair")) if (w.includes("sling")) for (let i = 0; i < w.length; i++) if (w[i].startsWith("imprime")) w[i] = "";
-  // Sous une casquette, les cheveux sont plaqués.
-  if (w.some((n) => COIFFE.test(n))) for (let i = 0; i < w.length; i++) if (GONFLE.test(w[i])) w[i] = "hairBuzz";
+  // Dans une chevelure crépue, bouclée ou en pointes, un serre-tête disparaît : on n'en met pas.
+  if (w.includes("serretete") && w.some((n) => /^hair(Afro|Curls|Spiky|Puff|Quiff)$/.test(n))) w.splice(w.indexOf("serretete"), 1);
+  // Sous un chapeau, chaque coupe a sa version plaquée : rien ne traverse la coiffe, ce qui dépasse dessous reste (art/models.py).
+  if (w.some((n) => COIFFE.test(n))) for (let i = 0; i < w.length; i++) if (/^hair(?!Bald|Buzz)[A-Z]/.test(w[i]) && !w[i].endsWith("C")) w[i] += "C";
   return w.filter(Boolean).includes("castLeg") && w.includes("splint") ? w.filter((n) => n && n !== "splint") : w.filter(Boolean);
 };
 

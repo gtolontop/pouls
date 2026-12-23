@@ -17,7 +17,7 @@ import { triLevel } from "../hero/data.js";
 import { personne, ligne, memoire, contexte, equipe, choisir as dialogue, seul, dire as accorde, plateau, SOUVENIRS } from "./dialogues.js";
 import { annonceDe, texteDe, PAROLES, FAMILLES, un, mots, bas, motifDe, plainteDe } from "./textes.js";
 
-const V = "?v=53", RATE = .36, C30 = Math.cos(Math.PI / 6), clampv = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (u) => u * u * (3 - 2 * u), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const V = "?v=54", RATE = .36, C30 = Math.cos(Math.PI / 6), clampv = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (u) => u * u * (3 - 2 * u), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const mem = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("pouls-" + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem("pouls-" + k, JSON.stringify(v)); } catch {} } };
 // L'hôpital d'une garde : son plan dépend de la graine et du profil tiré avec elle. cle : son nom dans la mémoire du navigateur ; le 4 écarte les scores d'avant, quand les mêmes graines donnaient d'autres gardes.
 const hopital = (g) => build(g.seed, layout(g.seed, g.lieu || g.taille)), cle = (g) => "4:" + g.seed + g.niveau, alea = (l) => l[Math.floor(Math.random() * l.length)];
@@ -40,7 +40,7 @@ async function start() {
   let S = null, H = null, garde = null, etat = "vitrine", vitesse = 1, sel = null, hov = null, fant = null, but = null, W = 0, Hh = 0, courbe = [], ordres = 0, chips = [], last = 0, visible = true, portraits = new Map(), revue = null, seedV = Math.floor(Math.random() * 9000) + 1;
 
   /* ---------- La caméra ---------- */
-  const cam = { x: 0, y: 0, k: 2, user: false, to: null }, iso = (x, y, z = 0) => [(x - y) * C30, (x + y) / 2 - z];
+  let murs = []; const cam = { x: 0, y: 0, k: 2, user: false, to: null }, iso = (x, y, z = 0) => [(x - y) * C30, (x + y) / 2 - z];
   const boxOf = ([a, b, c, d]) => { const l = [[a, b], [c, b], [a, d], [c, d]].map((q) => iso(...q)), u = l.map((q) => q[0]), v = l.map((q) => q[1]); return [Math.min(...u), Math.min(...v) - 12, Math.max(...u), Math.max(...v)]; };
   // La ville est une maquette (ville.js) : la caméra ne quitte pas son plateau, et le recul s'arrête quand on la voit entière.
   let ALL = [0, 0, 1, 1], LIM = [0, 0, 1, 1], TOUT = ALL; const cadre = () => { const [a, b, c, d] = villeDe(H).bornes; ALL = boxOf(H.frame); LIM = [a + 30, b + 30, c - 30, d - 30]; TOUT = boxOf([a, b, c, d]); TOUT[1] -= 70; };
@@ -326,7 +326,7 @@ async function start() {
     if (S.now >= garde.duree) { if (etat === "jeu") { finir(); d = 0; } else if (etat === "revoir") { revue = null; return montrer(); } else if (etat === "vitrine") return vitrine(); }
     if (cam.to) { const u = 1 - Math.exp(-dt * 5); cam.x += (cam.to.x - cam.x) * u; cam.y += (cam.to.y - cam.y) * u; cam.k *= (cam.to.k / cam.k) ** u; if (Math.hypot(cam.to.x - cam.x, cam.to.y - cam.y) < .3 && Math.abs(cam.to.k / cam.k - 1) < .004) cam.to = null; clamp(); } if (etat === "vitrine") cinema(dt); if (jeuOn()) photo(); if (etat === "jeu" && fant && vitesse && (!but || but.avancer(2))) fant.avancer(3); for (const s of S.staff) { const a = vue.actorOf(s); if (a) a.hide = !!s.dehors; }
     const n = jour(), [cx, cy] = mid(); plat.pas(d ? dt : 0); if (d && (fondT += dt) > 1) { fondT = 0; fond(); } let q = d, first = true; do { vue.frame(Math.min(.05, q), { vis, reel: first && d ? dt : 0, night: n[0] < .92 ? 1 - n[0] + .3 : 0, rate: etat === "vitrine" ? .3 : RATE }); q -= .05; first = false; } while (q > .001 && !first && q < 1); gl.render([W, Hh], { k: cam.k, ox: cx - cam.x * cam.k, oy: cy - cam.y * cam.k }, n);
-    rep.draw({ W, H: Hh, d: ov.width / W, k: cam.k, S, vue, toScreen, sel: etat === "vitrine" ? sel || film?.s || null : sel, hov, jeu: etat === "jeu" ? true : etat === "intro" ? "nu" : false, pad, traits, duel, effets, calme: calm, court: court || W < 760, cible: guide?.T }); if ((hudT -= dt) < 0) { hudT = .1; hud(.1); fiche(); suivreGuide(.1); veille(.1); } placer(); annoncer(dt);
+    rep.draw({ murs, W, H: Hh, d: ov.width / W, k: cam.k, S, vue, toScreen, sel: etat === "vitrine" ? sel || film?.s || null : sel, hov, jeu: etat === "jeu" ? true : etat === "intro" ? "nu" : false, pad, traits, duel, effets, calme: calm, court: court || W < 760, cible: guide?.T }); if ((hudT -= dt) < 0) { hudT = .1; hud(.1); murs = [E.ann.classList.contains("on") && [E.ann, .5], [E.suite, 0]].filter((q) => q && q[0].offsetWidth).map(([e, u]) => { const x = e.offsetLeft - u * e.offsetWidth, y = e.offsetTop; return [x, y, x + e.offsetWidth, y + e.offsetHeight]; }); fiche(); suivreGuide(.1); veille(.1); } placer(); annoncer(dt);
   };
   new IntersectionObserver((l) => (visible = l[0].isIntersecting)).observe(app);
   const g = new URLSearchParams(location.search).get("garde")?.match(/^(\d{1,5})-(guide|express|calme|normal|dur|crise)$/); vitrine(!g); defi = Math.max(0, Math.min(999, parseFloat(new URLSearchParams(location.search).get("defi")) || 0)); if (g) intro(+g[1], g[2]); requestAnimationFrame(image); setTimeout(() => app.classList.add("pret"), 60);

@@ -18,15 +18,15 @@
   <meta property="og:image:alt" content="L'hôpital simulé de Pouls, vu de haut : urgences, scanner, bloc et chambres.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#FFFFFF">
-  <link rel="icon" href="/assets/favicon.svg?v=53" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=53">
+  <link rel="icon" href="/assets/favicon.svg?v=54" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=54">
   <link rel="preload" href="/assets/fonts/space-grotesk-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/style.css?v=53">
-  <link rel="stylesheet" href="/assets/jeu.css?v=53">
-  <script type="module" src="/assets/page.js?v=53"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=54">
+  <link rel="stylesheet" href="/assets/jeu.css?v=54">
+  <script type="module" src="/assets/page.js?v=54"></script>
   <script>/* Le jeu ne s'est pas chargé : une image de l'hôpital, et un bouton qui mène ailleurs. */function sansJeu() { const j = document.querySelector(".jeu"), b = document.querySelector("[data-jouer]"); if (!j || !b) return; j.classList.add("still"); b.href = "/urgences/"; b.firstChild.data = "Voir les urgences "; }</script>
-  <script type="module" src="/assets/jeu/partie.js?v=53" onerror="sansJeu(); addEventListener('DOMContentLoaded', sansJeu)"></script>
+  <script type="module" src="/assets/jeu/partie.js?v=54" onerror="sansJeu(); addEventListener('DOMContentLoaded', sansJeu)"></script>
   <noscript><style>.jeu{background:#E4ECF2 url(/assets/art/scene.webp) center/cover}</style></noscript>
 </head>
 <body>
@@ -100,7 +100,7 @@
             <tr><th scope="row">Calme<small>trois heures, 19 patients</small></th><td data-l="Premier arrivé, premier servi"><span class="barre" style="--v:38.4"><i></i>38,4 min</span></td><td data-l="Pouls"><span class="barre p" style="--v:33.4"><i></i>33,4 min</span></td><td data-l="Gardes où Pouls fait mieux">88 %</td></tr>
             <tr><th scope="row">Chargée<small>trois heures, 33 patients</small></th><td data-l="Premier arrivé, premier servi"><span class="barre" style="--v:50.8"><i></i>50,8 min</span></td><td data-l="Pouls"><span class="barre p" style="--v:45.7"><i></i>45,7 min</span></td><td data-l="Gardes où Pouls fait mieux">86 %</td></tr>
             <tr><th scope="row">Saturée<small>trois heures, 46 patients</small></th><td data-l="Premier arrivé, premier servi"><span class="barre" style="--v:64.7"><i></i>64,7 min</span></td><td data-l="Pouls"><span class="barre p" style="--v:58.5"><i></i>58,5 min</span></td><td data-l="Gardes où Pouls fait mieux">86 %</td></tr>
-            <tr><th scope="row">Crise<small>trois heures, 52 patients</small></th><td data-l="Premier arrivé, premier servi"><span class="barre" style="--v:71.4"><i></i>71,4 min</span></td><td data-l="Pouls"><span class="barre p" style="--v:65.1"><i></i>65,1 min</span></td><td data-l="Gardes où Pouls fait mieux">85 %</td></tr>
+            <tr><th scope="row">Crise<small>trois heures, 52 patients</small></th><td data-l="Premier arrivé, premier servi"><span class="barre" style="--v:71.5"><i></i>71,5 min</span></td><td data-l="Pouls"><span class="barre p" style="--v:65.1"><i></i>65,1 min</span></td><td data-l="Gardes où Pouls fait mieux">85 %</td></tr>
         </tbody>
       </table>
       <p class="source">Ce sont des gardes simulées, pas des mesures faites dans un hôpital. Vingt sortes d'hôpitaux, dont les salles et les équipes s'inspirent des <a href="https://data.drees.solidarites-sante.gouv.fr/explore/dataset/708_bases-statistiques-sae/">données publiques de la DREES</a> (2023). Dans les deux cas, les urgences vitales passent d'abord et l'équipe ne connaît pas la suite. Le jeu, lui, ne compte en retard que les minutes où quelqu'un pouvait venir.</p>
