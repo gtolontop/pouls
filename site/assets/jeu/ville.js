@@ -68,7 +68,7 @@ export const tracer = (H) => {
   const haut = (a, b) => min(...R.filter((r) => r[2] > a && r[0] < b).map((r) => r[1]), 1e9), bas = (a, b) => max(...R.filter((r) => r[2] > a && r[0] < b).map((r) => r[3]), -1e9);
 
   // Les limites du terrain de l'hôpital, puis celles de la maquette. À l'est, le parking du personnel prend sa place entre le bâtiment et la rue.
-  const extras = { petit: z() < .3 ? 1 : 0, moyen: de([0, 0, 1, 1, 1, 2]), grand: de([0, 1, 1, 2, 2]) }[taille] ?? 1, aEst = est && extras > 0 && (extras > 1 || z() < .5), XW = X0 - 98, XE = X1 + (aEst ? 12 + BORDP + PP + AL + (z() < .5 ? PP : 0) : 36); let YN = min(amb[1] - 229, Y0 - 74), YS = 0, pad = null;
+  const extras = { petit: z() < .3 ? 1 : 0, moyen: de([0, 0, 1, 1, 1, 2]), grand: de([0, 1, 1, 2, 2]) }[taille] ?? 1, aEst = est && extras > 0 && (extras > 1 || z() < .5), XW = X0 - 120, XE = X1 + (aEst ? 12 + BORDP + PP + AL + (z() < .5 ? PP : 0) : 36); let YN = min(amb[1] - 229, Y0 - 74), YS = 0, pad = null;
   if (taille === "moyen" && z() < .25) {      // l'aire de l'hélicoptère, au sol (un grand hôpital a la sienne sur un toit) : là où le nord du bâtiment recule le plus
     const D = 84; let b = null; for (let x = X0 + 132; x + D <= X1 + 24; x += 6) { const t = haut(x - 12, x + D + 12); if (!b || t > b.t + 2) b = { x, t: min(t, Y0 + 90) }; } if (b) { YN = min(YN, b.t - 14 - D - 10); pad = { x: b.x + D / 2, y: 0, d: D }; }
   }
@@ -118,11 +118,11 @@ export const tracer = (H) => {
   const ya = amb[1], co = { y0: ya - 222, y1: ya + 13, e: ya - 117, s: ya - 145 }, ouvert = (a, b) => { peins("cour", XW - TR, a, XW + 1, b); for (const [y, s] of [[a, -1], [b, 1]]) rond(XW - TR, y, 1, s, 13, "trottoir", "cour"); };
   peins("cour", XW, co.s - 20, X0 - 6, co.e + 20); peins("cour", XW + 8, co.y0, X0 - 6, co.y1); peins("cour", X0 - 7, co.y0, X0 - 2, ya - 92); ouvert(co.s - 20, co.e + 20);
   peins("trottoir", X0 - 6, ya - 89, X0, co.y1); peins("trottoir", X0 - 16, co.y1, X0, YS);
-  const quais = [-21, -47, -73].map((x) => [X0 + x, ya - 59]); for (const [x, y] of quais) { for (const a of [[x - 12.8, y - 36, x - 12, y + 33], [x + 12, y - 36, x + 12.8, y + 33], [x - 12.8, y - 36, x + 12.8, y - 35.2]]) trace(...a, JAUNE); for (let i = 0; i < 6; i++) trace(x - 11, y + 34 + i * 2.6, x + 11, y + 35.2 + i * 2.6, JAUNE); }
+  const quais = [-21, -57, -93].map((x) => [X0 + x, ya - 59]); for (const [x, y] of quais) { for (const a of [[x - 12.8, y - 36, x - 12, y + 33], [x + 12, y - 36, x + 12.8, y + 33], [x - 12.8, y - 36, x + 12.8, y - 35.2]]) trace(...a, JAUNE); for (let i = 0; i < 6; i++) trace(x - 11, y + 34 + i * 2.6, x + 11, y + 35.2 + i * 2.6, JAUNE); }
   for (const x of [XW + 14, X0 - 40]) { fleche(x, co.e, E, 16, JAUNE); fleche(x, co.s, O, 16, JAUNE); } pointille(XW, X0 - 12, (u) => trace(u, (co.e + co.s) / 2 - .4, u + 9, (co.e + co.s) / 2 + .4, JAUNE));
   // Un fourgon tourne à quatre mètres de rayon, pas moins : il entre large, se met dans l'axe de sa place ou presque, puis recule. Les points sont ceux d'une
   // recherche sur tous les tracés possibles : la caisse ne touche ni les murs, ni les haies, ni les voisins garés. a : le recul de l'essieu arrière du modèle.
-  const centre = rv[0].c, TOURS = [{ A: -115.7, B: [85.2, -104.6], C: [61.2, -170.3], D: -127, so: [-132, -148] }, { A: -107, B: [51, -114], C: [51, -163], D: null, so: [-122, -154] }, { A: -106.8, B: [33.9, -134.5], C: [45.5, -144.2], D: -127, so: [-118, -150] }], traces = new Map();
+  const centre = rv[0].c, TOURS = [{ A: -123.5, B: [96.1, -104.2], C: [77.1, -166.6], D: -94.8, so: [-93.5, -156.3] }, { A: -114.4, B: [61.6, -122.8], C: [74.8, -144.4], D: -125.1, so: [-89.1, -160.4] }, { A: -105.7, B: [32.6, -132.4], C: [43.3, -142.5], D: -127, so: [-95.4, -163.3] }], traces = new Map();
   const trajet = (i, a = 18) => { const cle = i + "," + a; let q = traces.get(cle); if (q) return q; const x = quais[i][0], y = quais[i][1] + a, { A, B, C, D, so } = TOURS[i], p = ([u, v]) => [XW + u, ya + v], r = [40, 13]; traces.set(cle, (q = { av: piste([[centre, by1 + 4], [centre, ya + A, ...r], [...p(B), ...r], p(C)]), ar: piste(D ? [p(C), [x, ya + D, ...r], [x, y]] : [p(C), [x, y]]), so: piste([[x, y], [x, ya + so[0], ...r], [centre + 4, ya + so[1], ...r], [centre + 4, by0 - 4]]) })); return q; };
   const voie = { x: centre, trajet, entree: quais.map((_, i) => trajet(i)), sortie: quais.map((_, i) => trajet(i).so) };
 
