@@ -106,7 +106,7 @@ export const createVue = (gl) => {
      des couloirs. Qui est assis, qui soigne, qui pousse ne bouge pas ; les autres font le pas de côté. */
   let assis_ = [];
   /** La place que prend quelqu'un : sa tête, ce qu'il a de plus large. Deux corps se touchent quand leurs centres sont à la somme de ces deux rayons. */
-  const rayon = (a) => (a.R_ ??= 2.34 * (a.look.head ?? 1.07) * (a.look.scale ?? 1.15)), ecart = (a, b) => (rayon(a) + rayon(b)) * (a.par === b || b.par === a ? .92 : .96), PRES_ = 7.2;
+  const rayon = (a) => (a.R_ ??= 2.34 * (a.look.head ?? 1.07) * (a.look.scale ?? 1.15)), profil = (a) => rayon(a) * (1 - .5 * clamp((a.coince || 0) - .8, 0, 1)), ecart = (a, b) => (profil(a) + profil(b)) * (a.par === b || b.par === a ? .92 : .96), PRES_ = 7.2;
   /* Les murs, les vrais (murs.js), rangés par cases de 24 : chaque pan plein entre deux portes. */
   let pans_ = null, pansH = null; const pansPres = (x, y) => {
     if (pansH !== H) { pansH = H; pans_ = new Map(); for (const { ax, f, a, b, trous } of lignes(H)) { let u = a - .9; const put = (v) => { if (v <= u) return; const w = { x: ax === "x", f, u, v }; for (let k = Math.floor((u - 8) / 24); k <= Math.floor((v + 8) / 24); k++) for (let q = Math.floor((f - 8) / 24); q <= Math.floor((f + 8) / 24); q++) { const c = w.x ? k * 4096 + q : q * 4096 + k; (pans_.get(c) || pans_.set(c, []).get(c)).push(w); } }; for (const [c, w] of [...trous].sort((p, q) => p[0] - q[0])) { put(c - w / 2); u = c + w / 2; } put(b + .9); }
@@ -134,7 +134,7 @@ export const createVue = (gl) => {
   /** Il a pris du retard sur sa place : où poser le pied maintenant. */
   const rattraper = (a) => {
     const X = a.tx + a.ex + a.sx + a.lx, Y = a.ty + a.ey + a.sy + a.ly, D = hyp(X - a.fx, Y - a.fy), v = a.otx == null || !dt ? 0 : min(60, hyp(a.tx - a.otx, a.ty - a.oty) / dt); a.perdu = D > 16 ? (a.perdu || 0) + dt : 0;
-    if (D > 90 || a.perdu > 7) { a.perdu = 0; a.al = 0; a.cx = a.cy = 0; a.x = X; a.y = Y; a.fx = null; a.det = null; return; }      // perdu pour de bon : il s'efface, et reparaît à sa place
+    if (D > 90 || a.perdu > 4) { a.perdu = 0; a.al = 0; a.cx = a.cy = 0; a.x = X; a.y = Y; a.fx = null; a.det = null; return; }      // perdu pour de bon : il s'efface, et reparaît à sa place
     if (D < 3 || voit(a.fx, a.fy, X, Y)) { a.det = null; return; } let d = a.det; if (!d || t - d.t > .7 || hyp(d.X - X, d.Y - Y) > 7) { const l = chemin(a.fx, a.fy, X, Y); d = a.det = { t: t + h1(a.seed + t) * .2, X, Y, l }; } if (!d.l) return;
     let k = 0; for (let i = min(d.l.length - 1, 14); i > 0; i--) if (voit(a.fx, a.fy, ...d.l[i])) { k = i; break; } const [x, y] = d.l[k], e = hyp(x - a.fx, y - a.fy) || 1, p = min(e, (v + min(18, 6 + D)) * dt); a.x = a.fx + (x - a.fx) / e * p; a.y = a.fy + (y - a.fy) / e * p; a.cx = a.x - X; a.cy = a.y - Y; a.th = Math.atan2(y - a.fy, x - a.fx); if (!a.sitting) { a.fixed = false; if (!/^(walk|court|canne|cloche|porter|petit|crutch|boite)/.test(a.pose)) a.pose = "walk"; }
   };
@@ -175,7 +175,7 @@ export const createVue = (gl) => {
     }
     const P = L.filter((a) => !a.poids && !a.sitting && !a.on); for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) { const a = P[i], b = P[j], dx = b.x - a.x, dy = b.y - a.y, d = hyp(dx, dy); if (d < ecart(a, b) && d > .1) { const e = min(.9, (ecart(a, b) - d) / 2) / d; a.x -= dx * e; a.y -= dy * e; b.x += dx * e; b.y += dy * e; } }      // deux qui poussent se frôlent : chacun rentre l'épaule
     for (const a of P) for (const C of M) { if (C.wheel || C.pusher === a || C.crew?.includes(a)) continue; const rx = a.x - C.x, ry = a.y - C.y; if (abs(rx) > 14 || abs(ry) > 14) continue; const ux = cos(C.h), uy = sin(C.h), f = rx * ux + ry * uy, g = rx * uy - ry * ux, pf = 10.7 - abs(f), pg = 4.4 - abs(g); if (pf <= 0 || pg <= 0) continue; if (pg < pf) { const s = min(1.4, pg) * (g < 0 ? -1 : 1); a.x += uy * s; a.y -= ux * s; } else { const s = min(1.4, pf) * (f < 0 ? -1 : 1); a.x += ux * s; a.y += uy * s; } }      // et il efface l'épaule devant un brancard qui le frôle
-    for (const a of L) { const dx = a.x - a.u0, dy = a.y - a.v0; a.fx = a.x; a.fy = a.y; if (!dx && !dy) continue; a.cx += dx; a.cy += dy; a.mx += dx; a.my += dy; if (a.seen && a.moved) a.moved = hyp(a.mx, a.my); }
+    for (const a of L) { const dx = a.x - a.u0, dy = a.y - a.v0; { const l = a.fx == null || !dt ? 1 : hyp(a.x - a.fx, a.y - a.fy) / dt; /* bloqué face à quelqu'un : au bout d'une seconde on se met de profil et l'on se faufile */ a.coince = a.poids && !a.pas && l < 5 && hyp(a.x - a.tx - a.ex - a.lx, a.y - a.ty - a.ey - a.ly) > 6 ? min(2.4, (a.coince || 0) + dt) : max(0, (a.coince || 0) - .9 * dt); } a.fx = a.x; a.fy = a.y; if (!dx && !dy) continue; a.cx += dx; a.cy += dy; a.mx += dx; a.my += dy; if (a.seen && a.moved) a.moved = hyp(a.mx, a.my); }
   };
   // Chacun garde ses distances : on s'écarte d'un pas pour laisser passer, on se croise par la droite, on contourne un brancard.
   const apart = (list, blocks) => {
