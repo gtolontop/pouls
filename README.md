@@ -132,6 +132,9 @@ fichier, une modification se reporte donc dans les cinq.
 Sur l'accueil, la caméra filme seule ce que Pouls décide (`cinema` dans `partie.js`) : elle suit un soignant jusqu'à son geste,
 puis passe au suivant, avec une vue d'ensemble de temps en temps. La souris reprend la main ; au doigt, la page défile.
 
+En jeu, toucher un patient le choisit, et la caméra l'accompagne jusqu'à sa sortie (`accompagner` dans `partie.js`). Glisser, pincer, la molette ou
+une flèche la libèrent ; toucher le patient à nouveau la rappelle. En mouvements réduits, elle recadre d'un coup, et seulement quand il sort du champ.
+
 ## Lancer le site
 
 ```sh
