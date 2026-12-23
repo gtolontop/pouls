@@ -85,6 +85,7 @@ site/                  le site, en HTML, CSS et JS, sans build
 │   ├── moteur.js              la garde : patients, tâches, trajets, événements ; aucun dessin
 │   ├── pouls.js               l'algorithme, et la règle « premier arrivé » qui lui sert de repère
 │   ├── mesure.js              un hôpital à la taille demandée, soixante gardes avec et sans Pouls ; mesure-worker.js le calcule à part
+│   ├── pourquoi.js            la raison de chaque envoi de Pouls, en une phrase, tirée des termes qui l'ont décidé
 │   ├── contexte.js            antécédents, barrières, accompagnants
 │   ├── dialogues.js           les échanges et la mémoire des personnages
 │   ├── garde.js               le tirage d'une garde ; les situations et les affluences
@@ -170,6 +171,7 @@ dans `index.html` et `main.js`.
 ```sh
 node art/jeu.mjs 200      # Pouls contre « premier arrivé, premier servi », sur 200 gardes par affluence
 node art/triche.mjs       # Pouls ne lit jamais l'avenir : on change la suite, ses décisions passées ne bougent pas
+node art/pourquoi.mjs     # les raisons que Pouls donne : raconter ne change aucun ordre, et le compte des termes est juste
 node art/reglage.mjs      # cherche de meilleurs poids pour Pouls, sur d'autres gardes
 node art/essai.mjs 72     # 72 minutes de jeu sans dessin (14 heures d'horloge) : personne ne reste coincé, durées des trajets
 node art/mesure.mjs       # la page Votre hôpital, recalculée sans navigateur

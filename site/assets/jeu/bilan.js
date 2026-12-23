@@ -4,6 +4,7 @@ import { rejouer, gravVue } from "./moteur.js";
 import { pouls, valeur, K, fileMain } from "./pouls.js";
 import { BILANS, REMARQUES, un, mots, bas } from "./textes.js";
 import { METIER, svg } from "./icones.js";
+import { raconter, raisonDe } from "./pourquoi.js";
 import { VERBE } from "./vue.js";
 const INF = { tri: "trier", bilan: "installer", exam: "examiner", rea: "réanimer", syn: "donner ses résultats à", soin: "soigner", move: "emmener", back: "ramener", bloc: "confier au bloc", lit: "installer", bell: "répondre à", arret: "réanimer", nais: "accoucher", plug: "brancher", unplug: "débrancher", consult: "recevoir", kine: "emmener" };
 // Les gestes qui ont leur propre nom : la phrase, avec le patient dedans. Les autres se disent « … de Mme Blanc ».
@@ -31,19 +32,18 @@ export function* tranches(garde, H, cmds, seul) {
 }
 const instant = (garde, H, cmds, auto, q, vous, libre, vu) => {
   const u6 = (q.b - q.a) / 6; let p = q.v, best = null; for (let t = q.a + u6; t <= q.b + .01; t += u6) { const v = rejouer(garde, H, cmds, { T0: t, policy: pouls(null, VITE), auto }).score().wait; if (!best || v - p > best.d) best = { t: t - u6, d: v - p }; p = v; }
-  const S = rejouer(garde, H, cmds, { until: best.t, auto }), n = S.cmds.length; S.policy = pouls(); let l = []; for (let k = 0; k < 12 && !l.length; k++) {
+  const S = rejouer(garde, H, cmds, { until: best.t, auto }), n = S.cmds.length; raconter(S).policy = pouls(); let l = []; for (let k = 0; k < 12 && !l.length; k++) {
     l = S.cmds.slice(n).filter((c) => c.k === "a" && !vu.has(c.key) && !garde.seul.includes(c.T.role)).map((c) => { const u = vous.get(c.key) || { go: null, by: null }; return { c, u, x: valeur(S, c.T) }; }).filter(({ c, u }) => u.by !== c.s || u.go == null || u.go - c.t > 2.5 + S.travel(c.S.at, c.T)); if (!l.length) S.advance(S.now + .25);
   }
   if (!l.length) return null; const { c, u } = l.sort((a, b) => b.x - a.x)[0], T = c.T; c.trajet = S.travel(S.pos(c.S), T); const g = libre[c.s].find(([, a, b]) => c.t >= a && c.t < b);
-  return { t: c.t, d: q.d, key: c.key, s: c.s, by: u.by, texte: phrase(S, c, u, g?.[0] === "idle") };
+  return { t: c.t, d: q.d, key: c.key, s: c.s, by: u.by, texte: phrase(c, u, g?.[0] === "idle") };
 };
 const lieu = (n) => { const m = n.match(/^(.+), lit (\d)$/); if (m) return `le lit ${m[2]} en ${m[1].toLowerCase()}`; const b = n.toLowerCase(); return /^(box|bloc)/.test(b) ? "le " + b : /^réveil/.test(b) ? "la place de " + b : "la salle de " + b; };
 const court = (n) => n.split(" ")[0];
 /** Une tâche, en clair, après un verbe : « examiner Mme Blanc ». */
 export const quoi = (T) => (T.p && T.nom ? mots(DIRE[T.nom] || bas(T.nom) + " {d}", T.p.info.f, { n: T.p.nom, d: de(T.p.nom) }) : T.p ? `${INF[T.kind]} ${T.p.nom}` : T.kind === "clean" ? `désinfecter ${lieu(T.place.name)}` : "nettoyer le sol");
-const phrase = (S, c, u, libre) => {
-  const T = c.T, p = T.p, box = S.needs.filter((n) => n.kind === "box").length, acte = quoi(T), w = Math.round(S.now - T.t0), pl = (n, a, b) => `${n} ${n > 1 ? b : a}`;
-  const r = T.hurry || (p && gravVue(p) === 4) ? "chaque minute compte" : T.mate?.state === "wait" ? "un collègue attendait déjà sur place" : T.kind === "clean" && box ? `${pl(box, "patient attendait", "patients attendaient")} un box` : p && gravVue(p) === 3 ? "un cas grave" : box && T.place && /box|sauv/.test(T.place.kind || "") ? `son box devait servir à ${pl(box, "autre patient", "autres patients")}` : w > 8 ? `${p ? "qui attendait" : "à refaire"} depuis ${w} min` : c.trajet < 2 ? `${c.S.f ? "elle" : "il"} était à deux pas` : "";
+const phrase = (c, u, libre) => {
+  const acte = quoi(c.T), r = raisonDe(c.T);
   const n = u.go == null || !u.nom ? 0 : Math.round(u.go - c.t), vous = u.go == null ? "Personne n'y est allé." : !u.nom ? "Vous l'avez laissé en plan pour une urgence." : u.by === c.s ? `Vous, ${n} min plus tard.` : `Vous avez envoyé ${court(u.nom)}${n > 1 ? `, ${n} min plus tard` : ""}.`;
   return `Pouls envoyait ${court(c.S.nom)} ${acte}${r ? " : " + r : ""}. ${vous}${libre && n > 2 ? ` ${court(c.S.nom)} était libre.` : ""}`;
 };

@@ -267,3 +267,4 @@
 }
 @media (max-width:760px){.hero:has(.jeu){padding-top:16px}}
 @media (prefers-reduced-motion:reduce){.pan,.annonce,.voile{transition:none}.vitrine p span,.liste li,.choc.mal,.choc.bien,.sc.bond b,.chip.refus{animation:none}}
+.fiche .pq{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);color:var(--text)}.fiche .pq b{font:600 13px/1.4 var(--font);letter-spacing:0;color:var(--ink)}
