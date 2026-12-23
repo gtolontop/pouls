@@ -66,7 +66,7 @@ ancienne, urgences vitales d'abord (`art/jeu.mjs`) :
 En express, le gain dépend surtout de la taille : 6 % dans un petit hôpital, 10 % dans un moyen, 17 % dans un grand ; dans un petit hôpital, sur trois heures, il n'est plus que de 1 à 4 %.
 Les urgences vitales vues après plus de 7 minutes passent de 0,72 à 0,47 par garde ; en ne comptant que les minutes où quelqu'un pouvait venir, comme dans le jeu, de 0,63 à 0,13. Graines 700000 à 700199, jamais vues au réglage (`node art/jeu.mjs 200 700000`).
 
-Une garde sur douze porte un événement rare, tiré de sa graine par un tirage à part (`evenements.js`) : accident de car, canicule, grippe, longue panne du scanner. Le tableau ne compte que les gardes ordinaires ; en les laissant venir (`EVENEMENT=oui node art/jeu.mjs 200 700000`), l'express passe à 22,4 et 19,6 min, 91 % de gardes gagnées. Pour en voir un : `?garde=12-express&evenement=car` (ou `canicule`, `grippe`, `scanner`, `non`).
+Une garde sur douze porte un événement rare, tiré de sa graine par un tirage à part (`evenements.js`) : accident de car, canicule, grippe, longue panne du scanner. Le tableau ne compte que les gardes ordinaires ; en les laissant venir (`EVENEMENT=oui node art/jeu.mjs 200 700000`), l'express passe à 22,4 et 19,8 min, 91 % de gardes gagnées. Pour en voir un : `?garde=12-express&evenement=car` (ou `canicule`, `grippe`, `scanner`, `non`).
 
 Dans les grands hôpitaux seulement, une arrivée vitale vient parfois du ciel (`helico.js`, une grande garde sur huit) : c'est une ambulance déjà prévue par la garde, au même instant, avec le même patient. L'appareil se pose avant, l'équipe descend par l'ascenseur et entre dans le sas à la minute dite ; aucun temps ne change. `?garde=15-express&evenement=helico` pour le voir.
 
