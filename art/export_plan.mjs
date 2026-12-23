@@ -16,7 +16,7 @@ for (const [id, m] of Object.entries(MODULES)) {
 }
 // Les galeries : le long d'une salle, devant un couloir, le long du dehors ; et le coin où l'on s'assoit, au bout.
 const gal = (id, h, ombres) => { modules[id] = { w: GAL, light: [-1, -1, GAL + 1, h + 1], px: 8, ombres, props: [p("floor", "corridor", 0, 0, GAL, h)] }; };
-gal("galM", D, [V(0, 0, D)]); gal("galO", PITCH - D, [Hz(PITCH - D, -.9, GAL + .9)]); gal("galF", STEP, [V(0, 0, STEP)]);
+gal("galM", D, [V(0, 0, D)]); gal("galO", PITCH - D, [Hz(PITCH - D, -.9, GAL + .9)]); gal("galF", STEP, [V(0, 0, STEP)]); gal("galD", 12, [V(0, 0, 12)]); gal("galP", 2, [V(0, 0, 2)]);
 const coin = (id, ...a) => { modules[id] = { w: GAL, light: [-1, -1, GAL + 1, 20], px: 2, ombres: [], props: a }; };
 coin("coin", p("armchair", 8.5, 8), p("armchair", 17.5, 8), p("poster", 10.5, 1.4)); coin("coin2", p("vending", 3.4, 1.3), p("fountain", 15.4, 1.3), p("poubelle", 22.6, 3)); coin("coin3", p("sofa", 13.6, 7), p("tele", 8.6, 1.4));
 out("./kit.json", { modules }); console.log("scene.json :", props.length, "éléments ; kit.json :", Object.keys(modules).length, "morceaux");

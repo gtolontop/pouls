@@ -101,13 +101,34 @@ export const layout = (seed, taille = "moyen") => {
 };
 
 const BREF = { "Bloc opératoire": "Bloc op.", "Salle de réveil": "Réveil", "Salle de plâtre": "Plâtre", "Poste de soins": "Poste", "Salle de pause": "Pause" };
+/* ---------- D'une grille à un vrai bâtiment ----------
+   Sur les plans d'étage d'hôpitaux réels, rien ne s'aligne : des cours éclairent les ailes, les ailes n'ont pas la même longueur, un couloir
+   se décale d'une aile à l'autre ou finit en impasse. On part des rangées tirées plus haut, et on les défait. L'entrée (les deux premières
+   rangées de l'aile ouest) ne bouge pas. Rend rangs [{ k, q, x, w, y }] et galeries [{ x, y0, y1, coin }]. */
+export const naturel = (seed, P) => {
+  const r = rng(seed * 104729 + 71), of = (a) => a[Math.floor(r() * a.length)], n = P.blocs.length, libre = (id) => !/^(sas|hall|tri|urg|dechoc|logis|patio)/.test(id), rangs = [], aere = .25 + .5 * r();
+  for (const [k, b] of P.blocs.entries()) {
+    let y = b.y + (k ? of([-24, -12, 0, 12, 24]) : 0), cours = 0; for (let q = 0; q < b.rows; q++) { rangs.push({ k, q, x: b.x, w: b.w, y, mods: P.mods.filter((m) => m.k === k && m.row === q).sort((a, c) => a.x - c.x).map((m) => m.id) }); y += PITCH; if (q < b.rows - 1 && (k || q) && cours < 2 && r() < aere) { y += of([36, 48, 60]); cours++; } }
+  }
+  const large = (l) => l.mods.reduce((a, id) => a + W(id), 0), fin = rangs.filter((l) => l.k === n - 1), pose = (id, sauf) => { const c = fin.filter((l) => l !== sauf && large(l) < P.blocs[n - 1].w + 70).sort((a, b) => large(a) - large(b)); if (!c.length) return false; const l = c[Math.floor(r() * Math.min(2, c.length))]; l.mods.push(id); return true; };
+  // Les impasses : une aile du milieu perd sa dernière salle, et ne rejoint plus la galerie suivante. La moitié au moins la rejoint encore.
+  for (let k = 1; k < n - 1; k++) { let m = Math.floor(P.blocs[k].rows / 2); for (const l of melange(r, rangs.filter((l) => l.k === k))) if (m > 0 && l.mods.length > 2 && libre(l.mods.at(-1)) && r() < .7) { const id = l.mods.pop(); if (pose(id)) m--; else l.mods.push(id); } }
+  // La dernière aile donne sur le jardin : chaque rangée s'y arrête où elle veut.
+  for (const l of melange(r, fin)) if (l.mods.length > 1 && large(l) - W(l.mods.at(-1)) >= 60 && libre(l.mods.at(-1)) && r() < .6) { const id = l.mods.pop(); if (!pose(id, l)) l.mods.push(id); }
+  const mods = []; for (const l of rangs) { let u = l.x; for (const id of l.mods) { mods.push({ id, k: l.k, row: l.q, x: u, y: l.y }); u += W(id); } l.w = u - l.x; }
+  const galeries = P.blocs.slice(0, -1).map((b, k) => { const x = b.x + b.w, t = rangs.filter((l) => (l.k === k && l.x + l.w === x) || l.k === k + 1), haut = Math.min(...t.map((l) => l.y)), coin = r() < .5; return { x, y0: haut + (coin ? 0 : D), y1: Math.max(...t.map((l) => l.y + PITCH)), coin }; });
+  return { ...P, mods, rangs, galeries };
+};
+/** Les pans de mur d'une galerie, d'un côté : là où aucun couloir ne débouche. est : le mur de droite. */
+export const pansGalerie = (H, g, est) => { const X = est ? g.x + GAL : g.x, l = [], T = H.plan.rangs.filter((q) => (est ? q.x === X : q.x + q.w === X)).sort((a, b) => a.y - b.y); let u = g.y0; for (const q of T) { if (q.y + D > u) l.push([u, q.y + D]); u = Math.max(u, q.y + PITCH); } if (u < g.y1) l.push([u, g.y1]); return l; };
+
 /* ---------- L'hôpital prêt à vivre ---------- */
 /** Une salle de plus d'une même sorte prend un numéro : scan, scan2… (byId.scan reste la première ; m.id dit toujours laquelle). */
 export const build = (seed, plan = layout(seed)) => {
-  const mods = [], byId = {}, nodes = {}, edges = [], places = [], doors = [], B = plan.blocs, last = B[B.length - 1]; let passage = null;
+  if (!plan.rangs) plan = naturel(seed, plan); const mods = [], byId = {}, nodes = {}, edges = [], places = [], doors = [], RG = plan.rangs; let passage = null;
   const node = (id, x, y) => { nodes[id] = [x, y]; return id; }, link = (a, b) => edges.push([a, b]);
-  const X1 = last.x + last.w, Y0 = Math.min(...B.map((b) => b.y)), Y1 = Math.max(...B.map((b) => b.y + b.rows * PITCH));
-  const rows = B.map((b) => Array.from({ length: b.rows }, () => [])); for (const q of [0, 1]) rows[0][q].push([node("w" + q, 7, q * PITCH + AXIS), 7]);
+  const X1 = Math.max(...RG.map((l) => l.x + l.w)), Y0 = Math.min(...RG.map((l) => l.y)), Y1 = Math.max(...RG.map((l) => l.y + PITCH));
+  const rows = plan.blocs.map((b) => Array.from({ length: b.rows }, () => [])); for (const q of [0, 1]) rows[0][q].push([node("w" + q, 7, q * PITCH + AXIS), 7]);
   // La première d'une sorte est la plus proche de l'entrée.
   const num = new Map(); for (const id of new Set(plan.mods.map((q) => q.id))) plan.mods.filter((q) => q.id === id).sort((a, b) => a.x - b.x || a.y - b.y).forEach((q, i) => num.set(q, i + 1));
   // Deux sortes de blocs portent le même nom : leurs numéros, et ceux de leurs tables, se suivent. Un nom numéroté se raccourcit.
@@ -123,13 +144,15 @@ export const build = (seed, plan = layout(seed)) => {
     for (const d of M.doors) doors.push({ ax: "x", x: ox + d.x, y: oy + D, w: d.w, glass: d.w > 13.5 && M.places.some((z) => z.bed), mod: inst, o: 0 });
   }
   /* Les galeries : leurs sols, mis bout à bout. Les murs, eux, se calculent d'un seul tenant (murs.js). */
-  const decor = [], rects = B.map((b) => [b.x, b.y, b.x + b.w, b.y + b.rows * PITCH]), galeries = [], plants = [], pose = (m, x, y, o = {}) => decor.push({ m, x, y, ...o });
-  for (let q = 2; q < B[0].rows; q++) plants.push([4.6, q * PITCH + 67.4]); for (let q = 0; q < last.rows; q++) plants.push([X1 - 4.6, last.y + q * PITCH + 67.4]);
-  for (let k = 0; k + 1 < B.length; k++) {
-    const a = B[k], b = B[k + 1], x = a.x + a.w, y0 = Math.min(a.y, b.y), a1 = a.y + a.rows * PITCH, b1 = b.y + b.rows * PITCH, y1 = Math.max(a1, b1), G = { x, y0, y1, cx: x + GAL / 2 }, at = new Map(); galeries.push(G); rects.push([x, y0, x + GAL, y1]);
-    for (let y = y0; y < y1; y += STEP) if (y < a.y || y >= a1) pose("galF", x, y); for (let q = 0; q < a.rows; q++) { const y = a.y + q * PITCH; pose("galM", x, y); pose("galO", x, y + D, { gap: y + PITCH < y1 ? [-9, 99, 0, 0] : null }); }
-    pose(["coin", "coin2", "coin3"][(seed + k) % 3], x, y0); plants.push([x + 4.4, y0 + 20.5], [x + GAL - 4.4, y0 + 20.5]);
-    for (const [j, c] of [[k, a], [k + 1, b]]) for (let q = 0; q < c.rows; q++) { const y = c.y + q * PITCH + AXIS; if (!at.has(y)) at.set(y, node(`g${k}.${y}`, G.cx, y)); rows[j][q].push([at.get(y), G.cx]); }
+  const decor = [], rects = RG.map((l) => [l.x, l.y, l.x + l.w, l.y + PITCH]), galeries = [], plants = [], pose = (m, x, y, o = {}) => decor.push({ m, x, y, ...o });
+  const touche = (l, x) => l.x + l.w === x; for (const l of RG) { if (!l.k && l.q > 1) plants.push([4.6, l.y + 67.4]); if (!plan.galeries.some((g) => touche(l, g.x))) plants.push([l.x + l.w - 4.6, l.y + 67.4]); }
+  for (const [k, g] of plan.galeries.entries()) {
+    const { x, y0, y1 } = g, G = { x, y0, y1, cx: x + GAL / 2, k }, at = new Map(), L = RG.filter((l) => l.k === k && touche(l, x)).sort((a, b) => a.y - b.y); galeries.push(G); rects.push([x, y0, x + GAL, y1]);
+    // Le sol, en morceaux : devant une salle, devant un couloir, et ce qu'il faut entre les deux.
+    const sol = (a, b) => { let y = a; for (const [m, h] of [["galP", 2], ["galF", STEP], ["galD", 12]]) { if (h === 2) { if (Math.round(b - y) % 12 === 2) { pose(m, x, y); y += 2; } continue; } while (b - y >= h - .01) { pose(m, x, y); y += h; } } };
+    let u = y0; for (const l of L) { if (l.y >= u) { sol(u, l.y); pose("galM", x, l.y); u = l.y + D; } if (l.y + D >= u) { sol(u, l.y + D); pose("galO", x, l.y + D, { gap: l.y + PITCH < y1 ? [-9, 99, 0, 0] : null }); u = l.y + PITCH; } } sol(u, y1);
+    if (g.coin) { pose(["coin", "coin2", "coin3"][(seed + k) % 3], x, y0); plants.push([x + 4.4, y0 + 20.5], [x + GAL - 4.4, y0 + 20.5]); }
+    for (const l of RG) if ((l.k === k && touche(l, x)) || l.k === k + 1) { const y = l.y + AXIS; if (!at.has(y)) at.set(y, node(`g${k}.${y}`, G.cx, y)); rows[l.k][l.q].push([at.get(y), G.cx]); }
     const l = [...at].sort((p, q) => p[0] - q[0]); for (let i = 1; i < l.length; i++) link(l[i - 1][1], l[i][1]);
   }
   for (const row of rows.flat()) { row.sort((a, b) => a[1] - b[1]); for (let i = 1; i < row.length; i++) if (row[i][0] !== row[i - 1][0]) link(row[i - 1][0], row[i][0]); }

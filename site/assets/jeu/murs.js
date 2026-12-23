@@ -4,20 +4,21 @@
 // La sortie a la forme du décor de Blender (art/build.py : 20 octets par sommet), rangée par morceaux : un par salle, qui tombe et
 // s'éteint avec elle, et un par bout de galerie ou de façade. gl.js les envoie à la carte la première fois qu'il les dessine.
 import { guides, TEINTES } from "./couloirs.js";
+import { pansGalerie } from "./hopital.js";
 const FL = 1.21, EP = 1.8, h = EP / 2, CADRE = .5, HAUT = 6.2, COIFFE = 6.7, CORR = 46;
 const VIDE = 0, MUR = 1, HUIS = 3;                       // une huisserie compte comme du mur pour ses voisins, mais se dessine à part
 const rgb = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)), C = { mur: rgb("#FFFDF8"), fac: rgb("#FFF3E0"), pli: rgb("#9CCFD8"), plf: rgb("#E9A15B"), top: rgb("#34507A"), huis: rgb("#DCE4EC"), soc: rgb("#D9CFC0"), bois: rgb("#EFC48A"), inox: rgb("#9FB0C0"), rail: rgb("#C3CDD6"), nuit: rgb("#16205A"), liseré: rgb("#A9CBD3") };
 
 /** Le tracé : des lignes droites { ax, f (la coordonnée fixe), a, b, trous: [centre, largeur] }. C'est la seule description des murs. */
 export const lignes = (H) => {
-  const l = [], X = (f, a, b, trous = []) => l.push({ ax: "x", f, a, b, trous }), Y = (f, a, b, trous = []) => l.push({ ax: "y", f, a, b, trous }), B = H.plan.blocs, last = B[B.length - 1];
+  const l = [], X = (f, a, b, trous = []) => l.push({ ax: "x", f, a, b, trous }), Y = (f, a, b, trous = []) => l.push({ ax: "y", f, a, b, trous }), G = H.galeries;
   for (const m of H.mods) { const M = m.m, seuil = M.id === "hall"; X(m.y, m.x, m.x + m.w, seuil ? [[m.x + M.door, 17]] : []); if (!seuil && M.id !== "sas") Y(m.x, m.y, m.y + CORR); if (!M.open) X(m.y + CORR, m.x, m.x + m.w, M.doors.map((d) => [m.x + d.x, d.w])); }
-  for (const b of B) X(b.y + b.rows * 72, b.x, b.x + b.w);
-  Y(0, 0, B[0].rows * 72, [[59, 19], [131, 19]]); Y(last.x + last.w, last.y, last.y + last.rows * 72);
-  for (const [k, g] of H.galeries.entries()) {
-    const a = B[k], b = B[k + 1], x1 = b.x; X(g.y0, g.x, x1); X(g.y1, g.x, x1); for (let q = 0; q < a.rows; q++) Y(g.x, a.y + q * 72, a.y + q * 72 + CORR);
-    for (const [x, c] of [[g.x, a], [x1, b]]) { const c1 = c.y + c.rows * 72; if (g.y0 < c.y) Y(x, g.y0, c.y); if (c1 < g.y1) Y(x, c1, g.y1); }
+  for (const r of H.plan.rangs) {
+    const x1 = r.x + r.w; Y(r.x, r.y, r.y + CORR); Y(x1, r.y, r.y + CORR); if (!r.k) Y(r.x, r.y + CORR, r.y + 72, r.q < 2 ? [[r.y + 59, 19]] : []); if (!G.some((g) => g.x === x1)) Y(x1, r.y + CORR, r.y + 72);
+    // Le mur du fond : celui des salles d'en dessous, s'il y en a ; sinon il est à lui.
+    let u = r.x; for (const m of H.mods.filter((m) => m.k === r.k && m.y === r.y + 72).sort((a, b) => a.x - b.x)) { if (m.x > u) X(r.y + 72, u, m.x); u = Math.max(u, m.x + m.w); } if (u < x1) X(r.y + 72, u, x1);
   }
+  for (const g of G) { X(g.y0, g.x, g.x + 26); X(g.y1, g.x, g.x + 26); for (const e of [0, 1]) for (const [a, b] of pansGalerie(H, g, e)) Y(g.x + 26 * e, a, b); }
   return l;
 };
 /** La grille : ses lignes, et ce que contient chaque case. */
@@ -96,10 +97,14 @@ export const maille = (H) => {
   }
   // Le sol des couloirs : la remontée de plinthe le long des murs, et les lignes à suivre depuis l'entrée.
   { const plat = (P, col, z) => quad(chunk((P[0][0] + P[2][0]) / 2, (P[0][1] + P[2][1]) / 2), P.map((p) => [...p, FL + z]), [0, 0, 1], null, col, 0, 0), bande = (x0, y0, x1, y1) => plat([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], C.liseré, .02);
-    for (const m of H.mods) { const y = m.y, der = !H.mods.some((q) => q.x < m.x + m.w && q.x + q.w > m.x && q.y === y + 72 && q.m.id === "hall"); if (!m.m.open) bande(m.x, y + CORR + h, m.x + m.w, y + CORR + h + 1.5); if (der) bande(m.x, y + 72 - h - 1.5, m.x + m.w, y + 72 - h); }
-    for (const [k, g] of H.galeries.entries()) for (const [b, s] of [[H.plan.blocs[k], 0], [H.plan.blocs[k + 1], 1]]) for (let q = 0; q < b.rows; q++) { const y = b.y + q * 72, x = s ? g.x + 26 - h - 1.5 : g.x + h; bande(x, y + h, x + 1.5, y + CORR + h); }
-    for (const { col, pts } of guides(H)) { const e = .34, c = rgb(TEINTES[col]), n = pts.length; for (let i = 1; i < n; i++) { let [a, b] = [pts[i - 1], pts[i]]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .02) continue; const ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, L = [[a, b]]; if (l > 160) { L.length = 0; for (let u = 0; u < l; u += 120) L.push([[a[0] + ux * u, a[1] + uy * u], [a[0] + ux * Math.min(l, u + 120), a[1] + uy * Math.min(l, u + 120)]]); }
-        for (const [p, q] of L) plat([[p[0] - uy * e - ux * .1, p[1] + ux * e - uy * .1], [q[0] - uy * e + ux * .1, q[1] + ux * e + uy * .1], [q[0] + uy * e + ux * .1, q[1] - ux * e + uy * .1], [p[0] + uy * e - ux * .1, p[1] - ux * e - uy * .1]], c, .035); if (i === n - 1) for (const s of [-1, 1]) plat([[b[0], b[1]], [b[0] + s * 1.5, b[1] + 1.9], [b[0] + s * 1.5, b[1] + 2.9], [b[0], b[1] + 1]], c, .037); } } }
+    for (const m of H.mods) if (!m.m.open) bande(m.x, m.y + CORR + h, m.x + m.w, m.y + CORR + h + 1.5); const hall = H.byId.hall; for (const r of H.plan.rangs) if (hall.k !== r.k || hall.y !== r.y + 72) bande(r.x, r.y + 72 - h - 1.5, r.x + r.w, r.y + 72 - h);
+    for (const g of H.galeries) for (const e of [0, 1]) for (const [a, b] of pansGalerie(H, g, e)) { const x = e ? g.x + 26 - h - 1.5 : g.x + h; bande(x, a + h, x + 1.5, b - h); }
+    for (const [k, { col, pts }] of guides(H).entries()) {
+      const e = .34, c = rgb(TEINTES[col]), z = .06 + .01 * k, P = []; for (const p of pts) { const q = P.at(-1); if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) > .25) { for (let l = q ? Math.hypot(p[0] - q[0], p[1] - q[1]) : 0, m = Math.ceil(l / 110), i = 1; i < m; i++) P.push([q[0] + (p[0] - q[0]) * i / m, q[1] + (p[1] - q[1]) * i / m]); P.push(p); } }
+      // Un ruban d'un seul tenant : à chaque point, ses deux bords, en biais dans les virages.
+      const n = P.length, B = P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], u = uni([p[0] - a[0], p[1] - a[1]]), v = uni([b[0] - p[0], b[1] - p[1]]), t = uni([u[0] + v[0], u[1] + v[1]]), w = e / Math.max(.6, t[0] * (v[0] || u[0]) + t[1] * (v[1] || u[1])); return [[p[0] - t[1] * w, p[1] + t[0] * w], [p[0] + t[1] * w, p[1] - t[0] * w]]; });
+      for (let i = 1; i < n; i++) plat([B[i - 1][0], B[i][0], B[i][1], B[i - 1][1]], c, z); const [x, y] = P[n - 1]; for (const s of [-1, 1]) plat([[x + s * e, y + .15], [x + s * 1.6, y + 1.5], [x + s * 1.6, y + 2.5], [x + s * e, y + 1.15]], c, z + .005);
+    } }
   // L'ombre du bâtiment sur l'herbe, au nord et à l'est : une seule couche, même dans les angles.
   const O = []; for (const [x0, y0, x1, y1] of H.rects) O.push([x0 + .9, y0 - 7.2, x1 + 4.2, y0], [x1, y0 - 7.2, x1 + 4.2, y1 - 5.4]);
   const T = [...O, ...H.rects], ox = [...new Set(T.flatMap((r) => [r[0], r[2]]))].sort((a, b) => a - b), oy = [...new Set(T.flatMap((r) => [r[1], r[3]]))].sort((a, b) => a - b);
