@@ -166,7 +166,7 @@ float h2(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
 // Les ronds des gouttes : une par case, chacune à son rythme ; ils s'effacent de loin, avant de devenir plus fins qu'un pixel.
 float ronds(vec2 p, float s, float k){ vec2 q = p / s, i = floor(q); float w = fwidth(q.x), b = h2(i + k), u = fract(uT * .9 + b * 7.), n = floor(uT * .9 + b * 7.); vec2 z = fract(q) - .5 - .4 * (vec2(h2(i + n), h2(i + n + 4.7)) - .5); return smoothstep(.03 + w, 0., abs(length(z) - .30 * u)) * (1. - u) * smoothstep(.12, .04, w); }
 void main(){ vec3 jour = uNight, c = min(vC, 1.); float nuit = smoothstep(.05, .22, 1. - dot(uNight, vec3(.3333))); int f = int(vF.x + .5); vec3 n = normalize(vN); vec2 p = vL.xy;
-  if (uInk) { o = vec4(mix(c * .3, vec3(.12, .18, .32), .7) * mix(vec3(1.), jour, .5), 1.); return; }
+  if (uInk) { o = vec4(mix(mix(c * .3, vec3(.12, .18, .32), .7), vec3(.50, .57, .69), uSnow * .62) * mix(vec3(1.), jour, .5), 1.); return; }      // sous la neige le trait pâlit : noir sur blanc, il scintille dès que la vue bouge
   if (f == 1) { o = vec4(c, 1.); return; }
   if (f == 14) { vec2 e = max(uBase.xy - p, p - uBase.zw); float d = length(max(e, 0.)) + min(max(e.x, e.y), 0.); o = vec4(uFond * mix(.80, 1., smoothstep(-6., 46., d)), 1.); return; }      // l'ombre du socle sur la table
   vec3 blanc = vec3(.95, .975, 1.) * mix(vec3(.80, .86, .86), vec3(1.), smoothstep(.66, 1., jour.x));
