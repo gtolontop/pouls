@@ -547,19 +547,19 @@ def stretcher(name, frame, matt, pad, high=.62, pro=False):
         for y in (-.4, .42):
             cyl((0, y, .3), .062, .17, 0, MET2, u=16, bevel=.012); cyl((0, y, .43), .04, .16, 0, "#DCE4EB", u=14, bevel=.004)
             for z in (.262, .3, .338): ring((0, y, z), .062, .006, 0, "#7488A0", NOINK, u=18, v=5)
-    # Les barrières : un cadre arrondi, quatre barreaux, la poignée qui les abaisse.
+    # Les barrières : un cadre arrondi, quatre barreaux, la poignée qui les abaisse. Chacune son os : elle descend quand on monte ou qu'on se lève de ce côté.
     for s in (-1, 1):
-        x = s * .335; tube([(x, -.5, h - .05), (x, -.5, h + .16), (x, -.482, h + .204), (x, -.44, h + .22), (x, .14, h + .22), (x, .182, h + .204), (x, .2, h + .16), (x, .2, h - .05)], .0175, 0, MET, u=10)
-        tube([(x, -.5, h + .0), (x, .2, h + .0)], .0115, 0, MET, u=8)
-        for y in (-.36, -.22, -.08, .06): tube([(x, y, h + .0), (x, y, h + .215)], .0095, 0, MET, u=7, caps=False)
+        x, k = s * .335, (10 if pro else 7) + (s > 0); tube([(x, -.5, h - .05), (x, -.5, h + .16), (x, -.482, h + .204), (x, -.44, h + .22), (x, .14, h + .22), (x, .182, h + .204), (x, .2, h + .16), (x, .2, h - .05)], .0175, k, MET, u=10)
+        tube([(x, -.5, h + .0), (x, .2, h + .0)], .0115, k, MET, u=8)
+        for y in (-.36, -.22, -.08, .06): tube([(x, y, h + .0), (x, y, h + .215)], .0095, k, MET, u=7, caps=False)
         for y in (-.5, .2): box((s * .318, y, h - .075), (.05, .05, .045), 0, MET2, bevel=.01)
-        tube([(x, -.26, h + .22), (x, -.04, h + .22)], .0225, 0, DK, u=10); box((s * .342, -.15, h - .06), (.02, .11, .035), 0, "#E5484D" if not pro else "#F2B632", bevel=.008)
+        tube([(x, -.26, h + .22), (x, -.04, h + .22)], .0225, k, DK, u=10); box((s * .342, -.15, h - .06), (.02, .11, .035), 0, "#E5484D" if not pro else "#F2B632", bevel=.008)
     # Une barre à la tête et une aux pieds : c'est de là qu'on pousse.
     for s, y0, y1, y2, dz in ((1, .9, 1.02, 1.05, .2), (-1, -.88, -1.0, -1.03, .24)):
         for x in (-.2, .2): tube(courbe([(x, y0, h - .08), (x, y1, h + .1), (x, y2, h + dz)], 3), .0185, 0, MET2, u=9)
         tube([(-.2, y2, h + dz), (.2, y2, h + dz)], .019, 0, MET2, u=10)
         for x in (-1, 1): tube([(x * .07, y2, h + dz), (x * .2, y2, h + dz)], .0265, 0, DK, u=12)
-    RIG[name] = [[0, 0, 0], [0, .08, h], *[[x, y, 0] for y in (-.62, .62) for x in (-.26, .26)], [-.2, .55, 1.605], *([[0, 0, 0]] * 3 if pro else [])]     # le cadre, le dossier, les roulettes, la poche, puis le ciseau et le châssis des secours
+    RIG[name] = [[0, 0, 0], [0, .08, h], *[[x, y, 0] for y in (-.62, .62) for x in (-.26, .26)], [-.2, .55, 1.605], *[[0, 0, 0]] * (5 if pro else 2)]     # le cadre, le dossier, les roulettes, la poche, le ciseau et le châssis des secours, puis les deux barrières
 stretcher("stretcher", "#CBD5DE", "#6FC3DA", "#FFFFFF")
 stretcher("stretcherPro", "#F2B632", "#2B3A4E", "#FFFFFF", .6, True)      # celui des ambulances : jaune et noir
 def poche(x, y, z, bone=0):

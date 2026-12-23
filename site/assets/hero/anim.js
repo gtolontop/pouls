@@ -210,6 +210,8 @@ const M = {
   sitEtire: (p, t, a) => { seated(p, a); breathe(p, t); const k = ep(t, 9, 2.8), b = ep(t, 9, 2.6, -4); main(p, G.AX, .4, .4, 3, k); main(p, G.BX, .4, .4, 3, k); main(p, G.BX, -.75, 1.85, .95, b); p[G.CP] -= .16 * k; p[G.NP] -= .12 * (k + b); p[G.EO] = 1 - .94 * max(k, b); p[G.MO] = max(.4 * k, 1.1 * b); p[G.LY] += .5 * k; p[G.RY] += .5 * k; },
   // Au bord du lit, les jambes dans le vide : on s'y assoit avant de s'allonger, et avant de se relever.
   sitEdge: (p, t, a) => { seated(p, a); breathe(p, t); hands(p, [.45, .1, -2.75]); p[G.CP] = .1; p[G.NP] = .08; const s = .3 * sin(t * 3); p[G.LY] += s; p[G.RY] -= s; },
+  // Assis en long sur le matelas, les jambes devant soi, appuyé sur ses mains. Le bassin est déjà couché : de là à « lie », seul le buste descend.
+  sitLong: (p, t, a) => { const an = PV[9][2]; p[G.HZ] = (a.seatZ ?? 6.6) / a.scale + .95 - HIPZ; p[G.HP] = -PI / 2; p[G.CP] = PI / 2 - .12; p[G.LX] = .25; p[G.RX] = -.25; p[G.LY] = p[G.RY] = HIPZ - an; p[G.LZ] = p[G.RZ_] = HIPZ + p[G.HZ] - an - .45; p[G.LP] = p[G.RPP] = -1.8; p[G.NP] = .12; breathe(p, t, .6); hands(p, [.6, -.9, -2.7]); },
   sitLeg: (p, t, a) => { seated(p, a); breathe(p, t); p[G.RY] = 4.0; p[G.RZ_] = p[G.HZ] + 1.9; p[G.RPP] = -.5; hands(p, [.7, -.4, -2.5], [.7, -.4, -2.5]); p[G.CP] = -.1; p[G.NP] = .22; },
   sitFloor: (p, t, a) => { p[G.HZ] = -3.95; p[G.LY] = p[G.RY] = 2.7; p[G.LX] = .9; p[G.RX] = -.9; p[G.LP] = p[G.RPP] = -.9; p[G.LZ] = p[G.RZ_] = .15; breathe(p, t); p[G.CP] = .2; hands(p, [-.3, 1.9, -2.0]); },
   /* --- Les soins à deux. a.toward : 1 si l'autre est à ma droite, -1 à ma gauche (comme sitArm). a.sync : une horloge partagée par le soignant et le patient (secondes depuis le début du geste). --- */
@@ -359,6 +361,12 @@ const REAC = {
 export const newBody = () => ({ cur: new Float32Array(NP), from: new Float32Array(NP), tgt: new Float32Array(NP), name: "", bt: 1, bd: .3, t: 0, blink: 1 + Math.random() * 4, ph: Math.random(), sp: 0 });
 const LOCO = { walk: 1, court: 1, avion: 1, propulse: 1, canneBlanche: 1, porter: 1, limp: 1, crutch: 1, push: 1, cloche: 1, traine: 1, petit: 1, raide: 1, canne: 1, roule: 1 }, PAS = { cloche: .72, traine: .72, petit: .58, raide: .82, canne: .8, roule: .66, propulse: 1.9, canneBlanche: .8, porter: .9 };      // PAS : la foulée, par rapport à une marche libre
 
+/** Assis en long, couché : la même posture, écrite de deux façons. On passe de l'une à l'autre sans que rien ne bouge. */
+const bascule = (p, couche, a) => {
+  const an = PV[9][2], hz = couche ? p[G.HZ] : (a.bedZ ?? 7) / a.scale + 1.25 - HIPZ, s = couche ? 1 : -1;
+  for (const k of [G.LX, G.RX]) { const y = p[k + 1], z = p[k + 2]; if (couche) { p[k + 1] = an + z - HIPZ - hz; p[k + 2] = HIPZ - an - y; } else { p[k + 1] = HIPZ - an - z; p[k + 2] = HIPZ + hz - an + y; } p[k + 3] += s * PI / 2; }
+  p[G.HP] += s * PI / 2; p[G.RP] = couche ? -PI / 2 : 0; p[G.HZ] = couche ? 0 : hz;
+};
 /** Avance un corps de dt : pose voulue, distance parcourue depuis l'image d'avant (en unités). */
 export const animate = (b, a, pose, dt, moved, held) => {
   const v = dt > 0 ? abs(moved) / dt : 0; b.sp += (v - b.sp) * min(1, 10 * dt);
@@ -369,7 +377,7 @@ export const animate = (b, a, pose, dt, moved, held) => {
   a.ph = b.ph;
   // Un rien d'élastique : le corps s'étire quand il monte, se tasse quand le pied reçoit.
   const sq = LOCO[pose] ? .032 * cos(TAU * 2 * (b.ph - Du / 2)) * min(1, u / 9) : pose.startsWith("lie") ? 0 : .007 * sin(b.t * 1.9); b.sq = (b.sq || 0) + (sq - (b.sq || 0)) * min(1, 16 * dt);
-  if (b.name !== pose) { b.from.set(b.cur); if (!b.name) b.bt = 1; else b.bt = 0; b.bd = M[pose] && (pose.startsWith("lie") !== b.name.startsWith("lie")) ? .75 : pose.startsWith("lie") ? .9 : (pose.startsWith("sit") !== b.name.startsWith("sit")) ? .5 : LOCO[pose] && LOCO[b.name] ? .2 : .32; b.name = pose; b.t = 0; }
+  if (b.name !== pose) { const plat = b.name && (pose === "sitLong") !== (b.name === "sitLong") && (pose.startsWith("lie") || b.name.startsWith("lie")); if (plat) bascule(b.cur, pose !== "sitLong", a); b.from.set(b.cur); if (!b.name) b.bt = 1; else b.bt = 0; b.bd = plat ? .7 : pose === "sitLong" ? .55 : M[pose] && (pose.startsWith("lie") !== b.name.startsWith("lie")) ? .75 : pose.startsWith("lie") ? .9 : (pose.startsWith("sit") !== b.name.startsWith("sit")) ? .5 : LOCO[pose] && LOCO[b.name] ? .2 : .32; b.name = pose; b.t = 0; }
   else if ((b.held || null) !== (held || null)) { b.from.set(b.cur); b.bt = 0; b.bd = .35; }   // ce que l'on tient change : la main y va
   b.held = held;
   b.gw = clamp((b.gw || 0) + (a.grip ? 1 : -1) * dt * 4, 0, 1); if (a.grip) b.grip = a.grip; b.t += dt; b.bt = min(1, b.bt + dt / b.bd);

@@ -88,7 +88,10 @@ export const manoeuvre = (H, mv, lane, avant = null) => {
 const PAS = .8, lisser = (Z) => {
   if (Z.p.length < 2 || Z.len < 2) return Z; const n = Math.ceil(Z.len / PAS), P = []; let h = Z.h[0];
   for (let i = 0; i <= n; i++) { const q = poseA(Z, Z.len * i / n); h += wrap(q[2] - h); P.push([q[0], q[1], h, q[3]]); }
-  const flou = (j, r) => P.map((_, i) => { const m = min(r, i, n - i); let a = 0, w = 0; for (let k = -m; k <= m; k++) { const g = 1 + Math.cos(PI * k / (m + 1)); a += P[i + k][j] * g; w += g; } return a / w; }), X = flou(0, 6), Y = flou(1, 6), H = flou(2, 19), O = { p: [], h: H, b: [], c: [0], len: 0 };
+  const flou = (j, r) => P.map((_, i) => { const m = min(r, i, n - i); let a = 0, w = 0; for (let k = -m; k <= m; k++) { const g = 1 + Math.cos(PI * k / (m + 1)); a += P[i + k][j] * g; w += g; } return a / w; }), X = flou(0, 6), Y = flou(1, 6);
+  // Les roues du milieu ne dérapent pas : là où il avance, il pointe où il va. Il se met en biais pour changer de file, au lieu de glisser de côté.
+  { const K = flou(2, 19), D = K.map((k, i) => { const j = min(n, i + 2), m = Math.max(0, i - 2), x = X[j] - X[m], y = Y[j] - Y[m], l = hyp(x, y); if (l < .6) return 0; const e = wrap(Math.atan2(y, x) + (P[i][3] ? 0 : PI) - k); return Math.abs(e) > 1 ? 0 : clamp(.7 * e, -.3, .3) * min(1, l / 2.4); }); for (let i = 0; i <= n; i++) P[i][2] = K[i] + D[i] * min(1, i / 8, (n - i) / 8); }
+  const H = flou(2, 9), O = { p: [], h: H, b: [], c: [0], len: 0 };
   for (let i = 0; i <= n; i++) { O.p.push([X[i], Y[i]]); O.b.push(P[i][3]); if (i) { const d = hyp(X[i] - X[i - 1], Y[i] - Y[i - 1]), e = hyp(X[i] + 12.4 * Math.cos(H[i]) - X[i - 1] - 12.4 * Math.cos(H[i - 1]), Y[i] + 12.4 * Math.sin(H[i]) - Y[i - 1] - 12.4 * Math.sin(H[i - 1])); O.len += Math.max(d, e * .8, 1e-4); O.c.push(O.len); } }
   return O;
 };
