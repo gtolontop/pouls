@@ -293,7 +293,7 @@ export const createFoule = (K) => {
   function* tourDe(id, c) { const F = FIGURES[id], v = Math.floor(h1(seed * 1.9 + id.length * 7.7 + id.charCodeAt(1)) * 3); vus.push(id); yield* JEU[id](c, F.l, v); }
 
   /* ---------- Combien ils sont ---------- */
-  const densite = () => { const h = heure(); return h >= 21 || h < 6.5 ? .16 : h < 8.5 ? .6 : h < 19 ? 1 : h < 20 ? .75 : .45; };
+  const densite = () => { const h = heure(); return h >= 21 || h < 6.5 ? .16 : h < 8.5 ? .6 : h < 19 ? 1 : h < 20 ? .75 : .55; };
   const TAILLE = { petit: [4, 4, 2], moyen: [6, 7, 3], grand: [5, 6, 3] };      // assis au hall, en chemin, en visite
   const compte = (k) => gens.reduce((s, a) => s + (a.sorte_ === k && !a.fin ? 1 : 0), 0);
   const fais = (a, k, g) => { a.sorte_ = k; a.gen = g; return a; };
@@ -303,7 +303,7 @@ export const createFoule = (K) => {
     if (tot) for (const z of K.H.mods) {
       let i = 0; const l = L.filter((q) => q.z === z && !q.mou && !q.passe), faits = [];
       for (const q of l) {
-        const sien = SIEN.test(q.qui), visit = VISITE.test(q.qui), u = h1(seed + i * 3.1 + z.x * .37 + z.y); if (visit && !q.pos) continue; if (u > (visit || sien ? d : d > .5 || z.sorte === "samu" ? 1.1 : i ? .2 : .7)) { i++; continue; } i++;
+        const sien = SIEN.test(q.qui), visit = VISITE.test(q.qui), u = h1(seed + i * 3.1 + z.x * .37 + z.y); if (visit && !q.pos) continue; if (u > (visit || sien ? d : d > .5 || z.sorte === "samu" ? 1.1 : i ? .2 : .85)) { i++; continue; } i++;
         const role = visit || sien ? null : metierDe(q.qui) || "as", a = role ? metier(role, "poste_") : cree("poste_", passantLook(/enfant/.test(q.qui) ? { age: 5 + Math.floor(4 * de()) } : z.sorte === "geria" ? { age: 76 + Math.floor(14 * de()) } : {})); q.role = role; a.q = q;
         a.doing = q.doing || (role ? a.doing : { geria: "prend le frais au salon", psy: "se confie", culte: "se recueille", mortuaire: "se recueille", palliatif: "veille un proche", cafet: "fait une pause", pedia: "dessine" }[z.sorte] || "attend un proche"); if (q.agent) a.nom = PRENOM[Math.floor(z.x * .37 + z.y * .11 + seed) % 13]; if (z.sorte === "psy" && role) { a.nom = "Hélène"; a.doing = "écoute"; }
         prend(q.loc, a); fais(a, "poste", q.pos ? assise(a, q) : tenant(a, q, true)); for (const b of faits) { const [x, y] = q.pos || endOf(q.loc), [X, Y] = b.q.pos || endOf(b.q.loc); if (!q.pos === !b.q.pos && hyp(x - X, y - Y) < (q.pos ? 9 : 13)) { a.pair = b; b.pair = a; if (q.pos && abs(y - Y) < 1 && abs(x - X) < 5) { const s = x > X ? .7 : -.7; q.pos = [x + s, y]; b.q.pos = [X - s, Y]; } } } faits.push(a);
