@@ -6,10 +6,13 @@ import { courses, maille } from "./murs.js";
 
 export const FL = 1.21, GAL = CORR, STEP = PITCH / 2;
 const N = -Math.PI / 2, S = Math.PI / 2, E = 0, O = Math.PI;
-let bati = [], dehors = () => 0;
+let bati = [], dehors = () => 0, dessus = null;
 /** Dit où est le bâtiment, et la hauteur du sol au-dehors (ville.js). */
 export const poserBati = (H, sol) => { bati = H.rects; if (sol) dehors = sol; };
+/** Un étage au-dessus du sol : la plateforme de l'hélicoptère et son monte-malade (helico.js). null : rien là. */
+export const poserDessus = (f) => { dessus = f; };
 export const floorZ = (x, y) => {
+  const z = dessus && dessus(x, y); if (z != null) return z;
   for (const [a, b, c, d] of bati) if (x > a - 1.4 && x < c + 1.4 && y > b - 1.4 && y < d + 1.4) return FL; return dehors(x, y);
 };
 export const rng = (seed) => () => { seed = (seed + 0x6D2B79F5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };

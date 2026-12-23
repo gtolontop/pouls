@@ -100,7 +100,7 @@ uniform float uPx; uniform bool uInk;
 out vec3 vW; out vec3 vN; out vec3 vC; flat out float vO; flat out float vF; flat out float vA; flat out float vG; flat out float vZ; flat out float vI;
 void main(){
   mat4x3 m = skin(); vec3 g = m * vec4(aP * .01, 1.); vW = g; vO = aB.w; vN = normalize(mat3(m) * aN); int s = int(aC.a * 255. + .5);
-  vC = s == 255 ? aC.rgb : T(48 + s).rgb; vec4 p = T(56); vF = aF; vA = p.x; vG = 1.; vI = step(1.5, p.w); vZ = 1. - (p.w - 2. * vI);
+  vC = s == 255 ? aC.rgb : T(48 + s).rgb; vec4 p = T(56); vF = aF; vA = p.x; vG = 1.; vI = step(1.5, p.w); vZ = 1. - (p.w - 2. * vI); if (p.w < -.5) { vI = -1.; vZ = -1. - p.w; } /* w moins 2 : déneigé */
   int b = int(aB.x + .5); if (int(aF + .5) == 1) vG = b < 4 ? T(57)[b] : b < 8 ? T(58)[b - 4] : 1.;
   if (uInk) {
     if (int(aF + .5) == 3 || int(aF + .5) == 1) { gl_Position = vec4(2., 2., 2., 1.); return; }
@@ -112,7 +112,7 @@ const FS_M = (fondu) => `#version 300 es
 precision highp float;
 in vec3 vW; in vec3 vN; in vec3 vC; flat in float vO; flat in float vF; flat in float vA; flat in float vG; flat in float vZ; flat in float vI; uniform bool uInk; uniform vec3 uNight; uniform float uSnow; out vec4 o;
 const vec3 L = vec3(-.314, .591, .743), H = vec3(.1586, .7019, .6944);` + MATIERE + `
-void main(){ vec3 N_ = mix(uNight, vec3(1., .975, .93), vI * .86 * step(uNight.z, .995));
+void main(){ vec3 N_ = mix(uNight, vec3(1., .975, .93), max(vI, 0.) * .86 * step(uNight.z, .995));
   float al = 1.;${fondu ? `
   { ivec2 q = ivec2(gl_FragCoord.xy) & 3; int k = q.x ^ q.y; float b = float(((k & 1) << 3) | ((q.y & 1) << 2) | (k & 2) | ((q.y & 2) >> 1)); al = vA + (b / 15. - .5) * .24 * step(.02, vA); if (al <= .01) discard; }` : ""}
   int f = int(vF + .5);
@@ -121,7 +121,7 @@ void main(){ vec3 N_ = mix(uNight, vec3(1., .975, .93), vI * .86 * step(uNight.z
   // Deux tons francs, comme un aplat de dessin animé, sur un léger modelé ; un liseré clair du côté de la lumière.
   vec3 n = normalize(vN); float l = dot(n, L), w = fwidth(l) + .035, t = .3 * smoothstep(-.12, .55, l) + .7 * smoothstep(.12 - w, .12 + w, l);
   vec3 V = vec3(.5774), c = vC * mix(vec3(.71, .72, .88), vec3(1.05, 1.03, 1.), t) + vC * .05 * max(n.z, 0.); c = max(mix(vec3(dot(c, vec3(.3, .59, .11))), c, 1.1), 0.); c *= 1. + .16 * t * smoothstep(.62, .8, 1. - max(dot(n, V), 0.));
-  if (vI < .5) c = mix(c, vec3(.95, .975, 1.) * mix(.86, 1., t) * mix(vec3(.80, .86, .86), vec3(1.), smoothstep(.66, 1., uNight.x)), uSnow * .92 * smoothstep(.42, .78, n.z));
+  if (abs(vI) < .5) c = mix(c, vec3(.95, .975, 1.) * mix(.86, 1., t) * mix(vec3(.80, .86, .86), vec3(1.), smoothstep(.66, 1., uNight.x)), uSnow * .92 * smoothstep(.42, .78, n.z));
   if (vO > .5) c = c * mix(vec3(.955, .96, .98), vec3(1.), smoothstep(0., .7, n.z)) + .07 * arete(n) * (1. - c * .5);
   if (f == 2) c += .34 * smoothstep(.93, .975, dot(n, normalize(H + vec3(.2, 0., .1)))) + .10 * vO * reflet(vW, n);
   o = vec4(min(c, 1.) * N_ * vZ, al);
