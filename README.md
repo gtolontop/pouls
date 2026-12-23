@@ -34,9 +34,9 @@ montre ce que l'écart a coûté, tranche par tranche, et l'emploi du temps de c
   bloc, réveil, réanimation, étages, maternité, pédiatrie, dialyse, oncologie, rééducation, psychiatrie, pharmacie.
   Seize services de plus font vivre le reste (plâtres, échographie, stérilisation, SAMU, cafétéria...). `murs.js` calcule tous les murs d'un seul
   tenant : pas de murs doublés aux jonctions.
-  Deux à quatre ailes décalées, reliées par des galeries : les couloirs tournent et changent à chaque garde.
+  De deux à cinq ailes, en douze silhouettes, reliées par des galeries : les couloirs tournent et changent à chaque garde.
 - **Sur téléphone**, la partie se joue en paysage, en plein écran, avec la même scène que sur ordinateur.
-- **La garde** aussi est tirée au sort : quarante-neuf situations, trois tailles d'hôpital (environ 23, 29 ou 50 salles), quatre affluences, des incidents qui s'enchaînent, une seule difficulté sur le site ; les autres niveaux servent aux essais. Une graine redonne la même :
+- **La garde** aussi est tirée au sort : quarante-neuf situations, vingt sortes d'hôpitaux (de 14 à 62 salles, `profils.js` ; sources et hypothèses dans `art/hopitaux.md`), quatre affluences, des incidents qui s'enchaînent, une seule difficulté sur le site ; les autres niveaux servent aux essais. Une graine redonne la même :
   `/?garde=12-express`. Le décor suit : neige et souffle par verglas, ventilateurs par canicule, lampadaires la nuit.
 - **Les patients** ont cinquante motifs possibles, des antécédents et des barrières (`contexte.js`), révélés à mesure qu'on les soigne. La gravité est inconnue avant le tri : pour le joueur, pour Pouls et pour la règle.
 - **Les dialogues** (`dialogues.js`, près de mille) dépendent du motif, de l'âge, du caractère et de ce qui est arrivé pendant la garde ; ils ne disent que ce que le joueur sait déjà.
@@ -57,14 +57,14 @@ ancienne, urgences vitales d'abord (`art/jeu.mjs`) :
 
 | | Premier arrivé, premier servi | Pouls | Gardes où Pouls fait mieux |
 |:-|-:|-:|-:|
-| Express (le jeu) | 19,6 min | 17,2 min | 91 % |
-| Calme | 34,2 min | 30,0 min | 88 % |
-| Chargée | 46,0 min | 42,6 min | 80 % |
-| Saturée | 59,9 min | 56,0 min | 81 % |
-| Crise | 68,4 min | 63,6 min | 85 % |
+| Express (le jeu) | 20,9 min | 18,5 min | 89 % |
+| Calme | 38,4 min | 33,4 min | 88 % |
+| Chargée | 50,8 min | 45,7 min | 86 % |
+| Saturée | 64,7 min | 58,5 min | 86 % |
+| Crise | 71,4 min | 65,1 min | 85 % |
 
-En express, le gain dépend surtout de la taille : 5 % dans un petit hôpital, 13 % dans un moyen, 18 % dans un grand ; il est nul dans un petit hôpital sur trois heures chargées.
-Les urgences vitales vues après plus de 7 minutes passent de 0,59 à 0,36 par garde ; en ne comptant que les minutes où quelqu'un pouvait venir, comme dans le jeu, de 0,47 à 0,06. Graines 700000 à 700199, jamais vues au réglage (`node art/jeu.mjs 200 700000`).
+En express, le gain dépend surtout de la taille : 7 % dans un petit hôpital, 10 % dans un moyen, 17 % dans un grand ; il est nul dans un petit hôpital sur trois heures saturées.
+Les urgences vitales vues après plus de 7 minutes passent de 0,58 à 0,36 par garde ; en ne comptant que les minutes où quelqu'un pouvait venir, comme dans le jeu, de 0,54 à 0,07. Graines 700000 à 700199, jamais vues au réglage (`node art/jeu.mjs 200 700000`).
 
 ## Les urgences, heure par heure
 
@@ -168,6 +168,7 @@ node art/triche.mjs       # Pouls ne lit jamais l'avenir : on change la suite, s
 node art/reglage.mjs      # cherche de meilleurs poids pour Pouls, sur d'autres gardes
 node art/essai.mjs 72     # 72 minutes de jeu sans dessin (14 heures d'horloge) : personne ne reste coincé, durées des trajets
 node art/calibrage.mjs    # le modèle comparé à l'enquête Urgences 2023 de la DREES, ligne à ligne
+node art/hopitaux.mjs     # mille hôpitaux : ce qu'ils ont, en quoi ils diffèrent, face aux statistiques de la DREES
 node art/plans.mjs        # le tirage des plans : tout y est, rien ne se chevauche, tout se rejoint
 node art/moteur.mjs       # le conseil de Pouls, et le temps qu'il lui faut
 ```
