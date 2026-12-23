@@ -70,7 +70,7 @@ export const createHelico = (K) => {
   };
   /** Son chemin dans l'hôpital part du monte-malade, et y revient. Le moteur, lui, a déjà fixé les minutes. */
   // Poussé tout du long, la tête devant : le monte-malade se traverse. Entre ses vitres, le brancard tient le milieu ; il ne se range à droite qu'ensuite.
-  const centre = (Z) => { for (const q of Z.p) if (q[1] < P.gy + 30) q[0] = P.gx + (q[0] - P.gx) * ss(8, 30, q[1] - P.gy); return Z; };
+  const centre = (Z) => { Z.p.forEach((q, i) => { if (q[1] >= P.gy + 30) return; const k = ss(8, 30, q[1] - P.gy), d = wrap(Z.h[i] - N); q[0] = P.gx + (q[0] - P.gx) * k; if (abs(d) < 1.3) Z.h[i] = N + d * k; /* droit, sans toucher les vitres */ }); return Z; };
   const chemin = (C_, m) => { const Z = chemin_(C_, m); return Z && centre(Z); };
   const chemin_ = (C_, m) => {
     const L = K.H.west.amb, z = K.H.byId.sas, F = [P.gx, P.gy + CABINE], y = P.gy + 36, sas = (l) => l.n === z.node; if (m.from === L && sas(m.to)) { const [x] = endOf(m.to); return manoeuvre({ route: () => ({ pts: [F, [P.gx, y], [x, y], ...m.to.in], n0: 1, n1: m.to.in.length, hall: [] }) }, { from: { in: [F] }, to: m.to }, 0, [F, F]); }
