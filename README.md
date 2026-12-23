@@ -57,14 +57,14 @@ ancienne, urgences vitales d'abord (`art/jeu.mjs`) :
 
 | | Premier arrivé, premier servi | Pouls | Gardes où Pouls fait mieux |
 |:-|-:|-:|-:|
-| Express (le jeu) | 22,2 min | 19,4 min | 91 % |
-| Calme | 42,7 min | 37,3 min | 86 % |
-| Chargée | 54,0 min | 48,7 min | 81 % |
-| Saturée | 67,7 min | 60,2 min | 88 % |
-| Crise | 74,4 min | 66,7 min | 90 % |
+| Express (le jeu) | 22,2 min | 19,6 min | 91 % |
+| Calme | 42,8 min | 37,4 min | 88 % |
+| Chargée | 54,4 min | 49,1 min | 79 % |
+| Saturée | 68,2 min | 60,9 min | 87 % |
+| Crise | 74,7 min | 66,9 min | 91 % |
 
-En express, le gain dépend surtout de la taille : 7 % dans un petit hôpital, 11 % dans un moyen, 18 % dans un grand ; dans un petit hôpital, sur trois heures, il n'est plus que de 1 à 4 %.
-Les urgences vitales vues après plus de 7 minutes passent de 0,62 à 0,41 par garde ; en ne comptant que les minutes où quelqu'un pouvait venir, comme dans le jeu, de 0,55 à 0,10. Graines 700000 à 700199, jamais vues au réglage (`node art/jeu.mjs 200 700000`).
+En express, le gain dépend surtout de la taille : 6 % dans un petit hôpital, 10 % dans un moyen, 17 % dans un grand ; dans un petit hôpital, sur trois heures, il n'est plus que de 1 à 4 %.
+Les urgences vitales vues après plus de 7 minutes passent de 0,72 à 0,47 par garde ; en ne comptant que les minutes où quelqu'un pouvait venir, comme dans le jeu, de 0,63 à 0,13. Graines 700000 à 700199, jamais vues au réglage (`node art/jeu.mjs 200 700000`).
 
 Une garde sur douze porte un événement rare, tiré de sa graine par un tirage à part (`evenements.js`) : accident de car, canicule, grippe, longue panne du scanner. Le tableau ne compte que les gardes ordinaires ; en les laissant venir (`EVENEMENT=oui node art/jeu.mjs 200 700000`), l'express passe à 22,4 et 19,6 min, 91 % de gardes gagnées. Pour en voir un : `?garde=12-express&evenement=car` (ou `canicule`, `grippe`, `scanner`, `non`).
 
