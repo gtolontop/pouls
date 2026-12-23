@@ -95,7 +95,7 @@ export const planter = (V, H) => {
   const eaux = V.zones.filter((q) => q[0] === "eau"), berge = (x, y) => eaux.some((q) => dansR(q.slice(1), x, y, 30)), clos = (x, y) => R.some((r) => r[2] < x && r[1] < y && r[3] > y) && R.some((r) => r[0] > x && r[1] < y && r[3] > y);
   /** Un arbre : ses voisins sont souvent les mêmes que lui ; il tient dans la place libre et ne cache rien. */
   const arbre = (q) => {
-    const d = pres(q.x, q.y), u = h2(floor(q.x / 74), floor(q.y / 74), V.graine), v = h2(q.x, q.y), eau = berge(q.x, q.y), s0 = q.s || 1, jardin = q.lieu === "jardin", va = (k, s) => { const e = ARBRES[k]; return d > e.r * s * .74 && !cache(q.x, q.y, e.h * s + 1); };
+    const d = pres(q.x, q.y), u = h2(floor(q.x / 74), floor(q.y / 74), V.graine), v = h2(q.x, q.y), eau = berge(q.x, q.y), s0 = q.s || 1, jardin = q.lieu === "jardin", va = (k, s) => { const e = ARBRES[k]; return d > e.r * s + 1.5 && !cache(q.x, q.y, e.h * s + 1); };
     const l = la.map((k, i) => [k, PART[i] * (ARBRES[k].eau ? (eau ? 5 : .25) : 1) * (jardin ? (ARBRES[k].petit ? 2 : .5) : q.lieu === "parc" && !ARBRES[k].petit ? 1.8 : 1)]).filter(([k]) => va(k, s0)); let k = l.length ? tire(l, v < .6 ? u : h2(q.x, q.y, 3)) : null;
     if (!k) { k = ["fruitier", "olivier", "magnolia"].find((n) => la.includes(n) && va(n, s0 * .8)) || tire(la.map((n, i) => [n, PART[i]]), u); q.jeune = 1; } else { const w = h2(q.x, q.y, 5); if (w < .1 && !ARBRES[k].petit) q.jeune = 1; else if (w > .9 && va(k, s0 * 1.2)) q.s = s0 * 1.2; }
     q.esp = k; if (q.jeune && cache(q.x, q.y, 27 * s0)) q.s = .6;
@@ -109,7 +109,7 @@ export const planter = (V, H) => {
   const plus = [], ajoute = (m, x, y, h, o) => plus.push({ m, x, y, h, z: null, r: h2(x, y, 11), ...o }), haieV = de(lh), couleur = {};
   for (const q of V.objets) {
     q.u = h2(q.x, q.y, 13);
-    if (q.m === "arbre" && q.s < .56) { q.m = "arbuste"; q.s = 1; delete q.arbre; }      // le carré de terre devant une maison de rang : un arbuste, pas un arbre nain
+    if (q.m === "arbre" && q.s < .56) { q.m = "arbuste"; q.s = .62; delete q.arbre; }      // le carré de terre devant une maison de rang : un arbuste, pas un arbre nain
     if (q.m === "arbre") arbre(q);
     else if (q.m === "arbreRue") {      // sur un trottoir, l'espèce de la rue ; ailleurs, sur le parvis ou un îlot de parking, une petite
       const rue = q.arbre, [k, s] = rue ? al[V.rues.some((r) => r.ax === "x" && abs(q.y - r.c) < 42) ? 0 : 1] : [la.find((k) => ARBRES[k].petit && k !== "palmier") || "boule", .82]; q.esp = k; q.s = (rue ? .94 + .1 * q.u : 1) * s; if (rue || q.pied) ajoute(pied, q.x, q.y, 0, { z: q.z, c0: "#7CC68D", c2: fl[0], ombre: false }); if (cache(q.x, q.y, ARBRES[k].h * q.s + 1)) { q.jeune = 1; q.s = .7; }

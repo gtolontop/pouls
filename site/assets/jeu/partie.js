@@ -286,6 +286,8 @@ async function start() {
 
   /* ---------- Ce que l'on annonce, ce que l'on explique ---------- */
   const file = []; let annT = 0, dernier = null; const annonce = (html, cls = "", p = null) => { if (guide) return; const q = { html, cls, p, t: S.now }; if (cls === "rouge") { file.unshift(q); if (dernier?.cls !== "rouge") annT = 0; } else { file.push(q); if (file.length > 3) { const k = file.findIndex((z) => z.cls !== "rouge" && z.cls !== "orange"); file.splice(k < 0 ? file.findIndex((z) => z.cls !== "rouge") : k, 1); } } };
+  // Une bulle pour plusieurs tâches : on va à la plus pressée, d'assez près pour que les autres se séparent. Rien ne part tant qu'on ne l'a pas vue.
+  const surBulle = (q) => { if (q.n < 2 || (guide && !guide.fin)) return surTache(q.T); const a = anchor(vue, q.T); jouer("tap"); if (sel !== q.T && !(sel?.staff && sel.role === q.T.role)) choisir(q.T); if (a) { const k = Math.min(14, Math.max(cam.k * (q.out ? 1 : 1.7), court || W < 760 ? 3.4 : 3)); aller(a[0], a[1], k); if (sel === q.T && court) cam.to.x += 125 / k; } };
   const annoncer = (dt) => { if ((annT -= dt) > 0) return; let q; do q = file.shift(); while (q && q.cls !== "rouge" && S.now - q.t > (q.cls === "orange" ? 10 : 5)); if (!q) { dernier = null; E.ann.classList.remove("on"); return; } dernier = q; E.ann.innerHTML = q.html; E.ann.className = `annonce on ${q.cls}`; annT = 4.2; }; E.ann.addEventListener("click", () => { const a = dernier?.p && vue.actorOf(dernier.p); if (a) aller(a.x, a.y, Math.max(cam.k, 4)); });
   // Au doigt, la caméra cherche pour vous : rien de choisi, aucun geste depuis trois secondes, et la tâche la plus pressante est hors champ ? Elle y va.
   let repos = 0; const veille = (dt) => {
@@ -324,7 +326,7 @@ async function start() {
   });
   const lache = (e) => {
     touche = performance.now();     if (!doigts.delete(e.pointerId)) return; if (doigts.size) return debut(99); scene.classList.remove("tire"); if (!drag || drag.bouge > 6 || e.type !== "pointerup") return; const [x, y] = rel(e), touch = e.pointerType !== "mouse", q = rep.at(x, y);
-    if (etat === "jeu" && q) return surTache(q.T); const w = quelqu(x, y, touch ? 26 : 14); if (!w) return choisir(null); if (w.staff && etat === "jeu") return garde.seul.includes(w.role) ? choisir(w) : surEquipe(w); if (w.staff || w.pt) { if (etat === "jeu" && w.pt) { const T = S.open.filter((o) => o.p === w && !o.by && o.state === "open").sort(tri)[0]; if (T) return surTache(T); } return choisir(sel === w && (suivi || !w.pt || etat === "vitrine") ? null : w); } choisir(null);
+    if (etat === "jeu" && q) return surBulle(q); const w = quelqu(x, y, touch ? 26 : 14); if (!w) return choisir(null); if (w.staff && etat === "jeu") return garde.seul.includes(w.role) ? choisir(w) : surEquipe(w); if (w.staff || w.pt) { if (etat === "jeu" && w.pt) { const T = S.open.filter((o) => o.p === w && !o.by && o.state === "open").sort(tri)[0]; if (T) return surTache(T); } return choisir(sel === w && (suivi || !w.pt || etat === "vitrine") ? null : w); } choisir(null);
   };
   scene.addEventListener("pointerup", lache); scene.addEventListener("pointercancel", lache); scene.addEventListener("pointerleave", () => { if (!doigts.size) hov = null; });
   scene.addEventListener("wheel", (e) => { if (etat === "vitrine" && !e.ctrlKey) return; e.preventDefault(); zoom(...rel(e), cam.k * Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0014))); }, { passive: false }); scene.addEventListener("dblclick", (e) => { if (!rep.at(...rel(e))) zoom(...rel(e), cam.k * 1.6); });

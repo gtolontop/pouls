@@ -191,6 +191,8 @@ node art/mesure.mjs       # la page Votre hôpital, recalculée sans navigateur
 node art/calibrage.mjs    # le modèle comparé à l'enquête Urgences 2023 de la DREES, ligne à ligne
 node art/hopitaux.mjs     # mille hôpitaux : ce qu'ils ont, en quoi ils diffèrent, face aux statistiques de la DREES
 node art/plans.mjs        # le tirage des plans : tout y est, rien ne se chevauche, tout se rejoint
+node art/enchasses.mjs 6 2  # les objets posés l'un dans l'autre, en ville et dans les salles
+python art/confondues.py    # les faces de deux couleurs trop proches, que le téléphone confondrait
 node art/conduite.mjs     # regarde rouler la ville : chocs, glissades, virages trop serrés, à-coups, roues sur le trottoir
 node art/moteur.mjs       # le conseil de Pouls, et le temps qu'il lui faut
 ```
