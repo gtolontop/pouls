@@ -1,0 +1,32 @@
+// La page Vos données, essayée sans navigateur : retrouve-t-elle les réglages d'un hôpital fabriqué ? refuse-t-elle un fichier que le modèle
+// ne sait pas imiter ? lit-elle les dates, les échelles de tri et le RPU ?
+//   node art/donnees.mjs [jours = 63]
+import assert from "node:assert/strict";
+import { tableau, deviner, quand, gravite, devenir, parti, passages } from "../site/assets/donnees/fichier.js";
+import { exemple, periode, decrire, preparer, caler, verifier, essayer, habituel, JOURS_MIN } from "../site/assets/donnees/calage.js";
+
+const t = (a, m, j, h, mi) => Date.UTC(a, m - 1, j, h, mi) / 60000;
+for (const s of ["24/12/2026 14:05", "24/12/2026 14:05:33", "2026-12-24T14:05", "2026-12-24 14:05:00", "24-12-2026 14h05", "24/12/26 14:05"]) assert.equal(quand(s), t(2026, 12, 24, 14, 5), s);
+assert.equal(quand("46380.5"), t(2026, 12, 24, 12, 0)); for (const s of ["", "demain", "31/02/2026 10:00", "24/12/2026", "24/12/2026 25:00"]) assert.equal(quand(s), null, s);
+assert.deepEqual(["1", "2", "3A", "3b", "4", "5", "x"].map((s) => gravite(s, "french")), [4, 3, 2, 2, 1, 1, null]); assert.deepEqual(["1", "2", "3", "4", "5", "P", "D"].map((s) => gravite(s, "ccmu")), [1, 1, 2, 3, 4, null, null]);
+assert.deepEqual(["6", "7", "8", "9", "Hospitalisation", "Retour à domicile", "", "Non hospitalisé"].map(devenir), [true, true, false, null, true, false, null, false]); assert.ok(parti("Parti sans attendre")); assert.ok(!parti("Domicile"));
+const x = tableau("<OSCOUR><PATIENT><NAISSANCE>01/01/1950</NAISSANCE><ENTREE>24/12/2026 14:05</ENTREE><GRAVITE>3</GRAVITE><TRANSPORT>AMBU</TRANSPORT><MODE_SORTIE>8</MODE_SORTIE><SORTIE>24/12/2026 17:05</SORTIE></PATIENT></OSCOUR>"); assert.ok(x.rpu); assert.deepEqual(passages(x, deviner(x.cols), "ccmu").l, [{ a: t(2026, 12, 24, 14, 5), m: null, s: t(2026, 12, 24, 17, 5), grav: 2, hosp: false, psa: false, amb: true }]);
+const q = tableau('\uFEFFNom,"Date, entrée",Heure de sortie\n"A, B",24/12/2026 14:05,24/12/2026 15:00\n'); assert.deepEqual(q.cols, ["Nom", "Date, entrée", "Heure de sortie"]); const dq = deviner(q.cols); assert.equal(dq.arrivee, 1); assert.equal(dq.sortie, 2);
+console.log("lecture : bonne");
+
+const n = (v) => (v == null ? "-" : v.toFixed(1)), passe = (nom, l, eq) => {
+  const c0 = performance.now(), per = periode(l); if (per.jours < JOURS_MIN) return console.log(nom, ": trop court", per.jours); const S = preparer(l, per, eq), K = caler(S), k = K[0], c1 = performance.now(), v = verifier(S, K); console.log(`\n${nom} : ${S.l.length} passages, ${per.jours} jours, réglé en ${((c1 - c0) / 1000).toFixed(1)} s ; facteurs ${K.map((k) => [k.doc, k.delai, k.lits].map((x) => Math.round(x * 100)).join(" ")).join(" | ")} % ; forme ${n(100 * v.forme)} % ; ${v.ok ? "RETROUVE" : "NE RETROUVE PAS"} ses délais`);
+  console.log("  " + v.lignes.map((q) => `${q.c} ${n(q.vrai)} / ${n(q.simule)}${q.ok ? "" : " !"}`).join("   ")); console.log("  par 3 h, vrai / simulé : " + v.heures.map((h) => `${h.h}h ${h.vrai?.toFixed(0)}/${h.simule?.toFixed(0)}`).join("  ")); if (!v.ok) return v;
+  const e = essayer(S, K); console.log(`  attente ${n(e.avant.attente)} min, essais en ${((performance.now() - c1) / 1000).toFixed(1)} s`); for (const s of e.essais) console.log(`  ${(s.sorte + " " + (s.role || "")).padEnd(14)} ${n(-s.gain)} min (de ${n(-s.haut)} à ${n(-s.bas)})  passage ${n(s.passage - e.avant.passage)}  ${s.sur ? "sûr" : "pas sûr"}  ${s.sorte === "box" ? "" : s.postes.filter((p) => p.bouge || p.neuf).map((p) => `${p.role} ${p.etait ? p.etait.de + "-" + p.etait.a + " → " : ""}${p.de}-${p.a}`).join(", ")}`); return { v, e };
+};
+const ex = exemple(+(process.argv[2] || 63)), T = tableau(ex.texte), L = passages(T, deviner(T.cols), "french"); console.log("exemple :", L.total, "lignes", L.ecarts, deviner(T.cols)); const D = decrire(L.l); console.log(`  attente ${n(D.attente.med)} (9e décile ${n(D.attente.d9)}), passage ${n(D.passage.med)}, hospitalisés ${n(100 * D.hosp)} %, partis ${n(100 * D.psa)} %`);
+const lus = (e) => { const T = tableau(e.texte), l = passages(T, deviner(T.cols), "french").l.filter((p) => p.m != null || p.psa); return l.reduce((a, p) => a + (p.psa ? p.s : p.m) - p.a, 0) / l.length; }, vrai0 = lus(ex);
+// L'hôpital fabriqué est rejoué pour de bon avec l'horaire conseillé : le gain annoncé est-il celui que l'on obtient ?
+for (const s of passe("exemple", L.l, ex).e.essais.filter((q) => q.sorte !== "box" && q.role !== "ide" && q.role !== "br")) console.log(`  vérité, ${s.sorte} ${s.role || ""} : ${n(lus(exemple(+(process.argv[2] || 63), s.postes)) - vrai0)} min, annoncé ${n(-s.gain)}`);
+passe("exemple, sans l'heure du médecin", L.l.map((p) => ({ ...p, m: null })), ex); passe("exemple, équipe mal déclarée (deux médecins de trop)", L.l, { box: ex.box, postes: [...ex.postes, { role: "doc", de: 8, a: 8, n: 2 }] });
+// Des délais tirés au hasard, sans file d'attente : rien à voir avec le moteur.
+{ let g = 5; const r = () => ((g = (g * 48271) % 2147483647) / 2147483647), ln = (m, s) => m * Math.exp(s * Math.sqrt(-2 * Math.log(r())) * Math.cos(6.283 * r())); passe("délais au hasard, attente de 3 h, passages courts", L.l.map((p) => { const m = p.a + Math.round(ln(180, .3)); return { ...p, psa: false, m, s: m + Math.round(ln(20, .3)) }; }), ex); passe("délais au hasard, plausibles", L.l.map((p) => { const m = p.a + Math.round(ln(45, .8)); return { ...p, psa: false, m, s: m + Math.round(ln(p.hosp ? 260 : 110, .6)) }; }), ex); }
+// D'autres tailles, d'autres vrais réglages, d'autres graines : à quelle fréquence retrouve-t-il, et de combien se trompe-t-il sur le gain ? TAILLES=oui
+if (process.env.TAILLES) { const T = []; for (const d of [32, 74, 130]) for (const [i, k] of [{ doc: .9, delai: 1, lits: 1 }, { doc: 1.1, delai: 1.4, lits: .8 }, { doc: 1.25, delai: .8, lits: 1.3 }].entries()) {
+  const p = habituel(d), o = { d, box: p.box + 1, k, graine: 100 * d + i }, x = exemple(70, p.postes, o), Q = tableau(x.texte), l = passages(Q, deviner(Q.cols), "french").l, S = preparer(l, periode(l), x), K = caler(S), v = verifier(S, K), li = { passages: d, vrai: Object.values(k).join(" "), trouvé: Object.values(K[0]).map((u) => u.toFixed(2)).join(" "), forme: n(100 * v.forme), retrouve: v.ok };
+  if (v.ok) for (const s of essayer(S, K).essais.filter((q) => q.sorte === "un" || q.role === "doc")) { const g = lus(x) - lus(exemple(70, s.postes, o)); li[s.sorte] = `${n(s.gain)} (${n(s.bas)} à ${n(s.haut)})${s.sur ? "" : " pas sûr"} ; vrai ${n(g)}`; } T.push(li); } console.table(T); }

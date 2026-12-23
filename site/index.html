@@ -18,15 +18,15 @@
   <meta property="og:image:alt" content="L'hôpital simulé de Pouls, vu de haut : urgences, scanner, bloc et chambres.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#FFFFFF">
-  <link rel="icon" href="/assets/favicon.svg?v=61" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=61">
+  <link rel="icon" href="/assets/favicon.svg?v=62" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=62">
   <link rel="preload" href="/assets/fonts/space-grotesk-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/style.css?v=61">
-  <link rel="stylesheet" href="/assets/jeu.css?v=61">
-  <script type="module" src="/assets/page.js?v=61"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=62">
+  <link rel="stylesheet" href="/assets/jeu.css?v=62">
+  <script type="module" src="/assets/page.js?v=62"></script>
   <script>/* Le jeu ne s'est pas chargé : une image de l'hôpital, et un bouton qui mène ailleurs. */function sansJeu() { const j = document.querySelector(".jeu"), b = document.querySelector("[data-jouer]"); if (!j || !b) return; j.classList.add("still"); b.href = "/urgences/"; b.firstChild.data = "Voir les urgences "; }</script>
-  <script type="module" src="/assets/jeu/partie.js?v=61" onerror="sansJeu(); addEventListener('DOMContentLoaded', sansJeu)"></script>
+  <script type="module" src="/assets/jeu/partie.js?v=62" onerror="sansJeu(); addEventListener('DOMContentLoaded', sansJeu)"></script>
   <noscript><style>.jeu{background:#E4ECF2 url(/assets/art/scene.webp) center/cover}</style></noscript>
 </head>
 <body>
@@ -123,7 +123,7 @@
       <div class="tete"><h2>Réduire l'attente, d'abord avec ce que vous avez.</h2><p>Pouls s'adresse aux hôpitaux qui veulent faire baisser l'attente sans dépenser au hasard. Tout commence par votre problème.</p></div>
       <ol class="pas">
         <li><h3>Votre problème</h3><p>Une salle d'attente pleine le soir, des lits qui se libèrent trop tard : nous partons de ce qui vous coûte du temps.</p></li>
-        <li><h3>Votre hôpital, simulé</h3><p>Arrivées par heure, équipes, lits, délais. Des totaux suffisent, sans nom de patient. Le modèle doit d'abord retrouver vos délais actuels.</p></li>
+        <li><h3>Votre hôpital, simulé</h3><p>Arrivées par heure, équipes, lits, délais. Des totaux suffisent, sans nom de patient. Le modèle doit d'abord retrouver vos délais actuels. <a href="/vos-donnees/">Essayer avec un export</a>.</p></li>
         <li><h3>Le moins cher d'abord</h3><p>Changer l'ordre, décaler un horaire, puis seulement ajouter un poste ou un lit. Chaque option est chiffrée en minutes et en euros.</p></li>
         <li><h3>Votre décision</h3><p>Vous comparez les options côte à côte, avec leurs limites, et vous gardez celle qui fait gagner le plus pour ce qu'elle coûte.</p></li>
       </ol>
@@ -153,7 +153,7 @@
 
   <footer class="site">
     <a class="logo" href="/" aria-label="Pouls, accueil"><svg viewBox="0 0 96 48" fill="none" aria-hidden="true"><path d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke="#22D3EE" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>POULS</span></a>
-    <nav aria-label="Pied de page"><a href="/">Le jeu</a><a href="/votre-hopital/">Votre hôpital</a><a href="/urgences/">Les urgences, heure par heure</a><a href="/mentions-legales/">Mentions légales</a><a href="/confidentialite/">Confidentialité</a><span>© <span class="year">2026</span> Pouls</span></nav>
+    <nav aria-label="Pied de page"><a href="/">Le jeu</a><a href="/votre-hopital/">Votre hôpital</a><a href="/vos-donnees/">Vos données</a><a href="/urgences/">Les urgences, heure par heure</a><a href="/mentions-legales/">Mentions légales</a><a href="/confidentialite/">Confidentialité</a><span>© <span class="year">2026</span> Pouls</span></nav>
   </footer>
 </body>
 </html>

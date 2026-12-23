@@ -114,8 +114,10 @@ site/                  le site, en HTML, CSS et JS, sans build
 ├── assets/img/            les images des pages, prises dans le vrai moteur ; l'image de partage
 ├── assets/                style.css (toutes les pages), jeu.css, page.js, polices, icônes
 ├── votre-hopital.js .css  la page Votre hôpital : la saisie, le résultat (resultat.js : comment il se dit ; cout.js : le temps libéré ; rapport.js : la page A4)
+├── assets/donnees/        la page Vos données : lire l'export (fichier.js), régler et comparer (calage.js), montrer (page.js)
 ├── urgences/              la page des urgences seules
 ├── votre-hopital/         la même simulation, à la taille que l'on indique
+├── vos-donnees/           la même question, avec un export de l'hôpital
 ├── mentions-legales/  confidentialite/  404.html
 └── robots.txt  sitemap.xml
 art/                   les sources Blender (maillage.py nettoie et allège les modèles) et les essais
@@ -127,7 +129,7 @@ deploy/                serveur du site, service systemd, mise en ligne
 ## Les pages
 
 Toutes partagent la même barre, le même pied de page et `style.css`. Sans build : la barre et le pied sont recopiés dans chaque
-fichier, une modification se reporte donc dans les six.
+fichier, une modification se reporte donc dans les sept.
 
 - **Accueil** : le jeu, la méthode, le parcours d'un patient, les résultats, les urgences, un projet, les questions, le contact.
   Les chiffres viennent de `art/jeu.mjs` ; s'ils changent, reporter le tableau, les trois grands chiffres et la garde n° 56.
@@ -143,6 +145,19 @@ puis passe au suivant, avec une vue d'ensemble de temps en temps. La souris repr
 
 En jeu, toucher un patient le choisit, et la caméra l'accompagne jusqu'à sa sortie (`accompagner` dans `partie.js`). Glisser, pincer, la molette ou
 une flèche la libèrent ; toucher le patient à nouveau la rappelle. En mouvements réduits, elle recadre d'un coup, et seulement quand il sort du champ.
+
+## Vos données
+
+La page [`/vos-donnees/`](https://hopital.votrefacade.com/vos-donnees/) lit un export de passages (CSV, ou RPU en XML) et cherche de meilleurs horaires. Le fichier ne quitte pas le
+navigateur : la page s'interdit toute connexion (`Content-Security-Policy`, `connect-src 'none'`), si bien que le rechargement en direct n'y marche pas.
+
+1. `fichier.js` devine les colonnes, lit les dates et les échelles de tri, et compte ce qu'il écarte.
+2. `calage.js` règle le moteur des urgences (`hero/engine.js`) sur les deux premiers tiers des journées : temps des médecins, délais des examens, lits libérés.
+3. Il vérifie le dernier tiers, au total et par tranche de trois heures. Trop loin, il ne compare rien.
+4. Il cherche les horaires sur les premières journées et les mesure sur les dernières, avec trois réglages presque équivalents. Un gain n'est annoncé que s'il tient avec les trois.
+
+`node art/donnees.mjs` fabrique un hôpital dont on connaît les vrais réglages : décaler un médecin y fait gagner 17 minutes, la page en annonce 18 (de 10 à 26). Sur neuf autres hôpitaux fabriqués (`TAILLES=oui`), elle en retrouve sept ; dix gains annoncés, le vrai est dans la fourchette huit fois, un peu en dessous les deux autres. Elle refuse des délais
+tirés au hasard, et une équipe mal déclarée. **Aucun vrai fichier d'hôpital n'a encore été essayé.**
 
 ## Lancer le site
 
@@ -188,6 +203,7 @@ node art/pourquoi.mjs     # les raisons que Pouls donne : raconter ne change auc
 node art/reglage.mjs      # cherche de meilleurs poids pour Pouls, sur d'autres gardes
 node art/essai.mjs 72     # 72 minutes de jeu sans dessin (14 heures d'horloge) : personne ne reste coincé, durées des trajets
 node art/mesure.mjs       # la page Votre hôpital, recalculée sans navigateur
+node art/donnees.mjs      # la page Vos données : lecture, réglage, refus, et le gain annoncé face au vrai
 node art/calibrage.mjs    # le modèle comparé à l'enquête Urgences 2023 de la DREES, ligne à ligne
 node art/hopitaux.mjs     # mille hôpitaux : ce qu'ils ont, en quoi ils diffèrent, face aux statistiques de la DREES
 node art/plans.mjs        # le tirage des plans : tout y est, rien ne se chevauche, tout se rejoint

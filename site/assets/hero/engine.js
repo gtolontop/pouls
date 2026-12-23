@@ -111,7 +111,7 @@ export const run = (arr, sched, init, t0, tEnd, probe = null) => {
     if (ev.length) { ev[0] = last; for (let i = 0; ;) { const l = 2 * i + 1, r = l + 1; let m = i; for (const c of [l, r]) if (c < ev.length && (ev[c][0] < ev[m][0] || (ev[c][0] === ev[m][0] && ev[c][1] < ev[m][1]))) m = c; if (m === i) break; [ev[i], ev[m]] = [ev[m], ev[i]]; i = m; } }
     return top;
   };
-  let now = t0, scanBusy = false, radioBusy = false, aval = init.aval ?? 1, uhcdIn = 0;
+  let now = t0, scanBusy = 0, radioBusy = 0, aval = init.aval ?? 1, uhcdIn = 0;
   const free = { cc: P.CC, box: P.BOX, sauv: P.SAUV };
   const busy = { doc: 0, ide: 0, iao: 0, br: 0 }, cap = (k) => sched[k][hourOf(now)];
   const uhcdCap = () => (sched.uhcd[hourOf(now)] ? P.UHCD : 0);
@@ -205,25 +205,25 @@ export const run = (arr, sched, init, t0, tEnd, probe = null) => {
         const p = avalQ.splice(i, 1)[0]; uhcdIn++; brQ.push({ r: now, p, k: "uhcd" }); moved = true;
       }
       for (;;) {
-        const j = pickBy(brQ, gravKey, (j) => (needs(j.k) !== "br" || busy.br < cap("br")) && !((j.k === "scan" && scanBusy) || ((j.k === "radio" || j.k === "radioW") && radioBusy)));
+        const j = pickBy(brQ, gravKey, (j) => (needs(j.k) !== "br" || busy.br < cap("br")) && !((j.k === "scan" && scanBusy >= (P.SCANS || 1)) || ((j.k === "radio" || j.k === "radioW") && radioBusy >= (P.RADIOS || 1))));
         if (!j) break;
         moved = true;
         const p = j.p; if (/^hosp|rea|uhcd/.test(j.k)) p.bedAt ??= now;
         if (needs(j.k) === "br") busy.br++;
         const back = (dur) => at(now + dur, () => { p.imgOn = false; const k = p.img.shift(); p.readAt = Math.max(p.readAt || 0, now + P.READ[k] * p.fr); at(p.readAt, () => check(p)); imaging(p); check(p); });
         if (j.k === "scan") {
-          scanBusy = true; p.imgOn = true;
-          at(now + P.SCAN_TRIP / 2 + P.SCAN, () => { scanBusy = false; });
+          scanBusy++; p.imgOn = true;
+          at(now + P.SCAN_TRIP / 2 + P.SCAN, () => { scanBusy--; });
           back(P.SCAN_TRIP * .75 + P.SCAN);
           at(now + P.SCAN_TRIP + P.SCAN, () => { busy.br--; });
         } else if (j.k === "radio") {
-          radioBusy = true; p.imgOn = true;
-          at(now + P.RADIO_TRIP / 2 + P.RADIO, () => { radioBusy = false; });
+          radioBusy++; p.imgOn = true;
+          at(now + P.RADIO_TRIP / 2 + P.RADIO, () => { radioBusy--; });
           back(P.RADIO_TRIP * .75 + P.RADIO);
           at(now + P.RADIO_TRIP + P.RADIO, () => { busy.br--; });
         } else if (j.k === "radioW") {
-          radioBusy = true; p.imgOn = true;
-          at(now + P.RADIO_WALK / 2 + P.RADIO, () => { radioBusy = false; });
+          radioBusy++; p.imgOn = true;
+          at(now + P.RADIO_WALK / 2 + P.RADIO, () => { radioBusy--; });
           back(P.RADIO_WALK + P.RADIO);
         } else if (j.k === "uhcd") {
           const area = p.area;
@@ -267,8 +267,8 @@ export const run = (arr, sched, init, t0, tEnd, probe = null) => {
   for (const p of init.uhcd || []) { uhcdIn++; avalQ.push({ ...p, done: true, where: "uhcd" }); }
   for (const rem of init.uhcdOut || []) { uhcdIn++; at(abs(rem), () => { uhcdIn--; }); }
   for (const k of ["doc", "ide", "iao", "br"]) for (const rem of init[k + "s"] || []) { busy[k]++; at(abs(rem), () => { busy[k]--; }); }
-  if (init.scan != null) { scanBusy = true; at(abs(init.scan), () => { scanBusy = false; }); }
-  if (init.radio != null) { radioBusy = true; at(abs(init.radio), () => { radioBusy = false; }); }
+  if (init.scan != null) { scanBusy++; at(abs(init.scan), () => { scanBusy--; }); }
+  if (init.radio != null) { radioBusy++; at(abs(init.radio), () => { radioBusy--; }); }
   avalQ.sort((a, b) => a.t - b.t);
   for (const p of arr) at(p.t, () => { const q = { ...p }; if (q.grav === 4) { q.triAt = q.trieAt = p.t; enter(q); } else at(now + P.CALL * q.fr, () => triQ.push(q)); });
   for (let h = Math.ceil(t0 / 60) * 60; h < tEnd; h += 60) {

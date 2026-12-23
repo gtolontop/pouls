@@ -1,0 +1,54 @@
+/* Vos données. Le reste vient de style.css et de votre-hopital.css. */
+.depot{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:clamp(32px,4vw,56px)}
+.depot input{position:absolute;opacity:0;width:1px;height:1px}
+.depot input:focus-visible+label{outline:2px solid var(--ink);outline-offset:4px}
+.lien{padding:12px 4px;border:0;background:none;color:var(--ink);font:500 15px/1.4 var(--font);text-decoration:underline;text-decoration-color:var(--cyan-deep);text-underline-offset:3px;cursor:pointer}
+.lien:hover{color:var(--cyan-text)}
+#faute{border-color:#DC2626}
+.outil .tete h1{font-size:clamp(32px,3.9vw,54px)}
+:is(#lecture,#equipe) select{height:48px;padding:0 32px 0 12px;border:1px solid #7C8B9D;border-radius:0;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%230A1628' stroke-width='1.6'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 12px center/11px;color:var(--ink);font:500 16px/1.2 var(--font);appearance:none;text-overflow:ellipsis}
+#lecture select{width:100%;margin-top:10px}
+:is(#lecture,#equipe) select:focus-visible{outline:2px solid var(--cyan-deep);border-color:var(--cyan-deep)}
+.quatre{grid-template-columns:repeat(4,minmax(0,1fr))}
+.lus{margin:32px 0;max-width:78ch;font-size:16px;color:var(--text)}
+#bilan .alerte,#equipe .alerte{margin-top:28px}
+#bilan dd{font-size:clamp(36px,4vw,60px);white-space:nowrap}
+.courbe{margin-top:clamp(28px,3.6vw,48px)}
+.courbe figcaption{margin-bottom:14px;font-size:15px;font-weight:600}
+.barres{display:flex;gap:2px;height:170px;margin-bottom:28px}
+.barres div{position:relative;flex:1;display:flex;align-items:flex-end;border-bottom:1px solid var(--ink)}
+.barres i{width:100%;background:var(--cyan-deep)}
+.barres div:hover i{background:var(--ink)}
+.barres small{position:absolute;top:calc(100% + 7px);left:0;font-size:13px;line-height:1;color:var(--mute);white-space:nowrap}
+.deuxc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr);gap:32px clamp(32px,4.5vw,72px);padding-top:24px;border-top:1px solid var(--ink)}
+.titre{margin-bottom:10px;font-size:15px;font-weight:600}
+.poste{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.poste [data-k=role]{flex:0 1 170px;min-width:0}
+.poste button{margin-left:auto;height:48px;padding:0 6px;border:0;background:none;color:var(--mute);font:inherit;cursor:pointer}
+.poste button:hover{color:#B91C1C}
+.cles{display:flex;gap:24px;font-size:14px;color:var(--text)}
+.cles span::before{content:"";display:inline-block;width:22px;height:0;margin-right:8px;border-top:2.5px solid var(--ink);vertical-align:middle}
+.cles .simu::before{border-color:var(--cyan-deep);border-top-style:dashed}
+.courbe svg{display:block;width:100%;max-width:880px;height:auto;margin-top:12px}
+.courbe line{stroke:var(--line)}
+.courbe text{font:400 12px var(--font);fill:var(--mute)}
+.courbe path{fill:none;stroke-width:2.2;stroke-linejoin:round}
+.courbe path.vrai{stroke:var(--ink)}.courbe path.simu{stroke:var(--cyan-deep);stroke-dasharray:6 4}
+.courbe circle{stroke:#fff;stroke-width:1.5}.courbe circle.vrai{fill:var(--ink)}.courbe circle.simu{fill:var(--cyan-deep)}
+.courbe rect{fill:transparent}.courbe g:hover rect{fill:rgba(8,145,178,.07)}
+.essais b{font:700 22px/1 var(--title);letter-spacing:-.02em;white-space:nowrap}
+.essais small{display:block;margin-top:4px;font-size:13px;color:var(--mute)}
+#resultat .tab th small{margin-top:4px;color:#B91C1C}
+.inter{margin-top:clamp(40px,5vw,64px);font-size:clamp(22px,2vw,28px)}
+@media (max-width:1000px){.quatre{grid-template-columns:repeat(2,minmax(0,1fr))}.deuxc{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){
+  .quatre{grid-template-columns:minmax(0,1fr)}.depot .btn{width:100%}
+  .poste{flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--line)}.poste [data-k=role]{flex:1 1 60%}
+  .courbe text{font-size:24px}.courbe svg{overflow:visible}
+  .essais thead{display:none}.essais tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:14px 0;border-bottom:1px solid var(--line)}.essais tbody th,.essais tbody td{padding:0;border:0}.essais tbody th{grid-column:1/-1}
+}
+@media print{
+  @page{size:A4;margin:14mm}
+  .bar,footer.site,#depot,#lecture,#equipe,#methode,#contact,#resultat .btns,.marche{display:none!important}
+  .bande{width:auto;margin:0!important}.tete{margin-bottom:6mm}.tete h2{font-size:22pt}#resultat .tab{margin-top:5mm}.tab th,.tab td{padding-block:5px}.courbe,.tab tr{break-inside:avoid}.courbe{margin-top:6mm}.courbe svg{max-width:140mm}.inter{margin-top:8mm}
+}
