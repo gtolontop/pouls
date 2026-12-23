@@ -755,6 +755,8 @@ export const createVue = (gl) => {
   const lumiere = () => {
     const k = clamp(night * 1.5, 0, 1), { X1, Y1 } = H;
     dehors.eclairer(k);
+    // Chaque lampe a son halo, dans l'air ; il ne passe pas devant l'hôpital.
+    if (k > .02) for (const [x, y, h, crosse] of VILLE.lampes) if (vis(x, y, 40)) crosse ? gl.halo(x + cos(h) * 7, y + sin(h) * 7, VILLE.haut(x, y) + 31.6, 13, [.30 * k, .22 * k, .10 * k]) : gl.halo(x, y, VILLE.haut(x, y) + 19.4, 10, [.34 * k, .25 * k, .12 * k]);
     if (k < .02) return; for (const d of H.doors) if (d.x === 0) gl.pool(-6, d.y, 1.35, 26, 17, 0, [.5 * k, .42 * k, .26 * k]);
     for (const v of [...dehors.autos, ...vehs]) { const ux = cos(v.h), uy = sin(v.h); if (v.model === "car" || v.vel > 1) gl.pool(v.x + ux * 48, v.y + uy * 48, .12, 32, 15, v.h, [.6 * k, .56 * k, .42 * k], 1); gl.pool(v.x - ux * 24, v.y - uy * 24, .12, 9, 10, 0, [.4 * k, .03 * k, .03 * k]); }
   };

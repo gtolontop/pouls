@@ -7,6 +7,7 @@ import { tirer, SCENARIOS, NIVEAUX } from "./garde.js";
 import { build, layout, FL, floorZ } from "./hopital.js";
 import { profilDe, traitsDe } from "./profils.js";
 import { villeDe } from "./ville.js";
+import { lumiereA } from "./meteo.js";
 import { createSim, appliquer, nomDe, gravVue } from "./moteur.js";
 import { ageDit, lignes, parleur } from "./contexte.js";
 import { pouls } from "./pouls.js";
@@ -60,8 +61,7 @@ async function start() {
   };
   new ResizeObserver(mesurer).observe(scene); addEventListener("resize", mesurer);
   const vis = (x, y, m = 30) => { const [a, b] = toScreen(x, y, 6), p = m * cam.k; return a > -p && a < W + p && b > -p && b < Hh + p * 1.4; };
-  const NUIT = [[0, .66, .72, .98], [5, .68, .74, .98], [7, 1, .93, .88], [9, 1, 1, 1], [17.5, 1, 1, 1], [19.5, 1, .9, .84], [21.5, .74, .76, .98], [24, .66, .72, .98]];
-  const jour = () => { const h = (((garde.start + S.now) / 60) % 24 + 24) % 24; for (let i = 1; i < NUIT.length; i++) if (h <= NUIT[i][0]) { const a = NUIT[i - 1], b = NUIT[i], u = (h - a[0]) / (b[0] - a[0]); return [1, 2, 3].map((j) => a[j] + (b[j] - a[j]) * u); } return [1, 1, 1]; };
+  const jour = () => lumiereA((((garde.start + S.now) / 60) % 24 + 24) % 24);
   // En vitrine, la caméra suit Pouls : une décision, celui qu'il envoie, le geste auprès du patient, puis la suivante. De temps
   // en temps, l'hôpital entier. Un ressort amorti la porte : ni à-coup, ni coupe. La souris reprend la main ; au repos, le film repart.
   let film = null, prises = 0, vus = [], touche = 0; const ress = { x: 0, y: 0, k: 0 }, phrase = $(".vitrine p"), dit = (h) => { if (phrase.dataset.h !== h) { phrase.dataset.h = h; phrase.innerHTML = `<span>${h}</span>`; } };

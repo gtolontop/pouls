@@ -112,7 +112,7 @@ const FS_M = (fondu) => `#version 300 es
 precision highp float;
 in vec3 vW; in vec3 vN; in vec3 vC; flat in float vO; flat in float vF; flat in float vA; flat in float vG; flat in float vZ; flat in float vI; uniform bool uInk; uniform vec3 uNight; uniform float uSnow; out vec4 o;
 const vec3 L = vec3(-.314, .591, .743), H = vec3(.1586, .7019, .6944);` + MATIERE + `
-void main(){ vec3 N_ = mix(uNight, vec3(1., .975, .93), vI * .78 * step(uNight.x, .995));
+void main(){ vec3 N_ = mix(uNight, vec3(1., .975, .93), vI * .86 * step(uNight.z, .995));
   float al = 1.;${fondu ? `
   { ivec2 q = ivec2(gl_FragCoord.xy) & 3; int k = q.x ^ q.y; float b = float(((k & 1) << 3) | ((q.y & 1) << 2) | (k & 2) | ((q.y & 2) >> 1)); al = vA + (b / 15. - .5) * .24 * step(.02, vA); if (al <= .01) discard; }` : ""}
   int f = int(vF + .5);
@@ -134,10 +134,10 @@ void main(){ vec3 g = skin() * vec4(aP * .01, 1.); vec4 p = T(56); float h = max
 const FS_S = `#version 300 es
 precision mediump float; uniform float uA; out vec4 o; void main(){ o = vec4(.10, .12, .30, 1.) * uA; }`;
 
-// Une lumière au sol : une tache douce, qui s'ajoute à ce qu'elle éclaire. Lampadaires, phares, gyrophares.
+// Une lumière au sol : une tache douce, qui s'ajoute à ce qu'elle éclaire ; ou un halo, dressé face à nous (uO.w). Lampadaires, phares, gyrophares.
 const VS_P = COMMON + `
 uniform vec4 uO; uniform vec4 uS; out vec2 vU; const vec2 Q[4] = vec2[4](vec2(-1.), vec2(1., -1.), vec2(-1., 1.), vec2(1.));
-void main(){ vec2 q = Q[gl_VertexID], r = q * uS.xy; vU = q; gl_Position = clip(uO.xyz + vec3(r.x * uS.z - r.y * uS.w, r.x * uS.w + r.y * uS.z, 0.), .3); }`;
+void main(){ vec2 q = Q[gl_VertexID], r = q * uS.xy; vU = q; vec3 e = uO.w > .5 ? vec3(r.x * .57735, -r.x * .57735, r.y) : vec3(r.x * uS.z - r.y * uS.w, r.x * uS.w + r.y * uS.z, 0.); gl_Position = clip(uO.xyz + e, uO.w > .5 ? 8. : .3); }`;
 const FS_P = `#version 300 es
 precision mediump float; in vec2 vU; uniform vec4 uD; out vec4 o;
 void main(){ vec2 q = vU; if (uD.w > .5) { float u = q.x * .5 + .5; q = vec2(q.x, q.y / (.25 + .75 * u)); } float r = max(0., 1. - dot(q, q)); o = vec4(uD.rgb * r * r * (uD.w > .5 ? 1.5 - .5 * (q.x + 1.) : 1.), 0.); }`;
@@ -163,7 +163,7 @@ in vec3 vL; in vec3 vP; in vec3 vN; in vec3 vC; in vec4 vD; flat in vec3 vF; fla
 const vec3 L = vec3(-.314, .591, .743), H = vec3(.1586, .7019, .6944);` + MATIERE + `
 float line(float d, float w, float h){ return 1. - smoothstep(h, h + max(w, .001) * 1.2, abs(d)); }
 float h2(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-void main(){ vec3 jour = uNight, c = min(vC, 1.); float nuit = smoothstep(.03, .22, 1. - uNight.x); int f = int(vF.x + .5); vec3 n = normalize(vN); vec2 p = vL.xy;
+void main(){ vec3 jour = uNight, c = min(vC, 1.); float nuit = smoothstep(.05, .22, 1. - dot(uNight, vec3(.3333))); int f = int(vF.x + .5); vec3 n = normalize(vN); vec2 p = vL.xy;
   if (uInk) { o = vec4(mix(c * .3, vec3(.12, .18, .32), .7) * mix(vec3(1.), jour, .5), 1.); return; }
   if (f == 1) { o = vec4(c, 1.); return; }
   if (f == 14) { vec2 e = max(uBase.xy - p, p - uBase.zw); float d = length(max(e, 0.)) + min(max(e.x, e.y), 0.); o = vec4(uFond * mix(.80, 1., smoothstep(-6., 46., d)), 1.); return; }      // l'ombre du socle sur la table
@@ -330,6 +330,8 @@ export async function createGL(canvas, base, ver = "", kit = false) {
     screen(x, y, z, w, h, type, ...d) { scr.push([x, y, z, w, h, type, d]); },
     /** Une lumière au sol en (x, y, z), de demi-axes a et b, tournée de h ; phare : elle s'évase vers l'avant. */
     pool(x, y, z, a, b, h, rgb, phare = 0) { pools.push([x, y, z, a, b, Math.cos(h), Math.sin(h), rgb, phare]); },
+    /** Le halo d'une lampe, dans l'air, de rayon r. */
+    halo(x, y, z, r, rgb) { pools.push([x, y, z, r, r, 1, 0, rgb, 0, 1]); },
     begin() { nrow = 0; scr = []; pools = []; for (const m of used) m.rows.length = 0; used = []; },
     /** Réserve une ligne ; rend son décalage dans rows. */
     row(alpha = 1, ink = 1, floor = 0) {
@@ -353,13 +355,13 @@ export async function createGL(canvas, base, ver = "", kit = false) {
       for (const q of this.layout) if (!q.hide) { const M = modele(q.m), du = (q.x - q.y) * .8660254, dv = (q.x + q.y) / 2 - (q.z || 0), l = M.parts.filter(({ u }) => u[2] + du > a0 && u[0] + du < a1 && u[3] + dv > b0 && u[1] + dv < b1); if (l.length) seen.push([q, M, l]); }
       // Les murs d'une salle s'éteignent avec elle.
       for (const [q, M] of seen) if (!M.hote) { if (q.in && !q.mod) q.dim = this.hall; } else q.dim = this.layout.find((z) => z.mod === M.hote)?.dim || 0;
-      const out = night, inn = night[0] > .995 ? night : [1, .975, .93].map((v, i) => night[i] + (v - night[i]) * .78);
+      const out = night, inn = night[2] > .995 ? night : [1, .975, .93].map((v, i) => night[i] + (v - night[i]) * .86);
       const px = cam.k * d, lod = px < LOIN[1] ? 2 : px < LOIN[0] ? 1 : 0, lv = px < 2.6 ? 2 : lod && 1, pres = this.riche && px >= PRES, set = (glass, trait) => { let lie = null; for (const [q, M, l] of seen) { let on = false; for (const g of l) if ((g.n === "glass") === glass && g.l[lod][1 + trait]) { if (!on) { on = true; const k = 1 - (q.dim || 0), night = q.in ? inn : out; gl.uniform3f(pSet.u.uOff, q.x, q.y, q.z || 0); gl.uniform4f(pSet.u.uB, ...M.light); gl.uniform4f(pSet.u.uA, ...M.uv); gl.uniform4f(pSet.u.uGap, ...(q.gap || [0, 0, 0, 0])); gl.uniform1f(pSet.u.uFade, q.m === "tout" || q.m === "site" ? 14 : M.lot ? 1e6 : q.v ? -1 : 0); gl.uniform1f(pSet.u.uSnow, q.m === "site" ? sn : 0); gl.uniform3f(pSet.u.uNight, night[0], night[1], night[2]); gl.uniform3f(pSet.u.uDim, k, k, 1 - (q.dim || 0) * .8); const kh = q.in ? this.hall : 0; gl.uniform3f(pSet.u.uHall, 1 - kh, 1 - kh, 1 - kh * .8); } const rond = pres && !M.lot && fin("k", g.l[0][0], g.l[0][1], g.l[0][0] + g.l[0][1], g.l[0][2]), vao = rond ? rond.vao : M.lot ? murs.vao : sv; if (vao !== lie) gl.bindVertexArray(lie = vao); const [i, f, t] = rond ? [0, rond.f, rond.t] : g.l[lod]; gl.drawElements(gl.TRIANGLES, trait ? t : f, gl.UNSIGNED_INT, (trait ? i + f : i) * 4); } } };
       gl.enable(gl.CULL_FACE); gl.frontFace(gl.CW); gl.cullFace(gl.BACK); use(pSet); gl.uniform1i(pSet.u.uL, 0); gl.uniform1f(pSet.u.uPied, 2 * ink / cam.k + .25); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, lt); gl.uniform1i(pSet.u.uInk, 0); set(false, 0);
       if (avec) { trierVille(a0, a1, b0, b1); use(pV); gl.uniform1f(pV.u.uT, this.temps); gl.uniform1f(pV.u.uPied, 2 * ink / cam.k + .25); gl.uniform1f(pV.u.uSnow, sn); gl.uniform1f(pV.u.uSec, this.sec); gl.uniform4f(pV.u.uBase, ...ville.V.bornes); gl.uniform3fv(pV.u.uFond, fond); gl.uniform1i(pV.u.uInk, 0); dessinerVille(lv, 0, 0, pres); gl.uniform1i(pV.u.uInk, 1); gl.uniform1f(pV.u.uPx, ink); gl.cullFace(gl.FRONT); dessinerVille(lv, 1, 0, pres); gl.cullFace(gl.BACK); use(pSet); gl.uniform1f(pSet.u.uPied, 2 * ink / cam.k + .25); }
       gl.uniform1i(pSet.u.uInk, 1); gl.uniform1f(pSet.u.uPx, ink); gl.cullFace(gl.FRONT); set(false, 1); gl.disable(gl.CULL_FACE);
       if (scr.length) { use(pScr); gl.bindVertexArray(ev); for (const [x, y, z, w, h, t, d] of scr) { gl.uniform4f(pScr.u.uO, x, y, z, 0); gl.uniform4f(pScr.u.uS, Math.abs(w), h, t, w < 0 ? 1 : 0); gl.uniform4f(pScr.u.uD, d[0] || 0, d[1] || 0, d[2] || 0, d[3] || 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } }
-      if (pools.length) { use(pP); gl.bindVertexArray(ev); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); for (const [x, y, z, a, b, c, s, k, f] of pools) { gl.uniform4f(pP.u.uO, x, y, z, 0); gl.uniform4f(pP.u.uS, a, b, c, s); gl.uniform4f(pP.u.uD, k[0], k[1], k[2], f); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } gl.depthMask(true); gl.disable(gl.BLEND); }
+      if (pools.length) { use(pP); gl.bindVertexArray(ev); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); for (const [x, y, z, a, b, c, s, k, f, air = 0] of pools) { gl.uniform4f(pP.u.uO, x, y, z, air); gl.uniform4f(pP.u.uS, a, b, c, s); gl.uniform4f(pP.u.uD, k[0], k[1], k[2], f); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } gl.depthMask(true); gl.disable(gl.BLEND); }
       if (!nrow) return;
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, rt); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ROWW, nrow, gl.RGBA, gl.FLOAT, rows);
       // Les exemplaires de chaque modèle, d'abord ceux qui font de l'ombre.

@@ -88,6 +88,7 @@ site/                  le site, en HTML, CSS et JS, sans build
 │   ├── dialogues.js           les échanges et la mémoire des personnages
 │   ├── garde.js               le tirage d'une garde ; les situations et les affluences
 │   ├── modules.js  hopital.js les salles ; leur assemblage et les chemins
+│   ├── meteo.js               la lumière du dehors selon l'heure ; ?heure=jour|soir|nuit la force
 │   ├── vue.js  chemins.js     ce que l'on voit : gestes, brancards, ménage, visites, secours, rue
 │   ├── reperes.js  bilan.js   les bulles et les noms ; le bilan de fin de garde
 │   └── icones.js  son.js      les icônes ; les sons, synthétisés
