@@ -33,7 +33,7 @@ export const meubler = (H, charge = 0) => {
   /* Les brancards d'abord : pas dans tous les hôpitaux, et côte à côte, près des urgences. */
   const urg = H.mods.filter((m) => /^(sas|urg|dechoc|radio|scan)/.test(m.sorte)), loin = (p) => { const [x, y] = en(p, (p.a + p.b) / 2, 4); return min(...urg.map((m) => Math.hypot(x - m.x - m.w / 2, y - m.y - 50))) + 24 * h1(g + p.a * .7); }, cap = { petit: 2, moyen: 4, grand: 6 }[H.taille] || 4;
   let reste = h1(g * 3.3) > .32 + .5 * charge ? 0 : max(1, Math.round(cap * (.4 + .6 * charge) * (.55 + .45 * h1(g * 5.1))));
-  for (const p of [...P].sort((a, b) => loin(a) - loin(b))) while (reste > 0 && p.b - p.a >= 23) {
+  for (const p of [...P].sort((a, b) => loin(a) - loin(b))) while (reste > 0 && !p.v && p.b - p.a >= 23) { /* jamais dans une galerie : tout le monde y passe */
     const chaise = p.b - p.a >= 30 && de() < .8, u = p.a + 13, no = attente.length + 1, [x, y] = en(p, u, 3.7), h = p.v ? (de() < .7 ? S_ : N) : de() < .5 ? E : O; attente.push({ x, y, h, no, face: face(p), seed: h1(g + no * 7.7), ide: en(p, u - 12.4, 7.4), chaise: chaise ? en(p, u + 13.4, 3.4) : null }); bloc(p, u, 3.7, 7, 3.1);
     if (chaise) { pose("stool", p, u + 13.4, 3.4, { o: { hex: "#3E8FC4" } }); bloc(p, u + 13.4, 3, 0, 2.2); } p.a += chaise ? 30 : 23; reste--;
   }
@@ -41,7 +41,7 @@ export const meubler = (H, charge = 0) => {
   let avant = ""; for (const p of P) while (p.b - p.a > 6) {
     const w = p.b - p.a; if (de() < .3) { p.a += 14; continue; }
     const l = [["sieges", 18, p.v ? 6 : 3], ["fauteuils", 13, 1.6], ["soins", 8, 1.2], ["linge", 11, 1.2], ["repas", 8, .7], ["gel", 5, 1]].filter(([k, u]) => u <= w && k !== avant && !(k === "repas" && meubles.some((q) => q.m === "repas"))); if (!l.length) break; let t = de() * l.reduce((s, q) => s + q[2], 0); const [k, L] = l.find((q) => (t -= q[2]) <= 0) || l[0], u = p.a + L / 2; avant = k;
-    if (k === "sieges") { pose("sieges3", p, u, 2.5); bloc(p, u, 2.4, 6, 2.3); for (const i of [-1, 0, 1]) sieges.push({ pos: en(p, u + 5.5 * i, 2.9), h: face(p), u: de() }); }
+    if (k === "sieges") { pose("sieges3", p, u, 2.5); bloc(p, u, 2.4, 6, 2.3); for (const i of [-1, 1]) sieges.push({ pos: en(p, u + 5.5 * i, 2.9), h: face(p), u: de() }); }
     else if (k === "fauteuils") for (const i of [-1, 1]) { pose("wheelchair", p, u + 3.2 * i, 4.4, { nb: 2 }); bloc(p, u + 3.2 * i, 3.9, 0, 3.1); }
     else if (k === "soins") { pose("cart", p, u, 3); bloc(p, u, 3, 0, 2.8); }
     else if (k === "linge") { pose("sacs", p, u, 2.6); bloc(p, u, 2.5, 2.5, 2.2); }
@@ -62,12 +62,15 @@ const passage = (H, blocs) => {
   const rangs = new Map(); for (const b of blocs) { const k = b.g; (rangs.get(k) || rangs.set(k, []).get(k)).push([b.u - b.L - b.R, b.u + b.L + b.R, PITCH - D - .9 - b.d - b.R]); } for (const l of rangs.values()) l.sort((a, b) => a[0] - b[0]);
   // De combien il faut reculer, pour qui est à v du mur d'en face.
   const recul = (l, u, v, r, rx, pente) => { let w = v; const P = 9 / pente; for (const [a, b, f] of l) { if (a - rx - u > P) break; const d = max(a - rx - u, u - b - rx, 0); if (d < P) w = min(w, f - r + d * pente); } return v - w; };
-  return (x, y, { r = 1.9, rx = r, pente = .9, dx = 0, dy = 0, voie = 0 } = {}) => {
+  /* Le mur du sud et celui de l'est sont entre nous et le couloir : qui les longe a les jambes cachées, on le croirait dans le mur. À pied, on s'en tient loin.
+     v : la distance au mur d'en face ; on resserre la moitié sud vers le milieu, sans que deux files se touchent. */
+  const vu = (v) => { const u = max(0, min(1, (v - 7) / 11)); return -3.4 * u * u * (3 - 2 * u); };
+  return (x, y, { r = 2.8, rx = r, pente = .9, dx = 0, dy = 0, voie = 0 } = {}) => {
     const G = H.galeries.find((g) => x > g.x && x < g.x + 26 && y > g.y0 && y < g.y1);
     // voie : un brancard. L'écart se mesure à sa file ; en face, on se serre de la moitié.
     const pas = (l, u, v) => { if (!voie) return -recul(l, u, v, r, rx, pente); const e = recul(l, u, voie, r, rx, pente); return v > 13 ? min(0, voie - e - v) : -.45 * e * max(0, min(1, (13 - v) / 4)); };
-    if (G) { const l = rangs.get(G), e = rangs.get("E" + G.k), t = Math.hypot(dx, dy); if ((!l && !e) || !t) return [x, y]; const k = max(0, min(1, (abs(dy) / t - .4) / .5)); return [x + ((e ? pas(e, y, x - G.x) : 0) - (l ? pas(l, y, 26 - (x - G.x)) : 0)) * k, y]; }
-    const R = x > 2 && H.plan.rangs.find((q) => x >= q.x && x <= q.f && y >= q.y + D && y < q.y + PITCH), l = R && rangs.get(R.k + "." + R.q); return l ? [x, y + pas(l, x, y - R.y - D)] : [x, y];
+    if (G) { const l = rangs.get(G), e = rangs.get("E" + G.k), t = Math.hypot(dx, dy); if (!t || (voie && !l && !e)) return [x, y]; const k = max(0, min(1, (abs(dy) / t - .4) / .5)); if (!voie) x += vu(x - G.x) * k; return [x + ((e ? pas(e, y, x - G.x) : 0) - (l ? pas(l, y, 26 - (x - G.x)) : 0)) * k, y]; }
+    const R = x > 2 && H.plan.rangs.find((q) => x >= q.x && x <= q.f && y >= q.y + D && y < q.y + PITCH), l = R && rangs.get(R.k + "." + R.q); if (R && !voie) { const t = Math.hypot(dx, dy); if (t) y += vu(y - R.y - D) * max(0, min(1, (abs(dx) / t - .4) / .5)) * max(0, min(1, (R.f - x) / 14)) * max(0, min(1, R.k ? (x - R.x) / 14 : 1)); } return l ? [x, y + pas(l, x, y - R.y - D)] : [x, y];
   };
 };
 

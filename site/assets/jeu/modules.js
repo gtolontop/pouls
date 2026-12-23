@@ -40,9 +40,9 @@ mod("hall", { w: 120, name: "Accueil", col: "#2C8FCB", floor: "hall", open: true
   put("parc", 80.6, 20.8); put("appel", 98.6, 43); put("horloge", 57.6, .9); put("poster", 44, .9); put("poster", 71, .9);
   put("vending", 83.8, 1.2); put("fountain", 94.4, 1.2); put("coinEnfants", 92, 28.4); put("poubelle", 101.2, 2.8);
   m.stands = [37, 43.6, 50.2, 66.8, 73.4, 80, 86.6, 93.2].map((x) => ({ pos: [x, 46.8], stand: true, loc: { h: S, nx: x, in: [[x, 46.8]] } }));
-  m.plants = [[3.6, 21.6], [32.6, 39], [32.6, 5]];
+  m.plants = [[3.6, 21.6], [32.6, 5]];
   const file = (x) => from(19, N, [19, 44], [19, 29], [x, 25], [x, 22.6]);
-  m.spots = { desk: file(13), desk2: file(24.6), adm: [[13, 9.4], [24.6, 9.4]], fauteuil: { ...from(60, S, [60, 50], [60, 26.6], [80.6, 26.6], [80.6, 20.8]) }, vie: [vie(from(19, N, [19, 44], [19, 38]), "idle", "visiteur"), vie(from(105, N, [105, 48], [105, 13], [88.4, 11]), "buy", "visiteur"), vie(from(5, N, [9, 47], [9, 36], [5, 33.4]), "type", "visiteur"), vie(from(31, O, [31, 48], [30.4, 27]), "listen", "agent")] };
+  m.spots = { desk: file(13), desk2: file(24.6), adm: [[13, 9.4], [24.6, 9.4]], fauteuil: { ...from(60, S, [60, 50], [60, 26.6], [80.6, 26.6], [80.6, 20.8]) }, vie: [vie(from(105, N, [105, 48], [105, 13], [88.4, 11]), "buy", "visiteur"), vie(from(5, N, [9, 47], [9, 36], [5, 33.4]), "type", "visiteur"), vie(from(29.6, O, [29.6, 48], [29.6, 25], [34.4, 16.4]), "listen", "agent")] };
 } });
 
 /* ---------- Les urgences ---------- */
@@ -145,7 +145,7 @@ const change = ({ put, from, m }) => { put("table_langer", 1, 30); put("frise", 
 etage("mater", "Maternité", "#E77FA3", "mater", X3, { chevet: ["bebe", "bebe", "bebe"], coin(k) { change(k); k.m.spots.vie.length = 1; } }); // un berceau à droite de chaque lit, la table à langer à l'entrée
 mod("psy", { name: "Psychiatrie", col: "#7C9A3C", floor: "psy", build(k) { // une chambre simple, sans rien de médical au mur, et de quoi parler
   const { put, from, m } = k; litEtage(k, 13.05, { ward: "psy", name: "Psychiatrie, lit 1" }); put("tete_lit", 13.05, "#D79F5F", 0, 0); put("chevet", 17.9, 1.7, 1); put("tabouret_etage", 6.75, 7, "#8FDCB8"); put("mural", 28, .9, 7, .92, 1.5, "arbre"); put("tapis", 25, 11.6, 13, 13.4, "#CFE0B0", "#E7F0D3"); put("sofa", 31.8, 8); put("table_basse", 27.4, 19.8, 7.4, 4.2, 2); put("rayon", 1, 30.4, 4, 12, 1); put("petit_objet", 3, 33, "radio"); put("petit_objet", 3, 39.6, "plante"); put("frise", 6, 28, "fleurs"); m.plants = [[36, 41]];
-  const s = (...p) => from(18.15, S, [23.6, 28], [23.6, 14.6], ...p); m.spots.vie = [fig(s([29.4, 14.6], [29.4, 8.6]), "sitCoudes", "patient", 4.3), fig(s([33.4, 14.6], [33.4, 8.6]), "sitVoisin", "doc", 4.3)];
+  const s = (...p) => from(18.15, S, [23.6, 28], [23.6, 14.6], ...p); m.spots.vie = [fig(s([28.8, 14.6], [28.8, 8.6]), "sitCoudes", "patient", 4.3), fig(s([34.4, 14.6], [34.4, 8.6]), "sitVoisin", "doc", 4.3)];
 } });
 
 // Dans un petit hôpital, les mères et les enfants partagent un étage.

@@ -8,6 +8,8 @@ const measure = (P) => { P.c = [0]; for (let i = 1; i < P.p.length; i++) P.c.pus
 
 /** mv : { from, to } ; lane : l'écart à l'axe du couloir ; rr : le rayon des virages ; back : on finit en marche arrière. */
 export const buildPath = (H, mv, lane, rr, back = false) => {
+  // Au comptoir, on entre par la file et on en ressort par le côté : personne ne remonte le courant. (Le moteur, lui, compte toujours le même trajet.)
+  { const h = H.byId?.hall, x = h && mv.from !== mv.to && (mv.from === h.spots.desk ? 13 : mv.from === h.spots.desk2 ? 24.6 : 0); if (x) { const e = h.glo(29.6, 47); mv = { ...mv, from: { ...mv.from, in: [e, e, h.glo(29.6, 26.5), h.glo(x, 25.2), endOf(mv.from)] } }; } }
   const r = H.route(mv.from, mv.to), P = [], F = [];
   for (let i = 0; i < r.pts.length; i++) if (!i || hyp(r.pts[i][0] - r.pts[i - 1][0], r.pts[i][1] - r.pts[i - 1][1]) > .05) { P.push(r.pts[i]); F.push(r.hall[i]); } else F[F.length - 1] ||= r.hall[i];
   if (P.length < 2) return measure({ p: [P[0] || endOf(mv.to)], b: [0] });
