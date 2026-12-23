@@ -55,3 +55,36 @@ progress::-webkit-progress-bar{background:var(--soft)}progress::-webkit-progress
 @media (max-width:1000px){.taux{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:760px){.cout .champ input{height:50px;font-size:20px}}
 @media (max-width:420px){.taux{grid-template-columns:minmax(0,1fr)}}
+
+/* Le rapport : invisible à l'écran, seul sur le papier. Une page A4 ; tout se lit en noir et blanc, sans imprimer les fonds. */
+.feuille{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 12px;margin-top:20px}
+.feuille .champ{flex:0 1 420px}
+.feuille .champ input{height:54px;margin-bottom:0;font:500 17px/1 var(--font);letter-spacing:0}
+@media (max-width:760px){.feuille .champ,.feuille .btn{flex:1 1 100%}}
+.rapport{display:none}
+@media print{
+  @page{size:A4;margin:12mm 14mm}
+  body.imprimable>*:not(.rapport){display:none!important}
+  body.imprimable{min-height:0;background:#fff}
+  .imprimable .rapport{display:block;color:#000;font:400 8.6pt/1.42 var(--font)}
+  .rapport header{display:flex;justify-content:space-between;align-items:baseline;padding-bottom:2.5mm;border-bottom:.6mm solid #000}
+  .rapport header strong{font:700 13pt/1 var(--title)}
+  .rapport h1{margin-top:5mm;font:700 18pt/1.1 var(--title);letter-spacing:-.03em;overflow-wrap:anywhere}
+  .rapport .nom{margin-top:4mm;font-size:10.5pt;font-weight:600;overflow-wrap:anywhere}.rapport .nom+h1{margin-top:1mm}
+  .rapport .chapo{margin-top:2mm;font-size:9.6pt}
+  .rapport h2{margin:4mm 0 1mm;font:700 10.5pt/1.2 var(--title);letter-spacing:-.01em}
+  .rapport p{margin-top:1.2mm}
+  .deux{display:grid;grid-template-columns:1fr 1fr;gap:0 9mm}
+  .rapport table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  .rapport th,.rapport td{padding:.85mm 0;border-bottom:.2mm solid #999;text-align:left;font-weight:400;vertical-align:top}
+  .rapport td:last-child,.rapport table:not(.libere) td,.rapport thead th{text-align:right}
+  .rapport thead th{font-weight:600}
+  .rapport .libere td:last-child{text-align:left}.rapport .libere th{width:44mm}
+  .rapport .nuage{margin-top:4mm;break-inside:avoid}.rapport .nuage figcaption{margin:0;font-size:8.6pt;font-weight:600;color:#000}
+  .rapport .rang{grid-template-columns:22mm minmax(0,1fr) 20mm;gap:0 3mm;margin:0}.rapport .rang>span{font-size:8.6pt}.rapport .rang>strong{font-size:10pt}
+  .rapport .rang>div{grid-area:auto;height:10mm;margin:0;border-color:#000}
+  .rapport .rang i{width:1.7mm;height:1.7mm;margin:-.85mm 0 0 -.85mm;border:.25mm solid #000;background:none}.rapport .rang.p i{border:.85mm solid #000;opacity:1}
+  .rapport .rang b{width:0;border-left:.7mm solid #000;background:none}
+  .rapport .rang.axe>div{height:4.5mm;border:0}.rapport .rang small{top:1mm;font-size:7.5pt;color:#000}
+  .rapport footer{margin-top:4mm;padding-top:2mm;border-top:.6mm solid #000}
+}

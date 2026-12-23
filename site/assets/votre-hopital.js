@@ -3,6 +3,7 @@
 import { CHAMPS, GARDES, ASSEZ, GRAINE, DUREE, habituel, suppose, valider, comparer, resumer } from "./jeu/mesure.js";
 import { nb, signe, pl, chiffres, verdict, etendue, nuage, RANGS } from "./resultat.js";
 import { cout } from "./cout.js";
+import { rapport, sansRapport } from "./rapport.js";
 
 const $ = (s, e = document) => e.querySelector(s), NB = "\u00a0", form = $(".saisie"), marche = $(".marche"), dit = $(".dit"), sortie = $("#resultat");
 
@@ -22,7 +23,7 @@ for (const k of NOMS) { champ(k).addEventListener("input", () => { if (k !== "vi
 let partie = null;
 const arreter = () => { for (const w of partie?.w || []) w.terminate(); partie = null; marche.hidden = true; form.hidden = false; };
 const lancer = (v) => {
-  arreter(); sortie.hidden = true; form.hidden = true; marche.hidden = false; const J = (partie = { v, w: [], R: [], i: 0, t: performance.now() }), barre = $("progress", marche), mot = $("p", marche), stop = $("button", marche); barre.value = 0; mot.textContent = "Les premières gardes commencent."; stop.textContent = "Arrêter"; dit.textContent = "Simulation en cours."; stop.focus({ preventScroll: true });
+  arreter(); sansRapport(); sortie.hidden = true; form.hidden = true; marche.hidden = false; const J = (partie = { v, w: [], R: [], i: 0, t: performance.now() }), barre = $("progress", marche), mot = $("p", marche), stop = $("button", marche); barre.value = 0; mot.textContent = "Les premières gardes commencent."; stop.textContent = "Arrêter"; dit.textContent = "Simulation en cours."; stop.focus({ preventScroll: true });
   const recu = (r) => {
     if (partie !== J) return false; J.R.push(r); const n = J.R.length, s = (performance.now() - J.t) / 1000 * (GARDES - n) / n; barre.value = n; mot.textContent = `${n}${NB}gardes sur ${GARDES}, jouées deux fois.${n > 5 && s > 3 ? ` Encore ${s > 90 ? pl(Math.round(s / 60), "minute") : pl(Math.ceil(s / 5) * 5, "seconde")} environ.` : ""}`; if (n === ASSEZ) stop.textContent = `S'arrêter là`;
     if (n < GARDES) return true; finir(J, J.R); return false;
@@ -45,7 +46,7 @@ const montrer = (v, q) => {
   ${nuage(q)}<p class="source">${etendue(q)} Ce sont des gardes simulées, pas des mesures faites chez vous.</p>
   <table class="tab mesures"><caption>Les mêmes patients, deux façons de choisir</caption><thead><tr><th scope="col">Simulé</th><th scope="col">Sans Pouls</th><th scope="col">Avec Pouls</th></tr></thead><tbody>${RANGS.map(([n, f]) => `<tr><th scope="row">${n}</th><td>${f(q.sans)}</td><td>${f(q.avec)}</td></tr>`).join("")}</tbody></table>
   <div class="btns fin"><a class="btn" href="/#chez=${NOMS.map((k) => v[k]).join("-")}">Jouer dans cet hôpital</a><button class="btn alt" type="button" data-refaire>Changer les nombres</button></div>`.replace(/ ([:;?!])/g, NB + "$1");
-  cout(q, sortie);
+  cout(q, sortie); rapport(v, q, sortie);
   $("[data-refaire]", sortie).addEventListener("click", () => { $("#nombres").scrollIntoView(); champ("visites").focus({ preventScroll: true }); });
   sortie.hidden = false; dit.textContent = "Simulation terminée. " + verdict(q); sortie.focus({ preventScroll: true }); sortie.scrollIntoView();
   if (new URLSearchParams(location.search).has("test")) window.__mesure = { v, q };

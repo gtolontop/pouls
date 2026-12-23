@@ -1,0 +1,28 @@
+// Votre hôpital, le rapport : une page A4, à imprimer ou à enregistrer en PDF par le navigateur. Tout y vient du résultat affiché ; rien n'est envoyé.
+import { suppose, DUREE, HEURES, GRAINE } from "./jeu/mesure.js";
+import { nb, signe, pl, chiffres, verdict, etendue, nuage, RANGS } from "./resultat.js";
+import { temps, calcul, duree, avecSigne, plage, enEuros, RESERVE } from "./cout.js";
+
+const NB = "\u00a0", esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); let nom = "", feuille = null, faire = null;
+const page = (v, q) => {
+  const { a, b, g, pc } = chiffres(q), t = temps(q), s = suppose(v.visites), k = calcul(q), l = (x, y) => `<tr><th scope="row">${x}</th><td>${y}</td></tr>`, sens = (m) => (m < 0 ? `${duree(m)} en plus` : m ? `${duree(m)} en moins` : "aucun écart");
+  return `<header><strong>POULS</strong><span>Rapport de simulation, ${new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</span></header>
+  ${nom ? `<p class="nom">${esc(nom)}</p>` : ""}<h1>${verdict(q)}</h1>
+  <p class="chapo">${nb(b)} min d'attente par patient avec Pouls, ${nb(a)} min sans (${signe(-pc, 0)} %). Résultat simulé, sur ${q.gardes} gardes de trois heures. Ce n'est ni une mesure faite dans votre service, ni une promesse.${q.deborde ? " Avec ces nombres, le service simulé déborde : il manque des places ou des soignants, et changer l'ordre ne suffit pas." : ""}</p>
+  <div class="deux"><section><h2>Vos nombres</h2><table>${l("Passages par jour", v.visites)}${l("Box de soins", v.box)}${l("Médecins en journée", v.doc)}${l("Infirmiers en journée", v.ide)}${l("Brancardiers en journée", v.br)}</table><p>Supposé : ${pl(s.ash, "agent d'entretien", "agents d'entretien")}, ${pl(s.sauv, "place")} de déchocage, ${pl(s.radio, "salle")} de radio, ${pl(s.scan, "scanner")}, ${s.irm ? pl(s.irm, "IRM", "IRM") : "pas d'IRM"}, ${pl(s.lits, "lit")} d'étage.</p></section>
+  <section><h2>Résultats simulés</h2><table><thead><tr><td></td><th scope="col">Sans Pouls</th><th scope="col">Avec Pouls</th></tr></thead><tbody>${RANGS.map(([n, f]) => `<tr><th scope="row">${n}</th><td>${f(q.sans)}</td><td>${f(q.avec)}</td></tr>`).join("")}</tbody></table></section></div>
+  ${nuage(q)}<p>${etendue(q)}</p>
+  <section><h2>Temps libéré, par garde simulée de trois heures</h2><table class="libere"><tbody>${l("Brancards", `${sens(t.lit)} (huit gardes sur dix : ${plage(t.litE)})`)}${l("Travail de l'équipe", `${sens(t.equipe)} (huit gardes sur dix : ${plage(t.equipeE)})`)}${l("Par métier", `médecins, ${sens(t.doc)} ; infirmiers, ${sens(t.ide)} ; brancardiers, ${sens(t.br)}`)}${k.lignes.map((x) => l(x.nom, `${avecSigne(x.min)} × ${enEuros(x.taux)}/h = ${enEuros(x.euros)}`)).join("")}${k.lignes.length > 1 ? l("Total", enEuros(k.total)) : ""}</tbody></table>${k.lignes.length ? `<p>Coûts horaires : les vôtres. ${RESERVE}</p>` : ""}</section>
+  <div class="deux"><section><h2>Méthode</h2><p>Un moteur simule l'hôpital, minute par minute, pendant ${DUREE / 60} heures d'arrivées qui commencent entre ${HEURES[0]} h et ${HEURES[1]} h, puis jusqu'à la sortie des patients. Chaque garde a son plan et ses patients, tirés d'après l'enquête Urgences 2023 de la DREES. Elle est jouée deux fois, avec les mêmes patients et la même équipe. Sans Pouls : la tâche la plus ancienne d'abord, les urgences vitales avant tout. Avec Pouls : l'ordre qu'il propose, sans connaître la suite. Gardes n° ${GRAINE} à ${GRAINE + q.gardes - 1} : les mêmes nombres redonnent le même rapport.</p></section>
+  <section><h2>Limites</h2><p>Votre organisation n'est pas la règle « sans Pouls » : si votre équipe fait mieux qu'elle, votre gain sera plus faible. La nuit, les pannes et vos propres couloirs manquent. Le laboratoire, l'imagerie et les spécialistes répondent plus vite que dans la réalité. Dans la simulation, chaque proposition est suivie ; dans un service, Pouls assiste et le soignant décide. Seul un modèle calé sur vos données dirait ce que Pouls donnerait chez vous.</p></section></div>
+  <footer>Pour caler le modèle sur vos délais : <b>contact@votrefacade.com</b>, hopital.votrefacade.com. Rapport calculé dans votre navigateur ; aucune donnée envoyée.</footer>`.replace(/ ([:;?!%»])/g, NB + "$1").replace(/« /g, "«" + NB);
+};
+/** Ajoute le bouton au résultat, et prépare la feuille : elle se refait juste avant chaque impression, avec les coûts et le nom du moment. */
+export const rapport = (v, q, sortie) => {
+  sortie.querySelector(".btns.fin").insertAdjacentHTML("beforebegin", `<section class="cout" aria-labelledby="t-rapport"><h3 id="t-rapport">Le rapport, sur une page</h3><p>Vos nombres, les résultats, la méthode et les limites, au format A4. Votre navigateur l'imprime ou l'enregistre en PDF.</p><div class="feuille"><div class="champ"><label for="nom-etab">Nom à imprimer, facultatif</label><input id="nom-etab" type="text" autocomplete="off" maxlength="60" value="${esc(nom)}"></div><button class="btn alt" type="button">Imprimer le rapport</button></div></section>`);
+  if (!feuille) { feuille = document.createElement("article"); feuille.className = "rapport"; feuille.setAttribute("aria-hidden", "true"); document.body.append(feuille); addEventListener("beforeprint", () => faire?.()); }
+  faire = () => { feuille.innerHTML = page(v, q); }; faire(); document.body.classList.add("imprimable");
+  sortie.querySelector("#nom-etab").addEventListener("input", (e) => { nom = e.target.value.trim(); }); sortie.querySelector(".feuille button").addEventListener("click", () => { faire(); print(); });
+};
+/** De nouveaux nombres : l'ancien rapport ne s'imprime plus. */
+export const sansRapport = () => { faire = null; document.body.classList.remove("imprimable"); };
