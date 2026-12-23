@@ -79,12 +79,12 @@ export const createHelico = (K) => {
   const repos = () => [P.gx, P.gy + CABINE, N];
 
   /* ---------- Le dessin ---------- */
-  const mach = (name, x, y, z, h, nb, { a = 1, ombre = false, sol = 0, ink = 1 } = {}) => { const o = gl.row(a, ink, sol); if (o >= 0) writeRigid(R, o, x, y, z, h, 1, 1, 1, nb); return o; };
+  const mach = (name, x, y, z, h, nb, { a = 1, ombre = false, sol = 0, ink = 1, neige = false } = {}) => { const o = gl.row(a, ink, sol); if (o >= 0) { writeRigid(R, o, x, y, z, h, 1, 1, 1, nb); if (!neige) R[o + 227] -= 2; /* ni la piste ni l'appareil ne se couvrent de neige (gl.js) */ } return o; };
   const dessiner = () => {
     if (!P) return; const { x, y } = P, dt = K.dt, nuit = K.night, voit = (X, Y, z, m) => K.vue(X - z, Y - z, m) || K.vue(X, Y, m); ici = !!ev && present();
     if (voit(x, y, HAUT / 2, 105)) {
       let o = mach("helipont", x, y, 0, S_, 2); const v = vol(); if (o >= 0) { R[o + 229] = v ? (K.t % 1.4 < .9 ? 1.2 : .5) : .25 + .75 * min(1, nuit * 1.6); gl.draw("helipont", o); }
-      o = mach("heligaine", P.gx, P.gy + 3.4, 0, S_, 1); if (o >= 0) gl.draw("heligaine", o); o = mach("helicab", P.gx, P.gy + 3.4, cab, S_, 1, { sol: cab }); if (o >= 0) gl.draw("helicab", o, false); o = mach("heliverre", P.gx, P.gy + 3.4, 0, S_, 1, { a: .25, ink: 0 }); if (o >= 0) gl.draw("heliverre", o, false);
+      o = mach("heligaine", P.gx, P.gy + 3.4, 0, S_, 1, { neige: true }); if (o >= 0) gl.draw("heligaine", o); o = mach("helicab", P.gx, P.gy + 3.4, cab, S_, 1, { sol: cab }); if (o >= 0) gl.draw("helicab", o, false); o = mach("heliverre", P.gx, P.gy + 3.4, 0, S_, 1, { a: .25, ink: 0 }); if (o >= 0) gl.draw("heliverre", o, false);
       // Les portes : deux vantaux en bas, deux en haut.
       for (const [i, Y, z] of [[1, P.gy + 2.8, FL], [0, P.gy - 33.4, HAUT]]) for (const s of [-1, 1]) { const l = 3.3 * (1 - .86 * portes[i]); thing("slab", P.gx + s * (6.6 - l), Y, z, S_, { hex: "#C9D8E2", sx: .2 * l, sy: .06, sz: 2.02, sh: false }); }
       o = mach("helimanche", P.gx - 4, P.gy - 6, 78, CAP + PI / 2 + .35 + .16 * sin(K.t * .7) + PI, 4, { sol: HAUT }); if (o >= 0) { const f = v && v[2] < 60 ? 1 : 0; manche += (f - manche) * min(1, 2 * dt); for (const i of [1, 2, 3]) turnBone(R, o, i, rig.helimanche[i], .05 * sin(K.t * (2.1 + 5 * manche) + i) + (1 - .6 * manche) * .1, .07 * sin(K.t * (1.7 + 4 * manche) - i)); gl.draw("helimanche", o, false); }

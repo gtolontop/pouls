@@ -7,9 +7,12 @@ import { tirer, SCENARIOS, NIVEAUX } from "./garde.js";
 import { build, layout, FL, floorZ } from "./hopital.js";
 import { profilDe, traitsDe } from "./profils.js";
 import { villeDe } from "./ville.js";
+import { lumiereA } from "./meteo.js";
 import { createSim, appliquer, nomDe, gravVue } from "./moteur.js";
 import { ageDit, lignes, parleur } from "./contexte.js";
 import { pouls } from "./pouls.js";
+import { garde as surMesure, batir, valider } from "./mesure.js";
+import { raconter, raisonDe } from "./pourquoi.js";
 import { METIER, GRAV, svg } from "./icones.js";
 import { fantome, tranches, page, resume, premiere, quoi, hm, min1 } from "./bilan.js";
 import { jouer, son, basculer, vibrer } from "./son.js";
@@ -20,8 +23,10 @@ import { annonceDe, texteDe, PAROLES, FAMILLES, un, mots, bas, motifDe, plainteD
 
 const V = "?v=55", RATE = .36, C30 = Math.cos(Math.PI / 6), clampv = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (u) => u * u * (3 - 2 * u), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const mem = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("pouls-" + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem("pouls-" + k, JSON.stringify(v)); } catch {} } };
+// Votre hôpital (/votre-hopital/) : ses nombres arrivent après le #, qui ne quitte pas le navigateur.
+const chez = (g) => Object.values(g.lieu.mesure).join("-"), HOTE = (() => { const [visites, box, doc, ide, br] = location.hash.match(/^#chez=([\d-]+)$/)?.[1].split("-") || []; return valider({ visites, box, doc, ide, br }); })();
 // L'hôpital d'une garde : son plan dépend de la graine et du profil tiré avec elle. cle : son nom dans la mémoire du navigateur ; le 4 écarte les scores d'avant, quand les mêmes graines donnaient d'autres gardes.
-const hopital = (g) => build(g.seed, layout(g.seed, g.lieu || g.taille)), cle = (g) => "4:" + g.seed + g.niveau + (g.evenement?.cle || ""), alea = (l) => l[Math.floor(Math.random() * l.length)];
+const hopital = (g) => (g.lieu?.mesure ? batir(g) : build(g.seed, layout(g.seed, g.lieu || g.taille))), cle = (g) => "4:" + g.seed + g.niveau + (g.lieu?.mesure ? chez(g) : "") + (g.evenement?.cle || ""), alea = (l) => l[Math.floor(Math.random() * l.length)];
 /** Ce que fait quelqu'un : le geste qui a son propre nom le garde. */
 const fait = (T, mot = label) => (T.nom ? bas(T.nom) + (T.p ? ", " + T.p.nom : "") : mot(T));
 const app = document.querySelector(".jeu"); if (app) start().catch((e) => { console.warn(e); window.sansJeu?.(); });
@@ -64,7 +69,7 @@ async function start() {
     for (const i of [0, 1]) { const e = Math.sign(q[i]) * Math.max(0, Math.abs(q[i]) - m[i]); elan[i] = clampv(elan[i] + (w * w * e - 2 * w * elan[i]) * dt, -vmax, vmax); } cam.x += elan[0] * dt; cam.y += elan[1] * dt; clamp();
   };
   // Trop lent : la finesse baisse d'un cran, mais seulement entre deux gardes ; en pleine partie, le changement se verrait.
-  const FIN = [2, 1.5, 1.15]; let fin = 0, lent = 0, nb = 0, veut = 0; /* si l'appareil ne suit pas, l'image s'adoucit d'un cran, tout de suite ; elle ne remonte pas, pour ne pas osciller */ const pace = (ms) => { if (ms > 250 || !vue.built) return; lent += ms; if (++nb < 120) return; if (lent / nb > 22 && veut < 2) { veut = fin + 1; gl.pr = FIN[fin = veut]; } lent = nb = 0; };
+  const FIN = [2, 1.5, 1.15]; let fin = 0, lent = 0, nb = 0, veut = 0; /* si l'appareil ne suit pas, l'image s'adoucit d'un cran, tout de suite ; elle ne remonte pas, pour ne pas osciller */ const pace = (ms) => { if (ms > 250 || !vue.built) return; lent += ms; if (++nb < 120) return; if (lent / nb > 22 && veut < 2) { veut = fin + 1; gl.pr = FIN[fin = veut]; gl.riche = false; } lent = nb = 0; };
   const mesurer = () => {
     const grand = app.classList.contains("plein"), tour = grand && tactile && innerHeight > innerWidth && innerWidth < 760; if (tour !== tourne) { tourne = tour; app.classList.toggle("tourne", tour); } app.style.width = tour ? innerHeight + "px" : ""; app.style.height = tour ? innerWidth + "px" : "";
     const cs = getComputedStyle(E.choc), en = ["Top", "Right", "Bottom", "Left"].map((k) => parseFloat(cs["padding" + k]) || 0), w0 = scene.clientWidth, h0 = scene.clientHeight; if (w0 < 60 || h0 < 60) return; W = w0; Hh = h0; court = grand && Hh < 520; const mob = W < 760 && !court, on = jeuOn(); pad = on ? (court ? [48, 6, 54, 6] : mob ? [64, 6, 104, 6] : [66, W > 1080 && etat === "jeu" ? 306 : 10, 96, 10]) : etat === "vitrine" ? (mob ? [10, 6, 74, 6] : [8, 8, 8, 8]) : etat === "intro" ? [14, 14, 14, 14] : [66, 10, 20, 10];
@@ -72,8 +77,7 @@ async function start() {
   };
   new ResizeObserver(mesurer).observe(scene); addEventListener("resize", mesurer);
   const vis = (x, y, m = 30) => { const [a, b] = toScreen(x, y, 6), p = m * cam.k; return a > -p && a < W + p && b > -p && b < Hh + p * 1.4; };
-  const NUIT = [[0, .66, .72, .98], [5, .68, .74, .98], [7, 1, .93, .88], [9, 1, 1, 1], [17.5, 1, 1, 1], [19.5, 1, .9, .84], [21.5, .74, .76, .98], [24, .66, .72, .98]];
-  const jour = () => { const h = (((garde.start + S.now) / 60) % 24 + 24) % 24; for (let i = 1; i < NUIT.length; i++) if (h <= NUIT[i][0]) { const a = NUIT[i - 1], b = NUIT[i], u = (h - a[0]) / (b[0] - a[0]); return [1, 2, 3].map((j) => a[j] + (b[j] - a[j]) * u); } return [1, 1, 1]; };
+  const jour = () => lumiereA((((garde.start + S.now) / 60) % 24 + 24) % 24);
   // En vitrine, la caméra suit Pouls : une décision, celui qu'il envoie, le geste auprès du patient, puis la suivante. De temps
   // en temps, l'hôpital entier. Un ressort amorti la porte : ni à-coup, ni coupe. La souris reprend la main ; au repos, le film repart.
   let film = null, prises = 0, vus = [], touche = 0; const ress = { x: 0, y: 0, k: 0 }, phrase = $(".vitrine p"), dit = (h) => { if (phrase.dataset.h !== h) { phrase.dataset.h = h; phrase.innerHTML = `<span>${h}</span>`; } };
@@ -174,7 +178,7 @@ async function start() {
   };
   // Un événement imposé par l'adresse (evenements.js) : il vaut pour toutes les gardes de la page, sauf la vitrine.
   const EVT0 = new URLSearchParams(location.search).get("evenement"); let EVT = null;
-  const poser = (seed, niveau, { fresh = true, force = null } = {}) => { if (veut !== fin) gl.pr = FIN[fin = veut]; garde = tirer(seed, niveau, force, null, EVT); H = hopital(garde); cadre(); S = null; suivi = null; M = memoire(); gens = new Map(); entendu = new Set(); plat = scene_(); fondT = dernierFond = 0; duel = null; const s = createSim(garde, H, { on: evt }); S = s; vue.load(s, { fresh: fresh && !calm }); sel = hov = null; portraits = new Map(); chips = []; courbe = [0]; file.length = 0; annT = 0; traits = []; effets = []; guide = null; app.classList.remove("guide"); E.mom.dataset.m = ""; devant = 0; devantT = 0; bientot = exploit = false; but = null; E.luin.textContent = "À battre"; E.lui.style.color = "var(--ink)"; E.lui.parentNode.style.display = niveau === "guide" ? "none" : ""; E.moi.parentNode.classList.remove("mene"); ncmd = 0; duel = null; E.mom.classList.remove("on"); return s; };
+  const poser = (seed, niveau, { fresh = true, force = null } = {}) => { if (veut !== fin) gl.pr = FIN[fin = veut]; garde = niveau === "mesure" ? surMesure(seed, HOTE, 60) : tirer(seed, niveau, force, null, EVT); H = hopital(garde); cadre(); S = null; suivi = null; M = memoire(); gens = new Map(); entendu = new Set(); plat = scene_(); fondT = dernierFond = 0; duel = null; const s = raconter(createSim(garde, H, { on: evt })); S = s; vue.load(s, { fresh: fresh && !calm }); sel = hov = null; portraits = new Map(); chips = []; courbe = [0]; file.length = 0; annT = 0; traits = []; effets = []; guide = null; app.classList.remove("guide"); E.mom.dataset.m = ""; devant = 0; devantT = 0; bientot = exploit = false; but = null; E.luin.textContent = "À battre"; E.lui.style.color = "var(--ink)"; E.lui.parentNode.style.display = niveau === "guide" ? "none" : ""; E.moi.parentNode.classList.remove("mene"); ncmd = 0; duel = null; E.mom.classList.remove("on"); return s; };
   // Ce que Pouls décide, au moment où il le décide : un trait, de celui qui part à celui qui l'attend.
   let traits = [], ncmd = 0, duel = null; const ordresDe = () => { const t = performance.now() / 1000; for (; ncmd < S.cmds.length; ncmd++) { const c = S.cmds[ncmd]; if (c.by === "pouls" && c.k === "a" && etat === "revoir") traits.push({ s: c.S, T: c.T, t }); } traits = traits.filter((q) => t - q.t < 1.7); effets = effets.filter((q) => t - q.t < (q.mot ? 2.1 : .8)); };
   const vitrine = (fresh = true) => { EVT = false; etat = "vitrine"; app.dataset.etat = etat; seedV = (seedV * 7 + 13) % 9973; poser(seedV, "normal", { fresh: false }); EVT = EVT0; vue.lively = false; S.policy = pouls(); S.advance(14 + 30 * Math.random()); ncmd = S.cmds.length; vue.load(S, { fresh }); vue.lively = true; vitesse = 1; cam.user = false; cam.to = null; film = null; prises = 0; vus = []; ress.x = ress.y = ress.k = 0; mesurer(); cam.k = Math.max(fitK() * .97, 1.5); cam.x = (ALL[0] + ALL[2]) / 2; cam.y = (ALL[1] + ALL[3]) / 2; fermer(); };
@@ -213,10 +217,10 @@ async function start() {
     if (G.T.by) { G.qui = G.T.by; G.t = 0; return; } if (!S.open.includes(G.T)) { G.T = null; G.i++; return; } v(0); const n = `<b>${esc(G.T.p.nom)}</b>`;
     if (sel === G.T) { const s = S.staff.filter((q) => q.role === G.T.role && !q.off).sort((a, b) => eta(G.T, a) - eta(G.T, b))[0]; dire(`<b>${esc(s.nom.split(" ")[0])}</b> est ${s.f ? "la" : "le"} plus proche : <b>touchez son nom.</b>`); } else dire(`${mots(L.mot, G.T.p.info.f, { n })} <b>Touchez sa bulle.</b>`);
   };
-  const partir = () => {
+  const adresse = () => (garde.lieu?.mesure ? `/#chez=${chez(garde)}` : `?garde=${garde.seed}-${garde.niveau}${EVT ? "&evenement=" + EVT : ""}`), partir = () => {
     if (!document.fullscreenElement) ecran(true);
     fermer(); etat = "jeu"; app.dataset.etat = etat; if (garde.seul.length) S.policy = pouls(garde.seul); vitesse = 1; ordres = 0; courbe = [0]; faireEquipe(); vit(1); mesurer(); cadrer(); jouer("debut"); const g = garde; setTimeout(() => { if (garde === g && etat === "jeu") { if (g.niveau !== "guide") but = fantome(g, hopital(g), true); fant = fantome(g, hopital(g)); } }, 900); vu(garde);
-    history.replaceState(null, "", `?garde=${garde.seed}-${garde.niveau}${EVT ? "&evenement=" + EVT : ""}`);
+    history.replaceState(null, "", adresse());
   };
   const quitter = () => { retenir(); E.mom.classList.remove("on"); ecran(false); plein(false); history.replaceState(null, "", location.pathname); vitrine(); };
   let resultat = null; const attendre = () => new Promise((r) => setTimeout(r));
@@ -268,12 +272,12 @@ async function start() {
   };
   const placer = () => { if (!sel?.sig || !E.choix.classList.contains("on") || W < 760 || court) { if (court) E.choix.style.transform = ""; return; } const q = rep.where(sel); if (!q) return; const w = E.choix.offsetWidth, h = E.choix.offsetHeight, x = q.x + 26 + w > W - 8 ? q.x - 26 - w : q.x + 26, y = clampv(q.y - 30, pad[0], Math.max(pad[0], Hh - pad[2] - h - 6)); E.choix.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`; };
   const choisir = (o) => { suivi = etat === "vitrine" || (guide && !guide.fin) ? null : o?.pt ? o : o?.sig && o.p === suivi ? suivi : null; sel = o; choix(o?.sig ? o : null); };
-  const complet = (T, s) => !T.hurry && !!s.cur && s.queue.length >= NIVEAUX[garde.niveau].file && T.by !== s;
+  const complet = (T, s) => !T.hurry && !!s.cur && s.queue.length >= (NIVEAUX[garde.niveau]?.file ?? 2) && T.by !== s;
   const envoyer = (T, s, front = false) => {
     if (complet(T, s)) { jouer("no"); vibrer(30); const a = vue.actorOf(s), q = chips.find((c) => c.s === s); if (a && plat.libre(a)) vue.say(a, alea(PAROLES.plein), 1.6, "bad"); if (q) rejoue(q.b, "refus"); return false; }
     if (!S.assign(T, s, { front, coupe: coupe(T, s) })) { jouer("no"); return false; } ordres++; jouer("go"); vibrer(12); traits.push({ s, T, t: performance.now() / 1000, c: METIER[s.role].c }); const a = vue.actorOf(s); if (a) { a.hop = .35; if (Math.random() < .34) vue.murmure(a, s.queue.length ? PAROLES.ensuite : PAROLES.oui, 1.4); } if (sel === T) choisir(suivi); return true;
   };
-  const surEquipe = (s) => { if (etat === "revoir") { const a = vue.actorOf(s); if (a) aller(a.x, a.y, Math.max(cam.k, 4.5)); return; } if (etat !== "jeu") return; jouer("tap"); if (sel?.sig && sel.role === s.role) return envoyer(sel, s); if (sel === s) { const a = vue.actorOf(s); if (a) aller(a.x, a.y, Math.max(cam.k, 4.5)); return choisir(null); } choisir(s); };
+  const surEquipe = (s) => { if (etat === "revoir") { const a = vue.actorOf(s); if (a) aller(a.x, a.y, Math.max(cam.k, 4.5)); return choisir(sel === s ? null : s); } if (etat !== "jeu") return; jouer("tap"); if (sel?.sig && sel.role === s.role) return envoyer(sel, s); if (sel === s) { const a = vue.actorOf(s); if (a) aller(a.x, a.y, Math.max(cam.k, 4.5)); return choisir(null); } choisir(s); };
   const surTache = (T) => { if (etat !== "jeu") return; if (guide && !guide.fin && guide.T !== T) return; jouer("tap"); if (sel?.staff && sel.role === T.role && T.by !== sel) { envoyer(T, sel); return; } if (sel === T && !T.by) { const s = S.staff.filter((q) => q.role === T.role && !q.off && !q.part && !complet(T, q)).sort((a, b) => eta(T, a) - eta(T, b))[0]; if (s) return envoyer(T, s); jouer("no"); return; } if (T.state === "doing") return choisir(T.p || null); choisir(sel === T ? null : T); };
 
   /* ---------- Ce que l'on annonce, ce que l'on explique ---------- */
@@ -293,10 +297,12 @@ async function start() {
     const l = S.open.filter((T) => T.p === p && T.state !== "doing"); if (l.length) return l.map((T) => { const s = T.by, n = s?.nom.split(" ")[0], x = T.nom ? "pour " + bas(T.nom) : T.kind === "move" ? (T.img ? "pour partir en imagerie" : "pour partir en " + bas(T.dest.name)) : mots(POUR[T.kind] || "", p.info.f), y = p.info.f ? x.replace("pour le ", "pour la ") : x; return maj(`attend ${UN[T.role]}, ${y} : ${!s ? "personne d'envoyé" : T.state === "queued" ? `${n} viendra ensuite` : T.state === "go" ? `${n} arrive` : `${n} est là`}`); }).join("<br>");
     const sale = p.need === "box" && !p.place ? S.H.places.filter((q) => q.kind === "box" && q.dirty).length : 0; return maj(p.doing || "se repose") + (sale ? `, ${sale} box à désinfecter` : "") + (p.need === "lit" && S.plein ? ", les étages sont pleins" : "");
   };
+  // Touché, un patient ou un soignant que Pouls vient d'envoyer dit pourquoi, en une phrase.
+  const pourquoi = (T) => { const r = raisonDe(T); return r ? `<small class="pq"><b>Choix de Pouls.</b> ${esc(r.replace(/^./, (c) => c.toUpperCase()))}.</small>` : ""; };
   const fiche = () => {
     const p = sel?.pt ? sel : !sel?.sig && hov?.pt ? hov : null, s = sel?.staff ? sel : hov?.staff ? hov : null, autre = hov && !hov.pt && !hov.staff && !hov.sig ? hov : null; let h = "";
-    if (p && !p.gone) { const i = p.info, ctx = p.old ? "" : lignes(p).map((s) => mots(s, i.f)).join(" · "); h = `<b>${esc(p.nom)}, ${ageDit(i)}</b>${p.known && !p.old && gravVue(p) ? `<i style="--g:${GRAV[p.grav]}">Tri ${triLevel({ ...i, grav: p.grav })}</i>` : ""}<p>${p.old ? "Hospitalisé" + (i.f ? "e" : "") : p.belly || p.baby != null ? "Maternité" : !p.known ? "Motif à préciser au tri" : rdv(p) ? (i.motif === 16 ? "Consultation" : { dialyse: "Séance de dialyse", onco: "Séance de chimiothérapie" }[p.place?.kind || p.need] || "Séance programmée") : esc(motifDe(i))}</p>${p.known && urgent(p) && ligne(qui(p), i) ? `<small>${esc(ligne(qui(p), i))}</small>` : ""}${p.dx ? `<p>${esc(p.dx)}</p>` : dits(p)}${ctx ? `<small>${esc(ctx)}</small>` : ""}<small>${attente(p)}${p.wait > 1 && !p.old ? `<br>${Math.round(p.wait)} min d'attente au total` : ""}</small>`; }
-    else if (s) { h = `<b>${esc(s.nom)}</b><p>${(s.f && METIER[s.role].unf) || METIER[s.role].un}</p><small>${enCours(s)[0].replace(/^./, (c) => c.toUpperCase())}</small>${s.queue.length ? `<ol>${s.queue.map((T) => `<li>${nomDe(T)}${T.p ? ", " + esc(T.p.nom) : ""}</li>`).join("")}</ol>` : ""}`; }
+    if (p && !p.gone) { const i = p.info, ctx = p.old ? "" : lignes(p).map((s) => mots(s, i.f)).join(" · "); h = `<b>${esc(p.nom)}, ${ageDit(i)}</b>${p.known && !p.old && gravVue(p) ? `<i style="--g:${GRAV[p.grav]}">Tri ${triLevel({ ...i, grav: p.grav })}</i>` : ""}<p>${p.old ? "Hospitalisé" + (i.f ? "e" : "") : p.belly || p.baby != null ? "Maternité" : !p.known ? "Motif à préciser au tri" : rdv(p) ? (i.motif === 16 ? "Consultation" : { dialyse: "Séance de dialyse", onco: "Séance de chimiothérapie" }[p.place?.kind || p.need] || "Séance programmée") : esc(motifDe(i))}</p>${p.known && urgent(p) && ligne(qui(p), i) ? `<small>${esc(ligne(qui(p), i))}</small>` : ""}${p.dx ? `<p>${esc(p.dx)}</p>` : dits(p)}${ctx ? `<small>${esc(ctx)}</small>` : ""}<small>${attente(p)}${p.wait > 1 && !p.old ? `<br>${Math.round(p.wait)} min d'attente au total` : ""}</small>${pourquoi(S.open.find((T) => T.p === p && raisonDe(T)))}`; }
+    else if (s) { h = `<b>${esc(s.nom)}</b><p>${(s.f && METIER[s.role].unf) || METIER[s.role].un}</p><small>${enCours(s)[0].replace(/^./, (c) => c.toUpperCase())}</small>${s.queue.length ? `<ol>${s.queue.map((T) => `<li>${nomDe(T)}${T.p ? ", " + esc(T.p.nom) : ""}</li>`).join("")}</ol>` : ""}${pourquoi(s.cur)}`; }
     else if (autre) h = `${autre.nom ? `<b>${esc(autre.nom)}</b>` : ""}<small>${esc((autre.doing || "").replace(/^./, (c) => c.toUpperCase()))}</small>`;
     if (E.fiche.dataset.h !== h) { E.fiche.dataset.h = h; if (h) E.fiche.innerHTML = h; E.fiche.classList.toggle("on", !!h); }
   };
@@ -319,7 +325,7 @@ async function start() {
   scene.addEventListener("pointerup", lache); scene.addEventListener("pointercancel", lache); scene.addEventListener("pointerleave", () => { if (!doigts.size) hov = null; });
   scene.addEventListener("wheel", (e) => { if (etat === "vitrine" && !e.ctrlKey) return; e.preventDefault(); zoom(...rel(e), cam.k * Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0014))); }, { passive: false }); scene.addEventListener("dblclick", (e) => { if (!rep.at(...rel(e))) zoom(...rel(e), cam.k * 1.6); });
   const vit = (v) => { vitesse = v; for (const b of app.querySelectorAll(".vit button")) b.classList.toggle("on", +b.dataset.v === v); app.classList.toggle("arret", !v); }; let avant = 1; const pause = () => { if (vitesse) { avant = vitesse; vit(0); } else vit(avant || 1); jouer("tap"); };
-  const lien = async (b) => { const u = `${location.origin}${location.pathname}?garde=${garde.seed}-${garde.niveau}${EVT ? "&evenement=" + EVT : ""}&defi=${Math.round(resultat.vous.wait * 10) / 10}`; try { await navigator.clipboard.writeText(u); } catch {} const s = b.querySelector("span"); if (s) { s.textContent = "Lien copié"; setTimeout(() => (s.textContent = "Lancer un défi"), 1800); } };
+  const lien = async (b) => { const u = garde.lieu?.mesure ? location.origin + adresse() : `${location.origin}${location.pathname}${adresse()}&defi=${Math.round(resultat.vous.wait * 10) / 10}`; try { await navigator.clipboard.writeText(u); } catch {} const s = b.querySelector("span"); if (s) { s.textContent = "Lien copié"; setTimeout(() => (s.textContent = "Lancer un défi"), 1800); } };
   const suite = (sens = 1) => { const l = S.open.filter((T) => T.state === "open" && !T.by && !garde.seul.includes(T.role)).sort(tri); if (!l.length || etat !== "jeu") return; const T = l[(l.indexOf(sel) + (sens > 0 ? 1 : l.length - 1)) % l.length], q = anchor(vue, T); choisir(T); if (q && W >= 760 && !court) aller(q[0], q[1]); };
   const FAIRE = { suite: () => { jouer("tap"); suite(); }, moment: (b) => moment(+b.dataset.i), suivre, jouer: () => { son.actif = true; jouer("tap"); ecran(true); defi = 0; lancer(); }, passer: () => { jouer("tap"); finGuide(); }, detail: () => { jouer("tap"); detail = !detail; montrer(); }, autre: () => vitrine(true), partir, neuve: () => { jouer("tap"); defi = 0; lancer(); }, encore: () => { jouer("tap"); garde.niveau === "guide" ? lancer() : lancer(garde.seed, garde.niveau); }, revoir, quitter: () => (etat === "revoir" ? (revue = null, duel = null, E.mom.classList.remove("on"), montrer()) : quitter()), son: (b) => { b.innerHTML = svg(basculer() ? "son" : "muet"); }, lien };
   for (const b of document.querySelectorAll("[data-jouer]")) b.addEventListener("click", (e) => { e.preventDefault(); FAIRE.jouer(); });
@@ -343,6 +349,6 @@ async function start() {
     rep.draw({ murs, W, H: Hh, d: ov.width / W, k: cam.k, S, vue, toScreen, sel: etat === "vitrine" ? sel || film?.s || null : sel, hov, jeu: etat === "jeu" ? true : etat === "intro" ? "nu" : false, pad, traits, duel, effets, calme: calm, court: court || W < 760, cible: guide?.T }); if ((hudT -= dt) < 0) { hudT = .1; hud(.1); murs = [E.ann.classList.contains("on") && [E.ann, .5], [E.suite, 0]].filter((q) => q && q[0].offsetWidth).map(([e, u]) => { const x = e.offsetLeft - u * e.offsetWidth, y = e.offsetTop; return [x, y, x + e.offsetWidth, y + e.offsetHeight]; }); if (vue.helico.annonce() && etat === "jeu") { annonce(mot("evt_helico"), "rouge"); jouer("amb"); } fiche(); suivreGuide(.1); veille(.1); } placer(); annoncer(dt);
   };
   new IntersectionObserver((l) => (visible = l[0].isIntersecting)).observe(app);
-  const g = new URLSearchParams(location.search).get("garde")?.match(/^(\d{1,5})-(guide|express|calme|normal|dur|crise)$/); vitrine(!g); defi = Math.max(0, Math.min(999, parseFloat(new URLSearchParams(location.search).get("defi")) || 0)); if (g) intro(+g[1], g[2]); requestAnimationFrame(image); setTimeout(() => app.classList.add("pret"), 60);
+  const g = new URLSearchParams(location.search).get("garde")?.match(/^(\d{1,5})-(guide|express|calme|normal|dur|crise)$/); vitrine(!g && !HOTE); defi = Math.max(0, Math.min(999, parseFloat(new URLSearchParams(location.search).get("defi")) || 0)); if (g) intro(+g[1], g[2]); else if (HOTE) intro(neuve(), "mesure"); requestAnimationFrame(image); setTimeout(() => app.classList.add("pret"), 60);
   if (new URLSearchParams(location.search).has("test")) window.__jeu = { get S() { return S; }, get etat() { return etat; }, cam, vue, rep, vit, envoyer, choisir, get suivi() { return suivi; }, pos: (a) => toScreen(a.x, a.y, 8), eta, aller, gl, avance: (m) => { S.advance(Math.min(garde.duree, S.now + m)); }, get resultat() { return resultat; }, get garde() { return garde; }, get guide() { return guide; } };
 }

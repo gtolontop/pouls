@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { build, layout } from "../site/assets/jeu/hopital.js";
 import { CLES, lieuDe } from "../site/assets/jeu/profils.js";
 import { AMBIANCES, createDehors, surCourbe, tracer, villeDe } from "../site/assets/jeu/ville.js";
+import { GABARIT, poser } from "../site/assets/jeu/conduite.js";
 import { ARBRES, ARBUSTES, enSaison } from "../site/assets/jeu/flore.js";
 import { tirer } from "../site/assets/jeu/garde.js";
 const N = +(process.argv[2] || 15), VIE = +(process.argv[3] ?? 2), { abs, cos, sin, max, floor } = Math, M = JSON.parse(readFileSync(new URL("../site/assets/art/ville.json", import.meta.url))).decor.models;
@@ -32,7 +33,7 @@ const garage = (H, V, p, n) => {
   const plein = autos.length / p.places.length; pleins.push(plein); if (p === V.pk && (plein < .6 || plein > .95)) note("remplissage", `${n} ${plein.toFixed(2)}`);
   if (p !== V.pk) return; if (!p.va) return note("visiteur sans place", n);
   const durs = [...corps, ...l.filter((o) => ARBRES[o.esp] || /^(guerite|barriere|lampe|recharge)$/.test(o.m)).map((o) => ({ x: o.x, y: o.y, L: large(o), w: large(o), u: [1, 0] }))];
-  for (const [k, C, e] of [["va", p.va, 12.6], ["recule", p.recule, 12], ["part", p.part, 12.6]]) for (let s = e; s <= C.len; s += 2) { const f = (v) => { if (v <= C.len) return surCourbe(C, v); const a = surCourbe(C, C.len), b = surCourbe(C, C.len - 6), d = (v - C.len) / 6; return [a[0] + (a[0] - b[0]) * d, a[1] + (a[1] - b[1]) * d]; }, a = f(s - e), b = f(s + e), d = Math.hypot(b[0] - a[0], b[1] - a[1]), c = { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, L: 20.4, w: 8.8, u: [(b[0] - a[0]) / d, (b[1] - a[1]) / d] }; const o = durs.find((o) => mord(c, o)); if (o) { note("le visiteur accroche", `${n} ${k} ${c.x | 0},${c.y | 0} contre ${o.x | 0},${o.y | 0}`); break; } }
+  for (const k of ["va", "recule", "part"]) for (let s = 0, c = { lat: 0 }; s <= p[k].len; s += 2) { poser(c, p[k], s, GABARIT.car, k === "recule"); const q = { x: c.x, y: c.y, L: 20.2, w: 8.6, u: [cos(c.h), sin(c.h)] }, o = durs.find((o) => mord(q, o)); if (o) { note("le visiteur accroche", `${n} ${k} ${c.x | 0},${c.y | 0} contre ${o.x | 0},${o.y | 0}`); break; } }
 };
 /* ---------- Ce qui pousse ----------
    Une ville a son caractère : quelques espèces, pas toutes ; en aucune saison un modèle inconnu ; les trottoirs ne portent pas plus d'arbres
@@ -54,7 +55,7 @@ const tracee = (H, V0, q) => {
   const roule = atteint(V, (x, y) => ROULE.test(V.type(x, y) || ""), W.c, (y0 + y1) / 2); for (const [n, l] of [["ambulances", V.quais], ["parking", V.parkings.flatMap((k) => k.places).map((p) => [p.x, p.y])], ["livraisons", [[V.lg.x0 + 60, V.lg.y0 + 14]]]]) for (const [x, y] of l) if (!roule(x, y)) note("accès coupé", q + " " + n);
   // Tout ce qui roule, avec sa largeur, reste sur la chaussée.
   const suit = (C, l, n) => { for (let s = 0; s <= C.len; s += 5) { const [x, y] = surCourbe(C, s), [a, b] = surCourbe(C, s + 1), [c, d] = surCourbe(C, s - 1), k = Math.hypot(a - c, b - d) || 1; for (const e of [-l, l]) { const X = x - (b - d) / k * e, Y = y + (a - c) / k * e; if (dans(X, Y) && !ROULE.test(V.type(X, Y) || "")) return note("hors de la chaussée", `${q} ${n} ${X | 0},${Y | 0} ${V.type(X, Y)}`); } } };
-  for (const v of V.voies) suit(v.C, 8.5, v.nom); for (const [i, e] of V.voie.entree.entries()) { suit(e.av, 10, "ambulance " + i); suit(e.ar, 10, "ambulance " + i); suit(V.voie.sortie[i], 10, "sortie " + i); } if (V.pk.va) for (const k of ["va", "recule", "part"]) suit(V.pk[k], 8, "parking " + k);
+  for (const v of V.voies) suit(v.C, 8.5, v.nom); for (const [i, e] of V.voie.entree.entries()) { suit(e.av, 10, "ambulance " + i); suit(e.ar, 10, "ambulance " + i); suit(V.voie.sortie[i], 10, "sortie " + i); } if (V.pk.va) for (const k of ["va", "recule", "part"]) suit(V.pk[k], 7.6, "parking " + k);
   // Les bâtiments.
   for (const [i, b] of V.batiments.entries()) {
     const r = [b.x0, b.y0, b.x1, b.y1], n = `${q} ${b.nom} ${r.map(Math.round)}`; if (b.x0 < x0 - .5 || b.y0 < y0 - .5 || b.x1 > x1 + .5 || b.y1 > y1 + .5) note("hors de la maquette", n);
@@ -75,7 +76,7 @@ const boite = (c, r = 0) => ({ x: c.x, y: c.y, L: (c.L || 28) - 1 - r, w: (c.w |
 const vivre = (g, H, V, secondes) => {
   const place = (a, x, y, h) => Object.assign(a, { x, y, h }), D = createDehors(V, g.evs, { gl: {}, R: [], rig: {}, actor: (key, look, seed, o) => ({ key, look, seed, x: 0, y: 0, h: 0, al: 0, ...o }), place, lookOf: () => ({ pal: [] }), thing() {}, assis: place, vis: () => true, decor: "" });
   let now = 0, vehs = [], choc = 0, n = 0; const vu = new Set(), venus = new Set(), repartis = new Set(); for (let i = 0; i < secondes * 20; i++) {
-    now += .018; for (const ev of g.evs) if (ev.k === "amb" && D.arrive.get(ev) - now < 4.3 && ev.t > now - .1 && !vu.has(ev)) { vu.add(ev); const b = V.quais.find((q) => !vehs.some((v) => v.bay === q && !v.left)); if (b) vehs.push({ bay: b, t0: ev.t, ev, h: 0, wd: 0, open: 0, C: null }); } for (const v of vehs) { if (now > v.t0 && !v.C) v.C = {}; if (v.C && now > v.t0 + 6) v.C.gone = true; }
+    now += .018; for (const ev of g.evs) if (ev.k === "amb" && D.arrive.get(ev) - now < D.AVANT && ev.t > now - .1 && !vu.has(ev)) { vu.add(ev); const b = V.quais.find((q) => !vehs.some((v) => v.bay === q && !v.left)); if (b) vehs.push({ bay: b, t0: ev.t, ev, h: 0, wd: 0, open: 0, C: null }); } for (const v of vehs) { if (now > v.t0 && !v.C) v.C = {}; if (v.C && now > v.t0 + 6) v.C.gone = true; }
     D.step(.05, now, vehs, 0); vehs = vehs.filter((v) => !v.dead); for (const c of D.tout) if (c.etape != null) { venus.add(c); if (c.etape === 2 && c.y > V.campus[3] + 20) repartis.add(c); } if (i % 4) continue; n++; const l = [...D.tout, ...vehs].filter((c) => c.al > .3), B = l.map((c) => boite(c)); let k = false; for (let a = 0; a < B.length; a++) { for (let b = a + 1; b < B.length; b++) k ||= mord(B[a], B[b]); for (const p of D.passants) k ||= p.al > .3 && mord(B[a], { x: p.x, y: p.y, L: .6, w: .6, u: [1, 0] }); } if (k) { choc++; if (process.env.QUI) for (let a = 0; a < B.length; a++) { for (let b = a + 1; b < B.length; b++) if (mord(B[a], B[b])) console.log("   ", l[a].model, l[a].voie?.nom, l[a].etape, "/", l[b].model, l[b].voie?.nom, l[b].etape, l[b].x | 0, l[b].y | 0); for (const p of D.passants) if (p.al > .3 && mord(B[a], { x: p.x, y: p.y, L: .6, w: .6, u: [1, 0] })) console.log("   ", l[a].model, l[a].voie?.nom, l[a].etape, "/ passant", p.x | 0, p.y | 0, V.campus.map(Math.round).join()); } }
   } visites[0] += venus.size; visites[1] += repartis.size; if (!repartis.size) note("visiteur jamais reparti", `${H.seed} ${venus.size} venus`); return [choc, n];
 };

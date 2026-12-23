@@ -481,7 +481,7 @@ for i in range(9): a = i * 2.4; q = 3 * math.sqrt((i + .5) / 9); x, y, h = cos(a
 model("graminee")                                                    # une fontaine de brins, ses plumets
 [feuille(0, 0, .2, i * 2.4, 4.2 + 1.6 * (i % 3), 6.4 - (i % 3), 4.4, .42, .88 + .08 * (i % 3), 4, 0, trait=1) for i in range(15)]; [tube([(0, 0, 1), (cos(a) * 1.4, sin(a) * 1.4, 7), (cos(a) * 2.6, sin(a) * 2.6, 9.4), (cos(a) * 3.6, sin(a) * 3.6, 12)], [.14, .16, .72, .15], ("@2", "@2:1.12")[i % 2], 5, FEUIL, 1) for i, a in enumerate([k * 2 * pi / 6 + .3 for k in range(6)])]
 model("agave"); [feuille(0, 0, .6, i * 2.4, 5.6 - .16 * i, 2.6 + .42 * i, 1.4, 1.15, .9 + .03 * (i % 4), 4, 0, ep=.4, trait=0) for i in range(12)]
-model("fougere"); [feuille(0, 0, .3, i * 2 * pi / 9 + .2 * (i % 2), 5.6 - (i % 2), 4.4, 4, 1.15, .92 + .1 * (i % 2), 7, .5, trait=0) for i in range(9)]; [feuille(0, 0, .4, i * 2.1, 3, 5, 1.4, .8, 1.12, 5, .5, trait=0) for i in range(3)]
+model("fougere"); [feuille(0, 0, .3, i * 2 * pi / 9 + .2 * (i % 2), 5.6 - .9 * (i % 2), 4.4, 4, 1.4, .92 + .1 * (i % 2), 12, .6, ep=.2, trait=0) for i in range(9)]; [feuille(0, 0, .4, i * 2.1, 3, 5, 1.4, .95, 1.12, 8, .6, ep=.2, trait=0) for i in range(3)]
 model("genet"); [touffe(x, y, z, r, .92, x, 1, 1) for x, y, z, r in ((0, 0, 3.4, 3.2), (2.4, .8, 2.8, 2.5), (-2.4, .8, 2.8, 2.5))]; [tube([(cos(a) * 1.4, sin(a) * 1.4, 3), (cos(a) * (3 + i % 2), sin(a) * (3 + i % 2), 6.4 + 1.6 * ((i * .618) % 1)), (cos(a) * (4 + i % 2), sin(a) * (4 + i % 2), 8 + 1.6 * ((i * .618) % 1))], [.4, .75, .25], ("@2", "@2:1.12")[i % 2], 5, FEUIL, 1) for i, a in enumerate([k * 2.4 for k in range(13)])]
 
 # Les haies, par pans de 20 ; « haie » est le laurier, plus haut.
