@@ -58,7 +58,7 @@ export const MOTIFS = [
   ["Maux de tête", 2.7, 0.7, [0.649, 0.27, 0.081, 0], [8, 36, 82], .45, .03, 0, .38, .12, .08],
   ["Mal de gorge", 6.5, 0, [0.97, 0.03, 0, 0], [2, 16, 50], .04, 0, 0, 0, .03, .01],
   ["Intoxication", 0.6, 2.6, [0.396, 0.35, 0.234, 0.02], [15, 34, 65], .8, .75, 0, .06, .4, .22],
-  ["AVC suspecté", .3, 1.6, [0, .05, .62, .33], [42, 74, 97], 1, 1, .02, 1, .95, .82],
+  ["AVC suspecté", .3, 1.6, [0, .05, .47, .48], [42, 74, 97], 1, 1, .02, 1, .95, .82],
   ["Détresse vitale", 0, .55, [0, 0, 0, 1], [30, 70, 92], 1, 1, .5, .4, .8, .95],
   ["Lombalgie", 4.2, 1.2, [0.881, 0.11, 0.009, 0], [18, 44, 82], .08, 0, .12, .04, .03, .03],
   ["Brûlure", 1.2, .25, [0.793, 0.18, 0.027, 0], [1, 28, 75], 0, 0, 0, 0, .12, .05],
@@ -83,14 +83,14 @@ export const MOTIFS = [
   ["Accident de baignade", .05, .3, [.2, .42, .26, .12], [2, 21, 78], .8, .7, .9, .1, .2, .55],
   ["Fumées ou monoxyde", .4, .5, [.3, .43, .22, .05], [3, 38, 86], .95, .85, .2, .02, .2, .26],
   ["Coup de chaleur", .3, .5, [.08, .47, .37, .08], [6, 67, 95], .97, .8, .15, .12, .12, .5],
-  ["Bébé qui respire vite", 1.5, .15, [.5, .33, .16, .01], [0, .5, 1.4], .15, 0, .12, 0, .05, .6],
+  ["Bébé qui respire vite", 1.5, .15, [0, .56, .42, .02], [0, .5, 1.4], .15, 0, .12, 0, .05, .6],
   ["Coude douloureux de l'enfant", 1.1, 0, [.97, .03, 0, 0], [1, 2.6, 5], 0, 0, .12, 0, .02, 0],
   ["Plaie du visage", 2.6, .7, [.87, .12, .01, 0], [1, 14, 90], .02, 0, .03, .06, .08, .02],
-  ["Œil rouge ou douloureux", 2.6, .05, [.88, .11, .01, 0], [3, 38, 86], .02, 0, 0, .02, .28, .02],
+  ["Œil rouge ou douloureux", 2.6, .05, [.82, .1, .08, 0], [3, 38, 86], .02, 0, 0, .02, .28, .02],
   ["Rétention d'urine", .6, .4, [.28, .69, .03, 0], [45, 74, 96], .7, .05, 0, .2, .2, .14],
   ["Mollet douloureux", 1.4, .3, [.66, .31, .03, 0], [20, 61, 94], .75, .05, .05, .75, .08, .1],
   ["Sang dans les selles ou vomi", .5, .8, [.12, .4, .4, .08], [22, 69, 95], 1, .5, .03, .28, .4, .7],
-  ["Grossesse, douleurs ou saignement", 1.3, .2, [.62, .34, .04, 0], [18, 30, 44], .85, 0, 0, .95, .5, .07],
+  ["Grossesse, douleurs ou saignement", 1.3, .2, [.04, .4, .55, .01], [18, 30, 44], .85, 0, 0, .95, .5, .07],
   ["Douleur dentaire", 1.8, .02, [.93, .06, .01, 0], [6, 34, 78], .06, 0, .05, .02, .12, .03],
   ["Bouton gonflé et chaud", 1.6, .05, [.86, .13, .01, 0], [8, 35, 82], .2, 0, 0, .06, .2, .12],
   ["Vertige rotatoire", 1.1, .8, [.58, .36, .06, 0], [22, 60, 92], .55, .6, 0, .28, .15, .14],
@@ -108,7 +108,7 @@ export const CARE = [
   [5, "box", "Réhydratation"], [8, "box", "Écoute et anxiolytique"], [8, "box", "Perfusion"], [6, "box", "Antihistaminique"], [4, "box", "Antibiotique"], [5, "box", "Traitement"],
   [12, "box", "Aérosols"], [6, "box", "Surveillance du réveil"], [6, "box", "Resucrage"], [18, "box", "Épaule remise en place"], [12, "box", "Méchage du nez"], [8, "box", "Retrait du corps étranger"], [7, "box", "Conseils aux parents"], [13, "box", "Lavage et pansement"],
   [9, "box", "Pansement et surveillance"], [10, "box", "Oxygène et réchauffement"], [14, "box", "Oxygène au masque"], [14, "box", "Refroidissement"], [8, "box", "Lavage de nez"], [4, "box", "Coude remis en place"], [16, "box", "Points ou colle"], [8, "box", "Lavage de l'œil"],
-  [12, "box", "Sondage urinaire"], [6, "box", "Anticoagulant"], [8, "box", "Perfusion"], [5, "box", "Antalgique"], [5, "box", "Antalgique"], [16, "box", "Incision et mèche"], [8, "box", "Manœuvre de repositionnement"], [6, "box", "Antalgique"],
+  [12, "box", "Sondage urinaire"], [6, "box", "Antalgique"], [8, "box", "Perfusion"], [5, "box", "Antalgique"], [5, "box", "Antalgique"], [16, "box", "Incision et mèche"], [8, "box", "Manœuvre de repositionnement"], [6, "box", "Antalgique"],
 ];
 
 // Les gestes de médecin : recoudre, remettre en place, inciser. Tous les autres soins reviennent à l'infirmière.
@@ -132,7 +132,7 @@ export const DETAIL = [
   ["Paracétamolémie, alcoolémie", "", "Scanner cérébral", "Surveillance, perfusion", "Surveillance terminée", "Intoxication à surveiller"],
   ["Coagulation, glycémie", "Thorax", "Imagerie cérébrale", "Alerte neurovasculaire", "AVC écarté, suivi prévu", "AVC ischémique"],
   ["Gaz du sang, lactates", "Thorax", "Scanner corps entier", "Réanimation", "Stabilisé", "Admis en réanimation"],
-  ["Bandelette, CRP", "Rachis lombaire", "Scanner lombaire", "Antalgique, myorelaxant", "Lumbago", "Hernie déficitaire"],
+  ["Bandelette, CRP", "Rachis lombaire", "Scanner lombaire", "Antalgique, rester actif", "Lumbago", "Hernie déficitaire"],
   ["", "", "", "Refroidissement, antalgique", "Brûlure superficielle", "Brûlure profonde"],
   ["NFS, coagulation", "Cheville", "Scanner de la cheville", "Immobilisation, antalgique", "Fracture non déplacée", "Fracture à opérer"],
   ["NFS, groupe, lactates", "Thorax, bassin", "Scanner corps entier", "Collier, antalgique", "Contusions", "Fractures multiples"],
@@ -204,5 +204,6 @@ export const news2 = (v, o2 = !!v.tx?.o2) => {
   return (r <= 8 ? 3 : r <= 11 ? 1 : r <= 20 ? 0 : r <= 24 ? 2 : 3) + (s <= 91 ? 3 : s <= 93 ? 2 : s <= 95 ? 1 : 0) + (o2 ? 2 : 0) + (b <= 90 ? 3 : b <= 100 ? 2 : b <= 110 ? 1 : b <= 219 ? 0 : 3)
     + (h <= 40 ? 3 : h <= 50 ? 1 : h <= 90 ? 0 : h <= 110 ? 1 : h <= 130 ? 2 : 3) + (Math.round(v.gcs) < 15 ? 3 : 0) + (t <= 35 ? 3 : t <= 36 ? 1 : t <= 38 ? 0 : t <= 39 ? 1 : 2);
 };
-/** Le niveau de tri de la grille FRENCH. */
-export const triLevel = (i) => (i.grav === 4 ? "1" : i.grav === 3 ? "2" : i.grav === 2 ? (i.age > 75 || i.uTri < .45 ? "3A" : "3B") : i.uTri < .62 || i.motif === 9 || i.motif === 18 ? "4" : "5");
+/** Le niveau de tri de la grille FRENCH. JAMAIS5 : la grille ne met jamais ces motifs au dernier niveau. */
+const JAMAIS5 = [3, 6, 7, 9, 10, 13, 18, 26, 27, 28, 36, 42, 44, 45];
+export const triLevel = (i) => (i.grav === 4 ? "1" : i.grav === 3 ? "2" : i.grav === 2 ? (i.age > 75 || i.uTri < .45 ? "3A" : "3B") : i.uTri < .62 || JAMAIS5.includes(i.motif) ? "4" : "5");

@@ -222,7 +222,7 @@ export const CAUSES = {
 };
 // Ce que l'on raconte suit la gravité : un signe d'alerte ne se lit pas sur la fiche d'un cas léger. [ce qui se dit, à partir de quelle gravité].
 // i.app : le niveau apparent à l'arrivée, celui que tout le monde voit. Sans gravité connue, rien n'est écarté.
-const SIGNES = [[/finis pas mes phrases|Je dors assis\{e\} depuis|trois oreillers|respirer allongé|souffle pour parler|ventre se creuse|langue me paraît|gorge qui serre|Bouche gonflée|lèvres ont gonflé|venu d'un coup\.|Mal de tête brutal|bras gauche et à la|descend dans le bras|transpire et j'ai la nausée|Fièvre et confusion|Où sommes-nous|transpire même plus|brûlant\{e\} dans|grande pâleur/, 3],
+const SIGNES = [[/finis pas mes phrases|Je dors assis\{e\} depuis|trois oreillers|respirer allongé|souffle pour parler|ventre se creuse|langue me paraît|gorge qui serre|Bouche gonflée|lèvres ont gonflé|venu d'un coup\.|Mal de tête brutal|bras gauche et à la|descend dans le bras|transpire et j'ai la nausée|Fièvre et confusion|Où sommes-nous|transpire même plus|brûlant\{e\} dans|grande pâleur|Produit projeté/, 3],
   [/(Poignet|Cheville) déformé|bonne forme|part de travers|sens à peine mes orteils|jambes gonflées|fatigue, confusion|Quel jour sommes-nous|Sueurs et confusion|trouver mes mots|somnolent|vois un peu double/, 2]];
 const juste = (l, i) => { const g = i.app ?? i.grav, q = g ? l.filter((s) => SIGNES.every(([x, n]) => g >= n || !x.test(s))) : l; return q.length ? q : l; };
 const recit = (i, k) => CAUSES[i.cause]?.[i.motif]?.[k];
