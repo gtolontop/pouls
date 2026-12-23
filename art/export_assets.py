@@ -11,10 +11,10 @@ def table(im):
         while n < im.width * im.height * .3: n += h[k]; k -= 1          # la valeur du plein soleil : le tiers le plus clair
         luts += [min(255, round(v * 235 / (k + 1))) for v in range(256)]
     return luts
-def save(im, name): p = os.path.join(DST, name); im.save(p, "WEBP", quality=88, method=6); print(name, im.size, os.path.getsize(p) // 1024, "Ko")
+def save(im, name): assert max(im.size) <= 8192, f"{name} {im.size} : un téléphone refuse une image de plus de 8192 points de côté, et les sols deviennent noirs"; p = os.path.join(DST, name); im.save(p, "WEBP", quality=88, method=6); print(name, im.size, os.path.getsize(p) // 1024, "Ko")
 if "kit" in sys.argv:
     f = os.path.join(DST, "kit.json"); K = json.load(open(f)); ims = {n: Image.open(os.path.join(HERE, "out", "kit", n + ".png")).convert("RGB") for n in K["mods"]}
-    lut, W, x, y, h, pos = table(ims["site"]), 2816, 0, 0, 0, {}
+    lut, W, x, y, h, pos = table(ims["site"]), 4096, 0, 0, 0, {}
     for n in sorted(ims, key=lambda n: (-ims[n].height, -ims[n].width)):
         w, hh = ims[n].size
         if x + w > W: x, y, h = 0, y + h, 0

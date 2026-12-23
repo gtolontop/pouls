@@ -240,11 +240,15 @@ const LOIN = [8.5, 3.6];
 // Au-dessus de tant de points par unité, les rondeurs se refont (relief.js) ; FLECHE : l'écart qu'on laisse à la vraie courbe ; PLEIN : ce que l'on en garde, en octets.
 const PRES = 12, FLECHE = .035, PLEIN = 64e6;
 
+// smoothstep n'est défini que si sa première borne est la plus petite ; nos nuanceurs s'en servent dans les deux sens. La nôtre donne partout le même résultat.
+const LISSE = ["float", "vec2", "vec3"].map((T) => `${T} lisse(float a, float b, ${T} x){ ${T} t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }`).join("\n");
+const lisser = (src) => { if (!src.includes("smoothstep(")) return src; const i = src.indexOf("precision highp float;") + 1 || src.indexOf("precision mediump float;") + 1, j = src.indexOf("\n", i) + 1; return src.slice(0, j) + LISSE + "\n" + src.slice(j).replace(/smoothstep\(/g, "lisse("); };
+
 /** kit : null pour le plan des urgences, d'un seul tenant ; sinon les salles du jeu, que l'on pose avec layout. */
 export async function createGL(canvas, base, ver = "", kit = false) {
   const gl = canvas.getContext("webgl2", { antialias: true, alpha: false, depth: true, stencil: true, powerPreference: "high-performance" });
   if (!gl) return null;
-  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, lisser(src)); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
   const prog = (vs, fs, attrs = []) => {
     const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
     attrs.forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p);
@@ -268,7 +272,7 @@ export async function createGL(canvas, base, ver = "", kit = false) {
   // Les murs du jeu (jeu/murs.js) : calculés pour ce plan-là, envoyés d'un coup la première fois qu'on les dessine ; ceux du plan d'avant s'en vont.
   let murs = null; const modele = (m) => { if (typeof m === "string") return meta.mods[m]; if (murs?.lot !== m.lot) { if (murs) { gl.deleteVertexArray(murs.vao); gl.deleteBuffer(murs.vb); gl.deleteBuffer(murs.ib); } murs = { lot: m.lot, ...fixe(new Uint8Array(m.lot.buf), m.lot.idx) }; } for (const q of m.parts) if (!q.u) boite(q); return m; };
   for (const k of Object.values(meta.mods)) k.parts.forEach(boite);
-  const lt = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, lt); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); let li = limg; const mx = gl.getParameter(gl.MAX_TEXTURE_SIZE); if (li.width > mx) li = await createImageBitmap(limg, { resizeWidth: mx, resizeHeight: Math.round(limg.height * mx / limg.width) });
+  const lt = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, lt); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); let li = limg; const mx = gl.getParameter(gl.MAX_TEXTURE_SIZE); { const k = mx / Math.max(li.width, li.height); if (k < 1) li = await createImageBitmap(limg, { resizeWidth: Math.floor(limg.width * k), resizeHeight: Math.floor(limg.height * k), resizeQuality: "high" }); }      // beaucoup de téléphones s'arrêtent à 8192, dans les deux sens : au-delà la texture est refusée et tous les sols sont noirs
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, li); if (kit) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 2); gl.generateMipmap(gl.TEXTURE_2D); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
   const ev = gl.createVertexArray();
 
