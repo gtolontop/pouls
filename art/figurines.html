@@ -1,0 +1,71 @@
+<!doctype html><meta charset="utf-8"><title>Pouls, les figurines</title>
+<canvas></canvas>
+<script type="module">
+// Les figurines de la page (site/assets/habiller.js) : le vrai moteur dessine chaque scène, image par image, détourée. art/figurines.py les range en feuilles.
+//   python art/figurines.py            tout refaire
+//   python art/figurines.py nom nom    quelques scènes, et une planche pour les juger
+import { createGL } from "../site/assets/hero/gl.js";
+import * as A from "../site/assets/hero/anim.js";
+import { lookOf, dress, rgb, teinter } from "../site/assets/hero/cast.js";
+import { SCENES } from "./figurines.mjs";
+const gl = await createGL(document.querySelector("canvas"), "../site/assets/art/", "", true), G = A.G, R = gl.rows, rig = gl.lib.rigs, { sin, cos, PI, max, min, abs, floor, ceil, hypot } = Math; A.setPivots(gl.lib);
+const K = 4.1, NET = 2, SUR = 2;      // points par unité à l'écran ; netteté (écran 2x) ; suréchantillonnage
+const ss = (a, b, x) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, WHITE = [1, 1, 1];
+// Le fond uni (gl.vide) coupe la ville, et les arbres sont de la ville : lu deux fois par image, il ne se montre qu'à la seconde.
+let bas = 0, fond = null, lu = 0, arbres = false; Object.defineProperty(gl, "vide", { get: () => (arbres && !(lu++ & 1) ? null : fond) }); gl.riche = true;
+const rien = { buf: new ArrayBuffer(20), idx: new Uint32Array(0), traits: 0 };
+const planter = (l) => { gl.ville = l.length ? { objets: l.map((q) => ({ ombre: true, ...q })), terrain: rien, bornes: [-200, -200, 200, 200] } : null; arbres = l.length > 0; gl.layout = arbres ? [{ m: "site", hide: true, x: 0, y: 0, z: 0 }] : []; };
+
+/* ---------- Un corps à l'instant t ----------
+   La pose ne dépend que de t, ou de la phase du pas : un cycle de marche se referme tout seul, le reste va puis revient. */
+const PAS = /^(walk|court|avion|propulse|canneBlanche|porter|limp|crutch|push|cloche|traine|petit|raide|canne|roule)$/;
+const corps = (g, t, ph) => {
+  const L = g.L ??= { ...lookOf(g.graine ?? 1, g.qui || {}), ...(g.forme || {}) }, b = A.newBody(), a = { ...L, seed: g.seed ?? .37, back: g.back ?? .5, bedZ: g.bedZ ?? 7, seatZ: g.seatZ, toward: g.toward, mal: g.mal, canne: g.canne, reac: g.reac, grip: g.grip, sync: g.sync == null ? undefined : t + g.sync, gaze: g.gaze ?? null };
+  if (g.peau) L.pal = [rgb(g.peau), ...L.pal.slice(1)], a.pal = L.pal; if (g.cheveux) L.pal = [L.pal[0], rgb(g.cheveux), ...L.pal.slice(2)], a.pal = L.pal; a.bebe = g.bebe; b.blink = 99; b.sp = g.v || 0; b.ph = ph; A.animate(b, a, g.pose, 0, 0, g.held); b.t = t; if (g.grip) { b.gw = 1; b.grip = g.grip; } if (g.reac) { b.rk = 1; b.reac = g.reac; }
+  if (PAS.test(g.pose)) b.sq = .032 * cos(4 * PI * (ph - a.Du / 2)) * min(1, b.sp / a.scale / 9); A.animate(b, a, g.pose, 0, 0, g.held); g.cycle = a.S / a.Du * a.scale; g.a = a; return b;
+};
+const vivre = (g, t, T) => { const b = corps(g, t + (g.t0 == null ? 0 : g.t0 - 10 * (g.seed ?? .37)), PAS.test(g.pose) ? (t / T * (g.pas_ || 1)) % 1 : 0); if (g.cl) b.cur[G.EO] = min(b.cur[G.EO], .06); return b; };
+const pal = (o, cols) => { for (let j = 0; j < 8; j++) R.set([...(cols[j] || WHITE), 1], o + (48 + j) * 4); };
+/** Un objet : { m, x, y, z, h, hex, sx, sy, sz, os: [[os, penche, incline, tourne]] } */
+const objet = (q, sh) => { const o = gl.row(1, q.trait ?? 1, q.sol ?? 0); A.writeRigid(R, o, q.x || 0, q.y || 0, q.z || 0, q.h ?? PI / 4, q.sx ?? 1, q.sy ?? q.sx ?? 1, q.sz ?? q.sx ?? 1, max(8, rig[q.m]?.length || 1)); pal(o, q.pal ? q.pal.map(rgb) : q.hex ? Array(8).fill(rgb(q.hex)) : []); for (const [i, ...w] of q.os || []) A.turnBone(R, o, i, rig[q.m][i], ...w); gl.draw(q.m, o, sh && q.ombre !== false); };
+let nu_ = false;      // la maquette sans son socle, pour savoir quelle ombre y tombe
+const dessiner = (S, t, sh) => {
+  gl.begin(); const T = S.T;
+  for (const g of S.gens || []) {
+    const b = vivre(g, t, T), a = g.a, p = [g.x || 0, g.y || 0, g.z || 0, g.h ?? PI / 4], o = gl.row(1, 1.2, g.sol ?? 0); pal(o, g.pal ? g.pal.map(rgb) : a.pal); A.writeBody(R, o, b, a, ...p);
+    const assis = /^(sit|ride|recl|play)/.test(g.pose); for (const m of dress(g.L, { gown: g.gown, add: (g.add || []), assis })) if (!g.sans?.test(m)) gl.draw(m, o, sh && g.ombre !== false);
+    gl.draw(b.cur[G.MO] > .3 ? "mouthO" : "mouth", o, false); g.b = b;
+    if (g.bebe) { const c = b.creux, n = gl.row(1, 1.1, 0), e = 1.05; A.writeRigid(R, n, ...c, p[3] + PI / 2, e, e, e, 2); pal(n, [rgb("#F2C19B"), rgb("#7B4B2A"), WHITE, WHITE, WHITE, rgb("#A9D8F5"), rgb("#FFF6E8"), WHITE]); gl.draw("baby", n, sh); }
+  }
+  for (const q of [...(S.objets || []), ...(S.anime ? S.anime(t, T, S.gens, S) : [])]) if (nu_ && q === S.objets[0]) continue; else if (q.manche) { const o = gl.row(1, 1, 0); A.writeStick(R, o, q.f, q.t, q.w); pal(o, []); gl.draw(q.manche, o, sh); } else objet(q, sh);
+};
+/* ---------- Le détourage ----------
+   Sur blanc puis sur noir : ce qui change dit la transparence. Avec puis sans ombre : l'ombre est mise à part, écourtée, et ne dépasse ni le bord ni le socle. */
+const lire = (W, H) => { const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d", { willReadFrequently: true }); return () => { x.drawImage(gl.canvas, 0, 0); return x.getImageData(0, 0, W, H).data; }; };
+const image = (S, t, V, prend) => {
+  const passe = (sh, f) => { fond = f; lu = 0; dessiner(S, t, sh); gl.pr = NET * SUR; gl.render([V.w, V.h], { k: K, ox: V.ox, oy: V.oy }, WHITE); return prend(); };
+  const n = V.w * V.h * (NET * SUR) ** 2, detoure = (sh) => { const w = passe(sh, [1, 1, 1]), k = passe(sh, [0, 0, 0]), o = new Float32Array(n * 4); for (let i = 0; i < n * 4; i += 4) { const a = max(0, min(1, 1 - (w[i] - k[i] + w[i + 1] - k[i + 1] + w[i + 2] - k[i + 2]) / 765)); o[i] = k[i] / 255; o[i + 1] = k[i + 1] / 255; o[i + 2] = k[i + 2] / 255; o[i + 3] = a < .004 ? 0 : a; } return o; };
+  const nu = detoure(false), pied = (() => { for (let i = n * 4 - 1; i > 0; i -= 4) if (nu[i] > .6) return floor(i / 4 / (V.w * NET * SUR)) / SUR; return 0; })(), il = /ilot|jardinet/.test(S.genre), _ = (nu_ = il), seul = il ? detoure(false) : nu, om = detoure(true), D = NET * SUR, W = V.w * D;
+  nu_ = false; for (let i = 0, j = 0; j < V.h * D; j++) for (let k = 0; k < W; k++, i += 4) {
+    const a = seul[i + 3], s = a > .985 ? 0 : (om[i + 3] - a) / (1 - a); if (s < .01) continue; const X = (k / D - V.ox) / K, Y = (j / D - V.oy) / K, z = s * S.voile(X, Y, t) * (1 - a);
+    if (il) { nu[i] += (.10 - nu[i]) * z; nu[i + 1] += (.12 - nu[i + 1]) * z; nu[i + 2] += (.30 - nu[i + 2]) * z; } else { nu[i] += .10 * z; nu[i + 1] += .12 * z; nu[i + 2] += .30 * z; nu[i + 3] += z; }
+  }
+  bas = max(bas, pied);
+  // Moyenne, en couleurs prémultipliées.
+  const w = V.w * NET, h = V.h * NET, out = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let r = 0, g = 0, b = 0, a = 0; for (let v = 0; v < SUR; v++) for (let u = 0; u < SUR; u++) { const i = ((y * SUR + v) * W + x * SUR + u) * 4; r += nu[i]; g += nu[i + 1]; b += nu[i + 2]; a += nu[i + 3]; } const i = (y * w + x) * 4; if (a > .004) { out[i] = r / a * 255; out[i + 1] = g / a * 255; out[i + 2] = b / a * 255; out[i + 3] = a / SUR / SUR * 255; } }
+  return out;
+};
+const b64 = (u) => { let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
+/** Rend une scène : n images de w × h, l'origine en (ox, oy), et ce que habiller.js doit savoir. */
+window.rendre = async (nom) => {
+  const S = SCENES[nom]; bas = 0; S.T ??= 1; S.voile ??= /ilot|jardinet/.test(S.genre) ? (X, Y) => { const u = X / 1.7320508, x = Y + u, y = Y - u; return .8 * (abs(x) < S.objets[0].sx * 5 - .15 && abs(y) < S.objets[0].sy * 5 - .15); } : S.genre === "decor" ? (X, Y) => .8 * (S.fin ? 1 - ss(S.fin[0], S.fin[1], X) : 1) : S.genre === "bout" ? () => 0 : (X, Y) => (Y > .6 ? 0 : .85 * (1 - ss(2, 11, X)) ** 1.7); planter(S.plantes || []);
+  if (S.marche) { corps(S.gens[0], 0, 0); const c = S.gens[0].cycle; S.pas = c; S.T = c / S.gens[0].v; for (const g of S.gens.slice(1)) if (PAS.test(g.pose)) { corps(g, 0, 0); g.pas_ = max(1, Math.round(c / g.cycle)); const k = c / g.pas_ / g.cycle; g.L.pas = (g.L.pas ?? 1) * k; } S.w ??= 170; }
+  const n = S.fixe ? 1 : S.n || max(2, Math.round(S.T * (S.ips || 12))), V = { w: S.w || 150, h: S.h || 130, ox: S.ox || (S.w || 150) / 2 - 12, oy: S.oy || (S.h || 130) - 34 }, prend = lire(V.w * NET * SUR, V.h * NET * SUR), im = [];
+  if (S.plantes?.length) { image(S, 0, V, prend); await new Promise((r) => setTimeout(r, 900)); for (let i = 0; i < 8; i++) { image(S, 0, V, prend); await new Promise((r) => setTimeout(r, 120)); } }      // les rondeurs arrivent d'un ouvrier
+  // L'aller seulement : habiller.js rejoue les mêmes images au retour. On clignote au milieu.
+  for (let i = 0; i < n; i++) { S.gens?.forEach((g, k) => { g.cl = !S.marche && !S.fixe && i === ((n >> 1) + 2 * k) % n; }); im.push(b64(new Uint8Array(image(S, S.fixe ? 0 : S.marche ? i / n * S.T : S.T * (.5 - .5 * cos(PI * i / (n - 1))), V, prend).buffer))); }
+  return { nom, suite: S.suite, genre: S.genre, n, T: S.T, w: V.w * NET, h: V.h * NET, ox: V.ox * NET, oy: V.oy * NET, pas: S.pas ? S.pas * Math.SQRT2 * .8660254 * K : 0, bas: S.genre === "bord" || S.genre === "bout" || /ilot|jardinet/.test(S.genre) ? 0 : bas, im };
+};
+window.noms = Object.keys(SCENES); document.title = "prêt";
+</script>

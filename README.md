@@ -212,6 +212,7 @@ python art/confondues.py    # les faces de deux couleurs trop proches, que le t�
 node art/conduite.mjs     # regarde rouler la ville : chocs, glissades, virages trop serrés, à-coups, roues sur le trottoir
 node art/moteur.mjs       # le conseil de Pouls, et le temps qu'il lui faut
 python art/sons.py        # les sons, coupés et mis au même niveau depuis les originaux ; écrit art/sons.md, la liste des sources (tout est CC0)
+- **Les images de la page** : `python art/vignettes.py` refait les illustrations détourées des cartes, `python art/figurines.py` les petits personnages animés que `habiller.js` place au hasard sur les titres, les cadres et dans les marges (`?figurines=12` fixe le tirage).
 ```
 
 `art/atelier.html` montre toutes les poses, les tenues et les objets (servir la racine du dépôt, puis ouvrir

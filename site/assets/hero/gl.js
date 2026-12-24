@@ -225,8 +225,10 @@ const FS_T = `#version 300 es
 precision mediump float; in vec2 vU; in float vA; uniform vec4 uD; uniform highp float uNeige; out vec4 o;
 void main(){ float a = uD.a * vA * (uNeige > .5 ? smoothstep(1., .55, length(vU)) : .55 - .45 * vU.y); o = vec4(uD.rgb * a, a); }`;
 
-const bitmap = async (url, raw) => { const r = await fetch(url); if (!r.ok) throw new Error(url); return createImageBitmap(await r.blob(), raw ? { colorSpaceConversion: "none", premultiplyAlpha: "none" } : {}); };
-const inflate = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(url); return new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(); };
+// Le réseau d'un téléphone lâche parfois une requête : trois essais, téléchargement compris, avant de renoncer.
+const prendre = async (url) => { for (let n = 1; ; n++) try { const r = await window.fetch(url); if (!r.ok) throw new Error(url); return new Response(await r.blob()); } catch (e) { if (n > 2) throw e; await new Promise((q) => setTimeout(q, 500 * n)); } };
+const bitmap = async (url, raw) => { const r = await prendre(url); if (!r.ok) throw new Error(url); return createImageBitmap(await r.blob(), raw ? { colorSpaceConversion: "none", premultiplyAlpha: "none" } : {}); };
+const inflate = async (url) => { const r = await prendre(url); if (!r.ok) throw new Error(url); return new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(); };
 /** Les maillages arrivent rangés par colonnes : les positions en écarts, puis chaque octet du sommet, puis les écarts entre indices.
     La même chose sommet par sommet pèse dix fois plus une fois compressée. Rend les sommets (20 octets) puis les indices (w octets). */
 const deplie = (buf, nv, ni, w) => {
@@ -262,8 +264,8 @@ export async function createGL(canvas, base, ver = "", kit = false) {
   const pSet = prog(VS_SET, FS_SET), pScr = prog(VS_SCR, FS_SCR), pM = prog(VS_M, FS_M(false)), pF = prog(VS_M, FS_M(true)), pS = prog(VS_S, FS_S), pP = prog(VS_P, FS_P);
   const pV = kit && prog(VS_V, FS_V), pVS = kit && prog(VS_VS, FS_VS), pT = kit && prog(VS_T, FS_T);
   const [meta, sraw, lib, mraw, limg, vmeta, vraw] = await Promise.all([
-    fetch(base + (kit ? "kit.json" : "set.json") + ver).then((r) => r.json()), inflate(base + (kit ? "kit.bin.gz" : "set.bin.gz") + ver), fetch(base + "models.json" + ver).then((r) => r.json()), inflate(base + "models.bin.gz" + ver), bitmap(base + (kit ? "kit.webp" : "light.webp") + ver),
-    ...(kit ? [fetch(base + "ville.json" + ver).then((r) => r.json()), inflate(base + "ville.bin.gz" + ver)] : [])]);
+    prendre(base + (kit ? "kit.json" : "set.json") + ver).then((r) => r.json()), inflate(base + (kit ? "kit.bin.gz" : "set.bin.gz") + ver), prendre(base + "models.json" + ver).then((r) => r.json()), inflate(base + "models.bin.gz" + ver), bitmap(base + (kit ? "kit.webp" : "light.webp") + ver),
+    ...(kit ? [prendre(base + "ville.json" + ver).then((r) => r.json()), inflate(base + "ville.bin.gz" + ver)] : [])]);
   const sbuf = deplie(sraw, meta.verts, meta.indices, 4), buf = deplie(mraw, lib.verts, lib.indices, 2);
   if (!kit) meta.mods = { tout: { parts: meta.parts, light: meta.light, uv: [0, 0, 1, 1] } };
 
@@ -380,12 +382,13 @@ export async function createGL(canvas, base, ver = "", kit = false) {
     },
     /** Dessine un modèle avec la ligne qui commence en o ; shadow : il porte une ombre. */
     draw(name, o, shadow = true) { const m = models[name]; if (!m) throw new Error("modèle inconnu : " + name); if (!m.rows.length) used.push(m); m.rows.push(shadow ? o / (ROWW * 4) : -1 - o / (ROWW * 4)); },
+    /* vide : une couleur de fond, sans ville autour. Pour les images détourées (art/), rendues deux fois, sur blanc puis sur noir. */
     render(view, cam, night) {
       const d = this.pr;
       const vig = Math.max(view[0], view[1]) <= 256 && canvas.width >= view[0] * d && canvas.height >= view[1] * d;      // un portrait : dans le coin de l'image, sans la retailler
       if (!vig && (view[0] !== W || view[1] !== H || d !== dpr)) { W = view[0]; H = view[1]; dpr = d; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
       const [vw, vh] = vig ? view : [W, H]; if (vig) gl.viewport(0, canvas.height - vh * d, vw * d, vh * d); else gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.stencilMask(255); gl.depthMask(true); if (this.pluie && this.layout.length) night = night.map((v, i) => v * [.90, .93, .97][i]); const sn = this.snow, nn = Math.max(0, Math.min(1, (night[0] - .66) / .34)), nu = nn * nn * (3 - 2 * nn), avec = ville && this.layout.length > 0, fond = [.894, .925, .949].map((v, i) => v * night[i] * (.62 + .38 * nu)), cl = avec ? fond : [.725, .89, .627].map((v, i) => (v + ([.95, .975, 1][i] * ([.80, .86, .86][i] * (1 - nu) + nu) - v) * sn * .9) * night[i]); gl.clearColor(...cl, 1); gl.clearDepth(1); gl.clearStencil(0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+      gl.stencilMask(255); gl.depthMask(true); if (this.pluie && this.layout.length) night = night.map((v, i) => v * [.90, .93, .97][i]); const sn = this.snow, nn = Math.max(0, Math.min(1, (night[0] - .66) / .34)), nu = nn * nn * (3 - 2 * nn), avec = ville && this.layout.length > 0 && !this.vide, fond = [.894, .925, .949].map((v, i) => v * night[i] * (.62 + .38 * nu)), cl = this.vide || (avec ? fond : [.725, .89, .627].map((v, i) => (v + ([.95, .975, 1][i] * ([.80, .86, .86][i] * (1 - nu) + nu) - v) * sn * .9) * night[i])); gl.clearColor(...cl, 1); gl.clearDepth(1); gl.clearStencil(0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST);
       const use = (P) => { gl.useProgram(P.p); gl.uniform4f(P.u.uCam, cam.k, cam.ox, cam.oy, 0); gl.uniform2f(P.u.uView, vw, vh); if (P.u.uNight) gl.uniform3fv(P.u.uNight, night); };
       // Le décor, seulement ce qui est à l'écran.

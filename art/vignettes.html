@@ -1,0 +1,49 @@
+<!doctype html><meta charset="utf-8"><title>Pouls, les vignettes</title><style>body{margin:0}canvas{display:block}</style><canvas></canvas>
+<script type="module">
+// Le rendu des vignettes, avec le moteur du site. vignettes.py ouvre cette page, appelle dessiner() deux fois (fond blanc, fond noir) et
+// en déduit la transparence. Les personnages sont posés à la main dans vignettes.mjs ; ici, on les anime jusqu'à l'instant choisi.
+import { createGL } from "/assets/hero/gl.js";
+import * as A from "/assets/hero/anim.js";
+import { lookOf, dress, rgb } from "/assets/hero/cast.js";
+import { SCENES } from "/art/vignettes.mjs";
+const gl = await createGL(document.querySelector("canvas"), "/vig/", "", true), R = gl.rows, FL = 1.23, PI = Math.PI, BL = [1, 1, 1]; A.setPivots(gl.lib); const rig = gl.lib.rigs;
+const pal = (o, cols) => { for (let j = 0; j < 8; j++) R.set([...(cols[j] || BL), 1], o + (48 + j) * 4); }, uni = (o, h) => pal(o, Array(8).fill(rgb(h)));
+/** Un objet du jeu : son nom, sa place, son cap ; c : sa couleur. */
+const chose = (n, x, y, z, h, { c, sx = 1, sy = sx, sz = sx, nb, ombre = true, ink = 1, duo } = {}) => { nb ??= Math.max(8, rig[n]?.length || 1); const o = gl.row(1, ink, FL); A.writeRigid(R, o, x, y, z, h, sx, sy, sz, nb); if (c) uni(o, c); if (duo) pal(o, [BL, BL, BL, BL, BL, BL, rgb(duo[1]), rgb(duo[0])]); gl.draw(n, o, ombre); return o; };
+const TENUES = { directrice: { retire: /^(coat|stetho|tunic|sleeves|legs|dress|skirt|hood|stripes|scarf|cardigan|chemise|doudoune|salopette|imprime|besace|backpack|cas|serre|beard)/, met: ["sleevesL", "legs", "cardigan"], pal: { 2: "#FFFFFF", 3: "#33415C", 4: "#2B3A4E", 5: "#4F63B8" } } };
+/** Une personne prête à dessiner : son allure, sa pose tenue t secondes. */
+const personne = (g) => {
+  const L = lookOf(g.seed, { role: g.role, age: g.age ?? 35, f: !!g.f }), T = TENUES[g.metier]; if (T) { L.wear = L.wear.filter((w) => !T.retire.test(w)).concat(T.met); for (const [i, c] of Object.entries(T.pal)) L.pal[i] = rgb(c); }
+  if (g.sans) L.wear = L.wear.filter((w) => !new RegExp("^(" + g.sans + ")").test(w)); if (g.avec) L.wear.push(...g.avec); if (g.pal) for (const [i, c] of Object.entries(g.pal)) L.pal[i] = rgb(c); if (g.taille) L.scale *= g.taille;
+  const b = A.newBody(), a = { ...L, seed: (g.seed * .137) % 1, seatZ: g.assis ?? 4.5, bedZ: g.couche ?? 5.3, back: g.dos ?? .5, mal: g.mal, moue: g.moue ? 1 : 0, gaze: g.regard ?? null, toward: g.cote, reac: g.reac, grip: g.mains || null, tuck: g.couette != null, sync: g.sync ?? 1 }, un = (v) => { b.blink = 9; A.animate(b, a, g.pose || "idle", 1 / 60, v / 60, g.tient); }; b.ph = .1;
+  for (let i = 0; i < (g.t ?? 2) * 60; i++) un(g.v || 0);
+  if (g.v) for (let i = 0; i < 300 && Math.abs(b.ph - (g.ph ?? .1)) > .02; i++) un(g.v);       // le pas s'arrête à la phase voulue
+  return { L, b, g, a };
+};
+const humain = ({ L, b, a, g }) => {
+  const z = g.z ?? FL, o = gl.row(1, 1.2, FL); pal(o, L.pal); A.writeBody(R, o, b, a, g.x, g.y, z + (g.couche || g.assis ? 0 : .12), g.h); const sit = /^(sit|ride|recl)/.test(g.pose || "");
+  for (const m of dress(L, { gown: g.chemise, add: g.add || [], assis: sit })) gl.draw(m, o, !(g.couette != null && /^(legs|gown)/.test(m)));
+  gl.draw(g.bouche || (b.cur[A.G.MO] > .3 ? "mouthO" : b.moue > 1.5 ? "mouthZ" : "mouth"), o, false);
+  if (g.couette != null) chose("duvet", g.x, g.y, z, g.h, { duo: [["#A9C8FA", "#BFE6D0", "#FFD9AE", "#D9C8F7"][g.couette], "#FFFFFF"] });
+};
+const brancard = (c) => { const n = c.roues ? "wheelchair" : c.pro ? "stretcherPro" : "stretcher", o = gl.row(1, 1, FL); A.writeRigid(R, o, c.x, c.y, FL, c.h, 1, 1, 1, rig[n].length); if (!c.roues) { A.turnBone(R, o, 1, rig[n][1], (c.dos ?? .5) * .62); if (c.perf) { const q = gl.row(1, 1, FL); R.copyWithin(q, o, o + 12 * rig[n].length); gl.draw("ivArm", q); } } gl.draw(n, o); };
+const vehicule = (v) => {
+  const r = rig[v.m], o = gl.row(1, 1, FL); A.writeRigid(R, o, v.x, v.y, FL, v.h, 1, 1, 1, Math.max(8, r.length)); if (v.c) uni(o, v.c);
+  if (r[3]) { A.turnBone(R, o, 3, r[3], 0, 0, v.ouvert || 0); A.turnBone(R, o, 4, r[4], 0, 0, -(v.ouvert || 0)); if (v.ouvert) { const q = gl.row(1, 1, FL); R[q + 227] = 2; A.writeRigid(R, q, v.x, v.y, FL, v.h, 1, 1, 1, 2); gl.draw("cellule", q, false); } R[o + 233] = 1.1; R[o + 234] = .5; }
+  gl.draw(v.m, o);
+};
+let S = null, P = [];
+window.choisir = (nom) => { S = SCENES[nom]; P = S.gens.map(personne); return { carre: S.carre, k: S.k, marge: S.marge }; };
+/** cam : { k, ox, oy }, en points de la vue ; vue : [l, h] ; pr : points réels par point. Rend l'image, en PNG. */
+window.dessiner = (vue, pr, cam, fond, lire = true, ombre = true) => {
+  const dr = gl.draw; if (!ombre) gl.draw = (n, o) => dr.call(gl, n, o, false); gl.pr = pr; gl.vide = fond; gl.layout = [{ m: S.nom, x: 0, y: 0, z: 0, in: true }]; gl.begin();
+  for (const [x, y, s = 1] of S.plantes) chose("plant", x, y, FL, x, { sx: s });
+  for (const [n, x, y, h = 1, o = {}] of S.choses) chose(n, x, y, (o.z ?? 0) + FL, h, o);
+  for (const c of S.brancards) brancard(c); for (const v of S.vehicules) vehicule(v);
+  if (S.scanner) { const [x, cy, px] = S.scanner; chose("slab", px, cy, FL + 5.4, PI / 2, { c: "#F7FAFC", sx: 2, sy: .46, sz: .2 }); const o = gl.row(1, 1, FL); A.writeRigid(R, o, x + 3.5, cy, FL + 9.8, PI / 2); A.turnBone(R, o, 0, [0, 0, 0], .6); R[o + 228] = 1; gl.draw("gantry", o, false); }
+  for (const [x, y, z, w, h, t, ...d] of S.ecrans) gl.screen(x, y, z + FL, w, h, t, ...(d.length ? d : [3.2, 0, 0, 2]));
+  for (const q of P) humain(q);
+  gl.render(vue, cam, [1, 1, 1]); gl.draw = dr; return lire ? gl.canvas.toDataURL("image/png") : null;
+};
+window.pret = 1;
+</script>
