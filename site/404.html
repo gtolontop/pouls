@@ -7,12 +7,14 @@
   <meta name="description" content="Cette page n'existe pas ou a été déplacée.">
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#FFFFFF">
-  <link rel="icon" href="/assets/favicon.svg?v=65" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=65">
+  <link rel="icon" href="/assets/favicon.svg?v=66" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=66">
   <link rel="preload" href="/assets/fonts/space-grotesk-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/style.css?v=65">
-  <script type="module" src="/assets/page.js?v=65"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=66">
+  <link rel="stylesheet" href="/assets/habiller.css?v=66">
+  <script type="module" src="/assets/page.js?v=66"></script>
+  <script type="module" src="/assets/habiller.js?v=66"></script>
 </head>
 <body>
   <a class="saut" href="#contenu">Aller au contenu</a>
@@ -34,13 +36,14 @@
     </nav>
   </header>
 
-  <main class="doc perdu" id="contenu">
-    <div>
-      <h1>Pas de pouls ici.</h1>
-      <p>Cette page n'existe pas ou a été déplacée.</p>
-      <div class="btns"><a class="btn" href="/">Retour à l'accueil <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a><a class="btn alt" href="/urgences/">Voir les urgences</a></div>
-    </div>
-    <img src="/assets/img/perdu.webp" width="1120" height="840" alt="Une salle d'opération vide, lampes au-dessus des deux tables.">
+  <main id="contenu">
+    <section class="bande ask perdu" data-perche>
+      <div class="coin"><h1>Pas de pouls ici.</h1><img src="/assets/img/d-perdu-1280.webp" srcset="/assets/img/d-perdu-640.webp 640w, /assets/img/d-perdu-1280.webp 1280w" sizes="(max-width: 760px) 92vw, 640px" width="1280" height="960" alt="Une infirmière, bras croisés, devant un lit vide."></div>
+      <div class="dire">
+        <div class="mots"><p>Cette page n'existe pas ou a été déplacée.</p></div>
+        <div class="btns bloc"><a class="btn" href="/">Retour à l'accueil <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a><a class="btn alt" href="/urgences/">Voir les urgences</a></div>
+      </div>
+    </section>
   </main>
 
   <footer class="site">

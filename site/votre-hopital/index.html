@@ -18,16 +18,16 @@
   <meta property="og:image:alt" content="L'hôpital simulé de Pouls, vu de haut : urgences, scanner, bloc et chambres.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#FFFFFF">
-  <link rel="icon" href="/assets/favicon.svg?v=65" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=65">
+  <link rel="icon" href="/assets/favicon.svg?v=66" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=66">
   <link rel="preload" href="/assets/fonts/space-grotesk-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/style.css?v=65">
-  <link rel="stylesheet" href="/assets/habiller.css?v=65">
-  <link rel="stylesheet" href="/assets/votre-hopital.css?v=65">
-  <script type="module" src="/assets/page.js?v=65"></script>
-  <script type="module" src="/assets/habiller.js?v=65"></script>
-  <script type="module" src="/assets/votre-hopital.js?v=65"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=66">
+  <link rel="stylesheet" href="/assets/habiller.css?v=66">
+  <link rel="stylesheet" href="/assets/votre-hopital.css?v=66">
+  <script type="module" src="/assets/page.js?v=66"></script>
+  <script type="module" src="/assets/habiller.js?v=66"></script>
+  <script type="module" src="/assets/votre-hopital.js?v=66"></script>
 </head>
 <body>
   <a class="saut" href="#contenu">Aller au contenu</a>
@@ -52,7 +52,7 @@
   <main id="contenu">
     <section class="bande outil" id="nombres">
       <div class="tete"><h1>Et dans un hôpital comme le vôtre ?</h1><p>Votre navigateur bâtit un hôpital simulé de cette taille et y soigne les mêmes patients deux fois : sans Pouls, puis avec. Rien n'est envoyé.</p></div>
-      <form class="saisie" novalidate>
+      <form class="saisie cadre" novalidate>
         <div class="champs">
           <div class="champ"><label for="visites">Passages aux urgences par jour</label><input id="visites" name="visites" type="number" inputmode="numeric" min="10" max="300" step="1" value="70" required aria-describedby="a-visites"><p id="a-visites"></p></div>
           <div class="champ"><label for="box">Box de soins</label><input id="box" name="box" type="number" inputmode="numeric" min="2" max="30" step="1" value="9" required aria-describedby="a-box"><p id="a-box"></p></div>
@@ -65,9 +65,9 @@
           </div>
         </details>
         <p class="source" id="suppose"></p>
-        <div class="btns"><button class="btn" type="submit">Lancer la simulation <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></button></div>
+        <div class="btns bloc"><button class="btn" type="submit">Lancer la simulation <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></button></div>
       </form>
-      <div class="marche" hidden><p></p><progress max="60" value="0" aria-label="Gardes simulées"></progress><div class="btns"><button class="btn alt" type="button">Arrêter</button></div></div>
+      <div class="marche cadre" hidden><p></p><progress max="60" value="0" aria-label="Gardes simulées"></progress><div class="btns bloc"><button class="btn alt" type="button">Arrêter</button></div></div>
       <p class="dit" role="status"></p>
       <noscript><p class="source">La simulation se calcule dans votre navigateur : elle a besoin de JavaScript.</p></noscript>
     </section>
@@ -84,11 +84,10 @@
     </section>
 
     <section class="bande ask" id="contact" data-perche>
-      <div class="coin" data-sol><h2>Avec vos vrais délais ?</h2></div>
+      <div class="coin"><h2>Avec vos vrais délais ?</h2><img src="/assets/img/d-ensemble-1280.webp" srcset="/assets/img/d-ensemble-640.webp 640w, /assets/img/d-ensemble-1280.webp 1280w" sizes="(max-width: 760px) 92vw, 640px" width="1280" height="960" loading="lazy" decoding="async" alt="Une directrice, un médecin et une infirmière regardent un écran ensemble."></div>
       <div class="dire">
-        <p>Donnez un export de vos passages : le modèle se règle sur vos journées et vérifie qu'il retrouve vos délais avant de comparer quoi que ce soit. Le fichier reste sur votre ordinateur.</p>
-        <div class="btns"><a class="btn" href="/vos-donnees/">Essayer avec vos données</a><!--email_off--><a class="btn alt" href="mailto:contact@votrefacade.com?subject=Pouls%20%3A%20notre%20h%C3%B4pital">Demander une démo <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a><!--/email_off--></div>
-        <p class="source"><!--email_off--><a href="mailto:contact@votrefacade.com">contact@votrefacade.com</a><!--/email_off--></p>
+        <div class="mots"><p>Donnez un export de vos passages : le modèle se règle sur vos journées et vérifie qu'il retrouve vos délais avant de comparer quoi que ce soit. Le fichier reste sur votre ordinateur.</p><p class="source"><!--email_off--><a href="mailto:contact@votrefacade.com">contact@votrefacade.com</a><!--/email_off--></p></div>
+        <div class="btns bloc"><a class="btn" href="/vos-donnees/">Essayer avec vos données</a><!--email_off--><a class="btn alt" href="mailto:contact@votrefacade.com?subject=Pouls%20%3A%20notre%20h%C3%B4pital">Demander une démo <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a><!--/email_off--></div>
       </div>
     </section>
   </main>

@@ -76,6 +76,16 @@ L("d-votre-hopital", { w: 200, d: 200, k: 0, bords: [-10, -10, 220, 220], decor:
     ...ilot(...A3, 70, 58), p("pave", A3[0] - 25, A3[1] + 12, A3[0] - 9, A3[1] + 29), p("immeuble", A3[0] - 8, A3[1] - 26, 38, 32, 7, "#FFFDF8", "#B7A3E8"), p("immeuble", A3[0] - 32, A3[1] - 16, 30, 28, 3, "#FFFDF8", "#B7A3E8", 6.2, 1.05, true, false), p("helistation", A3[0] + 14, A3[1] - 7, 7.4, 9), p("enseigne_toit", A3[0] - 17, A3[1] + 4, 3.2, 8)],
   choses: [["treeRound", A1[0] - 15, A1[1] + 13, 1, { sx: .65 }], ["bush", A1[0] + 14, A1[1] + 14], ["treeTall", A2[0] + 22, A2[1] + 17, 1, { sx: .7 }], ["treeRound", A2[0] - 18, A2[1] + 17, 1, { sx: .8 }], ["bush", A2[0] + 12, A2[1] + 18], ["treeRound", A3[0] + 28, A3[1] + 20, 1, { sx: .8 }], ["treeCherry", A3[0] + 8, A3[1] + 22, 1, { sx: .7 }], ["treeTall", A3[0] - 32, A3[1] + 24, 1, { sx: .8 }], ["bush", A3[0] + 15, A3[1] + 24]] });
 
+/* ---------- Le pied des pages : on vous attend, on regarde ensemble, il n'y a personne ---------- */
+L("d-accueil", { w: 58, d: 27, decor: [p("dalle", 0, 0, 58, 27), p("pave", 0, 0, 58, 27), p("mur", "x", 0, 0, 58, 3.1, "#BFE3F5", [[29, 16, 0, 1.75]]), p("cadre_porte", "x", 0, 29, 16, 1.75), p("vitrage", 3.4, 17.4, 1.1, 2.1), p("vitrage", 40.6, 54.6, 1.1, 2.1), p("auvent", 17, .8, 41, 11, 2.35)],
+  choses: [["bush", 5, 7], ["bush", 11.4, 6.4], ["bush", 47, 6.6], ["bush", 53, 7]],
+  gens: [{ ...q(6, 31, 17, F - .1, "wave", { f: 1, c: "hairBob", chev: NOIR, peau: 2, t: 1.5 }), metier: "directrice" }, doc(9, 20.4, 16, F + .05, "idle", { c: "hairSide", chev: GRIS, avec: ["glasses"] }), ide(82, 41.6, 15.6, F + .1, "idle", { f: 1, c: "hairBun", chev: BRUN, peau: 4 })] });
+L("d-ensemble", { w: 44, d: 32, decor: [...piece(44, 32, "poste", "#BFE3F5"), p("courbe_mur", 8, .9, 22, .9, 1.72), p("desk", 13, 9.4, 17, 6), p("screen", 20.4, 11.6, .75, "S"), p("pendule_mur", 37.6, 1.42, .26)], plantes: [[5, 26]],
+  ecrans: [[20.4, 12.4, 8.6, 4.4, 2.6, 2]],
+  gens: [{ ...q(6, 17.4, 20.6, N + .1, "idle", { f: 1, c: "hairBob", chev: NOIR, peau: 2 }), metier: "directrice" }, doc(9, 27.6, 20.4, N - .35, "talk", { c: "hairSide", chev: GRIS, avec: ["glasses"], t: 1.2 }), ide(82, 36, 17.4, O + .25, "write", { f: 1, c: "hairBun", chev: BRUN, peau: 4, add: ["clipboard"] })] });
+L("d-perdu", { w: 46, d: 34, decor: [...piece(46, 34, "box", "#BDEBDD", { ty: [[25.5, 14, 0, 1.55]] }), p("cadre_porte", "y", 0, 25.5, 14, 1.55), p("headwall", 26, 1.8, false), p("scope", 15.4, 3), p("bed", 21.5, 3), p("chair", 38, 15)], plantes: [[41, 5]],
+  gens: [ide(82, 13, 24, F - .2, "cross", { f: 1, c: "hairBun", chev: NOIR, peau: 4 })] });
+
 if (typeof process !== "undefined" && process.argv?.[2] === "json") {     // pour Blender
   const seules = process.argv[3] ? process.argv[3].split(",") : Object.keys(SCENES), modules = {};
   for (const n of seules) { const s = SCENES[n], b = s.bords || [-8, -8, s.w + 8, s.d + 8]; modules[n] = { w: s.w, light: b, px: Math.min(8, Math.floor(2000 / (b[2] - b[0]))), props: s.decor }; }

@@ -21,7 +21,7 @@ import { personne, ligne, memoire, contexte, equipe, choisir as dialogue, seul, 
 import { MOTS } from "./evenements.js";
 import { annonceDe, texteDe, PAROLES, FAMILLES, un, mots, bas, motifDe, plainteDe } from "./textes.js";
 
-const V = "?v=65", RATE = .36, C30 = Math.cos(Math.PI / 6), clampv = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (u) => u * u * (3 - 2 * u), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const V = "?v=66", RATE = .36, C30 = Math.cos(Math.PI / 6), clampv = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (u) => u * u * (3 - 2 * u), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const mem = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("pouls-" + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem("pouls-" + k, JSON.stringify(v)); } catch {} } };
 // Votre hôpital (/votre-hopital/) : ses nombres arrivent après le #, qui ne quitte pas le navigateur.
 const chez = (g) => Object.values(g.lieu.mesure).join("-"), HOTE = (() => { const [visites, box, doc, ide, br] = location.hash.match(/^#chez=([\d-]+)$/)?.[1].split("-") || []; return valider({ visites, box, doc, ide, br }); })();
@@ -92,7 +92,7 @@ async function start() {
   const cinema = (dt) => {
     if (calm) { dit("<b>Pouls</b> tient cet hôpital et choisit qui va où."); return; } if (cam.user) { if (performance.now() - touche < 6000 || doigts.size) return; cam.user = false; film = null; }
     const large = () => (film = { t: 0, fin: prises ? 6 : 3.2 }), etroit = W < 760, F = film ||= large(); F.t += dt; let x = (ALL[0] + ALL[2]) / 2, y = (ALL[1] + ALL[3]) / 2, k = Math.max(fitK() * .97, etroit ? 1 : 1.3);
-    if (!F.T) { dit(`<b>Pouls</b> dirige : ${S.staff.length} soignants, ${S.pts.filter((p) => p.on_ && !p.old).length} patients.`); if (F.t > F.fin && vue.built) { const T = prochain(); if (T) { film = { T, s: T.by, t: 0, la: 0 }; vus = [T.p, T.by, ...vus].slice(0, 6); prises++; traits.push({ s: T.by, T, t: performance.now() / 1000 }); } } }
+    if (!F.T) { dit(`<b>Pouls</b> dirige ${S.staff.length} soignants, ${S.pts.filter((p) => p.on_ && !p.old).length} patients.`); if (F.t > F.fin && vue.built) { const T = prochain(); if (T) { film = { T, s: T.by, t: 0, la: 0 }; vus = [T.p, T.by, ...vus].slice(0, 6); prises++; traits.push({ s: T.by, T, t: performance.now() / 1000 }); } } }
     else {
       const { T, s } = F, a = vue.actorOf(s), q = anchor(vue, T) || F.q; F.q = q; dit(`<b>Pouls</b> envoie ${esc(s.nom.split(" ")[0])} ${esc(quoi(T))}.`); const pres = clampv(Hh / (etroit ? 88 : 92), 3.2, 6);
       if (T.state === "doing" || T.state === "done" || T.state === "wait") F.la += dt; const [u1, v1] = iso(q[0], q[1], 8), [u0, v0] = a?.tx != null ? iso(a.x, a.y, 8) : [u1, v1], d = Math.max(Math.abs(u1 - u0) / (W * .55), Math.abs(v1 - v0) / (Hh * .42)); k = clampv(1 / Math.max(d, 1e-4), etroit ? 2.1 : 2.4, pres); const vers = T.state === "go" ? .42 : 1; x = u0 + (u1 - u0) * vers; y = v0 + (v1 - v0) * vers;

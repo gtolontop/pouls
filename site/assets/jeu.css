@@ -226,9 +226,9 @@
 .bilan footer{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line)!important}
 
 @container jeu (max-width:1080px){.liste{display:none}[data-etat=jeu] .suite{display:block;right:calc(var(--in) + var(--sr,0px));bottom:86px;height:40px;padding:0 16px;font-weight:600}.rien .suite{font-weight:400;color:var(--mute)}}
+@container jeu (max-width:480px){.vitrine{height:44px}.vitrine p{padding:0 12px;font-size:13.5px;line-height:1.25}.vitrine p span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal}.jeu .vitrine button{width:44px;padding:0;justify-content:center}.vitrine button span{display:none}}
 @container jeu (max-width:760px) and (min-height:380px){
   .jeu>*{--in:6px}
-  .vitrine{height:44px}.vitrine p{padding:0 12px;font-size:13.5px}.jeu .vitrine button{width:44px;padding:0;justify-content:center}.vitrine button span{display:none}
   .heure{width:78px;padding:0 10px}.heure b{font-size:17px}
   .vit button{min-width:32px;padding:0 4px;font-size:13px}.vit button[data-v="4"]{display:none}
   .sc{padding:0 9px;min-width:0}.sc b{font-size:16px}.sc small{font-size:11px}.sc.n{display:none}.sc.pire.mal{display:flex}.tr:has(.mal) [data-a=son]{display:none}.sc.moi{min-width:0}.sc.moi small{font-size:0}.sc.moi small::before{content:"Vous";font-size:11px}

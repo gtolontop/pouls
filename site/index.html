@@ -18,17 +18,17 @@
   <meta property="og:image:alt" content="L'hôpital simulé de Pouls, vu de haut : urgences, scanner, bloc et chambres.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#FFFFFF">
-  <link rel="icon" href="/assets/favicon.svg?v=65" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=65">
+  <link rel="icon" href="/assets/favicon.svg?v=66" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=66">
   <link rel="preload" href="/assets/fonts/space-grotesk-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/style.css?v=65">
-  <link rel="stylesheet" href="/assets/jeu.css?v=65">
-  <link rel="stylesheet" href="/assets/habiller.css?v=65">
-  <script type="module" src="/assets/page.js?v=65"></script>
-  <script type="module" src="/assets/habiller.js?v=65"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=66">
+  <link rel="stylesheet" href="/assets/jeu.css?v=66">
+  <link rel="stylesheet" href="/assets/habiller.css?v=66">
+  <script type="module" src="/assets/page.js?v=66"></script>
+  <script type="module" src="/assets/habiller.js?v=66"></script>
   <script>/* Le jeu ne s'est pas chargé : une image de l'hôpital, et un bouton qui mène ailleurs. */function sansJeu() { const j = document.querySelector(".jeu"), b = document.querySelector("[data-jouer]"); if (!j || !b) return; j.classList.add("still"); b.href = "/urgences/"; b.firstChild.data = "Voir les urgences "; }</script>
-  <script type="module" src="/assets/jeu/partie.js?v=65" onerror="sansJeu(); addEventListener('DOMContentLoaded', sansJeu)"></script>
+  <script type="module" src="/assets/jeu/partie.js?v=66" onerror="sansJeu(); addEventListener('DOMContentLoaded', sansJeu)"></script>
   <noscript><style>.jeu{background:#E4ECF2 url(/assets/art/scene.webp) center/cover}</style></noscript>
 </head>
 <body>
@@ -140,11 +140,10 @@
     </section>
 
     <section class="bande ask" id="contact" data-perche>
-      <div class="coin" data-sol><h2>Et votre hôpital ?</h2></div>
+      <div class="coin"><h2>Et votre hôpital ?</h2><img src="/assets/img/d-accueil-1280.webp" srcset="/assets/img/d-accueil-640.webp 640w, /assets/img/d-accueil-1280.webp 1280w" sizes="(max-width: 760px) 92vw, 640px" width="1280" height="960" loading="lazy" decoding="async" alt="Une directrice, un médecin et une infirmière vous attendent devant l'entrée."></div>
       <div class="dire">
-        <p>Dites-nous où l'on attend chez vous, nous vous montrons ce que Pouls peut tester. N'envoyez aucune donnée de patient.</p>
-        <div class="btns"><!--email_off--><a class="btn" href="mailto:contact@votrefacade.com?subject=Pouls%20%3A%20demande%20de%20d%C3%A9mo">Demander une démo <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a><!--/email_off--><a class="btn alt" href="/?garde=12-express" data-jouer>Jouer une garde</a></div>
-        <p class="source"><!--email_off--><a href="mailto:contact@votrefacade.com">contact@votrefacade.com</a><!--/email_off--></p>
+        <div class="mots"><p>Dites-nous où l'on attend chez vous, nous vous montrons ce que Pouls peut tester. N'envoyez aucune donnée de patient.</p><p class="source"><!--email_off--><a href="mailto:contact@votrefacade.com">contact@votrefacade.com</a><!--/email_off--></p></div>
+        <div class="btns bloc"><!--email_off--><a class="btn" href="mailto:contact@votrefacade.com?subject=Pouls%20%3A%20demande%20de%20d%C3%A9mo">Demander une démo <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a><!--/email_off--><a class="btn alt" href="/?garde=12-express" data-jouer>Jouer une garde</a></div>
       </div>
     </section>
   </main>
