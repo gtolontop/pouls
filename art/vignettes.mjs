@@ -86,6 +86,17 @@ L("d-ensemble", { w: 44, d: 32, decor: [...piece(44, 32, "poste", "#BFE3F5"), p(
 L("d-perdu", { w: 46, d: 34, decor: [...piece(46, 34, "box", "#BDEBDD", { ty: [[25.5, 14, 0, 1.55]] }), p("cadre_porte", "y", 0, 25.5, 14, 1.55), p("headwall", 26, 1.8, false), p("scope", 15.4, 3), p("bed", 21.5, 3), p("chair", 38, 15)], plantes: [[41, 5]],
   gens: [ide(82, 13, 24, F - .2, "cross", { f: 1, c: "hairBun", chev: NOIR, peau: 4 })] });
 
+/* ---------- Le mode d'emploi des urgences, en carré ; vos données ---------- */
+V("d-regler", { w: 34, d: 28, decor: [...piece(34, 28, "poste", "#BFE3F5", { ty: [[15, 13, 0, 1.5]] }), p("cadre_porte", "y", 0, 15, 13, 1.5), p("affiche", 5), p("pendule_mur", 26, 1.42, .26)],
+  brancards: [{ x: 28.6, y: 19.4, h: S, roues: 1 }],
+  gens: [{ ...q(6, 12.6, 22.6, -.5, "talk", { f: 1, c: "hairBob", chev: NOIR, peau: 2, t: 1.2 }), metier: "directrice" }, doc(83, 6, 13.6, .2, "walk", { v: 15, c: "hairQuiff", chev: CHAT, ph: .1 }), ide(82, 18.6, 9.4, F + .2, "wave", { f: 1, c: "hairBun", chev: BRUN, peau: 4 }), met("br", 46, 27.8, 9.6, S, "idle", { c: "hairBuzz", chev: NOIR, peau: 3 })] });
+V("d-toucher", { w: 32, d: 27, decor: [...piece(32, 27, "hall", "#FFD9B0"), p("vue", "x", 22, 11, .82, 1.62), p("bench@E", 6, 16, 2)], plantes: [[5, 5]],
+  gens: [q(17, 6.5, 12.7, E, "sitTalk", { assis: 4.5, age: 72, f: 1, c: "hairBun", chev: GRIS, peau: 1 }), ide(5, 20.6, 10.6, O + .1, "write", { c: "hairShort", chev: NOIR, peau: 4, add: ["clipboard"], sans: "glasses" }), q(23, 13, 21.6, F - .1, "wave", { age: 8, f: 1, taille: .82, c: "hairPony", chev: ROUX, peau: 0, t: 1.5 })] });
+V("d-ecouter", { w: 34, d: 27, decor: [...piece(34, 27, "poste", "#BDEBDD"), p("courbe_mur", 6, .9, 21, .74, 1.74)], plantes: [[30, 5.4]],
+  gens: [doc(4, 9.6, 14.4, F - .25, "talk", { f: 1, c: "hairLong", chev: CHAT, t: 1.2 }), ide(44, 23.4, 14, O + .5, "cross", { c: "hairQuiff", chev: BLOND, peau: 1 })] });
+L("d-donnees", { w: 46, d: 32, decor: [...piece(46, 32, "poste", "#D9CFF5"), p("casier", 2.6, 1.4, 4), p("vue", "x", 33, 14, .82, 1.62, 3), p("counter", 13, 13, 20, 4.6), p("paperasse", 26, 15), p("paperasse", 30, 15)], plantes: [[41, 6]],
+  gens: [{ ...q(6, 18.6, 10.2, S - .3, "talk", { f: 1, c: "hairBob", chev: NOIR, peau: 2 }), metier: "directrice" }, doc(9, 9, 22.4, F - .5, "read", { c: "hairSide", chev: GRIS, avec: ["glasses"], add: ["paper"] })] });
+
 if (typeof process !== "undefined" && process.argv?.[2] === "json") {     // pour Blender
   const seules = process.argv[3] ? process.argv[3].split(",") : Object.keys(SCENES), modules = {};
   for (const n of seules) { const s = SCENES[n], b = s.bords || [-8, -8, s.w + 8, s.d + 8]; modules[n] = { w: s.w, light: b, px: Math.min(8, Math.floor(2000 / (b[2] - b[0]))), props: s.decor }; }

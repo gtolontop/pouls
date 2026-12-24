@@ -38,9 +38,9 @@ const phrase = (S, d) => {
   if (d.quand === "vitale") return `chaque minute compte, et ${prenom(d.s)} peut y être dans ${min(S.travel(S.pos(d.s), d.T))}${d.coupe ? ", quitte à laisser un soin qui peut attendre" : ""}`;
   if (d.quand === "echange") return `en échangeant leurs trajets, ${prenom(d.a)} et ${prenom(d.b)} marchent ${min(d.gain)} de moins`;
   if (d.quand === "relais") return `${prenom(d.s)} est libre et peut y être dans ${min(S.travel(S.pos(d.s), d.T))}, au lieu de ${min(d.a.mv.t1 - S.now)} pour ${prenom(d.a)}`;
-  if (d.quand === "detour") return `${prenom(d.s)} était en route pour ${nomme(d.s.cur)} ; d'après la suite simulée, passer ici d'abord fait moins attendre`;
+  if (d.quand === "detour") return `en route pour ${nomme(d.s.cur)}, passer ici d'abord fait moins attendre`;
   const { l, b } = d, autre = l.find((x) => x.q !== b.q); if (!autre) return `c'est la seule tâche à prendre pour ${{ doc: "un médecin", ide: "un infirmier", br: "un brancardier", ash: "l'entretien" }[b.q.role]}`;
-  if (l[0].q !== b.q) return `${nomme(l[0].q)} semblait passer avant, mais d'après la suite simulée, commencer ici fait moins attendre`;
+  if (l[0].q !== b.q) return `${nomme(l[0].q)} semblait passer avant, mais commencer ici fait moins attendre`;
   return DIRE[cle(S, b, autre)](S, b, autre);
 };
 const accorde = (t, p) => (p?.info.f ? t.replace(/^il /, "elle ").replace(/^le (?=faire|ramener)/, "la ").replace(/, il n'attend/, ", elle n'attend").replace("installé dans", "installée dans").replace(", il ne dépend", ", elle ne dépend").replace("pas encore trié, il", "pas encore triée, elle").replace("ne l'a pas vu,", "ne l'a pas vue,") : t);

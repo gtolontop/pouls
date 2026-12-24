@@ -18,16 +18,16 @@
   <meta property="og:image:alt" content="L'hôpital simulé de Pouls, vu de haut : urgences, scanner, bloc et chambres.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#FFFFFF">
-  <link rel="icon" href="/assets/favicon.svg?v=67" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=67">
+  <link rel="icon" href="/assets/favicon.svg?v=68" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=68">
   <link rel="preload" href="/assets/fonts/space-grotesk-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/style.css?v=67">
-  <link rel="stylesheet" href="/assets/habiller.css?v=67">
-  <link rel="stylesheet" href="/assets/votre-hopital.css?v=67">
-  <script type="module" src="/assets/page.js?v=67"></script>
-  <script type="module" src="/assets/habiller.js?v=67"></script>
-  <script type="module" src="/assets/votre-hopital.js?v=67"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=68">
+  <link rel="stylesheet" href="/assets/habiller.css?v=68">
+  <link rel="stylesheet" href="/assets/votre-hopital.css?v=68">
+  <script type="module" src="/assets/page.js?v=68"></script>
+  <script type="module" src="/assets/habiller.js?v=68"></script>
+  <script type="module" src="/assets/votre-hopital.js?v=68"></script>
 </head>
 <body>
   <a class="saut" href="#contenu">Aller au contenu</a>
@@ -36,14 +36,14 @@
       <svg viewBox="0 0 96 48" fill="none" aria-hidden="true"><path d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke="#22D3EE" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path class="blip" pathLength="1" d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <span>POULS</span>
     </a>
-    <nav class="links" aria-label="Principal"><a href="/#comment">Comment ça marche</a><a href="/#resultats">Résultats</a><a href="/#questions">Questions</a><a href="/votre-hopital/">Votre hôpital</a><a href="/urgences/">Urgences</a></nav>
+    <nav class="links" aria-label="Principal"><a href="/#comment">Comment ça marche</a><a href="/#resultats">Résultats</a><a href="/#questions">Questions</a><a href="/votre-hopital/" aria-current="page">Votre hôpital</a><a href="/urgences/">Urgences</a></nav>
     <a class="btn" href="/#contact">Demander une démo <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a>
     <button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span></button>
     <nav class="drop" id="menu" aria-label="Menu">
       <a href="/#comment">Comment ça marche</a>
       <a href="/#resultats">Résultats</a>
       <a href="/#questions">Questions</a>
-      <a href="/votre-hopital/">Votre hôpital</a>
+      <a href="/votre-hopital/" aria-current="page">Votre hôpital</a>
       <a href="/urgences/">Urgences</a>
       <a class="btn" href="/#contact">Demander une démo</a>
     </nav>
@@ -54,17 +54,17 @@
       <div class="tete"><h1>Et dans un hôpital comme le vôtre ?</h1><p>Votre navigateur bâtit un hôpital simulé de cette taille et y soigne les mêmes patients deux fois : sans Pouls, puis avec. Rien n'est envoyé.</p></div>
       <form class="saisie cadre" novalidate>
         <div class="champs">
-          <div class="champ"><label for="visites">Passages aux urgences par jour</label><input id="visites" name="visites" type="number" inputmode="numeric" min="10" max="300" step="1" value="70" required aria-describedby="a-visites"><p id="a-visites"></p></div>
-          <div class="champ"><label for="box">Box de soins</label><input id="box" name="box" type="number" inputmode="numeric" min="2" max="30" step="1" value="9" required aria-describedby="a-box"><p id="a-box"></p></div>
-          <div class="champ"><label for="doc">Médecins présents en journée</label><input id="doc" name="doc" type="number" inputmode="numeric" min="1" max="13" step="1" value="2" required aria-describedby="a-doc"><p id="a-doc"></p></div>
+          <div class="champ"><label for="visites">Passages aux urgences par jour</label><input id="visites" name="visites" type="number" inputmode="numeric" min="10" max="300" step="1" value="70" required aria-describedby="a-visites"><p id="a-visites">De 10 à 300. La moitié des services en reçoivent plus de 71 (d'après la DREES, 2023).</p></div>
+          <div class="champ"><label for="box">Box de soins</label><input id="box" name="box" type="number" inputmode="numeric" min="2" max="30" step="1" value="9" required aria-describedby="a-box"><p id="a-box">De 2 à 30, sans compter le déchocage. Un box pour huit passages est notre hypothèse.</p></div>
+          <div class="champ"><label for="doc">Médecins présents en journée</label><input id="doc" name="doc" type="number" inputmode="numeric" min="1" max="13" step="1" value="2" required aria-describedby="a-doc"><p id="a-doc">De 1 à 13. Médiane des services de cette taille&nbsp;: 2 (d'après la DREES, 2023).</p></div>
         </div>
         <details class="affiner"><summary>Préciser le reste de l'équipe</summary>
           <div class="champs">
-            <div class="champ"><label for="ide">Infirmiers présents en journée</label><input id="ide" name="ide" type="number" inputmode="numeric" min="1" max="20" step="1" value="4" required aria-describedby="a-ide"><p id="a-ide"></p></div>
-            <div class="champ"><label for="br">Brancardiers présents en journée</label><input id="br" name="br" type="number" inputmode="numeric" min="1" max="8" step="1" value="2" required aria-describedby="a-br"><p id="a-br"></p></div>
+            <div class="champ"><label for="ide">Infirmiers présents en journée</label><input id="ide" name="ide" type="number" inputmode="numeric" min="1" max="20" step="1" value="4" required aria-describedby="a-ide"><p id="a-ide">De 1 à 20. Médiane des services de cette taille&nbsp;: 4 (d'après la DREES, 2023).</p></div>
+            <div class="champ"><label for="br">Brancardiers présents en journée</label><input id="br" name="br" type="number" inputmode="numeric" min="1" max="8" step="1" value="2" required aria-describedby="a-br"><p id="a-br">De 1 à 8. Dans la simulation, eux seuls poussent les brancards.</p></div>
           </div>
         </details>
-        <p class="source" id="suppose"></p>
+        <p class="source" id="suppose">Pour le reste, nous supposons&nbsp;: 4&nbsp;infirmiers, 2&nbsp;brancardiers, 1&nbsp;agent d'entretien, 2&nbsp;places de déchocage, 2&nbsp;salles de radio, 1&nbsp;scanner, 1&nbsp;IRM, 22&nbsp;lits d'étage dont un tiers de libres.</p>
         <div class="btns bloc"><button class="btn" type="submit">Lancer la simulation <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></button></div>
       </form>
       <div class="marche cadre" hidden><p></p><progress max="60" value="0" aria-label="Gardes simulées"></progress><div class="btns bloc"><button class="btn alt" type="button">Arrêter</button></div></div>
@@ -75,7 +75,7 @@
     <section class="bande" id="resultat" tabindex="-1" hidden></section>
 
     <section class="bande" id="methode">
-      <div class="tete"><h2>Ce que compte cette simulation, et ce qu'elle ignore.</h2></div>
+      <div class="tete"><h2 data-perche>Ce qui est compté, ce qui ne l'est pas.</h2><p>Un ordre de grandeur, pas une promesse pour votre service.</p></div>
       <div class="trio">
         <div><h3>Ce qui se passe</h3><p>60 gardes de trois heures, en journée. À chaque garde, un autre plan d'hôpital et d'autres patients, tirés d'après l'enquête Urgences 2023 de la DREES. On compte jusqu'à la sortie du dernier.</p></div>
         <div><h3>Sans Pouls</h3><p>La même équipe prend toujours la tâche la plus ancienne, les urgences vitales d'abord. Ce n'est pas votre organisation : si votre équipe fait mieux que cette règle, votre gain sera plus faible.</p></div>
@@ -84,9 +84,9 @@
     </section>
 
     <section class="bande ask" id="contact" data-perche>
-      <div class="coin"><h2>Avec vos vrais délais ?</h2><img src="/assets/img/d-ensemble-1280.webp" srcset="/assets/img/d-ensemble-640.webp 640w, /assets/img/d-ensemble-1280.webp 1280w" sizes="(max-width: 760px) 92vw, 640px" width="1280" height="960" loading="lazy" decoding="async" alt="Une directrice, un médecin et une infirmière regardent un écran ensemble."></div>
+      <div class="coin"><h2>Avec vos vrais délais ?</h2><img src="/assets/img/d-donnees-1280.webp" srcset="/assets/img/d-donnees-640.webp 640w, /assets/img/d-donnees-1280.webp 1280w" sizes="(max-width: 760px) 92vw, 640px" width="1280" height="960" loading="lazy" decoding="async" alt="Une directrice à son bureau, un médecin lit un dossier."></div>
       <div class="dire">
-        <div class="mots"><p>Donnez un export de vos passages : le modèle se règle sur vos journées et vérifie qu'il retrouve vos délais avant de comparer quoi que ce soit. Le fichier reste sur votre ordinateur.</p><p class="source"><!--email_off--><a href="mailto:contact@votrefacade.com">contact@votrefacade.com</a><!--/email_off--></p></div>
+        <div class="mots"><p>Donnez un export de vos passages : le modèle se règle sur vos journées et vérifie d'abord qu'il retrouve vos délais. Le fichier reste sur votre appareil.</p><p class="source"><!--email_off--><a href="mailto:contact@votrefacade.com">contact@votrefacade.com</a><!--/email_off--></p></div>
         <div class="btns bloc"><a class="btn" href="/vos-donnees/">Essayer avec vos données</a><!--email_off--><a class="btn alt" href="mailto:contact@votrefacade.com?subject=Pouls%20%3A%20notre%20h%C3%B4pital">Demander une démo <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a><!--/email_off--></div>
       </div>
     </section>
@@ -94,7 +94,7 @@
 
   <footer class="site">
     <a class="logo" href="/" aria-label="Pouls, accueil"><svg viewBox="0 0 96 48" fill="none" aria-hidden="true"><path d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke="#22D3EE" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>POULS</span></a>
-    <nav aria-label="Pied de page"><a href="/">Le jeu</a><a href="/votre-hopital/">Votre hôpital</a><a href="/vos-donnees/">Vos données</a><a href="/urgences/">Les urgences, heure par heure</a><a href="/mentions-legales/">Mentions légales</a><a href="/confidentialite/">Confidentialité</a><span>© <span class="year">2026</span> Pouls</span></nav>
+    <nav aria-label="Pied de page"><a href="/">Le jeu</a><a href="/votre-hopital/" aria-current="page">Votre hôpital</a><a href="/vos-donnees/">Vos données</a><a href="/urgences/">Urgences</a><a href="/mentions-legales/">Mentions légales</a><a href="/confidentialite/">Confidentialité</a><span>© <span class="year">2026</span> Pouls</span></nav>
   </footer>
 </body>
 </html>

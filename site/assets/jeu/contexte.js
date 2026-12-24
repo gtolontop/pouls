@@ -55,7 +55,7 @@ export const appliquerContexte = (i, c, nuit = false) => {
 };
 /** Ce que la fiche a le droit de montrer, en une ligne : ce que l'on voit à l'accueil, puis ce qu'il dit au tri, puis ce que trouve l'examen. Le plus utile aux soins d'abord. p : le patient du moteur. */
 export const lignes = (p, n = 3) => {
-  const c = p.info.ctx; if (!c) return []; const su = { accueil: true, tri: p.known, exam: p.vu }, l = []; for (const [T, o] of [[ANTECEDENTS, c.a], [BARRIERES, c.b]]) for (const k in T) if (o[k] && su[T[k][2]]) l.push(T[k][1]);
+  const c = p.info.ctx; if (!c) return []; const su = { accueil: true, tri: p.known, exam: p.vu }, l = []; for (const [T, o] of [[ANTECEDENTS, c.a], [BARRIERES, c.b]]) for (const k in T) if (o[k] && su[T[k][2]] && !(k === "surdite" && p.info.age < 3)) l.push(T[k][1]);
   if (p.vu && c.seul && p.info.age > 64) l.push("Vit seul{e}"); if (c.avec) l.push(c.avec); if (!c.avec || c.venue !== "proche") l.push(VENUE[c.venue]); return l.slice(0, n);
 };
 /** L'âge à dire : en mois avant deux ans. */

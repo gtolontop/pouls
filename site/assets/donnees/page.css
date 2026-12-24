@@ -14,7 +14,7 @@
 .quatre{grid-template-columns:repeat(4,minmax(0,1fr))}.quatre>:last-child{grid-column:span 2}
 .champs>.champ label{margin-bottom:auto}
 .lus{margin:0;padding:18px clamp(18px,2vw,28px);border:1px solid var(--line);border-width:0 1px;font-size:16px;color:var(--text)}
-#bilan .alerte{margin:0;border-block-width:0 1px}#bilan .lus+.alerte{border-block-width:1px 0}#bilan>.source{max-width:none;margin:0;padding:18px clamp(18px,2vw,28px);border:1px solid var(--line);border-top:0}#equipe .alerte{margin:12px 0 0}
+#resultat .alerte{margin:0;border-bottom:0}#bilan .alerte{margin:0;border-block-width:0 1px}#bilan .lus+.alerte{border-block-width:1px 0}#bilan>.source{max-width:none;margin:0;padding:18px clamp(18px,2vw,28px);border:1px solid var(--line);border-top:0}#equipe .alerte{margin:12px 0 0}
 #bilan dd{font-size:clamp(36px,4vw,60px);white-space:nowrap}
 .courbe{padding:clamp(18px,2vw,28px)}.courbe .source{margin:12px 0 0;padding:0}.tab+.courbe{border-bottom:1px solid var(--line)}
 .courbe figcaption{margin-bottom:14px;font-size:15px;font-weight:600}
@@ -46,8 +46,9 @@
 @media (max-width:1000px){.quatre{grid-template-columns:repeat(2,minmax(0,1fr))}.deuxc{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:760px){
   .quatre{grid-template-columns:minmax(0,1fr)}.quatre>:last-child{grid-column:auto}.depot{grid-template-columns:minmax(0,1fr)}.depot>*+*{border-left:0;border-top:1px solid var(--line)}.depot .lien{height:54px}
-  .poste{flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--line)}.poste [data-k=role]{flex:1 1 60%}
-  .courbe text{font-size:24px}.courbe svg{overflow:visible}
+  .poste{flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--line)}.poste [data-k=role]{flex:1 1 calc(100% - 150px)}
+  .poste button{order:1}#equipe .poste select{padding:0 24px 0 10px;background-position:right 9px center}.poste span,.poste :is([data-k=de],[data-k=a]){order:2}.poste :is([data-k=de],[data-k=a]){flex:1}
+  .courbe text{font-size:14px}.courbe svg{overflow:visible}
   .essais thead{display:none}.essais tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:14px var(--in);border-bottom:1px solid var(--line)}.cadre .tab.essais tbody :is(th,td){padding:0;border:0}.essais tbody th{grid-column:1/-1}
 }
 @media print{

@@ -1,6 +1,6 @@
 // Les sons du jeu : de vrais enregistrements, libres de droits (art/sons.md dit d'où vient chacun, art/sons.py les prépare). Rien ne se
 // télécharge avant que l'on joue ; les fonds (oiseaux, grillons, pluie) seulement s'ils servent.
-const V = "?v=67", LIEU = "/assets/sons/", COURTS = ["tap", "go", "non", "pop", "ok", "soigne", "sauve", "devant", "derriere", "annonce", "alarme", "mal", "debut", "fin"], SCENE = ["pompiers", "smur", "ambulance", "porte", "touxF", "touxH", "touxH2", "touxE", "telephone", "bebe"];
+const V = "?v=68", LIEU = "/assets/sons/", COURTS = ["tap", "go", "non", "pop", "ok", "soigne", "sauve", "devant", "derriere", "annonce", "alarme", "mal", "debut", "fin"], SCENE = ["pompiers", "smur", "ambulance", "porte", "touxF", "touxH", "touxH2", "touxE", "telephone", "bebe"];
 export const son = { on: (() => { try { return localStorage.getItem("pouls-son") !== "0"; } catch { return true; } })(), actif: false };
 let ctx = null, sortie = null, fond = null; const prets = new Map(), tampons = new Map(), dernier = {}, { min, max, abs, hypot } = Math, borne = (v) => max(0, min(1, v));
 // Ce que joue chaque moment : [son, volume, varie] ; varie : de combien de demi-tons la hauteur change d'une fois à l'autre, pour ne pas lasser.

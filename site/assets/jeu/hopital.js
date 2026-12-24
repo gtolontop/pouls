@@ -6,14 +6,17 @@ import { courses, maille } from "./murs.js";
 
 export const FL = 1.21, GAL = CORR, STEP = PITCH / 2;
 const N = -Math.PI / 2, S = Math.PI / 2, E = 0, O = Math.PI;
-let bati = [], dehors = () => 0, dessus = null;
+let bati = [], der = null, dehors = () => 0, dessus = null;
 /** Dit où est le bâtiment, et la hauteur du sol au-dehors (ville.js). */
-export const poserBati = (H, sol) => { bati = H.rects; if (sol) dehors = sol; };
+export const poserBati = (H, sol) => { bati = H.rects; der = null; if (sol) dehors = sol; };
 /** Un étage au-dessus du sol : la plateforme de l'hélicoptère et son monte-malade (helico.js). null : rien là. */
 export const poserDessus = (f) => { dessus = f; };
+const dans = (r, x, y) => x > r[0] - 1.4 && x < r[2] + 1.4 && y > r[1] - 1.4 && y < r[3] + 1.4;
 export const floorZ = (x, y) => {
   const z = dessus && dessus(x, y); if (z != null) return z;
-  for (const [a, b, c, d] of bati) if (x > a - 1.4 && x < c + 1.4 && y > b - 1.4 && y < d + 1.4) return FL; return dehors(x, y);
+  if (der && dans(der, x, y)) return FL;      // presque toujours le même bâtiment que l'appel d'avant
+  for (const r of bati) if (dans(r, x, y)) { der = r; return FL; }
+  return dehors(x, y);
 };
 export const rng = (seed) => () => { seed = (seed + 0x6D2B79F5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
 

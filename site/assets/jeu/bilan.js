@@ -15,6 +15,8 @@ const VITE = { ...K, tirages: 3, essais: 4, vire: 0 };
 
 export const hm = (m) => { m = Math.floor(((m % 1440) + 1440) % 1440); return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
 export const min1 = (v) => (Math.abs(v) < 10 ? (Math.round(v * 10) / 10).toFixed(1).replace(".", ",").replace(",0", "") : String(Math.round(v)));
+/** Une attente dans un tableau : avec sa décimale quand, arrondis, vous et le but se confondraient. */
+const net = (v, a, b) => (Math.abs(a.wait - b.wait) < 1.5 && a.wait >= 9.5 ? v.toFixed(1).replace(".", ",") : min1(v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 /** Qui fait mieux : d'abord le moins d'urgences vitales en retard, ensuite seulement le moins d'attente. 1 : a ; -1 : b ; 0 : pareil, à marge minutes près. */
@@ -58,11 +60,11 @@ const agenda = (A, B, { start, duree: D }) => `<div class="heures">${[0, 1, 2, 3
 
 /** Ce que l'on retient d'une garde : le verdict, puis ce qui l'explique. */
 const verdict = (vous, lui, but, x) => {
-  const B = (l, d) => mots(un(l, x), 0, { d: min1(d) }), pl = (n) => `${n} urgence${n > 1 ? "s" : ""} vitale${n > 1 ? "s" : ""}`, m = mieux(vous, but), bat = mieux(vous, lui, .5), dv = vous.late - but.late, dw = vous.wait - but.wait;
+  const B = (l, d) => mots(un(l, x), 0, { d: min1(d) }), pl = (n) => `${n} urgence${n > 1 ? "s" : ""} vitale${n > 1 ? "s" : ""}`, m = mieux(vous, but), bat = mieux(vous, lui, .5), dv = vous.late - but.late, r1 = (v) => Math.round(v * 10) / 10, ecart = (a, b) => r1(a.wait) - r1(b.wait) || a.wait - b.wait, dw = ecart(vous, but);      // l'écart des nombres affichés
   // Le but : battre « premier arrivé, premier servi ». Battre Pouls est l'exploit. Une urgence vitale en retard pèse plus que toute l'attente.
-  if (bat > 0) return { titre: vous.late < lui.late ? "Exploit : <em>mieux que Pouls</em> pour les plus graves." : B(BILANS.gagne, lui.wait - vous.wait), sous: B(BILANS.sousGagne) };
+  if (bat > 0) return { titre: vous.late < lui.late ? "Exploit : <em>mieux que Pouls</em> pour les plus graves." : B(BILANS.gagne, ecart(lui, vous)), sous: B(BILANS.sousGagne) };
   const titre = m > 0 ? (dv < 0 ? `But atteint : <em>${pl(-dv)}</em> de moins en retard.` : B(BILANS.but, -dw)) : m < 0 ? (dv > 0 ? `But manqué : <em>${pl(dv)}</em> de plus en retard.` : B(BILANS.manque, dw)) : "But manqué d'un rien : <em>égalité.</em>";
-  const dp = vous.wait - lui.wait, sous = vous.late > lui.late ? `Pouls aurait pris ${pl(vous.late - lui.late)} de plus à temps.` : dp > .5 ? B(BILANS.pouls, dp) : B(BILANS.sousEgal); return { titre, sous };
+  const dp = ecart(vous, lui), sous = vous.late > lui.late ? `Pouls aurait pris ${pl(vous.late - lui.late)} de plus à temps.` : dp > .5 ? B(BILANS.pouls, dp) : B(BILANS.sousEgal); return { titre, sous };
 };
 /** Une phrase sur votre garde, tirée de ce qui s'y est vraiment passé : le plus grave d'abord. */
 const remarque = (garde, S, vous, lui) => {
@@ -72,12 +74,13 @@ const remarque = (garde, S, vous, lui) => {
 };
 const defi_ = (defi, vous) => (defi ? `<p class="defi">Le défi était de ${min1(defi)} min par patient : ${vous.wait <= defi ? "<b>relevé.</b>" : `il vous manque ${min1(vous.wait - defi)} min.`}</p>` : "");
 const rang = (nom, a, b, bas = true, c = null) => { const z = c ?? b; return `<tr><th>${nom}</th><td class="${a === z ? "" : (a < z) === bas ? "bon" : "moinsbien"}">${a}</td>${c == null ? "" : `<td>${c}</td>`}<td>${b}</td></tr>`; };
-const rangs = (v, l, b) => rang("Vitales en retard", v.late, l.late, true, b.late) + rang("Rentrés soignés", v.out, l.out, false, b.out) + rang("Aggravés en attendant", v.worse, l.worse, true, b.worse) + rang("Partis sans soins", v.psa, l.psa, true, b.psa), tete = `<thead><tr><th></th><td>Vous</td><td>À battre</td><td>Pouls</td></tr></thead>`;
+// bref : sans les lignes où il ne s'est rien passé pour personne.
+const rangs = (v, l, b, bref = false) => [["Vitales en retard", "late"], ["Rentrés soignés", "out"], ["Aggravés en attendant", "worse"], ["Partis sans soins", "psa"]].filter(([, k]) => !bref || k === "out" || v[k] || l[k] || b[k]).map(([nom, k]) => rang(nom, v[k], l[k], k !== "out", b[k])).join(""), tete = `<thead><tr><th></th><td>Vous</td><td>À battre</td><td>Pouls</td></tr></thead>`;
 const fermer = `<button class="ferme" data-a="quitter" aria-label="Quitter">${svg("x")}</button>`;
 
 /** La fin de garde, en une petite carte. */
-export const resume = ({ garde, S, vous, lui, but, defi }, nom, mot = remarque(garde, S, vous, lui)) => `${fermer}<small>${nom}, ${hm(garde.start)} – ${hm(garde.start + garde.duree)}</small><h2>${verdict(vous, lui, but, garde.seed).titre}</h2>${defi_(defi, vous)}${mot ? `<p class="mot">${mot}</p>` : ""}
-  <table>${tete}<tbody><tr class="att"><th>Attente par patient</th>${[vous, but, lui].map((q) => `<td>${min1(q.wait)}<span> min</span></td>`).join("")}</tr>${rangs(vous, lui, but)}</tbody></table>
+export const resume = ({ garde, S, vous, lui, but, defi }, nom, mot = remarque(garde, S, vous, lui)) => `${fermer}<small>${nom}, <span class="h">${hm(garde.start)} – ${hm(garde.start + garde.duree)}</span></small><h2>${verdict(vous, lui, but, garde.seed).titre}</h2>${defi_(defi, vous)}${mot ? `<p class="mot">${mot}</p>` : ""}
+  <table>${tete}<tbody><tr class="att"><th>Attente par patient</th>${[vous, but, lui].map((q) => `<td>${net(q.wait, vous, but)}<span> min</span></td>`).join("")}</tr>${rangs(vous, lui, but, true)}</tbody></table>
   <footer><button class="b1" data-a="encore">Rejouer</button><button data-a="neuve">Autre garde</button><button data-a="detail">Détail</button></footer>`;
 /** La toute première garde : ce qu'elle a donné, le but de la suivante, et rien à quoi se comparer. */
 export const premiere = ({ garde, vous }) => `${fermer}<small>Première garde, ${hm(garde.start)} – ${hm(garde.start + garde.duree)}</small><h2>${vous.out > 1 ? `${vous.out} patients rentrés soignés.` : "Première garde terminée."}</h2><p class="mot">La prochaine a un but : faire mieux que « premier arrivé, premier servi ».</p>
@@ -88,9 +91,9 @@ export const page = ({ garde, S, F, vous, lui, but, fins, stats, courbes, defi }
   const { titre, sous } = verdict(vous, lui, but, garde.seed), pv = parts(S), pl = parts(F.S);
   return `${fermer}<header><small>${hm(garde.start)} – ${hm(garde.start + garde.duree)}, fin de garde</small><h2>${titre}</h2><p>${sous}</p>${defi_(defi, vous)}</header>
   <div class="cols"><section><h3>Attente par patient</h3><div class="grand"><div><b>${min1(vous.wait)}<span> min</span></b><small>vous</small></div><div class="p"><b>${min1(lui.wait)}<span> min</span></b><small>Pouls</small></div></div>${courbe(...courbes)}</section>
-  <section><h3>La même garde</h3><table>${tete}<tbody>${rang("Attente, en minutes", min1(vous.wait), min1(lui.wait), true, min1(but.wait)).replace(/class="\w*"/, `class="${vous.wait < but.wait ? "bon" : "moinsbien"}"`)}${rangs(vous, lui, but)}</tbody></table><small>Équipe en soin : vous ${pv.act} %, Pouls ${pl.act} %. Libre : ${pv.idle} % et ${pl.idle} %.</small></section></div>
+  <section><h3>La même garde</h3><table>${tete}<tbody>${rang("Attente, en minutes", ...[vous, lui].map((q) => net(q.wait, vous, but)), true, net(but.wait, vous, but)).replace(/class="\w*"/, `class="${vous.wait < but.wait ? "bon" : "moinsbien"}"`)}${rangs(vous, lui, but)}</tbody></table><small>Équipe en soin : vous ${pv.act} %, Pouls ${pl.act} %. Libre : ${pv.idle} % et ${pl.idle} %.</small></section></div>
   ${fins.length ? `<section><h3>Ce qui a coûté le plus</h3><ol class="moments">${fins.map((q, i) => `<li><time>${hm(garde.start + q.t)}</time><p>${esc(q.texte)}</p><b>+${min1(q.d)} min<small> par patient</small></b><button data-a="moment" data-i="${i}">${svg("play")}Revoir</button></li>`).join("")}</ol></section>` : ""}
   <section><h3>L'emploi du temps de chacun <span class="leg"><i class="act"></i>en soin <i class="walk"></i>en route <i class="wait"></i>attend quelqu'un</span></h3><div class="agenda"><p class="cle"><span>en haut, vous</span><span>en bas, Pouls</span></p>${agenda(S, F.S, garde)}</div></section>
-  <p class="note">À battre : « premier arrivé, premier servi », les urgences vitales connues d'abord, avec les mêmes patients et votre rythme, un ordre toutes les quatre secondes environ. Une urgence vitale est en retard si, pendant sept minutes (six pour un arrêt cardiaque), quelqu'un pouvait venir et n'est pas venu. Les minutes où tous les médecins ou tous les infirmiers en tenaient déjà une autre, où il n'y avait aucune place, et celles où l'on déplace le patient ne comptent pas : pour vous, pour la règle et pour Pouls. À la fin, le nombre de retards passe avant l'attente. ${stats.n > 1 ? `Sur vos ${stats.n} gardes, Pouls fait ${stats.m >= 0 ? "gagner" : "perdre"} ${min1(Math.abs(stats.m))} min par patient en moyenne. ` : ""}Pouls reçoit les mêmes patients aux mêmes minutes et ne connaît pas la suite. Avant le tri, ni vous ni lui ne connaissez la gravité. Les durées et les arrivées sont simulées. Pour tenir en une heure, les attentes du laboratoire, de l'imagerie et des spécialistes sont raccourcies ; la page Urgences garde des délais réalistes.</p>
+  <p class="note">À battre : « premier arrivé, premier servi », les urgences vitales connues d'abord, avec les mêmes patients et un ordre toutes les quatre secondes environ. Une urgence vitale est en retard si elle attend plus de sept minutes (six pour un arrêt cardiaque) alors que quelqu'un pouvait venir ; à la fin, les retards passent avant l'attente. Ni vous, ni Pouls, ni la règle ne connaissent la suite, ni la gravité avant le tri. ${stats.n > 1 ? `Sur vos ${stats.n} gardes, Pouls fait ${stats.m >= 0 ? "gagner" : "perdre"} ${min1(Math.abs(stats.m))} min par patient en moyenne. ` : ""}Les durées et les arrivées sont simulées ; les attentes du laboratoire, de l'imagerie et des spécialistes sont raccourcies pour tenir en une heure.</p>
   <footer><button class="b1" data-a="revoir">${svg("play")}Voir Pouls jouer cette garde</button><button data-a="encore">${svg("revoir")}Rejouer</button><button data-a="neuve">${svg("des")}Autre garde</button><button data-a="detail">Résumé</button><button data-a="lien">${svg("lien")}<span>Lancer un défi</span></button></footer>`;
 };

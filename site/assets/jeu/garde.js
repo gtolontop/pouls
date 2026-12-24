@@ -6,7 +6,7 @@ import { MOTIFS, TRAUMA, P } from "../hero/data.js";
 import { rng } from "./hopital.js";
 import { lieuDe, profilDe, PROFILS } from "./profils.js";
 import { contexte, appliquerContexte, adulteDe } from "./contexte.js";
-import { NOMS_FAMILLE, PRENOMS_ENFANTS, PRENOMS_EQUIPE, SCENARIOS, DEMANDES, SAISON, CONGE } from "./textes.js";
+import { NOMS_FAMILLE, PRENOMS_ENFANTS, PRENOMS_EQUIPE, SCENARIOS, DEMANDES, SAISON, CONGE, varier } from "./textes.js";
 import { evenementDe, jouerEvenement, helicoDe, EVENEMENTS } from "./evenements.js";
 
 export const DUREE = 180;
@@ -147,6 +147,6 @@ export const tirer = (seed, niveau = "normal", force = null, profil = null, evt 
   // Un événement rare s'ajoute en dernier, avec ses propres tirages : la garde de base, elle, ne bouge pas.
   const cle = guide ? null : evenementDe(seed, { sc, C, sais, h: H0, gros, scans: L?.n.scan || 0, panneScan: evs.some((e) => e.k === "panne" && e.mod === "scan") }, evt);
   if (cle) { r = rl = rng(seed * 7451 + 83); sais = EVENEMENTS[cle].saison || sais; g.evenement = { cle, ...jouerEvenement(cle, r, { ed, arrive, dire, sonne, part, D, taille: T.ed, ides: staff.filter((s) => s.role === "ide").length, panne: (t, mod, m) => evs.push({ t, k: "panne", mod, m }) }) }; ranger(); }
-  const vol = guide ? null : helicoDe(g, evt); if (vol) vol.helico = true; return g;
+  const vol = guide ? null : helicoDe(g, evt); if (vol) vol.helico = true; varier(evs.filter((e) => e.i?.patience != null).map((e) => e.i)); return g;
 };
 export { MOTIFS, TRAUMA, SCENARIOS };

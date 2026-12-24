@@ -103,7 +103,7 @@ export const createSim = (garde, H, { vue = false, on = () => {} } = {}) => {
   // Le tri : un poste libre appelle le premier qui attend, sans attendre l'infirmière. Si elle vient pour quelqu'un d'autre, on échange.
   const toTri = (p, q) => { q.who = p; p.tq = q; run((function* () { unseat(p); mark(p); p.doing = "va au tri"; yield* step(p, q.pat); if (p.tq !== q) return; p.sit = { pos: q.sit, z: q.z }; p.doing = "attend l'infirmière au tri"; p.triT.here.fire(); })()); };
   const callTri = () => { for (const q of H.places) if (q.kind === "tri" && !q.who) { const T = open.filter((o) => o.kind === "tri" && o.state !== "doing" && !o.p.tq && !o.p.moving).sort((a, b) => !!b.by - !!a.by || a.t0 - b.t0)[0]; if (T) toTri(T.p, q); } };
-  const swapTri = (p) => { if (p.tq || p.moving) return; const q = H.places.find((z) => z.kind === "tri" && z.who?.sit && z.who.triT.state === "open"); if (!q) return; const o = q.who; o.tq = null; o.triT.here = signal(); o.doing = "attend d'être trié" + e(o); run(sitDown(o)); toTri(p, q); };
+  const swapTri = (p) => { if (p.tq || p.moving) return; const q = H.places.find((z) => z.kind === "tri" && z.who?.sit && ["open", "queued"].includes(z.who.triT.state)); if (!q) return; /* prévu pour plus tard : il rend la chaise aussi, sinon la même infirmière attendrait sans fin */ const o = q.who; o.tq = null; o.triT.here = signal(); o.doing = "attend d'être trié" + e(o); run(sitDown(o)); toTri(p, q); };
 
   let deskT = 0;
   function* walkin(p) {
@@ -268,11 +268,17 @@ export const createSim = (garde, H, { vue = false, on = () => {} } = {}) => {
     }
     // Le médicament se prend à la pharmacie, sur le chemin.
     yield* walk(s, loc, v); if (T.pret && !T.pret.on) { seg(s, "wait", T); T.state = "wait"; dirty = true; yield T.pret; }
-    if (T.mate) { T.here.fire(); if (!T.mate.here.on) { seg(s, "wait", T); T.state = "wait"; dirty = true; yield T.mate.here; } }
+    if (T.mate) { T.here.fire(); if (!T.mate.here.on) { seg(s, "wait", T); T.state = "wait"; dirty = true; at(now, () => degager(s)); yield T.mate.here; } }
     T.tard?.(); begin(T, s); if (p) p.doing = null; yield T.dur; if (T.kind !== "arret") return end(s, T);
     // Après un arrêt cardiaque, l'équipe en reparle une minute et demie avant de repartir ; le patient, lui, n'attend plus.
     finish(T); T.est = 1.5; T.apres = "Débriefing"; seg(s, "act", T); yield 1.5; s.cur = null; next(s);
   }
+  // Les gestes à deux commencés dans le désordre : chacun attend un collègue qui attend ailleurs, et personne ne bougerait plus. M : un geste dans la file de z, où l'autre est déjà.
+  // Si personne n'est en chemin vers z, il va d'abord là-bas, puis revient.
+  const attend = (s) => s.cur?.state === "wait" && !!s.cur.mate && !s.cur.mate.here.on, venir = (M) => {
+    const z = M?.by; if (!z || M.state !== "queued" || !attend(z) || !M.mate.by || !attend(M.mate.by) || M.mate.by.cur !== M.mate) return false; let w = z.cur.mate.by; for (let n = 0; w && w !== z && n < 9 && attend(w); n++) w = w.cur.mate.by; if (w && w !== z) return false;
+    const T = z.cur; z.job.dead = true; z.cur = null; T.here = signal(); T.state = "queued"; z.queue = [M, T, ...z.queue.filter((q) => q !== M)]; next(z); dirty = true; return true; };
+  const degager = (s) => { if (attend(s) && !venir(s.cur.mate)) for (const M of s.queue) if (M.mate && venir(M)) return; };
   function* push(s, c, loc) { s.pushing = c; c.pusher = s; const d = go(c, loc, V.cart); yield d; c.mv = null; s.pushing = null; c.pusher = null; s.at = plc(loc); s.mv = null; }
   function* porter(s, T) {
     const p = T.p, q = T.dest; let c;
@@ -294,9 +300,9 @@ export const createSim = (garde, H, { vue = false, on = () => {} } = {}) => {
   const laisser = (s) => { const T = s.cur, p = T.p; s.job.dead = true; s.cur = null; mark(p); p.act--; if (p.acts === T) p.acts = null; p.open++; T.state = "open"; T.by = null; T.coupe = (T.coupe || 0) + 1; seg(s, "idle"); on("coupe", T); };
   const assign = (T, s, { front = false, by = "joueur", coupe = false } = {}) => {
     if (!T || T.role !== s.role || s.off || s.part || ["doing", "done", "gone", "called", "wait"].includes(T.state)) return false; if (T.by === s) return false; const x = coupe && coupable(s) && T !== s.cur; if (x) { laisser(s); front = true; }
-    if (T.by) release(T); T.by = s; if (T.state === "open") T.state = "queued"; if (front) s.queue.unshift(T); else s.queue.push(T); cmds.push({ t: now, k: "a", key: T.key, s: s.id, front, by, coupe: x, T, S: s }); if (!s.cur) { if (s.job) s.job.dead = true; cut(s); next(s); } dirty = true; return true;
+    if (T.by) release(T); T.by = s; if (T.state === "open") T.state = "queued"; if (front) s.queue.unshift(T); else s.queue.push(T); cmds.push({ t: now, k: "a", key: T.key, s: s.id, front, by, coupe: x, T, S: s }); if (!s.cur) { if (s.job) s.job.dead = true; cut(s); next(s); } else if (T.mate) venir(T); dirty = true; return true;
   };
-  const release = (T) => { const s = T.by; if (!s) return; T.by = null; if (s.cur === T) { if (T.state !== "go") return; s.job.dead = true; cut(s); s.cur = null; seg(s, "idle"); T.state = "open"; at(now, () => next(s)); } else { s.queue = s.queue.filter((q) => q !== T); T.state = "open"; } };
+  const release = (T) => { const s = T.by; if (!s) return; T.by = null; if (s.cur === T) { if (T.state !== "go") return; s.job.dead = true; cut(s); s.cur = null; seg(s, "idle"); T.state = "open"; at(now, () => next(s)); } else { s.queue = s.queue.filter((q) => q !== T); T.state = "open"; } const o = T.mate?.by; if (o && attend(o)) at(now, () => degager(o)); };
   const drop = (T, { by = "joueur" } = {}) => { if (!T.by || (T.state !== "go" && T.state !== "queued") || (T.by.pushing)) return false; if (T.state === "go" && T.role === "br" && T.pool) return false; release(T); cmds.push({ t: now, k: "d", key: T.key, by }); dirty = true; return true; };
   /** Minutes avant que s soit libre, et d'où il partirait. */
   const avail = (s) => { if (s.off || s.part) return { t: 99, loc: s.at }; let t = 0, loc = s.at; const rest = (T, first) => { const L = target(T); if (first) { if (T.state === "doing") { t = Math.max(.3, T.t1 + (T.est || T.dur) - now); if (T.role === "br") { t = Math.max(.5, (s.pushing?.mv?.t1 ?? now + 1) - now) + 1; loc = T.dest.side || T.dest.pat; return; } } else t = Math.max(0, (s.mv?.t1 ?? now) - now) + T.est; } else t += H.length(loc, L) / V[s.role] + T.est; loc = T.role === "br" ? T.dest.side || T.dest.pat : L; }; if (s.cur) rest(s.cur, true); for (const T of s.queue) rest(T, false); return { t, loc }; };

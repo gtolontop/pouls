@@ -63,6 +63,9 @@ export const lookOf = (seed, { role = null, age = 35, f = false, vie = false, nu
   L.pal = [SKIN[sk], hr, L.col.top, L.col.bottom, L.col.shoes, L.col.accent, "#DDF1F8", pick(CASTS, 14)].map(rgb);
   return L;
 };
+/** Un passant, un visiteur : jamais une toque ni un casque de chantier hors du travail. */
+export const passantDe = (seed, o) => { for (let j = 0; ; j++) { const L = lookOf(seed + j * 17.3, o); if (j > 40 || !L.wear.some((n) => /^(toque|casqueC)$/.test(n))) return L; } };
+
 /* ---------- Les silhouettes ----------
    Ce qui fait un public d'hôpital : des grands, des petits, des ronds, des ados, des tout-petits, des futures mamans, des gens qui roulent, qui
    signent ou qui balaient d'une canne. Rien de tout cela n'est un motif de consultation : on vient en fauteuil pour une angine. */

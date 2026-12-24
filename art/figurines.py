@@ -28,6 +28,9 @@ def ranger(d, planche):
     if d["bas"]: d["oy"] = d["bas"] - 2
     if d["genre"] in ("marche", "pose", "bord", "bout"): im = [i.copy() for i in im]; [i[int(d["oy"]) + 2:].__setitem__(i[int(d["oy"]) + 2:][..., 3] < 64, 0) for i in im]
     im = [i[y0:y1, x0:x1] for i in im]; w, h = x1 - x0, y1 - y0
+    if d["genre"] != "ilot":      # l'ombre s'efface avant le bord de l'image, au lieu d'y être coupée net
+        im = [i.copy() for i in im]; fondu = np.clip((w - 1 - np.arange(w)) / 28, 0, 1)
+        for i in im: A = i[..., 3]; i[..., 3] = np.where(A < 110, A * fondu, A).astype(np.uint8)
     uniques, ordre = [], []
     for i in im:
         f = i.astype(np.int16)

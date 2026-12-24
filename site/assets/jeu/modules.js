@@ -96,7 +96,7 @@ const tunnel = (id, name, prop) => mod(id, { w: 60, name, col: "#8A6FD1", floor:
 } });
 tunnel("scan", "Scanner", "ct"); tunnel("irm", "IRM", "mri");
 mod("labo", { name: "Laboratoire", col: "#8A6FD1", floor: "lab", build({ L, put, m }) {
-  put("bench2", 1.6, 1.4, 20, 6); put("analyser", 2.2, 2.2); put("centrifugeuse", 16, 4.4, .8); put("tubes", 19.8, 5.4, .8, 4); put("hotte", 22.8, 1.2); put("fridge", 32.1, 1.2);
+  put("bench2", 1.6, 1.4, 20, 6); put("analyser", 1.5, 2.2); put("centrifugeuse", 16, 4.4, .8); put("tubes", 19.8, 5.4, .8, 4); put("hotte", 22.8, 1.2); put("fridge", 32.1, 1.2);
   put("paillasse", 9, 19, 20, 8.5); put("loupe", 14, 20.6, "N"); put("centrifugeuse", 19.6, 20.9); put("tubes", 10.8, 20.8); put("ecran", 20, 24.8, .82, "S"); put("tubes", 15, 26); put("loupe", 11.4, 25.6); put("tabouret_etage", 11.6, 30.4, "#B7A3E8"); put("pneumatique", 1, 32); put("frise", 8, 30, "points"); put("poubelle", 36.4, 34, "sun");
   m.plants = [[4.4, 42]]; m.spots = { bench: L(N, [20, 36], [32.6, 31], [32.6, 13], [8.6, 11.4]), desk: L(N, [20, 36], [20, 31]), vie: [fig(L(S, [20, 36], [32.6, 31], [32.6, 14.6], [14, 15.4]), "exam", "lab"), fig(L(O, [20, 36], [11, 37], [8, 35]), "look", "lab")] };
 } });

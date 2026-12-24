@@ -38,7 +38,7 @@ export const DEHORS = [
   ["porte", "pense à sa porte ouverte", 25, 99], ["voiture", "sa voiture est mal garée", 20, 80, null, ["car"]], ["plantes", "ses plantes ont soif", 30, 99], ["chorale", "chante ce soir", 18, 90, [8, 17]], ["petits", "garde les petits demain", 58, 82], ["boulot", "travaille ce soir", 20, 60, [8, 17], ["ferie"]],
   ["carton", "déménage samedi", 20, 70], ["mariage", "un mariage samedi", 20, 75], ["four", "un gâteau au four", 25, 88, [9, 19], ["car", "concert", "marathon", "chantier"]], ["", "", 0, 120], ["", "", 0, 120], ["", "", 0, 120],
 ];
-const DEHORS_E = [["doudou", "son doudou est resté à la maison", 0, 6], ["foot", "un match demain", 6, 14], ["gateau", "un anniversaire demain", 3, 14], ["dictee", "une dictée demain", 7, 11, null, ["ferie", "visites", "vacances"]], ["poisson", "un poisson à nourrir", 4, 14], ["", "", 0, 14]];
+const DEHORS_E = [["doudou", "son doudou est resté à la maison", 1, 6], ["foot", "un match demain", 6, 14], ["gateau", "un anniversaire demain", 3, 14], ["dictee", "une dictée demain", 7, 11, null, ["ferie", "visites", "vacances"]], ["poisson", "un poisson à nourrir", 4, 14], ["", "", 0, 14]];
 // Avec qui il est venu. Cette personne n'est pas à l'écran : on dit donc qu'elle est prévenue, ou qu'elle l'a déposé. Le 0 : seulement s'il est venu à pied.
 export const AVEC = [["fille", "sa fille est prévenue", 48, 120], ["fils", "son fils est prévenu", 48, 120], ["voisin", "un voisin l'a déposé{e}", 18, 120, 0], ["collegue", "un collègue l'a déposé{e}", 18, 62, 0], ["mari", "son mari est prévenu", 25, 90], ["femme", "sa femme est prévenue", 25, 90], ["mere", "sa mère est prévenue", 15, 30], ["seul", "venu{e} seul{e}", 18, 120, 0], ["seul", "venu{e} seul{e}", 18, 120, 0]];
 
@@ -58,6 +58,9 @@ export const personne = (info, { heure = 12, sc = "", inn = false } = {}) => {
 export const ligne = (P, info) => { if (!P.metier) return ""; const l = [P.dehors, P.avec].filter(Boolean), s = (l.length > 1 && h(info.seed, 7) < .45 ? l[1] : l[0]) || "", t = (P.me === "bebe" ? s && s[0].toUpperCase() + s.slice(1) : P.metier + (s ? ", " + s : "")).replace(/\{e\}/g, info.f ? "e" : ""); return t.length > 48 ? P.metier : t; };
 
 /* ---------- Ce qu'ils se disent ---------- */
+// Une fiche qui nomme déjà un autre endroit : on ne lui parle ni de trottoir, ni de piste, ni de terrain.
+const AILLEURS = "escalier|marche|bus|du lit|la nuit|porte|bains|palier|domicile|tapis|meuble|muret|branche|randonnée|vélo|trottinette|moto|charge|table";
+const SPORTS = "|football|handball|rugby";
 export const DIALOGUES = {
   // Au tri : l'infirmière demande, on répond. Jamais de diagnostic ici.
   tri: [
@@ -95,7 +98,7 @@ export const DIALOGUES = {
     [{ d: "chien" }, [["ide", "Quelqu'un vous attend chez vous ?"], ["p", "Mon chien."], ["ide", "Il a un voisin gentil ?"], ["p", "Oui. Je vais l'appeler."]]],
     [{ av: "seul", h: [22, 6] }, [["ide", "Vous êtes venu{e} seul{e}, de nuit ?"], ["p", "Je ne voulais réveiller personne."], ["ide", "Ici, tout le monde est réveillé."]]],
     [{ me: "nuit" }, [["ide", "Vous dormez bien, en ce moment ?"], ["p", "Le jour. Je travaille la nuit."], ["ide", "Nous aussi. On se comprend."]]],
-    [{ sc: "verglas", m: [0, 4, 9, 18] }, [["ide", "Le trottoir ?"], ["p", "Le trottoir."], ["ide", "Il a beaucoup travaillé, aujourd'hui."]]],
+    [{ sc: "verglas", m: [0, 4, 9, 18], sauf: AILLEURS + SPORTS }, [["ide", "Le trottoir ?"], ["p", "Le trottoir."], ["ide", "Il a beaucoup travaillé, aujourd'hui."]]],
     [{ sc: "canicule" }, [["ide", "Vous buvez assez, avec ce temps ?"], ["p", "Quand j'ai soif."], ["ide", "Il faut boire avant. Je le note."]]],
     [{ sc: "pollen", m: [23, 7] }, [["p", "C'est les arbres, comme tous les ans."], ["ide", "Comme tous les ans, ou plus fort ?"], ["p", "Plus fort."]]],
     [{ m: 5, a: [0, 14] }, [["par", "La fièvre remonte sans arrêt."], ["ide", "La dernière dose, c'était quand ?"], ["par", "Il y a quatre heures. J'ai noté."], ["ide", "Parfait. Ça m'aide beaucoup."]]],
@@ -153,7 +156,7 @@ export const DIALOGUES = {
     [{ ad: "ecole", a: [6, 14] }, [["par", "Je suis de l'école."], ["ide", "Les parents sont prévenus ?"], ["par", "Ils sont en route."]]],
     [{ ad: "grand", a: [3, 14] }, [["ide", "Vous êtes de la famille ?"], ["par", "Oui. Grand-parent de garde."], ["ide", "Il en faudrait plus, des comme vous."]]],
     [{ ad: "parents", a: [0, 14] }, [["par", "On est venus à deux."], ["par2", "Aucun de nous ne voulait attendre."], ["ide", "Alors racontez-moi à deux."]]],
-    [{ sc: "cyclisme", m: [29, 40, 49, 8] }, [["ide", "Vous êtes tombé{e} où ?"], ["p", "Dans le virage. Avec tout le monde."], ["ide", "On va vérifier tout ça."]]],
+    [{ sc: "cyclisme", m: [29, 40, 49, 8], si: "peloton|vélo|course|virage" }, [["ide", "Vous êtes tombé{e} où ?"], ["p", "Dans le virage. Avec tout le monde."], ["ide", "On va vérifier tout ça."]]],
     [{ sc: "froid" }, [["ide", "Vous avez du chauffage, chez vous ?"], ["p", "Dans une pièce."], ["ide", "Je le note. On en reparle avant de partir."]]],
     [{ m: [5, 20, 24, 38], a: [0, 2] }, [["ide", "Il y a eu des couches mouillées ?"], ["par", "Une seule, ce matin."], ["ide", "Merci. Je le note."]]],
     [{ m: 24 }, [["ide", "Ça a commencé quand ?"], ["p", "Il y a deux jours."], ["ide", "Et la fièvre, avec ?"], ["p", "Je n'ai pas mesuré."]]],
@@ -261,7 +264,7 @@ export const DIALOGUES = {
     [{ m: 16 }, [["doc", "Levez la jambe tendue."], ["p", "C'est le maximum."], ["doc", "On s'arrête là, alors."]]],
     [{ m: 16, me: ["agri", "jardin"] }, [["doc", "Vous portez lourd, au travail ?"], ["p", "Des cagettes. Toute l'année."], ["doc", "Pliez les genoux, la prochaine fois."], ["p", "Dites-le aux cagettes."]]],
     [{ m: 17 }, [["doc", "Là, vous sentez ?"], ["p", "Oui !"], ["doc", "Bien. C'est rassurant."]]],
-    [{ m: 18 }, [["doc", "Je regarde la chaussure. Rien d'autre."], ["p", "Coupez-la. Je l'aimais, mais coupez."]]],
+    [{ m: 18, sauf: "chaussure" }, [["doc", "Je regarde la chaussure. Rien d'autre."], ["p", "Coupez-la. Je l'aimais, mais coupez."]]],
     [{ m: 19 }, [["doc", "Ne tournez pas la tête."], ["p", "Et les autres ?"], ["doc", "On s'en occupe aussi. Restez avec moi."]]],
     [{ m: 20, si: "repas" }, [["doc", "Qui d'autre est malade ?"], ["p", "Tous ceux qui ont pris du dessert."], ["doc", "Et vous, vous en avez repris ?"], ["p", "Deux fois."]]],
     [{ m: 21 }, [["doc", "Ça vous est déjà arrivé ?"], ["p", "Oui. Mais jamais aussi fort."], ["doc", "On prend le temps qu'il faut."]]],
@@ -304,8 +307,8 @@ export const DIALOGUES = {
     [{ m: 47 }, [["doc", "Ça vous lance la nuit ?"], ["p", "Comme une horloge."], ["doc", "On va arrêter la pendule."]]],
     [{ m: 48 }, [["doc", "Suivez mon doigt. Sans la tête."], ["p", "Ça repart. Ça tourne."], ["doc", "C'est ce que je cherchais. Fermez les yeux."]]],
     [{ m: 49 }, [["doc", "Je compte vos côtes."], ["p", "Il y en a une de trop, là."], ["doc", "Ne riez pas, je termine."]]],
-    [{ sc: "tournoi", m: [29, 40, 8, 49, 0], a: [15, 45] }, [["doc", "Vous jouez à quel poste ?"], ["p", "Devant. Toujours devant."], ["doc", "Aujourd'hui, vous restez derrière."]]],
-    [{ sc: "ski", m: [29, 9, 49, 18, 8], a: [15, 60] }, [["p", "La neige était dure."], ["doc", "Et la piste ?"], ["p", "Rouge. J'ai dit bleue à la maison."]]],
+    [{ sc: "tournoi", m: [29, 40, 8, 49, 0], a: [15, 45], sauf: AILLEURS + "|football|handball" }, [["doc", "Vous jouez à quel poste ?"], ["p", "Devant. Toujours devant."], ["doc", "Aujourd'hui, vous restez derrière."]]],
+    [{ sc: "ski", m: [29, 9, 49, 18, 8], a: [15, 60], sauf: AILLEURS + SPORTS }, [["p", "La neige était dure."], ["doc", "Et la piste ?"], ["p", "Rouge. J'ai dit bleue à la maison."]]],
     [{ at: "allergie" }, [["doc", "Un médicament à éviter ?"], ["p", "La pénicilline. Depuis l'enfance."], ["doc", "On fera sans. C'est noté."]]],
     [{ at: "rein" }, [["doc", "Vos reins, on les ménage ?"], ["p", "C'est ce que dit mon médecin."], ["doc", "Alors pas de produit inutile."]]],
     [{ at: "betabloquant" }, [["doc", "Vous prenez quoi, pour le cœur ?"], ["p", "Un comprimé rose, le matin."], ["doc", "Il ralentit le pouls. Bon à savoir."]]],
@@ -339,12 +342,12 @@ export const DIALOGUES = {
   // L'annonce : elle ne dit que ce que le dossier dit. hosp trie tout, et pm écarte les motifs où « tout va bien » serait faux.
   resultat: [
     [{ m: 0, hosp: 0 }, [["doc", "Rien de cassé."], ["p", "Pourtant, ça a craqué."], ["doc", "Un ligament. Il va se remettre."]]],
-    [{ m: 9, hosp: 0 }, [["doc", "C'est cassé, mais bien en place."], ["p", "Donc un plâtre ?"], ["doc", "Un plâtre. Et pas d'opération."]]],
-    [{ m: 18, hosp: 0 }, [["doc", "Il y a une fracture. Elle est stable."], ["p", "Pas d'opération ?"], ["doc", "Pas d'opération. Un plâtre."]]],
+    [{ m: 9, hosp: 0, sauf: "déformé|bonne forme|drôle de forme" }, [["doc", "C'est cassé, mais bien en place."], ["p", "Donc un plâtre ?"], ["doc", "Un plâtre. Et pas d'opération."]]],
+    [{ m: 18, hosp: 0, sauf: "déformée|de travers" }, [["doc", "Il y a une fracture. Elle est stable."], ["p", "Pas d'opération ?"], ["doc", "Pas d'opération. Un plâtre."]]],
     [{ m: 2, hosp: 0 }, [["doc", "Votre bilan est rassurant."], ["p", "Et la douleur ?"], ["doc", "Elle est réelle. On la traite."]]],
     [{ m: 3, hosp: 0 }, [["doc", "Votre cœur va bien."], ["p", "Vous êtes sûr{docx} ?"], ["doc", "Oui. C'est musculaire, pas cardiaque."], ["p", "Je vais appeler chez moi."]]],
     [{ m: 6, hosp: 0 }, [["doc", "Un malaise vagal. Impressionnant, bénin."], ["p", "Et si ça recommence ?"], ["doc", "Allongez-vous dès les premiers signes."]]],
-    [{ m: 7, hosp: 0 }, [["doc", "Une bronchite. Pas plus."], ["p", "J'imaginais bien pire."], ["doc", "Souvent, la nuit, on imagine pire."]]],
+    [{ m: 7, hosp: 0 }, [["doc", "Une bronchite. Pas plus."], ["p", "J'imaginais bien pire."], ["doc", "C'est pour ça qu'on vérifie."]]],
     [{ m: 8, hosp: 0 }, [["doc", "Rien à l'intérieur. Juste la bosse."], ["p", "Je peux dormir ?"], ["doc", "Oui. Mais pas seul{e} cette nuit."]]],
     [{ m: 10, hosp: 0 }, [["doc", "Un calcul. Tout petit."], ["p", "Petit ? Vous plaisantez ?"], ["doc", "Quatre millimètres."], ["p", "Il a du caractère."]]],
     [{ m: 11, hosp: 0 }, [["doc", "L'examen est normal. Une migraine."], ["p", "Ça se soigne ?"], ["doc", "Ça se soigne, et ça se prévient."]]],
@@ -386,7 +389,7 @@ export const DIALOGUES = {
     [{ m: 29, hosp: 0 }, [["doc", "Rien de cassé. Elle est déboîtée."], ["p", "Vous allez tirer ?"], ["doc", "Doucement. Vous soufflerez."]]],
     [{ m: 30, hosp: 0 }, [["doc", "Votre bilan est correct."], ["p", "Donc c'était juste le nez ?"], ["doc", "Juste le nez."]]],
     [{ m: 31, hosp: 0, a: [0, 14] }, [["doc", "Ce n'est pas dangereux."], ["par", "Et maintenant ?"], ["doc", "Je m'en occupe, et vous rentrez."]]],
-    [{ m: 31, hosp: 0 }, [["doc", "L'image est rassurante."], ["p", "Je le sens encore, pourtant."], ["doc", "C'est la trace. Elle partira."]]],
+    [{ m: 31, hosp: 0, si: "gorge|avalé" }, [["doc", "L'image est rassurante."], ["p", "Je le sens encore, pourtant."], ["doc", "C'est la trace. Elle partira."]]],
     [{ m: 32, hosp: 0, a: [0, 2] }, [["doc", "Des coliques. Rien d'autre."], ["par", "Donc c'est normal ?"], ["doc", "C'est normal, et c'est épuisant."]]],
     [{ m: 33, hosp: 0 }, [["doc", "C'est propre, en profondeur."], ["p", "Et le vaccin ?"], ["doc", "On le vérifie avant de partir."]]],
     [{ m: 34, hosp: 0 }, [["doc", "Votre cœur n'a rien senti passer."], ["p", "Moi, si."], ["doc", "Faites vérifier l'électricité."]]],
@@ -642,7 +645,7 @@ export const DIALOGUES = {
     [{ vu: "double" }, [["p", "On m'est encore passé devant."], ["v", "C'est qu'on va bien, vous et moi."], ["p", "Vu comme ça."]]],
     [{ vu: "parti" }, [["p", "La personne d'à côté est partie ?"], ["v", "Oui. À bout de patience."], ["p", "J'espère que ça ira."]]],
     [{ vu: "parti", t: ["raleur", "presse"] }, [["p", "Moi aussi, j'ai failli partir."], ["v", "Restez. Ça avance."]]],
-    [{ m: 9, sauf: "trottinette|vélo" }, [["v", "Trottinette ?"], ["p", "Trottoir."], ["v", "Ah. Classique."]]],
+    [{ m: 9, sauf: AILLEURS }, [["v", "Trottinette ?"], ["p", "Trottoir."], ["v", "Ah. Classique."]]],
     [{ m: 0 }, [["v", "Vous voulez poser votre pied là ?"], ["p", "C'est votre sac."], ["v", "Il a connu pire."]]],
     [{ m: 5 }, [["p", "Je ne tousse pas vers vous, promis."], ["v", "C'est gentil. Vous avez de l'eau ?"], ["p", "Oui, merci."]]],
     [{ m: 1, si: "avocat|cuisine", sauf: "tôle|verre|bricolant" }, [["v", "Ça saigne beaucoup ?"], ["p", "Moins. C'était un avocat."], ["v", "Le noyau ?"], ["p", "Le noyau."]]],
@@ -663,14 +666,14 @@ export const DIALOGUES = {
     [{ sc: "match" }, [["p", "Vous savez qui a gagné ?"], ["v", "Pas nous, visiblement."]]],
     [{ sc: "orage" }, [["v", "Vous avez compté, après l'éclair ?"], ["p", "Trois secondes."], ["v", "C'est tout près."]]],
     [{ sc: "canicule" }, [["v", "Tenez, un éventail."], ["p", "C'est un formulaire ?"], ["v", "En trois exemplaires."]]],
-    [{ sc: "cantine", m: 20, vm: 20 }, [["p", "Vous étiez au banquet aussi ?"], ["v", "Table quatre."], ["p", "Table six. Le poisson ?"], ["v", "Le poisson."]]],
+    [{ sc: "cantine", m: 20, vm: 20, sauf: "mayonnaise" }, [["p", "Vous étiez au banquet aussi ?"], ["v", "Table quatre."], ["p", "Table six. Le poisson ?"], ["v", "Le poisson."]]],
     [{ sc: "monoxyde", m: [11, 6, 13], vm: [11, 6, 13] }, [["v", "Vous êtes du troisième ?"], ["p", "Du deuxième."], ["v", "Dix ans qu'on se croise."]]],
-    [{ sc: "verglas", m: [0, 4, 8, 9, 18], vm: [0, 4, 8, 9, 18] }, [["v", "Vous aussi, le trottoir ?"], ["p", "Le même, je crois."], ["v", "On devrait lui donner un nom."]]],
-    [{ sc: "marathon", m: [0, 6, 16, 25], a: [18, 65] }, [["v", "Vous l'avez fini ?"], ["p", "Quarante et un kilomètres."], ["v", "Il en manquait un."], ["p", "Merci, je sais."]]],
+    [{ sc: "verglas", m: [0, 4, 8, 9, 18], vm: [0, 4, 8, 9, 18], sauf: AILLEURS + SPORTS }, [["v", "Vous aussi, le trottoir ?"], ["p", "Le même, je crois."], ["v", "On devrait lui donner un nom."]]],
+    [{ sc: "marathon", m: [0, 6, 16, 25], a: [18, 65], sauf: AILLEURS + SPORTS + "|déménagement|au repos|caisse|travail|penchant|saut|semaine" }, [["v", "Vous l'avez fini ?"], ["p", "Quarante et un kilomètres."], ["v", "Il en manquait un."], ["p", "Merci, je sais."]]],
     [{ vu: "panne" }, [["p", "Il paraît qu'une machine est en panne."], ["v", "Ils font avec. Ils ont l'habitude."]]],
     [{ vu: "noir" }, [["v", "Ça va, vous, dans le noir ?"], ["p", "Mieux depuis que ça s'est rallumé."]]],
     [{ vu: ["colere", "calme"] }, [["p", "Excusez-moi, pour les cris."], ["v", "Vous avez dit ce que je pensais."]]],
-    [{ w: 18 }, [["p", "On finit par se connaître."], ["v", "Moi, c'est le genou. Et vous ?"], ["p", "Vaste sujet."]]],
+    [{ w: 18 }, [["p", "On finit par se connaître."], ["v", "On devrait se présenter."], ["p", "Attendons qu'on nous appelle."]]],
     [{ m: 30 }, [["v", "Tenez, un mouchoir."], ["p", "Le quatrième. Merci."]]],
     [{ m: 41 }, [["v", "Je vous lis le panneau ?"], ["p", "Volontiers. J'ai un œil en congé."]]],
     [{ m: 46 }, [["v", "La dent ?"], ["p", "Comment vous savez ?"], ["v", "Vous parlez d'un seul côté."]]],
@@ -678,7 +681,7 @@ export const DIALOGUES = {
     [{ m: 48 }, [["p", "Dites, ça tourne, ici ?"], ["v", "Non. Tenez-vous à l'accoudoir."]]],
     [{ m: 49 }, [["p", "Ne me faites pas rire."], ["v", "Je n'ai rien dit."], ["p", "Justement."]]],
     [{ m: 29 }, [["v", "Je vous ouvre votre bouteille ?"], ["p", "Merci. J'ai un bras en grève."]]],
-    [{ m: 40 }, [["v", "Vous avez eu l'autre ?"], ["p", "C'était une porte."], ["v", "Elles ne préviennent jamais."]]],
+    [{ m: 40, si: "Arcade|lèvre", sauf: "bagarre|peloton|car|rugby" }, [["v", "Vous avez eu l'autre ?"], ["p", "C'était une porte."], ["v", "Elles ne préviennent jamais."]]],
     [{ d: "plantes" }, [["p", "Mes plantes ont soif."], ["v", "Moi aussi. La fontaine est là-bas."]]],
     [{ d: "porte" }, [["p", "J'ai peut-être laissé ouvert."], ["v", "Un voisin peut passer ?"], ["p", "J'appelle. Merci."]]],
     [{ d: "carton" }, [["p", "Je déménage samedi."], ["v", "Vous voulez des cartons ?"], ["p", "J'ai surtout besoin de bras."]]],
@@ -692,12 +695,12 @@ export const DIALOGUES = {
     [{ sc: "reveillon", m: 1 }, [["v", "Les huîtres ?"], ["p", "Le couteau."], ["v", "Oui. Les huîtres."]]],
     [{ sc: "reveillon" }, [["v", "Vous en étiez où, du repas ?"], ["p", "Au fromage."], ["v", "Moi, à l'entrée."]]],
     [{ sc: "ville" }, [["p", "Pas un rendez-vous avant jeudi."], ["v", "Moi, on m'a dit lundi. L'autre lundi."]]],
-    [{ sc: "tournoi", m: [29, 40, 8, 49, 0], a: [15, 45] }, [["v", "Vous avez gagné, au moins ?"], ["p", "On le saura au téléphone."]]],
+    [{ sc: "tournoi", m: [29, 40, 8, 49, 0], a: [15, 45], sauf: AILLEURS + "|football|handball" }, [["v", "Vous avez gagné, au moins ?"], ["p", "On le saura au téléphone."]]],
     [{ sc: "froid" }, [["p", "Il fait meilleur ici que chez moi."], ["v", "Restez côté radiateur."]]],
     [{ sc: "tempete" }, [["p", "J'ai vu passer un parasol."], ["v", "En cette saison ?"], ["p", "Il avait l'air de savoir où aller."]]],
-    [{ sc: "vacances" }, [["p", "Dix heures de route."], ["v", "Et la onzième ici."]]],
+    [{ sc: "vacances", m: [43, 37] }, [["p", "Dix heures de route."], ["v", "Et la onzième ici."]]],
     [{ sc: "baignade", m: [37, 40, 41, 1] }, [["v", "Vous avez du sable, là."], ["p", "J'en ai partout. Pardon pour la chaise."]]],
-    [{ sc: "foraine" }, [["v", "C'était quel manège ?"], ["p", "Celui qui tourne."], ["v", "Ah. Celui-là."]]],
+    [{ sc: "foraine", m: [40, 0, 48], sauf: AILLEURS + SPORTS }, [["v", "C'était quel manège ?"], ["p", "Celui qui tourne."], ["v", "Ah. Celui-là."]]],
     [{ sc: "pont" }, [["p", "Trois jours de repos, et me voilà."], ["v", "On aura vu du monde."]]],
     [{ sc: "cyber" }, [["v", "On m'a rempli un dossier à la main."], ["p", "Moi aussi. C'est presque émouvant."]]],
     [{ vu: "alarme" }, [["p", "C'était quoi, cette alarme ?"], ["v", "Une fausse, il paraît."], ["p", "Je préfère les fausses."]]],
@@ -837,9 +840,9 @@ export const DIALOGUES = {
   ],
   // L'urgence vitale : des phrases de travail. Aucun mot d'esprit, le patient se tait.
   vital: [
-    [{ g: [4, 4], a: [0, 120] }, [["doc", "Je prends la tête. Tu poses la voie ?"], ["ide", "C'est posé."]]],
-    [{ g: [4, 4], a: [0, 120], pm: [3, 7, 14, 26, 27, 28, 35, 36] }, [["ide", "Tension basse."], ["doc", "On remplit. Je reste."]]],
-    [{ g: [4, 4], a: [0, 120] }, [["doc", "On est là. On s'occupe de vous."], ["ide", "La main a serré."]]],
+    [{ g: [4, 4], a: [0, 120] }, [["doc", "Je prends la tête. Tu perfuses ?"], ["ide", "C'est fait."]]],
+    [{ g: [4, 4], a: [0, 120], pm: [3, 7, 14, 26, 27, 28, 35, 36] }, [["ide", "Tension basse."], ["doc", "On perfuse plus vite. Je reste."]]],
+    [{ g: [4, 4], a: [0, 120] }, [["doc", "On est là. On s'occupe de vous."], ["ide", "Sa main a serré la mienne."]]],
     [{ g: [4, 4], a: [0, 120], m: 7 }, [["doc", "Oxygène au masque, maintenant."], ["ide", "Ça remonte."], ["doc", "Bien. On continue."]]],
     [{ g: [4, 4], a: [0, 120], m: 14 }, [["doc", "L'heure du début ?"], ["ide", "Notée au dossier."], ["doc", "On ne perd pas une minute."]]],
     [{ g: [4, 4], a: [0, 120], m: 3 }, [["ide", "Le tracé est fait."], ["doc", "J'appelle la cardiologie."]]],
@@ -854,7 +857,7 @@ export const DIALOGUES = {
     [{ g: [4, 4], a: [0, 120], m: 44 }, [["doc", "On commande du sang."], ["ide", "Déjà demandé."]]],
     [{ g: [4, 4], a: [0, 120] }, [["doc", "Tu me dis les chiffres à voix haute ?"], ["ide", "Je te les donne. Continue."]]],
     [{ g: [0, 4], a: [0, 120] }, [["doc", "Tout le monde est là ? On y va."], ["ide", "Prêt{x}."], ["doc", "Je dis tout à voix haute."]]],
-    [{ g: [0, 4], a: [0, 120] }, [["ide", "La voie est posée."], ["doc", "Très bien. On recompte ensemble."]]],
+    [{ g: [0, 4], a: [0, 120] }, [["ide", "La perfusion est posée."], ["doc", "Très bien. On recompte ensemble."]]],
     [{ g: [0, 4], a: [0, 120], pm: 14 }, [["doc", "La tension ?"], ["ide", "Elle remonte un peu."], ["doc", "On ne lâche rien."]]],
   ],
   // Les secours accompagnent, puis transmettent.
@@ -978,7 +981,7 @@ export const DIALOGUES = {
     [{ m: 16, w: 8 }, [["p", "J'avais rendez-vous, il me semble."], ["doc", "C'est vrai. Les urgences débordent."], ["p", "Je vois ça. Je ne dis rien."]]],
     [{ m: 16 }, [["doc", "Vous avez repris la marche ?"], ["p", "Oui. Mon chien me promène."], ["doc", "Augmentez la dose de chien."]]],
     [{ m: 16, t: "bavard" }, [["doc", "Et le matin, au lever ?"], ["p", "Alors, le matin, c'est une histoire."], ["doc", "J'ai huit minutes. Allez-y."]]],
-    [{ m: 16, t: "farceur" }, [["doc", "Penchez-vous. Jusqu'où ?"], ["p", "Jusqu'au café, pas jusqu'au chat."]]],
+    [{ m: 16, t: "farceur" }, [["doc", "Penchez-vous. Jusqu'où ?"], ["p", "Jusqu'à la table basse. Pas plus bas."]]],
   ],
   seance: [
     [{}, [["ide", "Vous avez pris votre livre ?"], ["p", "Le même que la dernière fois. J'avance."]]],

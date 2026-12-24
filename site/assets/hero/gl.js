@@ -163,7 +163,7 @@ void main(){ vec3 l = loc(), g = tourne(l) + iA.xyz, n = normalize(tourne(aN.xyz
   else gl_Position = clip(g, k > 2 ? -uPied : 0.); }`;
 const FS_V = `#version 300 es
 precision highp float;
-in vec3 vL; in vec3 vP; in vec3 vN; in vec3 vC; in vec4 vD; flat in vec3 vF; flat in float vS; uniform bool uInk; uniform vec3 uNight; uniform float uSnow; uniform float uSec; uniform float uPluie; uniform float uT; uniform vec4 uBase; uniform vec3 uFond; out vec4 o;
+in vec3 vL; in vec3 vP; in vec3 vN; in vec3 vC; in vec4 vD; flat in vec3 vF; flat in float vS; uniform bool uInk; uniform vec3 uNight; uniform float uSnow; uniform float uSec; uniform float uHiver; uniform float uPluie; uniform float uT; uniform vec4 uBase; uniform vec3 uFond; out vec4 o;
 const vec3 L = vec3(-.314, .591, .743), H = vec3(.1586, .7019, .6944);` + MATIERE + `
 float line(float d, float w, float h){ return 1. - smoothstep(h, h + max(w, .001) * 1.2, abs(d)); }
 float h2(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -182,7 +182,7 @@ void main(){ vec3 jour = uNight, c = min(vC, 1.); float nuit = smoothstep(.05, .
     else if (f == 12) { float a = sin(p.x * .19 + uT * .9 + 1.6 * sin(p.y * .13 - uT * .5)) * sin(p.y * .23 - uT * .7 + 1.3 * sin(p.x * .11)); c = mix(c, vD.rgb, .75 * smoothstep(.55, .75, a)); }
     else if (f != 10) { float r = floor(q.y), k = f == 5 ? 4. : f == 13 ? 2. : 1., x = q.x / k + (f == 6 ? 0. : .5 * mod(r, 2.)), g = max(line(fract(q.y + .5) - .5, w.y, .02), line((fract(x + .5) - .5) * k, w.x, .02)); if (f != 6) c *= .965 + .07 * h2(vec2(floor(x), r)); c = mix(c, vD.rgb, g * min(1., .06 / max(w.x, w.y) + .2)); }
     else { float g = fwidth(p.x) * 3.; if (g < .5) c *= 1. + (.05 * h2(floor(p * 3.)) - .025) * smoothstep(.5, .15, g); }      // le grain du bitume
-    if (n.z > .7) { if (f == 7) c = mix(c, dot(c, vec3(.35, .55, .1)) * vec3(1.16, 1.04, .62), uSec * .7); float d = sin(p.x * .11 + 2. * sin(p.y * .05)) * sin(p.y * .13 + 1.7 * sin(p.x * .07)); c = mix(c, blanc, uSnow * clamp(vD.a * (1.12 + .4 * d) - .08, 0., .96) * (vD.a < .45 ? .42 : 1.));
+    if (n.z > .7) { if (f == 7) c = mix(c, dot(c, vec3(.35, .55, .1)) * vec3(1.16, 1.04, .62), uSec * .7); if (f == 7) c = mix(c, dot(c, vec3(.35, .55, .1)) * vec3(.90, 1., .76), uHiver); float d = sin(p.x * .11 + 2. * sin(p.y * .05)) * sin(p.y * .13 + 1.7 * sin(p.x * .07)); c = mix(c, blanc, uSnow * clamp(vD.a * (1.12 + .4 * d) - .08, 0., .96) * (vD.a < .45 ? .42 : 1.));
       if (uPluie > 0.) {                            // mouillé : plus sombre, plus dense ; sur le dur, des flaques où le ciel se pose
         c *= mix(1., f == 7 ? .90 : f == 12 ? .94 : .80, uPluie); float g = fwidth(p.x);
         if (f != 7 && f != 12) { float m = sin(p.x * .087 + 1.9 * sin(p.y * .063)) * sin(p.y * .103 + 1.6 * sin(p.x * .071)) + .13 * sin(p.x * .43 + 1.3 * sin(p.y * .37)) + .09 * sin(p.y * .017 - p.x * .023), a = smoothstep(.66, .72 + g * .03, m), v = .5 + .5 * sin((p.x - p.y) * .083 + sin((p.x - p.y) * .031) * 2.);
@@ -268,6 +268,20 @@ const eclore = (oct, F, som, idx, models) => {
 export const ROWW = 60, MAXROWS = 1024;
 // En dessous de tant de points par unité, un détail moins fin (art/maillage.py) : ce qui s'en va fait moins d'un point.
 const LOIN = [8.5, 3.6];
+// Encore plus loin, un quatrième niveau, calculé ici, un modèle à la fois et seulement quand on le voit de là : les sommets d'une même case, de même teinte et tournés pareil, n'en font plus qu'un. La case (GRAIN,
+// en unités) reste sous le point à l'écran : rien ne change à l'œil, la carte a deux fois moins de triangles. TRES : en points par unité ; OMBRE : pour les ombres.
+const TRES = 1.75, OMBRE = 2.6, GRAIN = 1;
+/** Les triangles [a, a + n[ de I, fondus. S : les sommets de 20 octets ; v0 : le premier du modèle ; e : une unité ; cle : les octets à respecter ; plat : sans regarder où tournent les faces (le trait, l'ombre). */
+const fondre = (S, P, B, I, a, n, v0, e, cle, plat) => {
+  const vus = new Map(), rep = new Map(), out = [], g = e * GRAIN, cote = (o) => { const x = B[o], y = B[o + 1], z = B[o + 2], i = Math.abs(z) >= Math.max(Math.abs(x), Math.abs(y)) ? 2 : Math.abs(y) > Math.abs(x) ? 1 : 0; return i * 2 + (B[o + i] > 0); };
+  const un = (i) => { let r = rep.get(i); if (r != null) return r; const v = v0 + i, o = v * 20; let h = plat ? 7 : cote(o + 8); for (const c of cle) h = Math.imul(h ^ S[o + c], 16777619); const k = ((Math.round(P[v * 10] / g) & 511) * 262144 + (Math.round(P[v * 10 + 1] / g) & 511) * 512 + (Math.round(P[v * 10 + 2] / g) & 511)) * 67108864 + (h >>> 6); r = vus.get(k); if (r == null) vus.set(k, (r = i)); rep.set(i, r); return r; };
+  // Pièce par pièce : celle qui y perdrait son volume (un mât, un barreau) reste comme elle est.
+  const chef = new Map(), qui = (k) => { let c = k; while (chef.get(c) !== c) c = chef.get(c); while (k !== c) { const m = chef.get(k); chef.set(k, c); k = m; } return c; }, lieu = (i) => { const o = (v0 + i) * 10, k = (P[o] + 32768) * 4294967296 + (P[o + 1] + 32768) * 65536 + P[o + 2] + 32768; if (!chef.has(k)) chef.set(k, k); return k; };
+  for (let j = a; j < a + n; j += 3) { const c = qui(lieu(I[j])); chef.set(qui(lieu(I[j + 1])), c); chef.set(qui(lieu(I[j + 2])), c); }
+  const aire = (x, y, z) => { const p = (v0 + x) * 10, q = (v0 + y) * 10, r = (v0 + z) * 10, a0 = P[q] - P[p], a1 = P[q + 1] - P[p + 1], a2 = P[q + 2] - P[p + 2], b0 = P[r] - P[p], b1 = P[r + 1] - P[p + 1], b2 = P[r + 2] - P[p + 2]; return Math.hypot(a1 * b2 - a2 * b1, a2 * b0 - a0 * b2, a0 * b1 - a1 * b0); }, pieces = new Map();
+  for (let j = a; j < a + n; j += 3) { const k = qui(lieu(I[j])); let q = pieces.get(k); if (!q) pieces.set(k, (q = { t: [], f: [], av: 0, ap: 0 })); const x = un(I[j]), y = un(I[j + 1]), z = un(I[j + 2]); q.t.push(I[j], I[j + 1], I[j + 2]); q.av += aire(I[j], I[j + 1], I[j + 2]); if (x !== y && y !== z && x !== z) { q.f.push(x, y, z); q.ap += aire(x, y, z); } }
+  for (const q of pieces.values()) for (const i of q.ap > .72 * q.av && q.ap < 1.3 * q.av ? q.f : q.t) out.push(i); return out;
+};
 // Au-dessus de tant de points par unité, les rondeurs se refont (relief.js) ; FLECHE : l'écart qu'on laisse à la vraie courbe ; PLEIN : ce que l'on en garde, en octets.
 const PRES = 12, FLECHE = .035, PLEIN = 64e6;
 
@@ -318,26 +332,29 @@ export async function createGL(canvas, base, ver = "", kit = false) {
   // Les modèles : un tampon par bibliothèque, un VAO par modèle.
   const rb = gl.createBuffer(), inst = new Float32Array(16384), models = {}; gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, rb); gl.bufferData(gl.ARRAY_BUFFER, inst.byteLength, gl.DYNAMIC_DRAW);
   const ajouter = (lib, buf) => {
-    const vb = gl.createBuffer(), ib = gl.createBuffer(), nb = lib.verts * lib.stride; gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(buf, 0, nb), gl.STATIC_DRAW); let k = 0;
+    const vb = gl.createBuffer(), ib = gl.createBuffer(), nb = lib.verts * lib.stride, S = new Uint8Array(buf, 0, nb), I = new Uint16Array(buf, nb, lib.indices), P = new Int16Array(buf, 0, nb / 2), B = new Int8Array(buf, 0, nb), lot = { ib, w: 2, fin: lib.indices, faire: (M) => [[10, [11, 12, 13, 15, 16, 17, 18, 19]], [12, [11, 12, 13, 15]], [10, [12, 13]]].map(([j, cle]) => fondre(S, P, B, I, M[j], M[j + 1], M[0], 100, cle, cle.length < 5)) }, place = lib.indices + Object.values(lib.models).reduce((a, M) => a + 2 * M[11] + M[13], 0); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, S, gl.STATIC_DRAW); let k = 0;
     for (const [name, [v0, , ...q]] of Object.entries(lib.models)) {
       const vao = gl.createVertexArray(), o = v0 * lib.stride; gl.bindVertexArray(vao);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); if (!k++) gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(buf, nb, lib.indices * 2), gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); if (!k++) { gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, place * 2, gl.STATIC_DRAW); gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, I); }
       gl.bindBuffer(gl.ARRAY_BUFFER, vb);
       for (let i = 0; i < 6; i++) gl.enableVertexAttribArray(i);
       gl.vertexAttribPointer(0, 3, gl.SHORT, false, 20, o); gl.vertexAttribPointer(1, 3, gl.BYTE, true, 20, o + 8); gl.vertexAttribPointer(2, 1, gl.UNSIGNED_BYTE, false, 20, o + 11);
       gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, false, 20, o + 12); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, 20, o + 16); gl.vertexAttribDivisor(5, 1);
-      models[name] = { vao, l: [q.slice(0, 4), q.slice(4, 8), q.slice(8, 12)], rows: [], at: [0, 0], sh: [0, 0], cnt: [0, 0] };
+      models[name] = { vao, l: [q.slice(0, 4), q.slice(4, 8), q.slice(8, 12), q.slice(8, 12), q.slice(8, 10)], lot, M: lib.models[name], rows: [], at: [0, 0], sh: [0, 0], cnt: [0, 0] };
     }
     gl.bindVertexArray(null);
   };
+  /** Le niveau le plus lointain d'un modèle : on le range à la suite des autres, puis on s'en sert. q : { lot, M, l }. */
+  let repos = 0; const alleger = (q) => { const { lot, M } = q; if (!M.loin) { if (repos > 0) return; repos = 3; let a = lot.fin; const t = lot.faire(M); gl.bindVertexArray(null); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, lot.ib); M.loin = t.map((i) => { gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, a * lot.w, lot.w === 4 ? new Uint32Array(i) : new Uint16Array(i)); const d = [a, i.length]; a += i.length; return d; }); lot.fin = a; } q.l[3] = [...M.loin[0], ...M.loin[1]]; q.l[4] = M.loin[2]; q.M = null; };
   ajouter(lib, buf);
   /* ---------- La ville ---------- */
-  let ville = null, vbV, ibV; if (kit) {
+  let ville = null, vbV, ibV, lotV; if (kit) {
     const D = vmeta.decor, A = vmeta.vivants, na = D.verts * 20 + D.indices * 4; ajouter(A, deplie(vraw.slice(na), A.verts, A.indices, 2)); Object.assign(lib.rigs, A.rigs);
     const q = deplie(vraw.slice(0, na), D.verts, D.indices, 4); vbV = gl.createBuffer(); ibV = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbV); 
     const I = new Uint32Array(q, D.verts * 20, D.indices); for (const [v0, , ...l] of Object.values(D.models)) for (const [a, n] of [...new Set([0, 2, 4, 6, 8, 10].map((j) => l[j] + ":" + l[j + 1]))].map((s) => s.split(":").map(Number))) for (let i = a; i < a + n; i++) if (!(I[i] & 0x80000000)) I[i] = (I[i] + v0) | 0x80000000; for (let i = 0; i < I.length; i++) I[i] &= 0x7fffffff;      // les morceaux se partagent des plages d'indices : chacune ne se décale qu'une fois
     const [S, T] = vmeta.flore ? eclore(new Uint8Array(vraw, na + A.verts * 20 + A.indices * 4), vmeta.flore, new Uint8Array(q, 0, D.verts * 20), I, D.models) : [new Uint8Array(q, 0, D.verts * 20), I]; gl.bufferData(gl.ARRAY_BUFFER, S, gl.STATIC_DRAW);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibV); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, T, gl.STATIC_DRAW); confier("v", q, D.verts, D.indices, [.02, .02, .02]);
+    const P = new Int16Array(S.buffer, S.byteOffset, S.length >> 1), B = new Int8Array(S.buffer, S.byteOffset, S.length), L = Object.values(D.models); lotV = { ib: ibV, w: 4, fin: T.length, faire: (M) => [[10, [6, 7, 12, 13, 14, 15]], [12, [6, 7, 15]], [10, []]].map(([j, cle]) => fondre(S, P, B, T, M[j], M[j + 1], 0, 50, cle, cle.length < 5)) };
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibV); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, (T.length + L.reduce((a, M) => a + 2 * M[11] + M[13], 0)) * 4, gl.STATIC_DRAW); gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, T); confier("v", q, D.verts, D.indices, [.02, .02, .02]);
   }
   const som20 = (b) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); for (const [i, n, t, norm, o] of [[0, 3, gl.SHORT, false, 0], [1, 2, gl.UNSIGNED_BYTE, false, 6], [2, 4, gl.BYTE, true, 8], [3, 4, gl.UNSIGNED_BYTE, true, 12], [4, 4, gl.UNSIGNED_BYTE, true, 16]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, t, norm, 20, o); } }, PAS = 11;
   const exemplaire = (ivb, i0) => { gl.bindBuffer(gl.ARRAY_BUFFER, ivb); for (const [i, k, t, norm, o] of [[5, 4, gl.FLOAT, false, 0], [6, 4, gl.FLOAT, false, 16], [7, 4, gl.UNSIGNED_BYTE, true, 32], [8, 4, gl.UNSIGNED_BYTE, true, 36], [9, 4, gl.UNSIGNED_BYTE, true, 40]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, k, t, norm, PAS * 4, i0 * PAS * 4 + o); gl.vertexAttribDivisor(i, 1); } };
@@ -354,7 +371,7 @@ export async function createGL(canvas, base, ver = "", kit = false) {
       }
       const vao = gl.createVertexArray(); vaos.push(vao); gl.bindVertexArray(vao); som20(vbV); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibV); gl.bindBuffer(gl.ARRAY_BUFFER, ivb);
       exemplaire(ivb, i0);
-      groupes.push({ vao, i0, n: l.length, vus: 0, ombre: l[0].ombre !== false, rond: M[15], l: [M.slice(2, 6), M.slice(6, 10), M.slice(10, 14)] });
+      groupes.push({ vao, i0, n: l.length, vus: 0, ombre: l[0].ombre !== false, rond: M[15], h: bb[4], l: [M.slice(2, 6), M.slice(6, 10), M.slice(10, 14), M.slice(10, 14), M.slice(10, 12)], lot: lotV, M });
     }
     const tv = gl.createVertexArray(); vaos.push(tv); gl.bindVertexArray(tv); gl.bindBuffer(gl.ARRAY_BUFFER, tvb); gl.bufferData(gl.ARRAY_BUFFER, V.terrain.buf, gl.STATIC_DRAW); som20(tvb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, tib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, V.terrain.idx, gl.STATIC_DRAW); gl.bindVertexArray(null);
     ville = { V, src, out, box, ivb, groupes, vaos, bufs: [ivb, tvb, tib], tv, nt: V.terrain.idx.length, nk: V.terrain.traits, vu: "" };
@@ -365,12 +382,12 @@ export async function createGL(canvas, base, ver = "", kit = false) {
     for (const g of ville.groupes) { let k = g.i0; for (let i = g.i0; i < g.i0 + g.n; i++) { const j = i * 4; if (box[j] < a1 && box[j + 2] > a0 && box[j + 1] < b1 && box[j + 3] > b0) { out.set(src.subarray(i * PAS, i * PAS + PAS), k * PAS); k++; } } g.vus = k - g.i0; if (g.vus) fin = k; }
     gl.bindBuffer(gl.ARRAY_BUFFER, ville.ivb); if (fin) gl.bufferSubData(gl.ARRAY_BUFFER, 0, out, 0, fin * PAS);
   };
-  const dessinerVille = (lod, trait, ombre, pres) => {
+  const dessinerVille = (lod, trait, ombre, pres) => {      // ombre : les points par unité ; ce qui a moins de deux points de haut n'en porte pas
     for (const g of ville.groupes) {
-      if (!g.vus || (ombre && !g.ombre)) continue;
+      if (!g.vus || (ombre && (!g.ombre || g.h * ombre < 2))) continue;
       if (pres && !g.rond && g.fin === undefined) { const q = fin("v", ...g.l[0]); if (q) { g.fin = { vao: gl.createVertexArray(), f: q.f, t: q.t }; ville.vaos.push(g.fin.vao); gl.bindVertexArray(g.fin.vao); som20(q.vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, q.ib); exemplaire(ville.ivb, g.i0); } }
       if (pres && g.fin) { gl.bindVertexArray(g.fin.vao); if (trait ? g.fin.t : g.fin.f) gl.drawElementsInstanced(gl.TRIANGLES, trait ? g.fin.t : g.fin.f, gl.UNSIGNED_INT, trait ? g.fin.f * 4 : 0, g.vus); continue; }
-      const q = g.l[lod], n = trait ? q[3] : q[1]; if (!n) continue; gl.bindVertexArray(g.vao); gl.drawElementsInstanced(gl.TRIANGLES, n, gl.UNSIGNED_INT, (trait ? q[2] : q[0]) * 4, g.vus); }
+      if (lod > 2 && g.M) alleger(g); const q = g.l[lod], n = trait ? q[3] : q[1]; if (!n) continue; gl.bindVertexArray(g.vao); gl.drawElementsInstanced(gl.TRIANGLES, n, gl.UNSIGNED_INT, (trait ? q[2] : q[0]) * 4, g.vus); }
     if (ombre) return; gl.bindVertexArray(ville.tv); gl.vertexAttrib4f(5, 0, 0, 0, 2); gl.vertexAttrib4f(6, 1, 0, 0, 0); gl.vertexAttrib4f(7, 1, 1, 1, 128 / 255); if (trait) gl.drawElements(gl.TRIANGLES, ville.nk, gl.UNSIGNED_INT, (ville.nt - ville.nk) * 4); else gl.drawElements(gl.TRIANGLES, ville.nt - ville.nk, gl.UNSIGNED_INT, 0);
   };
   // La carte de ce qui est à l'abri : un point toutes les deux unités, les murs compris.
@@ -411,7 +428,7 @@ export async function createGL(canvas, base, ver = "", kit = false) {
     draw(name, o, shadow = true) { const m = models[name]; if (!m) throw new Error("modèle inconnu : " + name); if (!m.rows.length) used.push(m); m.rows.push(shadow ? o / (ROWW * 4) : -1 - o / (ROWW * 4)); },
     /* vide : une couleur de fond, sans ville autour. Pour les images détourées (art/), rendues deux fois, sur blanc puis sur noir. */
     render(view, cam, night) {
-      const d = this.pr;
+      const d = this.pr; repos--;
       const vig = Math.max(view[0], view[1]) <= 256 && canvas.width >= view[0] * d && canvas.height >= view[1] * d;      // un portrait : dans le coin de l'image, sans la retailler
       if (!vig && (view[0] !== W || view[1] !== H || d !== dpr)) { W = view[0]; H = view[1]; dpr = d; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
       const [vw, vh] = vig ? view : [W, H]; if (vig) gl.viewport(0, canvas.height - vh * d, vw * d, vh * d); else gl.viewport(0, 0, canvas.width, canvas.height);
@@ -424,9 +441,9 @@ export async function createGL(canvas, base, ver = "", kit = false) {
       // Les murs d'une salle s'éteignent avec elle.
       for (const [q, M] of seen) if (!M.hote) { if (q.in && !q.mod) q.dim = this.hall; } else q.dim = this.layout.find((z) => z.mod === M.hote)?.dim || 0;
       const out = night, inn = night[2] > .995 ? night : [1, .975, .93].map((v, i) => night[i] + (v - night[i]) * .86);
-      const px = cam.k * d, lod = px < LOIN[1] ? 2 : px < LOIN[0] ? 1 : 0, lv = px < 2.6 ? 2 : lod && 1, pres = this.riche && px >= PRES, set = (glass, trait) => { let lie = null; for (const [q, M, l] of seen) { let on = false; for (const g of l) if ((g.n === "glass") === glass && g.l[lod][1 + trait]) { if (!on) { on = true; const k = 1 - (q.dim || 0), night = q.in ? inn : out; gl.uniform3f(pSet.u.uOff, q.x, q.y, q.z || 0); gl.uniform4f(pSet.u.uB, ...M.light); gl.uniform4f(pSet.u.uA, ...M.uv); gl.uniform4f(pSet.u.uGap, ...(q.gap || [0, 0, 0, 0])); gl.uniform1f(pSet.u.uFade, q.m === "tout" || q.m === "site" ? 14 : M.lot ? 1e6 : q.v ? -1 : 0); gl.uniform1f(pSet.u.uSnow, q.m === "site" ? sn : 0); gl.uniform3f(pSet.u.uNight, night[0], night[1], night[2]); gl.uniform3f(pSet.u.uDim, k, k, 1 - (q.dim || 0) * .8); const kh = q.in ? this.hall : 0; gl.uniform3f(pSet.u.uHall, 1 - kh, 1 - kh, 1 - kh * .8); } const rond = pres && !M.lot && fin("k", g.l[0][0], g.l[0][1], g.l[0][0] + g.l[0][1], g.l[0][2]), vao = rond ? rond.vao : M.lot ? murs.vao : sv; if (vao !== lie) gl.bindVertexArray(lie = vao); const [i, f, t] = rond ? [0, rond.f, rond.t] : g.l[lod]; gl.drawElements(gl.TRIANGLES, trait ? t : f, gl.UNSIGNED_INT, (trait ? i + f : i) * 4); } } };
+      const px = cam.k * d, lod = px < LOIN[1] ? 2 : px < LOIN[0] ? 1 : 0, lp = px < TRES ? 3 : lod, lv = px < TRES ? 3 : px < 2.6 ? 2 : lod && 1, pres = this.riche && px >= PRES, set = (glass, trait) => { let lie = null; for (const [q, M, l] of seen) { let on = false; for (const g of l) if ((g.n === "glass") === glass && g.l[lod][1 + trait]) { if (!on) { on = true; const k = 1 - (q.dim || 0), night = q.in ? inn : out; gl.uniform3f(pSet.u.uOff, q.x, q.y, q.z || 0); gl.uniform4f(pSet.u.uB, ...M.light); gl.uniform4f(pSet.u.uA, ...M.uv); gl.uniform4f(pSet.u.uGap, ...(q.gap || [0, 0, 0, 0])); gl.uniform1f(pSet.u.uFade, q.m === "tout" || q.m === "site" ? 14 : M.lot ? 1e6 : q.v ? -1 : 0); gl.uniform1f(pSet.u.uSnow, q.m === "site" ? sn : 0); gl.uniform3f(pSet.u.uNight, night[0], night[1], night[2]); gl.uniform3f(pSet.u.uDim, k, k, 1 - (q.dim || 0) * .8); const kh = q.in ? this.hall : 0; gl.uniform3f(pSet.u.uHall, 1 - kh, 1 - kh, 1 - kh * .8); } const rond = pres && !M.lot && fin("k", g.l[0][0], g.l[0][1], g.l[0][0] + g.l[0][1], g.l[0][2]), vao = rond ? rond.vao : M.lot ? murs.vao : sv; if (vao !== lie) gl.bindVertexArray(lie = vao); const [i, f, t] = rond ? [0, rond.f, rond.t] : g.l[lod]; gl.drawElements(gl.TRIANGLES, trait ? t : f, gl.UNSIGNED_INT, (trait ? i + f : i) * 4); } } };
       gl.enable(gl.CULL_FACE); gl.frontFace(gl.CW); gl.cullFace(gl.BACK); use(pSet); gl.uniform1i(pSet.u.uL, 0); gl.uniform1f(pSet.u.uPied, 2 * ink / cam.k + .25); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, lt); gl.uniform1i(pSet.u.uInk, 0); set(false, 0);
-      if (avec) { trierVille(a0, a1, b0, b1); use(pV); gl.uniform1f(pV.u.uT, this.temps); gl.uniform1f(pV.u.uPied, 2 * ink / cam.k + .25); gl.uniform1f(pV.u.uSnow, sn); gl.uniform1f(pV.u.uSec, this.sec); gl.uniform1f(pV.u.uPluie, this.pluie); gl.uniform4f(pV.u.uBase, ...ville.V.bornes); gl.uniform3fv(pV.u.uFond, fond); gl.uniform1i(pV.u.uInk, 0); dessinerVille(lv, 0, 0, pres); gl.uniform1i(pV.u.uInk, 1); gl.uniform1f(pV.u.uPx, ink); gl.cullFace(gl.FRONT); dessinerVille(lv, 1, 0, pres); gl.cullFace(gl.BACK); use(pSet); gl.uniform1f(pSet.u.uPied, 2 * ink / cam.k + .25); }
+      if (avec) { trierVille(a0, a1, b0, b1); use(pV); gl.uniform1f(pV.u.uT, this.temps); gl.uniform1f(pV.u.uPied, 2 * ink / cam.k + .25); gl.uniform1f(pV.u.uSnow, sn); gl.uniform1f(pV.u.uSec, Math.max(this.sec, ville.V.saison === "automne" ? .18 : 0)); gl.uniform1f(pV.u.uHiver, ville.V.saison === "hiver" ? .55 : 0); gl.uniform1f(pV.u.uPluie, this.pluie); gl.uniform4f(pV.u.uBase, ...ville.V.bornes); gl.uniform3fv(pV.u.uFond, fond); gl.uniform1i(pV.u.uInk, 0); dessinerVille(lv, 0, 0, pres); gl.uniform1i(pV.u.uInk, 1); gl.uniform1f(pV.u.uPx, ink); gl.cullFace(gl.FRONT); dessinerVille(lv, 1, 0, pres); gl.cullFace(gl.BACK); use(pSet); gl.uniform1f(pSet.u.uPied, 2 * ink / cam.k + .25); }
       gl.uniform1i(pSet.u.uInk, 1); gl.uniform1f(pSet.u.uPx, ink); gl.cullFace(gl.FRONT); set(false, 1); gl.disable(gl.CULL_FACE);
       if (scr.length) { use(pScr); gl.bindVertexArray(ev); for (const [x, y, z, w, h, t, d] of scr) { gl.uniform4f(pScr.u.uO, x, y, z, 0); gl.uniform4f(pScr.u.uS, Math.abs(w), h, t, w < 0 ? 1 : 0); gl.uniform4f(pScr.u.uD, d[0] || 0, d[1] || 0, d[2] || 0, d[3] || 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } }
       if (pools.length) { use(pP); gl.bindVertexArray(ev); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); for (const [x, y, z, a, b, c, s, k, f, air = 0] of pools) { gl.uniform4f(pP.u.uO, x, y, z, air); gl.uniform4f(pP.u.uS, a, b, c, s); gl.uniform4f(pP.u.uD, k[0], k[1], k[2], f); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } gl.depthMask(true); gl.disable(gl.BLEND); }
@@ -439,19 +456,19 @@ export async function createGL(canvas, base, ver = "", kit = false) {
         for (const r of m.rows) if (r >= 0 && net(r)) inst[n++] = r; m.sh[f] = n - m.at[f]; for (const r of m.rows) if (r < 0 && net(r)) inst[n++] = -1 - r; m.cnt[f] = n - m.at[f];
       }
       gl.bindBuffer(gl.ARRAY_BUFFER, rb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, inst, 0, n);
-      const all = (count, f, j, k) => { for (const m of used) { const c = m[count][f]; if (!c) continue; gl.bindVertexArray(m.vao); gl.vertexAttribPointer(5, 1, gl.FLOAT, false, 4, m.at[f] * 4); if (m.l[j][k + 1]) gl.drawElementsInstanced(gl.TRIANGLES, m.l[j][k + 1], gl.UNSIGNED_SHORT, m.l[j][k] * 2, c); } };
+      const all = (count, f, j, k) => { for (const m of used) { const c = m[count][f]; if (!c) continue; if (j > 2 && m.M) alleger(m); gl.bindVertexArray(m.vao); gl.vertexAttribPointer(5, 1, gl.FLOAT, false, 4, m.at[f] * 4); if (m.l[j][k + 1]) gl.drawElementsInstanced(gl.TRIANGLES, m.l[j][k + 1], gl.UNSIGNED_SHORT, m.l[j][k] * 2, c); } };
       // Les ombres : une seule couche, même là où deux ombres se croisent.
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR); gl.depthMask(false);
-      if (avec) { use(pVS); gl.uniform1f(pVS.u.uA, sn || this.pluie ? .15 : .24);      // sous les nuages, une ombre plus pâle
-        gl.uniform4f(pVS.u.uBase, ...ville.V.bornes); gl.uniform1f(pVS.u.uT, this.temps); dessinerVille(Math.min(2, lv + 1), 0, 1); }
-      use(pS); gl.uniform1i(pS.u.uR, 2); gl.uniform1f(pS.u.uA, .24); for (const f of [0, 1]) all("sh", f, px < 14 ? Math.min(2, lod + 1) : 0, 0);
+      if (avec) { use(pVS); gl.uniform1f(pVS.u.uA, (sn || this.pluie ? .15 : .24) * (.5 + .5 * nu));      // sous les nuages ou la lune, une ombre plus pâle
+        gl.uniform4f(pVS.u.uBase, ...ville.V.bornes); gl.uniform1f(pVS.u.uT, this.temps); dessinerVille(px < OMBRE ? 4 : Math.min(2, lv + 1), 0, px); }
+      use(pS); gl.uniform1i(pS.u.uR, 2); gl.uniform1f(pS.u.uA, .24); for (const f of [0, 1]) all("sh", f, px < OMBRE ? 4 : px < 14 ? Math.min(2, lod + 1) : 0, 0);
       gl.disable(gl.STENCIL_TEST); gl.disable(gl.BLEND); gl.depthMask(true);
       gl.enable(gl.CULL_FACE); gl.frontFace(gl.CW);
       for (const f of [0, 1]) {
         if (f && !used.some((m) => m.cnt[1])) break;
-        const P = f ? pF : pM; use(P); gl.uniform1i(P.u.uR, 2); gl.uniform1f(P.u.uSnow, sn); gl.uniform1i(P.u.uInk, 0); gl.cullFace(gl.BACK); if (f) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); all("cnt", f, lod, 0);
+        const P = f ? pF : pM; use(P); gl.uniform1i(P.u.uR, 2); gl.uniform1f(P.u.uSnow, sn); gl.uniform1i(P.u.uInk, 0); gl.cullFace(gl.BACK); if (f) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); all("cnt", f, lp, 0);
         // Le trait d'encre : la coque un peu gonflée, vue de dos.
-        gl.uniform1i(P.u.uInk, 1); gl.uniform1f(P.u.uPx, ink); gl.cullFace(gl.FRONT); all("cnt", f, lod, 2);
+        gl.uniform1i(P.u.uInk, 1); gl.uniform1f(P.u.uPx, ink); gl.cullFace(gl.FRONT); all("cnt", f, lp, 2);
       }
       gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
       // Les vitres, par-dessus.

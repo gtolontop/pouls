@@ -216,6 +216,7 @@ def ens(name, mot, t=4.2): model(name); texte(mot, 0, 21.9, 17.1, t, BLANC, ep=.
 ens("ensPain", "BOULANGERIE", 3.9)
 ens("ensPharma", "PHARMACIE"); box(17.5, 21, 24.4, 18.9, 22.5, 25.4, GRIS, trait=0); [box(17.4, a, b, 19, c, d, "#35C46A", f=LUM, trait=0) for a, b, c, d in ((24.4, 20.2, 27.6, 29.6), (21.3, 23.3, 30.7, 26.5))]
 ens("ensCafe", "CAFÉ", 4.6); ens("ensLivres", "LIBRAIRIE"); ens("ensFleurs", "FLEURS", 4.6); ens("ensEpicerie", "ÉPICERIE"); ens("ensCoiffeur", "COIFFURE")
+ens("ensLabo", "LABORATOIRE", 3.7); ens("ensOptique", "OPTICIEN"); ens("ensMedecin", "MÉDECINS"); ens("ensPresse", "PRESSE", 4.6)      # ce qu'on trouve autour d'un hôpital
 # ---------------------------------------------------------------- les grands équipements
 model("ecole")                                                       # 128 × 44 : deux niveaux, l'horloge, un préau
 murs(50, 18, 0, 38); box(-50.6, -18.6, 18.8, 50.6, 18.6, 20.2, PIERRE, trait=1); pignon(50, 18, 38, 10)
@@ -230,7 +231,8 @@ clim(-30, -10, 25.3); clim(-18, -10, 25.3); clim(26, -8, 25.3); [box(-40 + 10 * 
 for k in range(4): y = 30 + 1.8 * k; tube([(44.6, y, 2.4), (44.6, y, 6), (40.6, y, 5.6), (41.4, y, 2.4)], .26, ZINC, 5)
 model("caserne")                                                     # trois remises, une tour : 96 × 44
 murs(38, 22, 0, 29); box(-39, -23, 28.4, 39, 23, 30.8, "@1", .4); texte("SAPEURS-POMPIERS", 0, 22.3, 25.3, 4.4, "#C93B32")
-for u in (-25, 0, 25): sur("S", 38, 22, u - 10.6, u + 10.6, 0, 22, -.2, .7, BLANC, trait=1); [sur("S", 38, 22, u - 9.6, u + 9.6, .4 + 4.2 * j, 4.2 + 4.2 * j, .4, 1.1, "#E5484D", trait=0) for j in range(5)]; [vitre("S", 38, 22, u - 8 + 5.6 * j, u - 3.4 + 5.6 * j, 13.4, 16.4, 1.3) for j in range(3)]
+for u in (-25, 0, 25): sur("S", 38, 22, u - 10.6, u + 10.6, 0, 22, -.2, .7, BLANC, trait=1); [sur("S", 38, 22, u - 9.6, u + 9.6, .4 + 4.2 * j, 4.2 + 4.2 * j, .4, 1.1, "#E5484D", trait=0) for j in range(5) if u > -20]; [vitre("S", 38, 22, u - 8 + 5.6 * j, u - 3.4 + 5.6 * j, 13.4, 16.4, 1.3) for j in range(3) if u > -20]
+sur("S", 38, 22, -35.2, -14.8, 0, 21.6, .4, 1.1, "#3A4A60", trait=0)                              # la remise ouverte : le fourgon de ville.js en sort
 [fen("N", 38, 22, u, 9, 10, 9) for u in (-24, 0, 24)]; [fen("W", 38, 22, u, 9, 9, 9) for u in (-8, 8)]; box(38, -18, 0, 56, 2, 62, "@0:.95", .4); box(37, -19, 61.6, 57, 3, 64, "@1", .4); [box(42, 1.5, z, 52, 2.4, z + 9, JOUR, f=VITRE, trait=1, col2=SOIRS[0]) for z in (8, 26, 44)]; [box(55.6, -13, z, 56.4, -3, z + 9, JOUR, f=VITRE, trait=1, col2=SOIRS[1]) for z in (26, 44)]; tube([(47, -8, 64), (47, -8, 78)], .4, GRIS, 6); clim(-20, -6, 30.7); clim(-8, -6, 30.7)
 model("mairie")                                                      # 64 × 40, un campanile
 murs(32, 20, 0, 40, chaine=True); box(-32.6, -20.6, 19.4, 32.6, 20.6, 20.8, PIERRE, trait=1); croupe(32, 20, 40, 13); [fen("S", 32, 20, u, z, 6.5, 10.3, "@2") for u in (-23, -11.5, 11.5, 23) for z in (6.5, 25.5)]; [fen("N", 32, 20, u, z, 7, 10, "@2") for u in (-22, -7, 7, 22) for z in (6.5, 25.5)]; [fen(s, 32, 20, u, z, 7, 10) for s in "EW" for u in (-9, 9) for z in (6.5, 25.5)]

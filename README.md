@@ -27,7 +27,7 @@ que chaque décision fait gagner, avant de la prendre.
 ## Le jeu
 
 Sur la page d'accueil, Pouls dirige un hôpital entier. **Jouer** vous donne sa place, le temps d'une garde : une heure
-d'hôpital, environ trois minutes. Un clic et elle commence. Des tâches apparaissent ; vous choisissez qui y va. À la fin, Pouls rejoue la même garde, et le bilan
+d'hôpital, de une à trois minutes. Un clic et elle commence. Des tâches apparaissent ; vous choisissez qui y va. À la fin, Pouls rejoue la même garde, et le bilan
 montre ce que l'écart a coûté, tranche par tranche, et l'emploi du temps de chacun, le vôtre et le sien.
 
 - **L'hôpital** se compose de salles, tirées et placées au hasard : accueil, tri, urgences, déchocage, imagerie, laboratoire,

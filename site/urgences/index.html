@@ -18,13 +18,15 @@
   <meta property="og:image:alt" content="L'hôpital simulé de Pouls, vu de haut : urgences, scanner, bloc et chambres.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#FFFFFF">
-  <link rel="icon" href="/assets/favicon.svg?v=67" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=67">
+  <link rel="icon" href="/assets/favicon.svg?v=68" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=68">
   <link rel="preload" href="/assets/fonts/space-grotesk-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/style.css?v=67">
-  <script type="module" src="/assets/page.js?v=67"></script>
-  <script type="module" src="/assets/hero/main.js?v=67"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=68">
+  <link rel="stylesheet" href="/assets/habiller.css?v=68">
+  <script type="module" src="/assets/page.js?v=68"></script>
+  <script type="module" src="/assets/habiller.js?v=68"></script>
+  <script type="module" src="/assets/hero/main.js?v=68"></script>
 </head>
 <body>
   <a class="saut" href="#contenu">Aller au contenu</a>
@@ -33,7 +35,7 @@
       <svg viewBox="0 0 96 48" fill="none" aria-hidden="true"><path d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke="#22D3EE" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path class="blip" pathLength="1" d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <span>POULS</span>
     </a>
-    <nav class="links" aria-label="Principal"><a href="/#comment">Comment ça marche</a><a href="/#resultats">Résultats</a><a href="/#questions">Questions</a><a href="/votre-hopital/">Votre hôpital</a><a href="/urgences/">Urgences</a></nav>
+    <nav class="links" aria-label="Principal"><a href="/#comment">Comment ça marche</a><a href="/#resultats">Résultats</a><a href="/#questions">Questions</a><a href="/votre-hopital/">Votre hôpital</a><a href="/urgences/" aria-current="page">Urgences</a></nav>
     <a class="btn" href="/#contact">Demander une démo <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a>
     <button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span></button>
     <nav class="drop" id="menu" aria-label="Menu">
@@ -41,14 +43,14 @@
       <a href="/#resultats">Résultats</a>
       <a href="/#questions">Questions</a>
       <a href="/votre-hopital/">Votre hôpital</a>
-      <a href="/urgences/">Urgences</a>
+      <a href="/urgences/" aria-current="page">Urgences</a>
       <a class="btn" href="/#contact">Demander une démo</a>
     </nav>
   </header>
 
   <main id="contenu">
     <section class="hero seul">
-      <h1 class="in">Un service d'urgences, calé sur l'enquête nationale.</h1>
+      <h1 class="in">Changez l'équipe des urgences, regardez l'attente.</h1>
       <div class="app in" style="--d:.3s" role="group" aria-label="Les urgences simulées : réglez l'équipe, Pouls vous conseille">
         <div class="plan"><canvas class="gl"></canvas><canvas class="ov"></canvas></div>
         <div class="hud tl">
@@ -83,23 +85,26 @@
     </section>
 
     <section class="bande" id="lire">
-      <div class="tete"><h2>Changez une chose, regardez l'attente.</h2><p>Le service simulé reçoit 62 patients par jour. Il n'en représente aucun en particulier.</p></div>
-      <div class="trio">
-        <div><h3>Réglez l'équipe</h3><p>Ajoutez ou retirez un médecin, une infirmière, un brancardier, ou ouvrez les lits d'UHCD, l'unité où l'on attend une place dans les étages.</p></div>
-        <div><h3>Touchez quelqu'un</h3><p>Sa fiche dit qui il est, ce qu'il fait et pourquoi. La couleur au-dessus d'un patient donne sa gravité, du vert au rouge.</p></div>
-        <div><h3>Écoutez Pouls</h3><p>Il rejoue les douze heures à venir avec chaque renfort possible, puis propose le plus utile. Appliquez : il compare sa prévision à l'attente mesurée.</p></div>
-      </div>
+      <div class="tete"><h2 data-perche>Trois gestes pour commencer.</h2><p>Un service simulé de 62 patients par jour, calé sur l'enquête nationale de 2023. Il n'en représente aucun en particulier.</p></div>
+      <ol class="cases trois suite" data-perche>
+        <li class="case"><div class="vue"><img src="/assets/img/d-regler.webp" width="800" height="800" loading="lazy" decoding="async" alt="Une directrice et son équipe : médecin, infirmière, brancardier."></div><div class="txt"><h3>Réglez l'équipe</h3><p>Un médecin, une infirmière ou un brancardier de plus ou de moins. Ou des lits d'UHCD, où l'on attend une place dans les étages.</p></div></li>
+        <li class="case"><div class="vue"><img src="/assets/img/d-toucher.webp" width="800" height="800" loading="lazy" decoding="async" alt="Un infirmier parle avec une patiente assise, un enfant fait signe."></div><div class="txt"><h3>Touchez quelqu'un</h3><p>Sa fiche dit qui il est, ce qu'il fait et pourquoi. La couleur au-dessus d'un patient donne sa gravité, du vert au rouge.</p></div></li>
+        <li class="case"><div class="vue"><img src="/assets/img/d-ecouter.webp" width="800" height="800" loading="lazy" decoding="async" alt="Une médecin et un infirmier devant un graphique qui baisse."></div><div class="txt"><h3>Écoutez Pouls</h3><p>Il rejoue les douze heures à venir avec chaque renfort et propose le plus utile. Appliquez : il compare sa prévision au résultat.</p></div></li>
+      </ol>
     </section>
 
     <section class="bande" id="mesures">
-      <div class="tete"><h2>Le modèle face à l'enquête.</h2><p>300 jours simulés, comparés aux services mesurés par la DREES en 2023. Les écarts sont affichés, y compris les moins bons.</p></div>
+      <div class="tete"><h2 data-perche>Le modèle face à l'enquête.</h2><p>300 jours simulés, comparés aux services mesurés par la DREES en 2023. Les écarts sont affichés, y compris les moins bons.</p></div>
       <div class="cadre">
       <table class="tab mesures">
         <caption>Ce que donne le modèle, ce que donne l'enquête</caption>
         <thead><tr><th scope="col">Mesure</th><th scope="col">Pouls</th><th scope="col">Enquête</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Tri sévère, intermédiaire, léger</th><td>12,7 / 41,1 / 46,2 %</td><td>11,2 / 37,8 / 51,1 %</td></tr>
-          <tr><th scope="row">Moins de 15 ans, 65 ans et plus</th><td>22,6 / 23,0 %</td><td>23 / 22 %</td></tr>
+          <tr><th scope="row">Tri sévère</th><td>12,7 %</td><td>11,2 %</td></tr>
+          <tr><th scope="row">Tri intermédiaire</th><td>41,1 %</td><td>37,8 %</td></tr>
+          <tr><th scope="row">Tri léger</th><td>46,2 %</td><td>51,1 %</td></tr>
+          <tr><th scope="row">Moins de 15 ans</th><td>22,6 %</td><td>23 %</td></tr>
+          <tr><th scope="row">65 ans et plus</th><td>23,0 %</td><td>22 %</td></tr>
           <tr><th scope="row">Patients hospitalisés</th><td>15,6 %</td><td>16,1 %</td></tr>
           <tr><th scope="row">Partis sans attendre les soins</th><td>4,4 %</td><td>3,4 %</td></tr>
           <tr><th scope="row">De l'enregistrement au tri, médiane</th><td>6 min</td><td>8 min</td></tr>
@@ -114,11 +119,11 @@
     </section>
 
     <section class="bande" id="limites">
-      <div class="tete"><h2>Ce qui est mesuré, ce qui est supposé.</h2></div>
+      <div class="tete"><h2 data-perche>Ce qui est mesuré, ce qui est supposé.</h2><p>Une simulation pour comparer des organisations. Ce n'est pas un outil médical.</p></div>
       <div class="trio">
         <div><h3>Mesuré</h3><p>Modes d'arrivée, répartition jour et nuit, âges, motifs principaux, niveaux de tri, examens, hospitalisations, départs sans soins, délais à chaque étape.</p></div>
         <div><h3>Supposé</h3><p>Durée de chaque geste, effectifs, coûts horaires qui départagent deux renforts, effet du jour de la semaine, évolution des constantes. Réglés pour que l'ensemble retombe sur les mesures.</p></div>
-        <div><h3>Absent</h3><p>Les décès, les transferts vers un autre hôpital, la surveillance en UHCD. Ce n'est pas un outil médical.</p></div>
+        <div><h3>Absent</h3><p>Les décès, les transferts vers un autre hôpital, la surveillance en UHCD.</p></div>
       </div>
       <div class="btns bloc colle"><a class="btn" href="/?garde=12-express">Jouer une garde <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a><a class="btn alt" href="/votre-hopital/">Essayer avec vos chiffres</a></div>
     </section>
@@ -126,7 +131,7 @@
 
   <footer class="site">
     <a class="logo" href="/" aria-label="Pouls, accueil"><svg viewBox="0 0 96 48" fill="none" aria-hidden="true"><path d="M4 26h18l6-14 7 28 7-36 6 30 4-8h40" stroke="#22D3EE" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>POULS</span></a>
-    <nav aria-label="Pied de page"><a href="/">Le jeu</a><a href="/votre-hopital/">Votre hôpital</a><a href="/vos-donnees/">Vos données</a><a href="/urgences/">Les urgences, heure par heure</a><a href="/mentions-legales/">Mentions légales</a><a href="/confidentialite/">Confidentialité</a><span>© <span class="year">2026</span> Pouls</span></nav>
+    <nav aria-label="Pied de page"><a href="/">Le jeu</a><a href="/votre-hopital/">Votre hôpital</a><a href="/vos-donnees/">Vos données</a><a href="/urgences/" aria-current="page">Urgences</a><a href="/mentions-legales/">Mentions légales</a><a href="/confidentialite/">Confidentialité</a><span>© <span class="year">2026</span> Pouls</span></nav>
   </footer>
 </body>
 </html>

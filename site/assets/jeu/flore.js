@@ -47,6 +47,7 @@ export const ARBUSTES = {
   agave: { h: 7.5, c: ["#86B5A6", "#93BFAE"] }, fougere: { h: 5.2, c: ["#7CC264", "#70B95F"], a: ["#C9964A"], v: ["#A98556"] },
   genet: { h: 10, c: ["#7FA95C", "#88B163"], f: { printemps: ["#FFD23F"], ete: ["#F5C93E"] } },
 };
+const LARGE = { arbuste: 6.6, laurier: 7.6, buis: 4.2, topiaire: 3.8, hortensia: 7.6, lavande: 7, bambou: 8.1, graminee: 7 };      // la demi-largeur des plus étalés
 /** Les haies. Celle du laurier reste la plus commune. */
 export const HAIES = { haie: { c: ["#6BBF7F", "#5DB88C", "#7CC68D"] }, haieBuis: { c: ["#5AA56B", "#64AD70"] }, haieThuya: { c: ["#5B9E72", "#68A877"] }, haieFleurie: { c: ["#74B96C", "#7FC277"], a: ["#A6AE58", "#B9A552"], v: ["#8FA36A"], f: { printemps: ["#FFD35C", "#F7A8C0"], ete: ["#F78FA7", "#FFFFFF", "#B7A3E8"] } } };
 
@@ -101,18 +102,22 @@ export const planter = (V, H) => {
     q.esp = k; if (q.jeune && cache(q.x, q.y, 27 * s0)) q.s = .6;
   };
   const arbuste = (q) => {
-    const c = clos(q.x, q.y) && !dehors(q.x, q.y), l = lb.map((k, i) => [k, PART[i] * (c && /fougere|bambou|hortensia|graminee/.test(k) ? 2 : 1) * (k === "bambou" ? .5 : 1)]).filter(([k]) => !cache(q.x, q.y, ARBUSTES[k].h * (q.s || 1) + 1)), v = h2(q.x, q.y, 7);
+    const c = clos(q.x, q.y) && !dehors(q.x, q.y), d = pres(q.x, q.y), l = lb.map((k, i) => [k, PART[i] * (c && /fougere|bambou|hortensia|graminee/.test(k) ? 2 : 1) * (k === "bambou" ? .5 : 1)]).filter(([k]) => !cache(q.x, q.y, ARBUSTES[k].h * (q.s || 1) + 1) && d > (LARGE[k] || 5.6) * (q.s || 1)), v = h2(q.x, q.y, 7);
     q.esp = l.length ? tire(l, v < .65 ? h2(floor(q.x / 46), floor(q.y / 46), V.graine + 1) : h2(q.x, q.y, 9)) : "fougere";
   };
   // Un sentier se marche : ce qui tomberait dessus ne se plante pas.
   V.objets.splice(0, V.objets.length, ...V.objets.filter((q) => !/^(arbre|arbuste)$/.test(q.m) || !/^(sentier|allee)$/.test(V.type(q.x, q.y))));
+  // Deux houppiers se frôlent, ils ne se confondent pas ; un feuillage ne traverse ni un toit d'abri, ni une lanterne, ni un mur : on prend plus jeune, sinon rien.
+  const mis = [], HAUTS = { abribus: 19, lampeB: 1.5, lampe: 2.5, feu: 2, gloriette: 17, totem: 8, abrivelo: 18, drapeau: 7, peniche: 9, balancoire: 8 }, hauts = V.objets.filter((q) => HAUTS[q.m]), couvert = (q) => (q.jeune ? 4.6 : ARBRES[q.esp].r) * (q.s || 1);
+  const serre = (q) => { const r = couvert(q); return mis.some(([x, y, a]) => hyp(x - q.x, y - q.y) < (a + r) * .8) || hauts.some((o) => { const c = cos(o.h || 0), d = sin(o.h || 0), X = o.x - q.x, Y = o.y - q.y, l = c * X + d * Y, t = c * Y - d * X, w = HAUTS[o.m]; return hyp(max(0, abs(l) - w), max(0, abs(t) - (w > 6 ? 6 : w))) < r * .92; }); };
+  const place = (q, sur) => { if (serre(q)) { if (!sur && q.lieu !== "jardin") return false; if (!q.jeune) { q.jeune = 1; q.s = min(q.s || 1, 1); } if (serre(q)) { if (!sur) return false; q.s = (q.s || 1) * .8; } } mis.push([q.x, q.y, couvert(q)]); return true; };
   const plus = [], ajoute = (m, x, y, h, o) => plus.push({ m, x, y, h, z: null, r: h2(x, y, 11), ...o }), haieV = de(lh), couleur = {};
   for (const q of V.objets) {
     q.u = h2(q.x, q.y, 13);
     if (q.m === "arbre" && q.s < .56) { q.m = "arbuste"; q.s = .62; delete q.arbre; }      // le carré de terre devant une maison de rang : un arbuste, pas un arbre nain
-    if (q.m === "arbre") arbre(q);
+    if (q.m === "arbre") { arbre(q); if (!place(q)) q.m = null; }
     else if (q.m === "arbreRue") {      // sur un trottoir, l'espèce de la rue ; ailleurs, sur le parvis ou un îlot de parking, une petite
-      const rue = q.arbre, [k, s] = rue ? al[V.rues.some((r) => r.ax === "x" && abs(q.y - r.c) < 42) ? 0 : 1] : [la.find((k) => ARBRES[k].petit && k !== "palmier") || "boule", .82]; q.esp = k; q.s = (rue ? .94 + .1 * q.u : 1) * s; if (rue || q.pied) ajoute(pied, q.x, q.y, 0, { z: q.z, c0: "#7CC68D", c2: fl[0], ombre: false }); if (cache(q.x, q.y, ARBRES[k].h * q.s + 1)) { q.jeune = 1; q.s = .7; }
+      const rue = q.arbre, [k, s] = rue ? al[V.rues.some((r) => r.ax === "x" && abs(q.y - r.c) < 42) ? 0 : 1] : [la.find((k) => ARBRES[k].petit && k !== "palmier") || "boule", .82]; q.esp = k; q.s = (rue ? .94 + .1 * q.u : 1) * s; if (rue || q.pied) ajoute(pied, q.x, q.y, 0, { z: q.z, c0: "#7CC68D", c2: fl[0], ombre: false }); if (cache(q.x, q.y, ARBRES[k].h * q.s + 1)) { q.jeune = 1; q.s = .7; } place(q, true);
     } else if (q.m === "arbuste") arbuste(q);
     else if (q.m === "haie") { q.esp = dehors(q.x, q.y) ? (h2(floor(q.x / 90), floor(q.y / 90), 5) < .6 ? lh[0] : lh[1] || lh[0]) : haieV; q.m = q.esp; q.u = couleur[q.esp] ??= z(); }
     else if (q.m === "bac") { q.m = bac; q.c0 = ARBUSTES.buis.c[0]; }
@@ -120,6 +125,7 @@ export const planter = (V, H) => {
     else if (q.m === "fleurs") q.c2 = fl[q.u < .6 ? 0 : 1];
     else if (q.m === "massif") { q.c2 = fl[q.u < .6 ? 0 : 1]; if (bande && q.seul) { q.m = "massifB"; q.c0 = "#74B96C"; q.c1 = fl[1]; } }
   }
+  V.objets.splice(0, V.objets.length, ...V.objets.filter((q) => q.m));
   // La prairie fleurie, par plaques, là où l'herbe de l'hôpital est vide.
   const pris = V.objets.map((q) => [q.x, q.y, /^(arbuste|fleurs|herbes)$/.test(q.m) ? 7 : 12]), herbe = (x, y) => [[0, 0], [9, 0], [-9, 0], [0, 9], [0, -9]].every(([a, b]) => V.type(x + a, y + b) === "herbe"); let np = 0;
   for (let y = YN + 16; y < YS - 14; y += 19) for (let x = XW + 16; x < XE - 14; x += 19) { const X = x + 5 * h2(x, y, 1), Y = y + 5 * h2(x, y, 2); if (np < 26 && .5 + .5 * sin(X * .021 + V.graine) * cos(Y * .027 - V.graine) > .62 && herbe(X, Y) && pres(X, Y) > 18 && !pris.some((p) => hyp(p[0] - X, p[1] - Y) < p[2])) { np++; ajoute("prairie", X, Y, 6 * h2(x, y), { s: .85 + .3 * h2(x, y, 4), esp: "prairie", ombre: false }); } }
