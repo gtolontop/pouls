@@ -39,7 +39,7 @@ export const ARBUSTES = {
   laurier: { h: 10.5, c: ["#4E9E6C", "#58A673"], f: { printemps: ["#FFFFFF"], ete: ["#F2789F", "#FFFFFF"], hiver: ["#D9534A"] } },
   buis: { h: 8.5, c: ["#5AA56B", "#64AD70"] }, topiaire: { h: 12.5, c: ["#4F9C69", "#5AA56B"] },
   hortensia: { h: 7.5, c: ["#63B073", "#6CB878"], a: ["#9FAE62"], v: ["#A08A6C"], f: { ete: ["#6F9BE8", "#E88BB4", "#A78BE0"], automne: ["#B98CA8", "#9A93BE"], hiver: ["#C7A889"] } },
-  lavande: { h: 6.5, c: ["#9DB89A", "#A8C0A2"], f: { printemps: ["#A9B99C"], ete: ["#8E7BD6", "#9C86E0"], automne: ["#9F93B8"], hiver: ["#A8A79C"] } },
+  lavande: { h: 6.5, c: ["#9DB89A", "#A8C0A2"], p: ["#8CC47A", "#98CB82"], f: { printemps: ["#7DBE62", "#8AC76C"], ete: ["#8E7BD6", "#9C86E0"], automne: ["#9F93B8"], hiver: ["#A8A79C"] } },
   rosier: { h: 9.5, c: ["#5DA868", "#69B06C"], v: ["#93996C"], f: { printemps: ["#F7B3C2", "#FFE08A"], ete: ["#E5484D", "#F78FA7", "#FFF3E0", "#FFC94D"], automne: ["#D9534A"] } },
   fusain: { h: 8, c: ["#6FB463", "#79BC68"], f: { printemps: ["#F2E27C"], ete: ["#EFDF74"], automne: ["#EBCB5E"], hiver: ["#E3D67E"] } },
   bambou: { h: 18.5, c: ["#A3CF6B", "#98C766"] },
@@ -139,19 +139,21 @@ export const planter = (V, H) => {
    Celle de la garde quand elle en a une (textes.js) ; sinon celle que la ville a tirée. */
 const DITE = { chaud: "ete", froid: "hiver" }, DOUX = { rentree: "automne", champignons: "automne" }, PRE = { printemps: ["#E5605A", "#6F8FE8"], ete: ["#FFD35C", "#8E7BD6"], automne: ["#D9A45E", "#C98A9A"], hiver: ["#C9B48A", "#B8A884"] };
 export const saisonDe = (V, decor) => DITE[SAISON[decor]] || (SAISON[decor] === "doux" ? DOUX[decor] || "printemps" : V.flore.saison);
+const RIEN = "#000000";      // hors floraison : gl.js ne dessine pas les fleurs de cette teinte
 const NUS = { nu: 38, nuHaut: 42.3, nuPleureur: 28.4 }, melange = (a, b, k) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("");
 export const enSaison = (V, decor = "") => {
   const s = saisonDe(V, decor), chutes = [], un = (l, u) => l[floor(u * 997) % l.length];
-  /** Les trois teintes d'une plante : feuillage, écorce, fleurs. */
-  const teintes = (e, u) => { let c = un(s === "printemps" && e.p || s === "automne" && e.a || s === "hiver" && e.v || e.c, u); if (s === "printemps" && !e.p && e.a) c = melange(c, "#D2F08C", .28); if (s === "automne" && e.a && !e.v && u % .1 < .022) c = melange(e.c[0], e.a[0], .4); return { c0: c, c1: e.e || c, c2: e.f?.[s] ? un(e.f[s], floor(u * 31) / 31) : c }; };
+  /** Les trois teintes d'une plante : feuillage, écorce (ou cœur des fleurs), fleurs. */
+  const teintes = (e, u) => { let c = un(s === "printemps" && e.p || s === "automne" && e.a || s === "hiver" && e.v || e.c, u); if (s === "printemps" && !e.p && e.a) c = melange(c, "#D2F08C", .28); if (s === "automne" && e.a && !e.v && u % .1 < .022) c = melange(e.c[0], e.a[0], .4); const f = e.f?.[s] && un(e.f[s], floor(u * 31) / 31); return { c0: c, c1: e.e || (!f ? RIEN : s === "hiver" ? melange(f, "#8A6A4C", .4) : /^#FF[C-F]/.test(f) && parseInt(f.slice(5), 16) < 160 ? "#F0913C" : "#FFD35C"), c2: f || RIEN }; };
   const objets = [...V.objets, ...V.cour].map((q) => {
+    if (s === "hiver" && (q.m === "fleurs" || q.m === "prairie")) return { ...q, m: "herbes", s: (q.s || 1) * (q.m === "prairie" ? 1.9 : 1.2), c0: "#A9BE84" };      // l'hiver, il ne reste que l'herbe
     if (!q.esp) return q; const k = q.esp;
-    if (k === "prairie") return { ...q, c0: s === "ete" ? "#A9C76B" : s === "hiver" ? "#B9B48A" : "#9CCB74", c1: PRE[s][1], c2: PRE[s][0] };
+    if (k === "prairie") return { ...q, c0: s === "ete" ? "#A9C76B" : "#9CCB74", c1: PRE[s][1], c2: PRE[s][0] };
     if (k === "roseaux") return { ...q, c0: s === "hiver" ? "#CDB67C" : s === "automne" ? "#C4B565" : "#93B964" };
     if (k === "lierre") return { ...q, c0: s === "automne" && q.u < .5 ? "#C9573F" : s === "printemps" ? "#7DBE6C" : "#559C66" };
-    if (k === "glycine") return { ...q, ...(s === "hiver" ? { c0: "#A09078", c2: "#A09078" } : { c0: s === "automne" ? "#D9B94F" : "#86C06E", c2: s === "automne" ? "#C9A94A" : s === "ete" ? "#93C274" : "#B79BEA" }) };
+    if (k === "glycine") return { ...q, ...(s === "hiver" ? { c0: "#A09078", c2: RIEN } : { c0: s === "automne" ? "#D9B94F" : "#86C06E", c2: s === "printemps" ? "#B79BEA" : RIEN }) };
     if (HAIES[k]) return { ...q, ...teintes(HAIES[k], q.u) }; if (ARBUSTES[k]) return { ...q, m: k, ...teintes(ARBUSTES[k], q.u) };
-    const e = ARBRES[k], t = teintes(e, q.u), g = q.s || 1; if (s === "hiver" && e.nu) { const h = (q.jeune ? 24 : e.h) * g; return { ...q, m: e.nu, ...t, c1: melange(e.e, "#C9B49E", .4), s: h / NUS[e.nu] }; }
+    const e = ARBRES[k], t = teintes(e, q.u), g = q.s || 1; if (s === "hiver" && e.nu) { const h = (q.jeune ? 24 : e.h) * g; return { ...q, m: e.nu, ...t, c2: melange(e.e, "#C9B49E", .4), s: h / NUS[e.nu] }; }
     if ((s === "printemps" && /^(cerisier|prunus|fruitier)$/.test(k)) || (s === "automne" && e.a)) chutes.push([q.x, q.y, t.c0]);
     return { ...q, m: q.jeune ? "jeune" : e.m || k, ...t };
   });

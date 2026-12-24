@@ -52,14 +52,14 @@ Object.assign(CAUSES.car, {
   9: [["Poignet douloureux, accident de car", "Chute dans l'allée du car"], ["J'ai mis la main en avant.", "Je ne peux plus tourner la main.", "Nous étions debout pour descendre."]],
   49: [["Côtes douloureuses, choc contre l'accoudoir", "Choc sur le thorax, accident de car"], ["Ça me coupe le souffle.", "La ceinture m'a retenu{e}, heureusement.", "Le car s'est couché d'un coup."]],
   18: [["Cheville déformée, coincée sous un siège", "Cheville écrasée dans le car"], ["Mon pied était sous le siège.", "Les pompiers m'ont dégagé{e}.", "Le pied part de travers."]],
-  40: [["Arcade ouverte contre le siège de devant", "Front ouvert, accident de car"], ["Je dormais quand c'est arrivé.", "Ça saigne beaucoup, c'est grave ?", "Et les autres, comment vont-ils ?"]],
-  0: [["Cheville tordue en sortant du car", "Cheville tordue en évacuant le car"], ["Il a fallu sauter.", "Ça a doublé de volume.", "Occupez-vous des autres d'abord."]],
+  40: [["Arcade ouverte contre le siège de devant", "Front ouvert, accident de car"], ["Je dormais quand c'est arrivé.", "Ça saigne beaucoup, c'est grave ?", "Et les autres, comment vont-ils ?"]],
+  0: [["Cheville tordue en sortant du car", "Cheville gonflée, saut depuis le car"], ["Il a fallu sauter.", "Ça a doublé de volume.", "Occupez-vous des autres d'abord."]],
 });
 /** Leurs annonces, dans le ton de ANNONCES (textes.js). {k} : combien ; {n} : qui. */
 export const MOTS = {
-  evt_car: ["Accident de car : le SAMU annonce {k} blessés", "Un car s'est renversé : {k} blessés en route"], evt_car_fin: ["Dernier blessé du car arrivé", "Le SAMU lève l'alerte : tous les blessés du car sont là"],
-  evt_canicule: ["Alerte canicule : des patients âgés vont arriver", "Vigilance canicule : hydratez, rafraîchissez, surveillez"],
-  evt_grippe: ["Pic de grippe : masques pour tous", "La grippe arrive en ville : masques à l'accueil"], evt_malade: ["{n} a de la fièvre et rentre", "{n} est malade à son tour"],
+  evt_car: ["Accident de car : le SAMU annonce {k} blessés", "Un car s'est renversé : {k} blessés en route"], evt_car_fin: ["Dernier blessé du car arrivé", "Le SAMU lève l'alerte : tous les blessés du car sont là"],
+  evt_canicule: ["Alerte canicule : des patients âgés vont arriver", "Vigilance canicule : hydratez, rafraîchissez, surveillez"],
+  evt_grippe: ["Pic de grippe : masques pour tous", "La grippe arrive en ville : masques à l'accueil"], evt_malade: ["{n} a de la fièvre et doit rentrer", "{n} est malade à son tour"],
   evt_helico: ["Hélicoptère du SAMU en approche", "Le SAMU arrive en hélicoptère"],
-  evt_scanner: ["Scanner en panne : un technicien intervient", "Le scanner s'arrête, un technicien est en route"],
+  evt_scanner: ["Scanner en panne : un technicien intervient", "Le scanner s'arrête, un technicien est en route"],
 };

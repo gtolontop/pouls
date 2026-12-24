@@ -1,10 +1,10 @@
 # Pouls : la ville autour de l'hôpital, modélisée dans Blender puis exportée en maillages légers.
 #
-# Les plantes : une espèce, un modèle ; site/assets/jeu/flore.js dit ses couleurs, ses saisons, sa hauteur (à garder d'accord : art/ville.mjs vérifie) et où elle pousse.
+# Les plantes ne sont pas ici mais dans art/flore.py, qui se passe de Blender ; ce script l'appelle à la fin, pour les greffer dans son export.
 #   blender -b --factory-startup -P art/ville.py -- [--out site/assets/art] [--save art/out/ville.blend]
 #
 # Sorties : ville.bin.gz et ville.json. Deux familles dedans :
-#   decor    ce qui ne bouge pas (maisons, étages d'immeubles, arbres, bancs…), posé par site/assets/jeu/ville.js et dessiné par
+#   decor    ce qui ne bouge pas (maisons, étages d'immeubles, bancs…), posé par site/assets/jeu/ville.js et dessiné par
 #            exemplaires (gl.js) ; même sommet de 20 octets que build.py, à ceci près : z est aussi en 1/50, et l'octet d'opacité dit
 #            quelle teinte de l'exemplaire prend la couleur (0 les murs, 1 le toit et les volets, 2 l'enseigne ; 255 : sa propre couleur).
 #   vivants  ce qui roule et ce qui court (bus, vélo, chien), au format de models.py : ils rejoignent les modèles du jeu.
@@ -16,6 +16,7 @@ import numpy as np
 from mathutils import Vector, Matrix
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from maillage import niveaux, paquet, confondues, sommets, triangles
+import flore
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 def arg(name, default): return argv[argv.index(name) + 1] if name in argv else default
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.abspath(arg("--out", os.path.join(HERE, "..", "site", "assets", "art")))
@@ -238,10 +239,6 @@ poly([[(-8, 7, 56), (-8, 22, 56), (8, 22, 56), (8, 7, 56)], [(-8, 22, 56), (8, 2
 model("gloriette"); cyl(0, 0, 0, 2.4, 17, PIERRE, n=8, bevel=.3); [cyl(cos(a) * 14, sin(a) * 14, 2.4, 20, .8, BLANC, n=8) for a in [pi * k / 4 + pi / 8 for k in range(8)]]; cyl(0, 0, 19.6, 21, 16.5, BLANC, n=8, bevel=.3); cyl(0, 0, 21, 30, 18, "@1", n=8, r2=1.6); ball(0, 0, 31, 1.4, "#FFCB47", u=8, v=6); [tube([(cos(a) * 14, sin(a) * 14, 8), (cos(b) * 14, sin(b) * 14, 8)], .5, BLANC, 5, trait=1) for a, b in [(pi * k / 4 + pi / 8, pi * (k + 1) / 4 + pi / 8) for k in range(8) if k != 1]]
 model("serre"); box(-14, -9, 0, 14, 9, 3, "#D98B6A", .2); box(-13.4, -8.4, 3, 13.4, 8.4, 13, "#BFE6EE", f=BRIL, trait=1); prisme([(-9, 13), (9, 13), (0, 19)], -14, 14, "#CFEFF4", f=BRIL); [box(x - .4, s * 8.6 - .3, 3, x + .4, s * 8.6 + .3, 13, BLANC, trait=0) for x in (-13.4, -6.7, 0, 6.7, 13.4) for s in (1, -1)]
 # ---------------------------------------------------------------- l'enceinte de l'hôpital
-VERT, VERT2, VERTC = "#5BB07A", "#6BBF7F", "#8ED49A"
-model("haie")                                                        # un pan de 20, que l'on aligne et que l'on étire
-box(-10, -3, 0, 10, 3, 7.4, "@0", 1.5, FEUIL, seg=2)
-for i in range(12): ball(-8.8 + 17.6 * hsh("hx", i), -2.4 + 4.8 * hsh("hy", i), 6.2 + 1.2 * hsh(i), (1.7, 1.5, 1.1), "@0" + (":1.14" if i % 2 else ":.9"), FEUIL, 8, 6, 0)
 model("grille"); box(-10, -1.1, 0, 10, 1.1, 3, PIERRE, .25); [box(-8.75 + 2.5 * k - .28, -.28, 3, -8.75 + 2.5 * k + .28, .28, 10.4, ENCRE, trait=0) for k in range(8)]; box(-10, -.4, 4.2, 10, .4, 4.9, ENCRE, trait=1); box(-10, -.4, 9, 10, .4, 9.7, ENCRE, trait=1)
 model("cloture"); [box(-10 + 2.5 * k + .3, -.35, .6, -10 + 2.5 * k + 2.1, .35, 7 + .5 * (k % 2), "@0", trait=1) for k in range(8)]; [box(-10, -.7, z, 10, -.3, z + .9, "@0:.85", trait=0) for z in (2, 5)]
 model("pilier"); box(-2.4, -2.4, 0, 2.4, 2.4, 13, PIERRE, .3); box(-3, -3, 13, 3, 3, 14.4, ENCRE, .3); ball(0, 0, 16, 1.9, "#FFEFC2", LAMPE, 12, 8)
@@ -249,8 +246,6 @@ model("totem")                                                       # le totem 
 box(-8.4, -2.2, 0, 8.4, 2.2, 1.6, "#C9BFB0", .3); box(-7.6, -1.7, 1.2, 7.6, 1.7, 33, "#F4796B", .7, seg=2); [box(a, 1.4, b, c, 2.1, d, BLANC, trait=1) for a, b, c, d in ((-4.4, 22.6, 4.4, 25.6), (-1.5, 19.7, 1.5, 28.5))]; texte("URGENCES", 0, 1.8, 15, 2.45, BLANC); box(-5.6, 1.6, 12.4, 5.6, 1.9, 12.8, BLANC, trait=0); box(-4, 1.6, 8.4, 2, 1.95, 9.4, BLANC, trait=0); prisme([(1.4, 6.8), (5, 8.9), (1.4, 11)], 1.6, 1.95, BLANC, "y", trait=0)
 model("enseigneH")                                                   # le mur d'entrée : HÔPITAL, en lettres pleines
 box(-27, -2.2, 0, 27, 2.2, 9.6, PIERRE, .4); box(-28, -2.8, 9.4, 28, 2.8, 10.8, ENCRE, .3); texte("HÔPITAL", 2.6, 2.4, 5.4, 6.6, ENCRE, ep=.5); [box(-24.6 + a, 2, b, -24.6 + c, 2.9, d, "#F4796B", trait=0) for a, b, c, d in ((0, 4.6, 6, 6.8), (1.9, 2.7, 4.1, 8.7))]
-for i in range(9): ball(-24 + 6 * i, 4.6, 1, (2.4, 1.8, 1.4), (VERT, VERT2)[i % 2], FEUIL, 8, 6)
-for i in range(18): ball(-24 + 6 * (i // 2) + (1.05 if i % 2 else -.95), 6, 1.85 - .5 * (i % 2), .55, ("#FFCB47", "#FFFFFF", "#F4796B")[i % 3], u=6, v=4, trait=0)
 model("drapeau"); cyl(0, 0, 0, 1, 1.6, PIERRE, n=12); tube([(0, 0, 0), (0, 0, 40)], [.55, .35], "#DCE4EC", 7); ball(0, 0, 40.4, .8, "#FFCB47", u=8, v=6)
 P_ = [(.4 + 12 * t, 1.1 * sin(t * 5.2) * t) for t in [k / 6 for k in range(7)]]
 def etoffe(a, b, dy=0): return [[(P_[i][0], P_[i][1] + dy, a - .8 * i / 6), (P_[i + 1][0], P_[i + 1][1] + dy, a - .8 * (i + 1) / 6), (P_[i + 1][0], P_[i + 1][1] + dy, b - .8 * (i + 1) / 6), (P_[i][0], P_[i][1] + dy, b - .8 * i / 6)] for i in range(6)]
@@ -260,10 +255,14 @@ cyl(0, 0, 0, 2.2, 9, PIERRE, n=20, bevel=.4); cyl(0, 0, 2, 3.2, 7.4, BLANC, n=20
 model("fontaine"); cyl(0, 0, 0, 3.6, 15, PIERRE, n=24, bevel=.4); cyl(0, 0, 3.4, 3.75, 13.2, "#8ED3EA", n=24, f=BRIL, trait=0); cyl(0, 0, 3, 9, 1.8, PIERRE, n=12, bevel=.2); cyl(0, 0, 8.6, 10.2, 6.2, PIERRE, n=18, r2=7, bevel=.2); cyl(0, 0, 10, 10.4, 6, "#A9E0F0", n=18, f=BRIL, trait=0); cyl(0, 0, 10, 15, 1, PIERRE, n=10); [tube(courbe([(0, 0, 15), (cos(a) * 2, sin(a) * 2, 17), (cos(a) * 4.4, sin(a) * 4.4, 15), (cos(a) * 5, sin(a) * 5, 10.4)], 3), .35, "#D7F1F8", 5, BRIL, 0) for a in [2 * pi * k / 6 for k in range(6)]]
 model("banc"); [box(-8, -2 + 1.5 * i, 4.1, 8, -.8 + 1.5 * i, 4.7, BOIS, .1, trait=1) for i in range(3)]; [box(-8, -3.1 - .8 * k, 5.9 + 1.7 * k, 8, -2.7 - .8 * k, 7.1 + 1.7 * k, BOIS, .1, trait=1) for k in range(2)]
 for x in (-6, 6): box(x - .35, -2.2, 0, x + .35, -1.4, 4.2, ENCRE, trait=1); box(x - .35, 1.2, 0, x + .35, 2, 4.2, ENCRE, trait=1); box(x - .35, -4.2, 4.2, x + .35, -3.2, 9, ENCRE, trait=0)
-model("bac"); box(-5, -5, 0, 5, 5, 5.4, "@2", .4); box(-4.2, -4.2, 5.2, 4.2, 4.2, 5.6, "#6B4B36", trait=0); [ball(cos(a) * 2.2, sin(a) * 2.2, 7, (2.6, 2.6, 2.2), (VERT, VERT2)[k % 2], FEUIL, 9, 7) for k, a in enumerate([.4, 2.1, 3.7, 5.3])]; [ball(cos(a) * 2.9, sin(a) * 2.9, 9, .7, ("#FFCB47", "#FFFFFF", "#F4796B")[k % 3], u=6, v=4, trait=0) for k, a in enumerate([k * .7 for k in range(9)])]
-model("massif")                                                      # un massif fleuri, rond et bas
-cyl(0, 0, 0, .9, 9.5, "#8A6A4C", n=20)
-for i in range(26): a = i * 2.4; r = 8.6 * math.sqrt((i + .5) / 26); ball(cos(a) * r, sin(a) * r, 1.4 + .6 * hsh(i), (1.9, 1.9, 1.6), (VERT, VERT2, VERTC)[i % 3], FEUIL, 7, 5, 0); ball(cos(a) * r, sin(a) * r, 3.4 + .6 * hsh(i), .85, ("@2", "#FFFFFF", "@2:1.15")[i % 3], u=6, v=4, trait=0)
+# Les pots, la terre et les planches des plantes. Ce qui y pousse, et toutes les autres plantes, sont dans flore.py, qui les greffe à la fin.
+def pot(): box(-5, -5, 0, 5, 5, 5.4, "@2", .4); box(-4.2, -4.2, 5.2, 4.2, 4.2, 5.6, "#6B4B36", trait=0)
+for k in ("bac", "bacBuis", "bacHerbes", "bacOlivier"): model(k); pot()
+model("massifB"); box(-11, -5, 0, 11, 5, .9, "#8A6A4C", .4)
+model("fosse"); box(-4.4, -4.4, 0, 4.4, 4.4, .35, "#8A6A4C", trait=1)
+model("grillePied"); box(-4.6, -4.6, 0, 4.6, 4.6, .25, "#8A7A66", trait=1); [box(-4.2 + 1.5 * k, -4.4, .2, -3.6 + 1.5 * k, 4.4, .45, "#5B6B7D", trait=0) for k in range(6)]
+model("potagerB"); box(-10, -6.6, 0, 10, -1.8, 1.6, BOISF, .15); box(-9.4, -6.1, 1.5, 9.4, -2.3, 1.8, "#6B4B36", trait=0); box(-10, 1.8, 0, 10, 6.6, 1.6, BOISF, .15); box(-9.4, 2.3, 1.5, 9.4, 6.1, 1.8, "#6B4B36", trait=0); [tube([(x, -4.2, 1), (x, -4.2, 11)], .22, BOIS, 4) for x in (-7.2, -2.4, 2.4, 7.2)]
+model("jeune"); box(-2.5, -.3, 9.4, 2.5, .3, 10.2, "#D8B07C", trait=1); box(-.8, -.7, 9.2, .8, .7, 10.5, "#5B6B7D", trait=0)      # le lien des deux tuteurs
 model("borne"); cyl(0, 0, 0, 7.4, 1, ENCRE, n=10, bevel=.2); cyl(0, 0, 5.4, 6.4, 1.06, BLANC, n=10, trait=0)
 model("lampe")                                                       # le réverbère : la crosse vers +y
 cyl(0, 0, 0, 1.3, 1.5, GRIS, n=12, r2=.9); tube([(0, 0, 1)] + courbe([(0, 0, 14), (0, 0, 27), (0, .6, 30.5), (0, 3, 32.3), (0, 6, 32.4)], 3), .42, GRIS, 7); box(-1, 4.6, 32, 1, 9.4, 32.9, GRIS, .25); box(-.7, 5.2, 31.6, .7, 9, 32, "#FFF0C4", f=LAMPE, trait=0)
@@ -325,14 +324,11 @@ for x in (-5, 5): [tube([(x + s * 1.6, 0, 18), (x + s * 1.6, 0, 5)], .15, GRIS, 
 model("piquenique"); box(-8, -2.8, 6.6, 8, 2.8, 7.4, BOIS, .15); [box(-8, s * 6.4 - 1.3, 3.8, 8, s * 6.4 + 1.3, 4.5, BOIS, .15) for s in (-1, 1)]; [tube([(x, s * 7, 0), (x, s * 1.6, 6.8)], .5, BOISF, 5) for x in (-5.6, 5.6) for s in (-1, 1)]; [box(x - .4, -6.6, 3.2, x + .4, 6.6, 3.9, BOISF, trait=0) for x in (-5.6, 5.6)]
 model("piscine"); box(-14, -9, 0, 14, 9, .9, "#EFE7DA", .3); box(-11.4, -6.4, .5, 11.4, 6.4, 1.05, "#6CC7E8", f=BRIL, trait=1); [tube([(9, y, .8), (9, y, 3.6), (12.4, y, 3.6), (12.4, y, .8)], .3, ZINC, 5) for y in (-1.6, 1.6)]; anneau(-4, 1, 1.5, 1.7, .6, "#F4796B", u=14, v=6)
 model("potager")
-for y, c in ((-4, "#8FCF7A"), (4, "#5BB07A")): box(-10, y - 2.4, 0, 10, y + 2.4, 1.8, BOISF, .15); box(-9.4, y - 1.9, 1.7, 9.4, y + 1.9, 2, "#6B4B36", trait=0); [ball(-8 + 3.2 * k, y, 2.9, (1.4, 1.4, 1.2), c if k % 2 else "#6BBF7F", FEUIL, 7, 5) for k in range(6)]
-[ball(-6.4 + 6.4 * k, 4.6, 4, .7, "#E5484D", u=6, v=5, trait=0) for k in range(3)]
+for y in (-4, 4): box(-10, y - 2.4, 0, 10, y + 2.4, 1.8, BOISF, .15); box(-9.4, y - 1.9, 1.7, 9.4, y + 1.9, 2, "#6B4B36", trait=0)
 model("transat"); prisme([(-6, 3.6), (3, 3.6), (7, 8.4), (7, 9), (2.8, 4.4), (-6, 4.4)], -2.4, 2.4, "@2", trait=1); [box(x - .35, -5.6, 0, x + .35, 3.6, 3.7, BLANC, trait=1) for x in (-2.1, 2.1)]
 model("parasol"); cyl(0, 0, 0, 1, 2.4, PIERRE, n=12); tube([(0, 0, .8), (0, 0, 24.6)], .4, BLANC, 6); ombrelle(12, 26, 5)
 model("peniche"); prisme([(-30, -9), (24, -9), (34, 0), (24, 9), (-30, 9)], 0, 6, "@2", "z", .5); prisme([(-29, -7.6), (23, -7.6), (31, 0), (23, 7.6), (-29, 7.6)], 5.9, 6.6, BOIS, "z", trait=0); box(-26, -6.4, 6.4, -4, 6.4, 16, "@0", .4); box(-27, -7.4, 16, -3, 7.4, 17.4, ENCRE, .3); [vitre("S", 0, 6.4, -24 + 6.6 * k, -19.6 + 6.6 * k, 9, 13.6, .4) for k in range(3)]; box(-4.4, -4, 9, -3.6, 4, 14, JOUR, f=VITRE, trait=0, col2=SOIRS[0]); [box(2 + 7 * k, -5, 6.5, 7 + 7 * k, 5, 9, ("#8FCF7A", "#FFCB47", "#F4796B")[k], .3) for k in range(3)]; tube([(-15, 0, 17), (-15, 0, 26)], .4, BLANC, 6)
-model("nenuphar"); [cyl(x, y, 0, .25, r, "#6BBF7F", n=12) for x, y, r in ((0, 0, 2.2), (4, 2, 1.6), (-3, 3, 1.8))]; ball(.6, 0, .9, .9, "#FF9DB6", u=8, v=5)
 model("canard"); ball(0, 0, .9, (1, 1.7, .9), "#FFFFFF", u=10, v=7); ball(0, 1.5, 2.4, .75, "#FFFFFF", u=9, v=6); box(-.35, 2.1, 2.1, .35, 3, 2.6, "#F2A33A", trait=0)
-model("caillou"); ball(0, 0, .8, (2.6, 2, 1.6), "#C6CDD4", u=8, v=5); ball(2.4, 1.2, .4, (1.5, 1.2, 1), "#B4BDC6", u=7, v=5)
 # ---------------------------------------------------------------- ce qui stationne
 def entre(a, b): return min(a, b), max(a, b)
 def roues(w, y0, y1, r=3.3, hub="#D5DDE4"):
@@ -353,176 +349,6 @@ model("fourgon")                                                     # l'utilita
 prisme([(-24, 3.6), (-24.6, 7), (-24, 23.4), (10, 24), (16.4, 14.6), (23.6, 12), (25, 7), (24, 3.6)], -9.8, 9.8, "@0", bevel=1.2); prisme([(16.85, 14.85), (10.85, 23.45), (10, 22.8), (15.6, 14.2)], -8.4, 8.4, "#24435C", f=BRIL, trait=0); carreau([(14.4, 14.6), (9.6, 21.4), (3, 21.6), (3, 14.6)], 9.8); [box(s * 9.6, -22, 11, s * 10.05, .6, 16, "@2", trait=0) for s in (-1, 1)]; box(-9.4, -22, 2.8, 9.4, 21, 4.6, "#39434E", .3); chocs(9.4, 3.4, 6, (-23.6, -1), (23.8, 1)); roues(9.9, -15, 15.4, 3.6); phares(7, -24.6, 24.2, 9); box(-.3, -24.9, 5, .3, -24.4, 23, "#8C9AA7", trait=0)
 model("camion")                                                      # le camion de livraison : 23 × 66
 box(-11.5, -33, 7, 11.5, 13, 34, "@0", .6); [box(s * 11.2, -30, 16, s * 11.8, 10, 25, "@2", trait=0) for s in (-1, 1)]; prisme([(14.5, 4), (14.5, 26), (24, 26), (31, 17), (32.4, 10), (32, 4)], -10.6, 10.6, "@2", bevel=1); prisme([(31.25, 17.2), (24.9, 25.6), (24, 24.8), (30, 16.6)], -9, 9, "#24435C", f=BRIL, trait=0); carreau([(29, 16.6), (24, 23.6), (17, 23.6), (17, 16.6)], 10.6); box(-9, -31, 4, 9, 30, 7.2, "#39434E", .3); roues(11, -20, 23, 4.4); phares(7.6, -33, 32, 8); box(-10.4, -33.5, 8, 10.4, -33, 32.6, "#DCE4EC", trait=1); box(-.3, -33.8, 8, .3, -33.3, 32.6, GRIS, trait=0)
-
-# ---------------------------------------------------------------- les arbres : la couleur du feuillage vient de l'exemplaire
-BOSSES = [(i * 2.4, 1 - (i + .5) / 11 * 1.8) for i in range(11)]
-def bosse(p, s):
-    k = max(p.dot(Vector((cos(a + s) * math.sqrt(1 - z * z), sin(a + s) * math.sqrt(1 - z * z), z))) for a, z in BOSSES); t = max(0, min(1, (k - .7) / .28)); return .88 + .19 * t * t * (3 - 2 * t)
-def touffe(x, y, z, r, k=1.0, s=0, sub=3, plat=.92, trait=2):
-    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=1)
-    for v in bm.verts: p = v.co.normalized(); v.co = p * bosse(p, s)
-    bmesh.ops.transform(bm, matrix=Matrix.Translation((x, -y, z)) @ Matrix.Diagonal((r, r, r * plat, 1)), verts=bm.verts); put(bm, f"@0:{k}", FEUIL, trait=trait)
-def eclats(x, y, z, r, s, n=6):
-    """Des coups de lumière sur la touffe : de petites pastilles claires, du côté du soleil."""
-    for i in range(n): a, h = i * 2.4 + s, .35 + .55 * ((i * .618 + s) % 1); q = math.sqrt(1 - h * h); ball(x + cos(a) * q * r * .95, y + sin(a) * q * r * .95, z + h * r * .9, (r * .17, r * .17, r * .13), "@0:1.25", FEUIL, 6, 4, 0)
-def tronc(h, r=1.25, c="#8B6B4E"): tube([(0, 0, 0), (0, 0, 1.2), (.1, 0, h * .5), (0, 0, h)], [r * 1.5, r * 1.05, r * .85, r * .7], c, 8)
-# Trois autres outils (une feuille fine n'a pas de trait : de loin, il la mangerait) : une feuille épaisse qui s'arque, un étage de sapin au bord dentelé, un fuseau côtelé. Tout est fermé : rien ne se voit à l'envers.
-def feuille(x, y, z, a, L, mont, chute, w, k=1.0, n=6, dent=0.0, col="@0", ep=.28, trait=1, r0=0.0):
-    """Une palme : elle part de (x, y, z) au cap a, monte de mont, retombe de chute ; dent : les folioles, une largeur sur deux."""
-    bm = bmesh.new(); ca, sa, rows = cos(a), sin(a), []
-    for i in range(n + 1):
-        t = i / n; q = r0 + L * t; h = z + mont * sin(pi * min(1, t * 1.15) * .62) / sin(pi * .5) - chute * t * t; l = w * (.35 + 1.5 * t if t < .4 else 1) * (1 - max(0, t - .45) * 1.6) * (1 - dent * (i % 2)); l = max(l, .12)
-        rows.append([bm.verts.new((x + ca * q - sa * l * u, -(y + sa * q + ca * l * u), h + v)) for u, v in ((-1, -.32 * w), (0, ep), (1, -.32 * w), (0, -ep))])
-    for p, q in zip(rows, rows[1:]): [bm.faces.new((p[j], p[(j + 1) % 4], q[(j + 1) % 4], q[j])) for j in range(4)]
-    bm.faces.new(rows[0][::-1]); bm.faces.new(rows[-1]); put(bm, f"{col}:{k}", FEUIL, trait=trait)
-def jupe(z0, z1, r, k, s=0, n=9, creux=.8, x=0, y=0, r1=.35):
-    """Un étage de branches : un cône dont le bord avance et retombe une fois sur deux."""
-    bm = bmesh.new(); B, H_ = [], []
-    for i in range(2 * n): a = pi * i / n + s; q = r * (creux if i % 2 else 1); B.append(bm.verts.new((x + cos(a) * q, -(y + sin(a) * q), z0 + (1.1 if i % 2 else 0)))); H_.append(bm.verts.new((x + cos(a) * r1, -(y + sin(a) * r1), z1)))
-    c = bm.verts.new((x, -y, z0 + 2.2)); [bm.faces.new((B[i], B[(i + 1) % (2 * n)], H_[(i + 1) % (2 * n)], H_[i])) for i in range(2 * n)]; [bm.faces.new((B[(i + 1) % (2 * n)], B[i], c)) for i in range(2 * n)]; bm.faces.new(H_); put(bm, f"@0:{k}", FEUIL)
-def fuseau(P, k=1.0, s=0, n=7, cote=.14, x=0, y=0, trait=2):
-    """Une forme tournée, à côtes : P donne ses rayons, de bas en haut."""
-    bm = bmesh.new(); rows = [[bm.verts.new((x + cos(pi * i / n + s + z * .03) * r * (1 - cote * (i % 2)), -(y + sin(pi * i / n + s + z * .03) * r * (1 - cote * (i % 2))), z)) for i in range(2 * n)] for r, z in P]
-    for a, b in zip(rows, rows[1:]): [bm.faces.new((a[i], a[(i + 1) % (2 * n)], b[(i + 1) % (2 * n)], b[i])) for i in range(2 * n)]
-    bm.faces.new(rows[0][::-1]); bm.faces.new(rows[-1]); put(bm, f"@0:{k}", FEUIL, trait=trait)
-def branche(P, r, c, n=6): tube(P, r, c, n)
-def semis(L, r, col, trait=0, u=6, v=4): [ball(x, y, z, r, col, FEUIL, u, v, trait) for x, y, z in L]
-def surTouffe(x, y, z, r, s, n, h0=.05, plat=.92):
-    """n points bien répartis sur le dessus d'une touffe : des fleurs, des fruits."""
-    o = []
-    for i in range(n): h = h0 + (1 - h0) * (1 - (i + .5) / n); q = math.sqrt(max(0, 1 - h * h)); a = i * 2.4 + s; o.append((x + cos(a) * q * r * .96, y + sin(a) * q * r * .96, z + h * r * plat * .96))
-    return o
-
-# Les grands arbres. Le nom d'une espèce est le nom de son modèle ; ses couleurs, sa saison et l'endroit où elle pousse sont dans jeu/flore.js.
-model("platane")                                                     # l'écorce en plaques claires, de grosses branches, une ramure large
-tube([(0, 0, 0), (0, 0, 1.4), (.2, 0, 10), (0, 0, 19)], [2.9, 2, 1.7, 1.5], "#CDC3A4", 9); [ball(cos(a) * 1.62, sin(a) * 1.62, z, (.75, .75, 1.5), c, u=6, v=4, trait=0) for a, z, c in ((.4, 5, "#9FA07C"), (1.5, 9, "#EAE3CB"), (-.3, 11, "#9FA07C"), (.9, 14, "#EAE3CB"), (2.2, 4, "#9FA07C"), (1.9, 13, "#9FA07C"))]
-[branche([(0, 0, 14), (cos(a) * 4, sin(a) * 4, 20), (cos(a) * 7, sin(a) * 7, 25)], [1.1, .8, .5], "#CDC3A4") for a in (.5, 2.5, 4.4)]
-touffe(0, 0, 31, 9, 1, .3); [touffe(cos(a) * 8, sin(a) * 8, 25.5 + 2 * (i % 2), 6.2, (.9, .97, .93, .99, .88)[i], a, 2) for i, a in enumerate((.6, 1.9, 3.1, 4.4, 5.6))]; eclats(0, 0, 31, 9, .4, 8); eclats(8 * cos(1.9), 8 * sin(1.9), 27.5, 6.2, 1, 3)
-model("mail")                                                        # le platane taillé des places : des bras noueux, un plafond de feuilles
-tube([(0, 0, 0), (0, 0, 1.2), (0, 0, 14)], [2.3, 1.6, 1.3], "#CDC3A4", 8); [ball(cos(a) * 1.3, sin(a) * 1.3, z, (.6, .6, 1.2), c, u=6, v=4, trait=0) for a, z, c in ((.4, 4, "#9FA07C"), (1.4, 8, "#EAE3CB"), (.2, 11, "#9FA07C"))]
-[branche([(0, 0, 12), (cos(a) * 3.4, sin(a) * 3.4, 15.4), (cos(a) * 6.2, sin(a) * 6.2, 19)], [.9, .7, .8], "#CDC3A4") for a in (.7, 2.3, 3.9, 5.4)]
-touffe(0, 0, 23.4, 7.4, 1, .6, 2, .62); [touffe(cos(a) * 5.6, sin(a) * 5.6, 22, 4.6, .92 + .05 * (i % 2), a, 2, .72) for i, a in enumerate((.7, 2, 3.2, 4.5, 5.8))]; eclats(0, 0, 23.6, 6.6, .4, 6)
-model("tilleul")                                                     # un cœur dressé, serré et régulier
-tronc(16, 1.4, "#7E6A55"); touffe(0, 0, 23, 9, .94, .8, 3, .95); touffe(.4, .2, 31, 7.2, 1, 1.7, 2, 1); touffe(0, 0, 38, 4.2, 1.05, 2.4, 2, 1.1); eclats(.4, .2, 31, 7.2, 1.1, 6); eclats(0, 0, 23, 9, .2, 6)
-model("chene")                                                       # le vieux chêne : plus large que haut, un tronc court et puissant
-tube([(0, 0, 0), (0, 0, 1.6), (.3, 0, 7), (0, 0, 13)], [4, 2.7, 2.1, 1.9], "#6F5842", 9); [branche([(0, 0, 10), (cos(a) * 5, sin(a) * 5, 15), (cos(a) * 9.5, sin(a) * 9.5, 19)], [1.3, 1, .6], "#6F5842") for a in (.2, 1.7, 3.3, 4.9)]
-touffe(0, 0, 27, 9.4, 1, .3); [touffe(cos(a) * 10, sin(a) * 10, z, r, k, a, 2, .84) for a, z, r, k in ((.2, 20.4, 6.6, .9), (1.3, 21.4, 6.2, .96), (2.4, 21.8, 6.4, .93), (3.5, 21, 6.6, .98), (4.6, 20.4, 6.2, .9), (5.5, 21.6, 6, .95))]; eclats(0, 0, 27, 9.4, .4, 8); eclats(-6.6, 7, 21.8, 6.2, 1, 3)
-model("erable")                                                      # une boule ajourée, portée par une fourche que l'on voit
-tube([(0, 0, 0), (0, 0, 1.2), (0, 0, 11)], [2, 1.35, 1.1], "#8A7763", 8); [branche([(0, 0, 9.6), (cos(a) * 3.8, sin(a) * 3.8, 15), (cos(a) * 7, sin(a) * 7, 21)], [.95, .75, .5], "#8A7763") for a in (.3, 2.4, 4.5)]
-[touffe(cos(a) * 7.4, sin(a) * 7.4, z, r, k, a, 2) for a, z, r, k in ((.3, 22, 5.6, .92), (2.4, 24, 6, 1), (4.5, 22.6, 5.6, .95))]; touffe(0, 0, 25.6, 5.6, .9, .3, 2); touffe(1.6, -1, 31.6, 5.8, 1.04, .8, 2); eclats(1.6, -1, 31.6, 5.8, .3, 7); eclats(-5.4, 5, 24, 6, 1.4, 4)
-model("bouleau")                                                     # deux troncs blancs rayés de noir, un feuillage léger qui retombe
-def bouleau_(P, r):
-    tube(P, r, "#F4F1E8", 7)
-    for i in range(6): t = .1 + .13 * i; j = min(len(P) - 2, int(t * (len(P) - 1))); u = t * (len(P) - 1) - j; p = [P[j][k] + (P[j + 1][k] - P[j][k]) * u for k in range(3)]; a = .8 + 1.1 * ((i * .62) % 1); ball(p[0] + cos(a) * r[0] * .62, p[1] + sin(a) * r[0] * .62, p[2], (.5, .5, .24), "#3B3F47", u=6, v=4, trait=0)
-bouleau_([(0, 0, 0), (-.4, 0, 12), (-1.2, .2, 24), (-1.4, 0, 37)], [1.05, .85, .6, .3]); bouleau_([(1.2, .6, 0), (2.8, 1, 11), (4.6, 1.6, 22), (5.2, 1.8, 29)], [.85, .7, .5, .3])
-[touffe(x, y, z, r, k, x, 2, 1.25) for x, y, z, r, k in ((-1.4, 0, 37.5, 3.9, 1.06), (-4.6, 1.6, 30, 4, 1), (2, -2.6, 31, 3.9, .96), (5.4, 2, 28, 3.9, 1.02), (-3.6, -2.4, 23, 3.6, .92), (6.8, .4, 20.6, 3.3, .94), (.6, 4.4, 24.6, 3.8, 1))]; eclats(-1.4, 0, 38, 4.2, .4, 4); eclats(.6, 4.4, 25.6, 4.2, 1, 3); eclats(5.4, 2, 29, 4.2, 2, 3)
-model("peuplier")                                                    # la colonne des bords de rivière
-tronc(12, 1.15, "#8C7F6A"); fuseau([(1, 5.6), (3.6, 9), (4.9, 17), (4.6, 28), (3.4, 39), (1.7, 47), (.3, 52)], .97, .2, 7, .2); [fuseau([(.4, z), (2, z + 3), (2.2, z + 8), (.3, z + 15)], k, a, 4, .1, cos(a) * 3.2, sin(a) * 3.2, 0) for a, z, k in ((.4, 12, 1.1), (1.7, 19, 1.13), (2.9, 11, 1.08), (.9, 27, 1.12), (4.8, 15, .9))]
-model("cypres")                                                      # la flamme sombre du Midi
-tronc(4, .8); fuseau([(1.2, 1.8), (3.5, 6), (4, 13), (3.4, 23), (2, 32), (.2, 39)], .95, .4, 7, .16); [fuseau([(.3, z), (1.5, z + 3), (.2, z + 11)], 1.12, a, 3, .1, cos(a) * 2.8, sin(a) * 2.8, 0) for a, z in ((.5, 8), (1.6, 14), (2.6, 7))]
-model("epicea")                                                      # le grand conifère : des étages dentelés qui retombent
-tronc(6, 1.2, "#6F5140"); [jupe(4 + 6.3 * k, 15.5 + 6.6 * k, 10.4 - 1.65 * k, .84 + .05 * k, k * .5, 9 if k < 3 else 7) for k in range(6)]
-model("cedre")                                                       # des plateaux étagés autour d'un tronc droit
-tube([(0, 0, 0), (0, 0, 1.4), (0, 0, 20), (0, 0, 37)], [2.8, 1.9, 1.3, .4], "#76604C", 8)
-for i, (a, z, q, r) in enumerate(((.3, 13, 9.4, 6.6), (1.9, 14.4, 9, 6.2), (3.4, 13.4, 9.2, 6.4), (5, 14.8, 8.8, 6), (1.1, 21.6, 6.6, 6), (3.1, 22.6, 6.4, 5.8), (5.2, 22, 6.4, 5.8), (.4, 29.4, 4, 5), (2.6, 30.2, 3.6, 4.8), (4.6, 29.6, 3.8, 4.8))): touffe(cos(a) * q, sin(a) * q, z, r, (.88, .94, 1.0)[(i > 3) + (i > 6)] + .03 * (i % 2), a, 2, .2); branche([(0, 0, z - 3), (cos(a) * q, sin(a) * q, z - .6)], [.7, .4], "#76604C", 5)
-touffe(0, 0, 36.4, 3.8, 1.06, .4, 2, .34); touffe(0, 0, 39.6, 1.8, 1.1, .4, 1, .7)
-model("pinParasol")                                                  # un fût nu et roux, une ombrelle
-tube(courbe([(0, 0, 0), (.6, .2, 9), (-.3, 0, 18), (.2, 0, 26)], 3), [2, 1.5, 1.4, 1.3, 1.25, 1.2, 1.15, 1.1, 1.05, 1], "#B4795A", 8); [branche([(0, 0, 21), (cos(a) * 4, sin(a) * 4, 27), (cos(a) * 7, sin(a) * 7, 31)], [.8, .6, .4], "#B4795A") for a in (.4, 1.9, 3.5, 5.1)]
-touffe(0, 0, 34, 11.4, 1, .6, 3, .27); [touffe(cos(a) * 9.4, sin(a) * 9.4, 32.4 + .8 * (i % 2), 5.4, .92 + .04 * (i % 2), a, 2, .34) for i, a in enumerate((.4, 1.3, 2.2, 3.1, 4, 4.9, 5.8))]; [ball(cos(a) * q, sin(a) * q, 36.9 - .02 * q * q, (1.5, 1.5, .5), "@0:1.25", FEUIL, 6, 4, 0) for a, q in ((.6, 6), (2, 3), (3.2, 7), (4.4, 4), (5.4, 7.4), (1.4, 8))]
-model("saule")                                                       # le saule pleureur : ses rideaux descendent presque à terre
-tube([(0, 0, 0), (0, 0, 1.2), (.8, 0, 8), (0, 0, 16)], [2.6, 1.8, 1.6, 1.3], "#86725B", 8); touffe(0, 0, 25, 8.4, 1.02, .5, 2, .86); touffe(-1, 1.6, 30, 5.4, 1.08, 1.5, 2, .8); eclats(0, 0, 26, 8.4, .7, 7)
-for i in range(19): a = i * 2 * pi / 19 + .15; q, z = 7.2 + 1.3 * (i % 2), 4.5 + 5 * ((i * .618) % 1); tube([(cos(a) * 5, sin(a) * 5, 29), (cos(a) * q * 1.12, sin(a) * q * 1.12, 25.4), (cos(a) * q * 1.34, sin(a) * q * 1.34, 18), (cos(a) * q * 1.36, sin(a) * q * 1.36, z + 4), (cos(a) * q * 1.3, sin(a) * q * 1.3, z)], [1, 1.55, 1.5, 1.05, .2], f"@0:{(.9, 1, 1.09)[i % 3]}", 4, FEUIL)
-model("palmier")                                                     # le stipe à anneaux, la couronne de palmes
-P_ = courbe([(0, 0, 0), (.9, .2, 9), (1.4, .3, 18), (1.2, .2, 27)], 4); tube(P_, [1.9] + [(1.34, 1.1)[i % 2] for i in range(1, len(P_))], "#A98763", 8); ball(1.2, .2, 27.4, (1.9, 1.9, 1.7), "#8FA35E", u=8, v=6)
-[feuille(1.2, .2, 27.6, i * 2 * pi / 9 + .2, 13.5, 6.4, 10.6, 1.9, .92 + .08 * (i % 2), 8, .42) for i in range(9)]; [feuille(1.2, .2, 28, i * 2 * pi / 5 + .5, 9.5, 9.6, 5, 1.6, 1.1, 6, .4) for i in range(5)]; semis([(1.2 + cos(a) * 2, .2 + sin(a) * 2, 26) for a in (.3, 1.3, 2.4, 4)], 1, "#E3A24A")
-model("olivier")                                                     # un tronc tordu, un feuillage d'argent en petites masses
-tube(courbe([(0, 0, 0), (1, .3, 4), (-.6, .5, 8), (.3, 0, 12)], 3), [2.6, 2, 1.8, 1.7, 1.6, 1.5, 1.4, 1.2, 1, .9], "#9A8B78", 7); [branche([(-.4, .4, 7.4), (cos(a) * 3, sin(a) * 3, 12), (cos(a) * 5, sin(a) * 5, 15)], [.9, .7, .4], "#9A8B78", 5) for a in (.4, 2.4, 4.6)]
-[touffe(cos(a) * q, sin(a) * q, z, r, k, a, 2, .82) for a, q, z, r, k in ((.4, 5, 16, 4.6, .93), (2.4, 5, 17, 4.6, 1.02), (4.6, 4.6, 16.4, 4.4, .92), (1.4, 1.6, 20.6, 4.8, 1.05), (3.5, 3, 20, 3.8, .98))]; eclats(.3, 1.6, 20.6, 4.8, .3, 6); eclats(-3.7, 3.4, 17, 4.6, 1.2, 3)
-
-# Les petits arbres d'ornement, ceux des jardins et des cours.
-model("magnolia")                                                    # plusieurs pieds, de grandes fleurs en coupe
-[branche([(0, 0, 0), (cos(a) * 1.6, sin(a) * 1.6, 6), (cos(a) * 4.4, sin(a) * 4.4, 14)], [1.1, .85, .5], "#97877A") for a in (.5, 2.6, 4.7)]; L_ = ((4.4 * cos(.5), 4.4 * sin(.5), 16, 5, .93), (4.4 * cos(2.6), 4.4 * sin(2.6), 17, 5.2, 1), (4.4 * cos(4.7), 4.4 * sin(4.7), 16.4, 5, .95), (0, 0, 22, 5.4, 1.04)); [touffe(x, y, z, r, k, x, 2, .9) for x, y, z, r, k in L_]
-for x, y, z, r, k in L_:
-    for i, (a, b, c) in enumerate(surTouffe(x, y, z, r, x, 6, .1, .9)): cyl(a, b, c - .5, c + 1.5, .55, "@2" if i % 2 else "@2:1.18", n=6, r2=1.25, f=FEUIL, trait=1 if i % 2 else 0)
-model("cerisier")                                                    # un nuage en largeur, sur des branches qui s'ouvrent bas
-tube([(0, 0, 0), (0, 0, 1), (.2, 0, 8)], [1.8, 1.2, 1.05], "#80594F", 8); [branche([(.2, 0, 7), (cos(a) * 3.6, sin(a) * 3.6, 12), (cos(a) * 6.6, sin(a) * 6.6, 16.6)], [.9, .65, .4], "#80594F") for a in (.3, 1.9, 3.4, 5)]
-touffe(0, 0, 21.6, 6.6, 1, .4, 2, .8); [touffe(cos(a) * 6.8, sin(a) * 6.8, z, 5, k, a, 2, .78) for a, z, k in ((.3, 18, .92), (1.9, 18.6, .98), (3.4, 18.2, 1), (5, 17.6, .93))]; eclats(0, 0, 21.4, 6.6, .4, 8); [eclats(cos(a) * 6.8, sin(a) * 6.8, 18.4, 5, a, 4) for a in (.3, 1.9, 3.4)]
-model("fruitier")                                                    # le pommier du jardin, ouvert en gobelet
-tube([(0, 0, 0), (0, 0, .8), (0, 0, 6)], [1.5, 1, .9], "#8B6B4E", 7); [branche([(0, 0, 5), (cos(a) * 3.4, sin(a) * 3.4, 11)], [.75, .45], "#8B6B4E", 5) for a in (.5, 2.6, 4.7)]; L_ = ((4 * cos(.5), 4 * sin(.5), 13, 4.6, .93), (4 * cos(2.6), 4 * sin(2.6), 13.8, 4.8, 1.02), (4 * cos(4.7), 4 * sin(4.7), 13.4, 4.6, .95), (0, 0, 17.4, 4.6, 1.04)); [touffe(x, y, z, r, k, x, 2, .9) for x, y, z, r, k in L_]; [semis(surTouffe(x, y, z, r, x + 1, 5, .02, .9), .85, "@2", 0, 7, 5) for x, y, z, r, k in L_]
-model("jeune")                                                       # un jeune sujet, tenu par ses deux tuteurs
-tube([(0, 0, 0), (0, 0, 17)], [.55, .42], "#8B6B4E", 6); [tube([(x, 0, 0), (x, 0, 11)], .38, "#D8B07C", 6) for x in (-2.2, 2.2)]; box(-2.5, -.3, 9.4, 2.5, .3, 10.2, "#D8B07C", trait=1); box(-.8, -.7, 9.2, .8, .7, 10.5, "#5B6B7D", trait=0); touffe(0, 0, 18.6, 4.4, .96, .4, 2, 1); touffe(.4, .2, 23.4, 3, 1.05, 1.2, 2, 1.1); eclats(0, 0, 18.8, 4.4, .6, 5)
-
-model("boule")                                                       # l'arbre d'alignement taillé en boule
-tronc(18, .95); touffe(0, 0, 25, 8.2, 1, 1.2, 2, .95); eclats(0, 0, 25, 8.2, .7, 8)
-
-# Les mêmes en hiver, sans feuilles : une silhouette ronde, une dressée, une qui pleure. L'écorce prend la deuxième teinte de l'exemplaire.
-def ramure(L, r, ecarts):
-    """Des branches qui se divisent deux fois."""
-    for i, (a, q, z0, z1) in enumerate(L):
-        p = (cos(a) * q, sin(a) * q, z1); tube([(0, 0, z0), (p[0] * .55, p[1] * .55, z0 + (z1 - z0) * .45), p], [r, r * .75, r * .5], "@1", 6, trait=1)
-        for j, (da, dq, dz) in enumerate(ecarts): b = a + da; t = .5 + .22 * j; o = (p[0] * t, p[1] * t, z0 + (z1 - z0) * t); tube([o, (o[0] + cos(b) * dq, o[1] + sin(b) * dq, o[2] + dz)], [r * .5, .26], "@1:1.1", 4, trait=0)
-model("nu"); tube([(0, 0, 0), (0, 0, 1.4), (.2, 0, 8), (0, 0, 15)], [2.6, 1.7, 1.35, 1.1], "@1", 8); ramure([(.3, 8.5, 9, 25), (1.7, 8, 11, 27), (3.2, 8.5, 9.6, 25.6), (4.8, 8, 11, 26.4), (.9, 2.6, 14, 32)], 1.05, ((.8, 4.8, 6), (-.8, 4.4, 6), (.5, 4, 7), (-.4, 3.4, 7.4)))
-model("nuHaut"); tube([(0, 0, 0), (0, 0, 1.2), (-.2, 0, 18), (0, 0, 40)], [1.9, 1.2, .85, .28], "@1", 8); ramure([(.4 + 1.9 * i, 6.4 - .8 * i, 9 + 5 * i, 22 + 4.6 * i) for i in range(5)], .62, ((.5, 2.8, 5), (-.6, 2.8, 5), (.2, 2, 6)))
-model("nuPleureur"); tube([(0, 0, 0), (0, 0, 1.2), (.8, 0, 8), (0, 0, 16)], [2.6, 1.8, 1.6, 1.3], "@1", 8)
-for i in range(8): a = i * pi / 4 + .2; q = 8.6 + 1.4 * (i % 2); tube([(0, 0, 14), (cos(a) * q * .5, sin(a) * q * .5, 26 + i % 3), (cos(a) * q, sin(a) * q, 23), (cos(a) * q * 1.15, sin(a) * q * 1.15, 8 + 2 * (i % 3))], [.8, .6, .4, .24], "@1", 5, trait=1); tube([(cos(a) * q * .5, sin(a) * q * .5, 26 + i % 3), (cos(a + .35) * q * .8, sin(a + .35) * q * .8, 23), (cos(a + .35) * q * .9, sin(a + .35) * q * .9, 10)], [.42, .34, .22], "@1:1.1", 4, trait=0)
-
-# Les arbustes : la deuxième teinte est celle des fleurs, des baies ou des plumets.
-model("arbuste"); touffe(0, 0, 3.2, 4.2, 1, .4, 2); touffe(3.4, 1.4, 2.4, 3, .92, 1.8, 2); touffe(-3.2, 1, 2.6, 3.1, .96, 2.9, 2); [ball(cos(a) * 3.4, 1 + sin(a) * 2.8, 5.4 + (k % 2), .6, ("@2:1.2", "@2")[k % 2], u=6, v=4, trait=0) for k, a in enumerate([k * .9 for k in range(7)])]
-model("laurier"); [touffe(x, y, z, r, k, x, 2, 1.25) for x, y, z, r, k in ((0, 0, 5, 4, 1), (3, 1.4, 3.6, 2.9, .9), (-2.8, 1.6, 3.8, 3, .95))]; eclats(0, 0, 5.6, 4.4, .5, 7); semis(surTouffe(0, 0, 5, 4, 1.4, 5, .2, 1.25), .62, "@2")
-model("buis"); cyl(0, 0, 0, .7, 3.4, "#8A6A4C", n=12, trait=0); ball(0, 0, 4.2, (4.1, 4.1, 4), "@0", FEUIL, 14, 10); eclats(0, 0, 4.2, 4.1, .5, 6)
-model("topiaire"); cyl(0, 0, 0, .7, 3.2, "#8A6A4C", n=12, trait=0); [cyl(0, 0, z0, z1, r0, f"@0:{k}", n=14, r2=r1, bevel=.45, f=FEUIL) for z0, z1, r0, r1, k in ((.6, 4.2, 3.9, 3.1, .94), (4.4, 7.4, 2.9, 2.2, 1), (7.6, 9.8, 1.9, 1.2, 1.06))]; ball(0, 0, 11, 1.35, "@0:1.12", FEUIL, 10, 7)
-model("hortensia"); [touffe(x, y, 2.4, 3.3, k, x, 1, .8) for x, y, k in ((-2.4, 0, .92), (2.3, .5, .96), (0, -1.6, .9))]; [ball(x, y, z, (1.75, 1.75, 1.4), c, FEUIL, 8, 6, 1) for x, y, z, c in ((-3.6, 1.2, 4.2, "@2"), (-1, 2.4, 4, "@2:1.14"), (1.9, 2.6, 4.3, "@2"), (4.2, .4, 4, "@2:1.14"), (.4, -.4, 5.8, "@2:1.08"), (-2.6, -1.6, 5, "@2:.92"), (2.8, -1.7, 5.2, "@2"))]
-model("lavande"); touffe(0, 0, .9, 3.4, 1, .3, 1, .62, 1); touffe(4, .7, .7, 2.7, .95, 1.2, 1, .62, 1); touffe(-3.8, .6, .7, 2.8, .97, 2.2, 1, .62, 1)
-for i in range(26): a = i * 2.4; q = 4.6 * math.sqrt((i + .5) / 26); x, y = cos(a) * q * 1.4, sin(a) * q * .8; tube([(x, y, 1.6), (x * 1.18, y * 1.18, 4.1 + (i % 3) * .4), (x * 1.24, y * 1.24, 5.7 + (i % 3) * .4)], [.18, .46, .12], ("@2", "@2:1.14", "@2:.9")[i % 3], 4, FEUIL, 0)
-model("rosier"); [touffe(x, y, z, r, k, x, 2 if r > 3 else 1, .95) for x, y, z, r, k in ((0, 0, 3.4, 3.4, .95), (2.4, 1.2, 2.6, 2.4, .9), (-2.4, .8, 2.8, 2.5, 1), (.2, -.2, 6.2, 2.4, 1.04))]; semis(surTouffe(0, 0, 3.6, 3.8, .6, 9, .05) + surTouffe(.2, -.2, 6.2, 2.5, 2, 5, .1) + [(3.6, 2.6, 3.4), (-3.4, 2.4, 3.8)], .85, "@2", 1, 7, 5)
-model("fusain"); [touffe(x, y, z, r, k, x, 2 if r > 3 else 1, 1.05) for x, y, z, r, k in ((0, 0, 3.6, 3.6, 1), (2.8, 1, 2.6, 2.6, .92), (-2.7, 1.1, 2.7, 2.7, .95))]; semis(surTouffe(0, 0, 3.6, 3.7, .2, 16, 0, 1.05) + surTouffe(2.8, 1, 2.6, 2.7, 1, 7, 0, 1.05) + surTouffe(-2.7, 1.1, 2.7, 2.8, 2, 7, 0, 1.05), (.62, .62, .4), "@2")
-model("bambou")                                                      # des cannes serrées, des feuilles en éventail
-for i in range(9): a = i * 2.4; q = 3 * math.sqrt((i + .5) / 9); x, y, h = cos(a) * q * 1.3, sin(a) * q, 13 + 5 * ((i * .618) % 1); tube([(x, y, 0), (x * 1.2, y * 1.2, h * .6), (x * 1.6, y * 1.6, h)], [.34, .3, .18], ("#C9BE62", "#A9B85A")[i % 2], 5); [feuille(x * (1 + .5 * t), y * (1 + .5 * t), h * t, a + j * 2.2 + t * 3, 4.4, 1.2, 3.4, .85, .92 + .07 * (j + i % 2), 3, 0, trait=0) for j, t in enumerate((.5, .72, .88, 1))]
-model("graminee")                                                    # une fontaine de brins, ses plumets
-[feuille(0, 0, .2, i * 2.4, 4.2 + 1.6 * (i % 3), 6.4 - (i % 3), 4.4, .42, .88 + .08 * (i % 3), 4, 0, trait=1) for i in range(15)]; [tube([(0, 0, 1), (cos(a) * 1.4, sin(a) * 1.4, 7), (cos(a) * 2.6, sin(a) * 2.6, 9.4), (cos(a) * 3.6, sin(a) * 3.6, 12)], [.14, .16, .72, .15], ("@2", "@2:1.12")[i % 2], 5, FEUIL, 1) for i, a in enumerate([k * 2 * pi / 6 + .3 for k in range(6)])]
-model("agave"); [feuille(0, 0, .6, i * 2.4, 5.6 - .16 * i, 2.6 + .42 * i, 1.4, 1.15, .9 + .03 * (i % 4), 4, 0, ep=.4, trait=0) for i in range(12)]
-model("fougere"); [feuille(0, 0, .3, i * 2 * pi / 9 + .2 * (i % 2), 5.6 - .9 * (i % 2), 4.4, 4, 1.4, .92 + .1 * (i % 2), 12, .6, ep=.2, trait=0) for i in range(9)]; [feuille(0, 0, .4, i * 2.1, 3, 5, 1.4, .95, 1.12, 8, .6, ep=.2, trait=0) for i in range(3)]
-model("genet"); [touffe(x, y, z, r, .92, x, 1, 1) for x, y, z, r in ((0, 0, 3.4, 3.2), (2.4, .8, 2.8, 2.5), (-2.4, .8, 2.8, 2.5))]; [tube([(cos(a) * 1.4, sin(a) * 1.4, 3), (cos(a) * (3 + i % 2), sin(a) * (3 + i % 2), 6.4 + 1.6 * ((i * .618) % 1)), (cos(a) * (4 + i % 2), sin(a) * (4 + i % 2), 8 + 1.6 * ((i * .618) % 1))], [.4, .75, .25], ("@2", "@2:1.12")[i % 2], 5, FEUIL, 1) for i, a in enumerate([k * 2.4 for k in range(13)])]
-
-# Les haies, par pans de 20 ; « haie » est le laurier, plus haut.
-model("haieBuis"); box(-10, -2.3, 0, 10, 2.3, 5, "@0", .7, FEUIL, seg=2); [ball(-9 + 18 * hsh("bx", i), -1.6 + 3.2 * hsh("by", i), 4.8, (1.1, 1, .4), "@0" + (":1.14" if i % 2 else ":.92"), FEUIL, 6, 4, 0) for i in range(9)]
-model("haieThuya")
-for i in range(7): x = -8.6 + 2.87 * i; fuseau([(1.9, 0), (2.5, 2.5), (2.3, 6), (1.2, 8.2 + .5 * (i % 2)), (.3, 9 + .5 * (i % 2))], (.92, 1, .96)[i % 3], i, 5, .12, x, 0, 2)
-model("haieFleurie")
-for i in range(7): x = -8.6 + 2.87 * i; z, r = 3.3 + .7 * hsh("fz", i), 2.7 + .5 * hsh("fr", i); touffe(x, .5 * (i % 2), z, r, (.92, 1, 1.05)[i % 3], i, 1, 1.05); semis(surTouffe(x, .5 * (i % 2), z, r, i, 6, .05, 1.05), .62, ("@2", "@2:1.15")[i % 2])
-
-# Sur un mur, que l'on pose contre lui (le mur est en y = 0) : le lierre qui grimpe, la glycine en grappes.
-model("lierre")
-for i, (x, z, r) in enumerate(((-6.6, 2.4, 3.2), (-2.4, 2.8, 3.4), (2.4, 2.4, 3.3), (6.4, 2.6, 3), (-5.4, 7, 3.5), (-.8, 7.6, 3.8), (4.4, 7, 3.6), (-3.4, 12, 3.7), (1.6, 12.6, 3.8), (5.6, 11.6, 2.8), (-5.4, 16, 2.7), (-1.2, 17, 3.6), (3, 17.6, 3), (.6, 22, 3.1), (-2.4, 21.4, 2.6), (2, 26, 2.3))): ball(x, .2, z, (r, .9 + .3 * (i % 2), r * .92), f"@0:{.88 + .07 * (i % 4)}", FEUIL, 8, 6, 1)
-[ball((-1 + 2 * hsh("lx", i)) * (6.4 - .2 * z), 1.4, z, (.85, .35, .75), "@0:1.25", FEUIL, 6, 4, 0) for i, z in enumerate([2 + 1.6 * k for k in range(15)])]
-model("glycine")
-tube(courbe([(-13, 1, 0), (-13.6, 1, 6), (-12.6, 1, 12), (-13, 1, 17)], 3), .55, "#8B7560", 6); [touffe(-12.6 + 4.2 * i, .9, 18 + .6 * (i % 2), 2.5, (.94, 1.02)[i % 2], i, 1, .62, 1) for i in range(7)]; [tube([(-13 + 2.55 * i, 2.3, 17.6), (-13 + 2.55 * i, 2.7, 16.2), (-13 + 2.55 * i, 2.6, 12.6 + 1.3 * (i % 3))], [.6, .95, .15], ("@2", "@2:1.14")[i % 2], 5, FEUIL, 1) for i in range(11)]
-
-# Au sol : la prairie, les roseaux, la plate-bande mêlée, le pied d'arbre planté, le potager aux tuteurs, deux bacs de plus.
-model("prairie")
-for i in range(26):
-    a = i * 2.4; q = 8.4 * math.sqrt((i + .5) / 26); x, y, h = cos(a) * q, sin(a) * q, 1.8 + 1.4 * hsh("ph", i); tube([(x, y, 0), (x, y, h)], .16, "@0", 3, FEUIL, 0); ball(x, y, h, (.72, .72, .42), ("@2", "#FFFFFF", "@1", "@2")[i % 4], FEUIL, 6, 4, 0)
-    if i % 3 == 0: feuille(x, y, 0, a, 1.8, 2.6, .8, .3, 1, 3, 0, trait=0)
-model("roseaux")
-for i in range(17):
-    a = i * 2.4; q = 3.6 * math.sqrt((i + .5) / 17); x, y, h = cos(a) * q * 1.5, sin(a) * q * .8, 9 + 5 * ((i * .618) % 1)
-    if i % 3: feuille(x, y, 0, a, 2.6, h, .6, .34, .9 + .08 * (i % 3), 4, 0, trait=0)
-    else: tube([(x, y, 0), (x * 1.1, y, h)], .16, "@0", 4, FEUIL, 0); cyl(x * 1.1, y, h - .4, h + 2.6, .52, "#8A5A3C", n=6, bevel=.15, f=FEUIL, trait=1)
-model("massifB")                                                     # une plate-bande longue : du haut derrière, du bas devant
-box(-11, -5, 0, 11, 5, .9, "#8A6A4C", .4); [touffe(-8 + 5.4 * i, -2.4, 3.2, 2.9, (.9, 1, .95, 1.03)[i], i, 1, 1) for i in range(4)]; [ball(-9 + 2 * i, -1.6 + .8 * (i % 2), 5.2 + .7 * ((i * .618) % 1), (.95, .95, .75), ("@2", "@1")[i % 2], FEUIL, 7, 5, 1 if i % 2 else 0) for i in range(10)]; [ball(-9.6 + 2.4 * i, 2.9, 1.6, (1.6, 1.4, 1.1), ("@0:1.12", "@0:.95")[i % 2], FEUIL, 7, 5, 0) for i in range(9)]; semis([(-9.8 + 1.4 * i, 3.4 - .9 * (i % 2), 2.9) for i in range(15)], .55, "@1:1.1")
-model("fosse"); box(-4.4, -4.4, 0, 4.4, 4.4, .35, "#8A6A4C", trait=1); [ball(cos(a) * 3, sin(a) * 3, .7, (1.35, 1.35, 1), ("@0", "@0:1.12")[i % 2], FEUIL, 6, 4, 0) for i, a in enumerate([k * pi / 4 + .2 for k in range(8)])]; semis([(cos(a) * 3.1, sin(a) * 3.1, 1.8) for a in [k * pi / 4 + .5 for k in range(8)]], .5, "@2")
-model("grillePied"); box(-4.6, -4.6, 0, 4.6, 4.6, .25, "#8A7A66", trait=1); [box(-4.2 + 1.5 * k, -4.4, .2, -3.6 + 1.5 * k, 4.4, .45, "#5B6B7D", trait=0) for k in range(6)]
-model("potagerB")                                                    # les tomates sur leurs tuteurs, les courges, les choux
-box(-10, -6.6, 0, 10, -1.8, 1.6, BOISF, .15); box(-9.4, -6.1, 1.5, 9.4, -2.3, 1.8, "#6B4B36", trait=0); box(-10, 1.8, 0, 10, 6.6, 1.6, BOISF, .15); box(-9.4, 2.3, 1.5, 9.4, 6.1, 1.8, "#6B4B36", trait=0)
-for k in range(4): x = -7.2 + 4.8 * k; tube([(x, -4.2, 1), (x, -4.2, 11)], .22, BOIS, 4); [touffe(x, -4.2, z, r, c, k, 1, 1, 1) for z, r, c in ((4, 1.7, .92), (7, 1.4, 1.02))]; semis([(x + .9, -3.1, 3.6), (x - .8, -3.2, 5.6), (x + .5, -3.2, 7.2)], .62, "#E5484D")
-[ball(-7.4 + 5 * k, 4.2, 2.7, (1.9, 1.9, 1.1), "#7FB58C", FEUIL, 8, 5, 1) for k in range(2)]; [ball(3.4 + 4 * k, 4.4, 2.6, (1.4, 1.4, 1.05), "#F0913C", u=9, v=6, trait=1) for k in range(2)]; [touffe(1.4 + 4.2 * k, 3.6, 1.9, 1.5, 1, k, 1, .6, 0) for k in range(3)]
-def pot(): box(-5, -5, 0, 5, 5, 5.4, "@2", .4); box(-4.2, -4.2, 5.2, 4.2, 4.2, 5.6, "#6B4B36", trait=0)
-model("bacBuis"); pot(); ball(0, 0, 9, (3.8, 3.8, 3.7), "@0", FEUIL, 14, 10); eclats(0, 0, 9, 3.8, .5, 6)
-model("bacHerbes"); pot(); [feuille(0, 0, 5.4, i * 2.4, 4 + (i % 3), 5.4, 3.6, .4, .88 + .08 * (i % 3), 4, 0, trait=0) for i in range(12)]; [tube([(0, 0, 6), (cos(a) * 1.4, sin(a) * 1.4, 11.4), (cos(a) * 2.6, sin(a) * 2.6, 15.4)], [.14, .7, .15], "#EBD9A8", 5, FEUIL, 1) for a in (.3, 1.6, 2.9, 4.2, 5.5)]
-model("bacOlivier"); pot(); tube([(0, 0, 5), (.4, 0, 9), (0, 0, 14)], [.8, .55, .45], "#9A8B78", 6); touffe(0, 0, 17, 4.2, 1, .4, 2, .9); eclats(0, 0, 17, 4.2, .6, 6)
-model("herbes"); [touffe(x, y, .5, r, k, x, 1, .55, 0) for x, y, r, k in ((0, 0, 1.7, 1.12), (2.4, 1, 1.2, 1.2))]
-model("fleurs")
-for x, y, c in ((0, 0, "@2"), (2, 1.2, "#FFFFFF"), (-1.6, 1.6, "@2"), (.8, -1.8, "#FFCB47")): tube([(x, y, 0), (x, y, 1.6)], .15, "#5BB07A", 4, trait=0); ball(x, y, 1.9, (.75, .75, .45), c, u=6, v=4, trait=0)
 
 # ---------------------------------------------------------------- ce qui roule et ce qui court : des os, comme dans models.py
 RIG = {}
@@ -613,4 +439,5 @@ with open(os.path.join(OUT, "ville.bin.gz"), "wb") as f: f.write(gzip.compress(g
 json.dump({"decor": {"verts": nd, "indices": len(ID), "models": xd}, "vivants": {"verts": nw, "stride": 20, "indices": len(IV), "models": xv, "rigs": RIG}}, open(os.path.join(OUT, "ville.json"), "w"), separators=(",", ":"))
 print("VILLE", len(xd), "modèles", nd, "sommets", len(ID) // 3, "triangles ;", len(xv), "vivants", nw, "sommets ;", os.path.getsize(os.path.join(OUT, "ville.bin.gz")) // 1024, "Ko")
 for k, v in {**xd, **xv}.items(): print(f"  {k:12s} {v[3] // 3:6d} {v[7] // 3:6d} {v[11] // 3:6d} tri   trait {v[5] // 3:6d} {v[9] // 3:6d} {v[13] // 3:6d}")
+flore.greffer(OUT)
 if "--save" in argv: bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(arg("--save", "ville.blend")))

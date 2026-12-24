@@ -87,7 +87,7 @@
 [data-etat=jeu] .equipe,[data-etat=revoir] .equipe{transform:translate(-50%,0)!important}
 .chip{position:relative;display:flex;align-items:center;gap:10px;width:152px;height:64px;padding:0 10px 0 0;text-align:left;flex:1 0 118px;min-width:0;border-left:1px solid var(--soft)!important}
 .chip:first-child{border:0!important}
-.chip:nth-child(n+10),.chip:has(~.chip:nth-child(10)){flex-basis:104px;gap:7px;padding-right:5px}.chip:nth-child(n+10) canvas,.chip:has(~.chip:nth-child(10)) canvas{width:34px}.chip:nth-child(n+10) .av,.chip:has(~.chip:nth-child(10)) .av{left:34px}
+.chip:nth-child(n+10),.chip:has(~.chip:nth-child(10)){flex-basis:104px;gap:7px;padding-right:5px}
 .chip canvas,.choix canvas{width:44px;height:64px;object-fit:cover;background:color-mix(in oklab,var(--m),#fff 78%);flex:none;border-bottom:3px solid var(--m)}
 .chip span{display:grid;gap:5px;min-width:0}
 .chip b{font-weight:600;font-size:14px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -181,11 +181,12 @@
 .calcul h2{margin:8px 0}
 .jauge{height:4px;margin-top:22px;background:var(--soft)}.jauge i{display:block;height:100%;width:0;background:var(--cyan-deep);transition:width .1s linear}
 .carte.bilan{position:relative;place-self:stretch;padding:clamp(24px,5vh,56px) max(20px,calc((100% - 1040px)/2)) 0}
-.bilan header h2{font-size:clamp(32px,4.6vw,60px);margin:10px 0 12px;max-width:16ch}
+.bilan header h2{font-size:clamp(28px,3.8vw,50px);margin:10px 0 12px;max-width:24ch;text-wrap:balance}.bilan header{margin-bottom:clamp(20px,4vh,36px)}
 .bilan header p{font-size:17px}
-.bilan section{margin-top:clamp(28px,5vh,48px)}
+/* Un seul cadre à filets, comme sur le reste du site : chaque partie est posée contre la précédente. */
+.bilan section{padding:clamp(16px,2vw,28px);border:1px solid var(--line);border-top:0}.bilan .cols section{border-top:1px solid var(--line)}.bilan .cols section+section{border-left:0}
 .bilan h3{font:600 16px/1.2 var(--font);margin-bottom:16px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 20px;justify-content:space-between}
-.cols{display:grid;grid-template-columns:1.15fr 1fr;gap:0 56px}
+.cols{display:grid;grid-template-columns:1.15fr 1fr}
 .grand{display:flex;gap:40px}
 .grand b{display:block;font:700 44px/1 var(--title);letter-spacing:-.03em}
 .grand b span{font-size:20px;letter-spacing:-.01em}
@@ -223,7 +224,7 @@
 .agenda i.wait,.leg .wait{background:repeating-linear-gradient(135deg,#F59E8B 0 3px,#fff 3px 5px)}
 .agenda i.off{background:repeating-linear-gradient(90deg,#CBD5E1 0 2px,transparent 2px 6px)}
 .note{margin:26px 0 20px;font-size:13.5px;color:var(--mute)!important;max-width:78ch}
-.bilan footer{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line)!important}
+.bilan footer{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line)!important}.jeu .bilan footer button{flex:1 1 auto;justify-content:center}.jeu .bilan footer button+button:not(:nth-child(2)){border-left:1px solid var(--line)}
 
 @container jeu (max-width:1080px){.liste{display:none}[data-etat=jeu] .suite{display:block;right:calc(var(--in) + var(--sr,0px));bottom:86px;height:40px;padding:0 16px;font-weight:600}.rien .suite{font-weight:400;color:var(--mute)}}
 @container jeu (max-width:480px){.vitrine{height:44px}.vitrine p{padding:0 12px;font-size:13.5px;line-height:1.25}.vitrine p span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal}.jeu .vitrine button{width:44px;padding:0;justify-content:center}.vitrine button span{display:none}}
@@ -259,7 +260,7 @@
   .liste{display:none}[data-etat=jeu] .suite{display:block;right:calc(6px + var(--sr,0px));bottom:calc(58px + var(--sb,0px));height:38px;padding:0 14px;font-weight:600}
   .equipe{bottom:calc(6px + var(--sb,0px));left:calc(6px + var(--sl,0px));right:calc(6px + var(--sr,0px));width:max-content;max-width:calc(100% - 12px - var(--sl,0px) - var(--sr,0px));margin-inline:auto;transform:translateY(20px)!important}[data-etat=jeu] .equipe,[data-etat=revoir] .equipe{transform:none!important}.chip{width:auto;flex:0 1 auto;min-width:62px;height:46px;gap:5px;padding-right:6px}.chip canvas{width:28px;height:46px}.chip small{display:none}.chip b{font-size:12px;text-overflow:clip}.chip em{right:auto;left:0;min-width:0;padding:0 4px;font-size:11px;line-height:16px}.chip.libre b{color:var(--cyan-deep)}.chip.sel b{color:#fff}.chip .av{left:28px}
   .choix{left:auto;right:calc(6px + var(--sr,0px));top:calc(50px + var(--st,0px));width:236px;max-height:calc(100% - 108px);overflow:auto;overscroll-behavior:contain;transform:none!important}.choix h3{padding:8px 12px}.moment{bottom:58px}.moment p{padding:10px 14px;font-size:14px;line-height:1.35}.jeu .moment button{height:40px}.moment{bottom:calc(58px + var(--sb,0px))}
-  .carte.intro,.carte.fin{width:min(480px,calc(100% - 20px));padding:14px 20px 0;max-height:calc(100% - 12px)}.intro footer,.fin footer{margin:0 -20px!important;position:sticky;bottom:0;background:#fff}.intro h2,.fin h2{font-size:22px;margin:4px 0}.chip:nth-child(n+10),.chip:has(~.chip:nth-child(10)){flex-basis:auto;min-width:0;gap:4px;padding-right:4px}.chip:nth-child(n+10) canvas,.chip:has(~.chip:nth-child(10)) canvas{width:20px}.chip:nth-child(n+10) .av,.chip:has(~.chip:nth-child(10)) .av{left:20px}.chip:nth-child(n+10) b,.chip:has(~.chip:nth-child(10)) b{font-size:11.5px}.fin .mot{margin:4px 0;font-size:13px;line-height:1.35}.fin th,.fin td{height:34px}.intro p{font-size:14px}.carte.intro small,.carte.fin small{font-size:13px}
+  .carte.intro,.carte.fin{width:min(480px,calc(100% - 20px));padding:14px 20px 0;max-height:calc(100% - 12px)}.intro footer,.fin footer{margin:0 -20px!important;position:sticky;bottom:0;background:#fff}.intro h2,.fin h2{font-size:22px;margin:4px 0}.chip:nth-child(n+10),.chip:has(~.chip:nth-child(10)){flex-basis:auto;min-width:0;gap:4px;padding-right:4px}.chip:nth-child(n+10) canvas,.chip:has(~.chip:nth-child(10)) canvas{width:26px}.chip:nth-child(n+10) .av,.chip:has(~.chip:nth-child(10)) .av{left:26px}.chip:nth-child(n+10) b,.chip:has(~.chip:nth-child(10)) b{font-size:11.5px}.fin .mot{margin:4px 0;font-size:13px;line-height:1.35}.fin th,.fin td{height:34px}.intro p{font-size:14px}.carte.intro small,.carte.fin small{font-size:13px}
   .eqp{margin-bottom:10px;font-size:13px!important}
   .guide .moment{max-width:calc(100% - 12px - var(--sl,0px) - var(--sr,0px))}.guide .moment p{padding:9px 14px;font-size:14px}.guide .moment p b{font-size:14px}.jeu.guide .moment button{height:auto;padding:0 14px;font-size:13px}
   .fin table{margin-bottom:8px;font-size:14px}.fin th,.fin td{height:29px}.fin thead td,.fin thead th{height:18px;font-size:13px}.fin .att td{height:36px;font-size:20px}.bilan footer{flex-wrap:nowrap}.jeu .bilan footer button{padding:0 11px;height:46px;font-size:13px;white-space:nowrap}.jeu .ferme{width:44px;height:44px}.jeu .intro footer button,.jeu .fin footer button{height:44px;padding:0 16px}

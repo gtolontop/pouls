@@ -22,25 +22,25 @@ const DIRE = {
   gravite: (S, a, b) => (!gravVue(a.q.p) ? "pas encore trié, il compte comme un cas courant, et l'autre choix est moins grave" : b.q.p ? (gravVue(b.q.p) ? `son état est plus grave que celui ${de(b.q.p.nom)}` : `son état est grave, celui ${de(b.q.p.nom)} n'est pas encore connu`) : "son état est grave"),
   geste: (S, { q: T }) => {
     if (T.kind === "clean") { const n = attendent(S, T).length, quoi = enBox(T.place) ? "un box" : "un lit"; return n ? `${n_(n, "patient attend", "patients attendent")} ${quoi}, et celui-ci est à désinfecter` : `il faut ${quoi} prêt pour le prochain patient`; }
-    return T.kind === "spill" ? "le sol est à nettoyer, et rien d'autre ne presse plus" : GESTE[T.kind]?.(T) || "ce geste compte plus que les autres tâches ouvertes";
+    return T.kind === "spill" ? "le sol est à nettoyer, et rien d'autre n'est plus pressé" : GESTE[T.kind]?.(T) || "ce geste compte plus que les autres tâches ouvertes";
   },
-  delai: (S, { q: T }) => { const p = T.p, m = S.now - (p.gT ?? p.c0), l = LIMITE[gravDe(p)]; return m > l ? `il a dépassé le délai où son état risque de s'aggraver (${l}${NB}min)` : `il approche du délai où son état risque de s'aggraver : ${Math.round(m)}${NB}min sur ${l}`; },
+  delai: (S, { q: T }) => { const p = T.p, m = S.now - (p.gT ?? p.c0), l = LIMITE[gravDe(p)]; return m > l ? `il a dépassé le délai où son état risque de s'aggraver (${l}${NB}min)` : `il approche du délai où son état risque de s'aggraver (${Math.round(m)}${NB}min sur ${l})`; },
   collegue: (S, { q: T }) => `${T.mate.by ? prenom(T.mate.by) : "un collègue"} l'attend déjà sur place, et il faut être deux`,
   box: (S) => { const n = S.needs.filter((q) => q.kind === "box").length; return `le faire avancer libère son box plus tôt, et ${n_(n, "patient en attend", "patients en attendent")} un`; },
   attente: (S, { q: T }, b) => `cette tâche attend depuis ${min(S.now - T.t0)}, celle ${de(nomme(b.q))} depuis ${min(S.now - b.q.t0)}`,
   trajet: (S, a, b) => `${prenom(a.s)} peut commencer dans ${min(a.c)}, contre ${min(b.c)} pour ${nomme(b.q)}`,
-  duree: (S, a, b) => `c'est plus court : ${min(a.q.est)} environ, contre ${min(b.q.est)} pour ${nomme(b.q)}`,
+  duree: (S, a, b) => `c'est plus court, ${min(a.q.est)} environ contre ${min(b.q.est)} pour ${nomme(b.q)}`,
 };
-const de = (n) => (/^[AEIOUYÉÈH]/i.test(n) ? "d'" : "de ") + n;
+const de = (n) => (/^[AEIOUÉÈH]/i.test(n) ? "d'" : "de ") + n;
 /** Le terme qui sépare le plus l'envoi a de l'envoi b. Le temps se partage entre le trajet et le geste. */
 export const cle = (S, a, b, k = K) => { const x = termes(S, a, k), y = termes(S, b, k), d = {}; for (const i in x) if (i !== "temps") d[i] = x[i] - y[i]; const f = (c, e) => ln(k.c0 + c + k.dur * e); d.trajet = k.spt * (f(b.c, a.q.est) - f(a.c, a.q.est)); d.duree = k.spt * (f(b.c, b.q.est) - f(b.c, a.q.est)); return Object.keys(d).reduce((m, i) => (d[i] > d[m] ? i : m)); };
 const phrase = (S, d) => {
   if (d.quand === "vitale") return `chaque minute compte, et ${prenom(d.s)} peut y être dans ${min(S.travel(S.pos(d.s), d.T))}${d.coupe ? ", quitte à laisser un soin qui peut attendre" : ""}`;
   if (d.quand === "echange") return `en échangeant leurs trajets, ${prenom(d.a)} et ${prenom(d.b)} marchent ${min(d.gain)} de moins`;
   if (d.quand === "relais") return `${prenom(d.s)} est libre et peut y être dans ${min(S.travel(S.pos(d.s), d.T))}, au lieu de ${min(d.a.mv.t1 - S.now)} pour ${prenom(d.a)}`;
-  if (d.quand === "detour") return `${prenom(d.s)} était en route pour ${nomme(d.s.cur)} ; d'après la suite simulée, passer ici d'abord fait attendre moins`;
+  if (d.quand === "detour") return `${prenom(d.s)} était en route pour ${nomme(d.s.cur)} ; d'après la suite simulée, passer ici d'abord fait moins attendre`;
   const { l, b } = d, autre = l.find((x) => x.q !== b.q); if (!autre) return `c'est la seule tâche à prendre pour ${{ doc: "un médecin", ide: "un infirmier", br: "un brancardier", ash: "l'entretien" }[b.q.role]}`;
-  if (l[0].q !== b.q) return `${nomme(l[0].q)} semblait passer avant, mais d'après la suite simulée, commencer ici fait attendre moins`;
+  if (l[0].q !== b.q) return `${nomme(l[0].q)} semblait passer avant, mais d'après la suite simulée, commencer ici fait moins attendre`;
   return DIRE[cle(S, b, autre)](S, b, autre);
 };
 const accorde = (t, p) => (p?.info.f ? t.replace(/^il /, "elle ").replace(/^le (?=faire|ramener)/, "la ").replace(/, il n'attend/, ", elle n'attend").replace("installé dans", "installée dans").replace(", il ne dépend", ", elle ne dépend").replace("pas encore trié, il", "pas encore triée, elle").replace("ne l'a pas vu,", "ne l'a pas vue,") : t);

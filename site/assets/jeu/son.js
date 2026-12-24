@@ -1,6 +1,6 @@
 // Les sons du jeu : de vrais enregistrements, libres de droits (art/sons.md dit d'où vient chacun, art/sons.py les prépare). Rien ne se
 // télécharge avant que l'on joue ; les fonds (oiseaux, grillons, pluie) seulement s'ils servent.
-const V = "?v=66", LIEU = "/assets/sons/", COURTS = ["tap", "go", "non", "pop", "ok", "soigne", "sauve", "devant", "derriere", "annonce", "alarme", "mal", "debut", "fin"], SCENE = ["pompiers", "smur", "ambulance", "porte", "touxF", "touxH", "touxH2", "touxE", "telephone", "bebe"];
+const V = "?v=67", LIEU = "/assets/sons/", COURTS = ["tap", "go", "non", "pop", "ok", "soigne", "sauve", "devant", "derriere", "annonce", "alarme", "mal", "debut", "fin"], SCENE = ["pompiers", "smur", "ambulance", "porte", "touxF", "touxH", "touxH2", "touxE", "telephone", "bebe"];
 export const son = { on: (() => { try { return localStorage.getItem("pouls-son") !== "0"; } catch { return true; } })(), actif: false };
 let ctx = null, sortie = null, fond = null; const prets = new Map(), tampons = new Map(), dernier = {}, { min, max, abs, hypot } = Math, borne = (v) => max(0, min(1, v));
 // Ce que joue chaque moment : [son, volume, varie] ; varie : de combien de demi-tons la hauteur change d'une fois à l'autre, pour ne pas lasser.
@@ -32,7 +32,7 @@ const FONDU = 2.5, boucles = new Map();
 /** Une boucle sans couture : la fin se fond dans le début. vol : où l'on veut son volume ; à zéro depuis un moment, elle s'arrête. */
 const boucle = (n, vol, cote = 0, ton = 0) => {
   let b = boucles.get(n); if (!b) { if (vol < .01) return; boucles.set(n, (b = { g: ctx.createGain(), p: ctx.createStereoPanner?.(), l: [], suite: 0, muet: 0 })); b.g.gain.value = 0; b.p ? b.g.connect(b.p).connect(fond) : b.g.connect(fond); charger(n); }
-  const now = ctx.currentTime; b.g.gain.setTargetAtTime(vol, now, .35); b.p?.pan.setTargetAtTime(cote, now, .2); b.muet = vol < .01 ? b.muet || now : 0; const t = tampons.get(n); if (!t) return;
+  const now = ctx.currentTime; b.g.gain.setTargetAtTime(vol, now, .35); b.p?.pan.setTargetAtTime(max(-.95, min(.95, cote)), now, .2); b.muet = vol < .01 ? b.muet || now : 0; const t = tampons.get(n); if (!t) return;
   if (b.muet && now - b.muet > 3) { for (const s of b.l) try { s.stop(); } catch {} b.l = []; b.suite = 0; return; } if (b.muet) return;
   const F = min(FONDU, t.duration / 4); for (const s of b.l) s.playbackRate.setTargetAtTime(2 ** (ton / 12), now, .3); if (now < b.suite - .5) return;
   const t0 = max(now + .02, b.suite), un = !b.suite, d0 = un ? Math.random() * (t.duration - 2 * F - 1) : 0, d = t.duration - d0, s = ctx.createBufferSource(), g = ctx.createGain(), N = 24, c = (f) => Float32Array.from({ length: N }, (_, i) => f(i / (N - 1) * Math.PI / 2));
