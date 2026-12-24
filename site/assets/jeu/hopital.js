@@ -1,5 +1,5 @@
-// L'hôpital d'une garde : des ailes posées au hasard d'une graine, chacune faite de rangées de salles (modules.js), décalées les
-// unes des autres et reliées par des galeries. Un couloir n'est donc jamais une ligne droite d'un bout à l'autre : il tourne.
+// L'hôpital d'une garde : des corps tirés d'une graine, chacun fait de rangées de salles (modules.js), décalés les uns des autres et
+// reliés par des galeries. Un couloir n'est donc jamais une ligne droite d'un bout à l'autre : il tourne.
 // L'entrée et les ambulances sont toujours à l'ouest, côté rue.
 import { MODULES, DECO, D, PITCH, AXIS, CORR } from "./modules.js";
 import { courses, maille } from "./murs.js";
@@ -18,136 +18,100 @@ export const floorZ = (x, y) => {
 export const rng = (seed) => () => { seed = (seed + 0x6D2B79F5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
 
 /* ---------- Le tirage du plan ----------
-   Des ailes de trois à cinq rangées ; chaque aile monte ou descend d'une demi-rangée par rapport à sa voisine. Les urgences restent
-   près de l'entrée ; tout le reste se mélange. Chaque rangée est remplie exactement : des services qui ne servent qu'au décor
-   (DECO) complètent. Le premier tirage ne sert qu'à la toute première garde ; les autres hôpitaux viennent de profils.js, et de planLieu. */
+   Comme sur les plans d'étage de vrais hôpitaux : des corps pleins, côte à côte, chacun fait de rangées de même longueur ; entre deux corps,
+   une galerie où débouchent toutes les rangées des deux côtés. Un couloir est donc desservi d'un bout à l'autre, et aucune salle n'est
+   seule au bout du sien. L'hospitalisation part en travers, le long de sa propre galerie, sur toute la hauteur du corps. Les cours sont
+   fermées : des salles ou une galerie sur leurs quatre côtés. Les corps se décalent d'une demi-rangée ou plus : les couloirs tournent.
+   Les urgences restent près de l'entrée. Des salles de décor (DECO) complètent les rangées, exactement. */
 const NEAR = ["urgA", "urgB", "dechoc", "logis"], REST = ["bloc", "rea", "cardio", "chir", "med", "mater", "pedia", "radio", "scan", "irm", "labo", "reveil", "geria", "psy", "dialyse", "onco", "consult", "kine", "poste", "pharma", "pause"];
 const W = (id) => MODULES[id].w, sum = (l) => l.reduce((a, id) => a + W(id), 0), POOL = [...DECO, "patio", "familles", "reserve"];
-// rows : les rangées d'une aile ; plus : la longueur de salles de décor que l'on ajoute ; forme : jusqu'où le plan s'étire (1 : un carré).
-// Les largeurs se déduisent de celles des salles : on peut agrandir une salle sans rien régler ici.
-export const TAILLES = {
-  moyen: { ailes: [2, 3, 3, 3, 4], rows: (r) => 3 + (r() < .5), max: 640, forme: 1.16, near: NEAR, rest: REST, plus: [0, 140] },
-};
-// Des salles de décor, sans répétition, qui font exactement cette largeur : autant que possible, puis au hasard.
+/** L'hôpital de la toute première garde ; les autres viennent de profils.js. */
+const MOYEN = { near: NEAR, rest: REST, pool: POOL, plus: [0, 140], formes: ["compact", "quinconce", "escalier", "chevron"] };
+// Des salles, sans répétition, qui font exactement cette largeur : les premières de la liste d'abord.
 const combler = (n, l) => { if (!n) return []; for (let i = 0; i < l.length; i++) if (W(l[i]) <= n) { const q = combler(n - W(l[i]), l.slice(i + 1)); if (q) return [l[i], ...q]; } return null; };
 /** Ce qui se regroupe : les services d'un même pôle se suivent dans un couloir. L'imagerie et le laboratoire restent près des urgences. */
 export const POLE = { radio: "image", scan: "image", irm: "image", labo: "image", platre: "image", echo: "image", uhcd: "urg", samu: "urg", admissions: "urg", bloc: "bloc", blocS: "bloc", reveil: "bloc", rea: "bloc", steri: "bloc", endo: "bloc", brules: "bloc", chir: "chir", med: "med", cardio: "cardio", geria: "geria", palliatif: "geria", kine: "geria", mater: "enfant", pedia: "enfant", vaccin: "enfant", psy: "psy", dialyse: "jour", onco: "jour", consult: "jour" };
 const alterne = (n, a, b) => Array.from({ length: n }, (_, i) => (i % 2 ? b : a));
-/** Les silhouettes. Chacune rend, pour n ailes, combien de rangées a chaque aile (rows) et de combien de demi-rangées elle descend (y) ; s : 1 ou -1, vers le bas ou le haut. */
+/** Les silhouettes : pour n corps, combien de rangées a chacun (rows) et de combien de demi-rangées il descend (y) ; s : 1 ou -1, vers le bas ou le haut. */
 export const FORMES = {
   compact: { ailes: [2], f: (n, s) => ({ rows: [4, 4], y: [0, s] }) },                                                      // deux corps serrés
-  barre: { ailes: [3, 4], f: (n, s) => ({ rows: Array(n).fill(3), y: alterne(n, 0, s) }), long: 1.35 },                      // tout en longueur, bas
+  barre: { ailes: [3], f: (n, s) => ({ rows: [3, 3, 3], y: alterne(n, 0, s) }) },                                           // tout en longueur, bas
   equerre: { ailes: [2], f: (n, s) => ({ rows: [3, 6], y: [0, s > 0 ? 0 : -6] }) },                                         // un L
-  escalier: { ailes: [3, 4], f: (n, s) => ({ rows: Array(n).fill(3), y: Array.from({ length: n }, (_, i) => 2 * i * s) }) }, // chaque aile une rangée plus loin
+  escalier: { ailes: [3], f: (n, s) => ({ rows: [3, 3, 3], y: [0, 2 * s, 4 * s] }) },                                       // chaque corps une rangée plus loin
   chevron: { ailes: [3], f: (n, s) => ({ rows: [3, 4, 3], y: [0, 3 * s, 0] }) },                                            // un V
-  croix: { ailes: [3], f: () => ({ rows: [3, 7, 3], y: [0, -4, 0] }) },                                                     // un grand corps que traverse une aile basse
-  tours: { ailes: [3], f: (n, s) => ({ rows: [4, 3, 7], y: [0, 1, s > 0 ? 0 : -6] }) },                                     // un socle, une tour au bout
-  peigne: { ailes: [4], f: (n, s) => ({ rows: [4, 6, 3, 6], y: s > 0 ? [0, 0, 0, 0] : [0, -4, 0, -4] }) },                   // des dents d'un seul côté
-  cour: { ailes: [3], f: (n, s) => ({ rows: [6, 3, 6], y: [0, s > 0 ? 0 : 6, 0] }) },                                       // un U
-  pavillons: { ailes: [5, 4], f: (n, s) => ({ rows: Array(n).fill(3), y: alterne(n, 0, 3 * s) }), long: 1.35 },              // de petits corps, en quinconce large
-  chapelet: { ailes: [4], f: (n, s) => ({ rows: [5, 4, 3, 2], y: [0, 2 * s + 1, 1, 2 * s + 3] }), long: 1.2 },               // de plus en plus petits
+  croix: { ailes: [3], f: () => ({ rows: [3, 6, 3], y: [0, -3, 0] }) },                                                     // un grand corps que traverse une aile basse
+  tours: { ailes: [3], f: (n, s) => ({ rows: [4, 3, 6], y: [0, 1, s > 0 ? 0 : -5] }) },                                     // un socle, une tour au bout
+  peigne: { ailes: [3], f: (n, s) => ({ rows: [3, 5, 3], y: s > 0 ? [0, 1, 0] : [0, -4, 0] }) },                            // une dent d'un seul côté
+  cour: { ailes: [3], f: (n, s) => ({ rows: [5, 3, 5], y: [0, s > 0 ? 0 : 4, 0] }) },                                       // un U
+  pavillons: { ailes: [3], f: (n, s) => ({ rows: [3, 3, 3], y: [0, 3 * s, 0] }) },                                          // de petits corps, en quinconce large
+  chapelet: { ailes: [3], f: (n, s) => ({ rows: [5, 4, 3], y: [0, 2 * s + 1, 1] }) },                                       // de plus en plus petits
   quinconce: { ailes: [3], f: (n, s) => ({ rows: [4, 4, 4], y: [0, s, 0] }) },                                              // d'une demi-rangée
 };
+/** Les salles que l'on sait poser en travers : le fond à l'ouest, les portes à l'est. Pour la caméra, c'est la même salle, vue dans un miroir. */
+export const TOURNE = ["med", "chir", "cardio", "geria", "rea", "psy", "mater", "mere", "pedia", "uhcd", "palliatif", "isolement", "brules", "cadres", "archives", "steri"];
 const melange = (r, a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-/** Le plan d'un hôpital décrit par profils.js (lieuDe) : ses salles, dans l'une de ses silhouettes. */
-const planLieu = (seed, L) => {
-  const r = rng(seed * 7919 + 1713), of = (a) => a[Math.floor(r() * a.length)], BASE = sum([...L.near, ...L.rest, "hall", "tri", "sas"]), forme = of(L.formes), Fo = FORMES[forme], s = of([1, -1]), T0 = W("hall") + W("tri");
+export const COURT = 140;      // la plus courte rangée : quatorze mètres, deux à quatre salles
+/** Le plan d'une graine. L : l'hôpital que décrit profils.js (garde.lieu) ; sinon celui de la première garde. */
+export const layout = (seed, L = MOYEN) => {
+  if (!L.near) L = MOYEN; const r = rng(seed * 7919 + 1713), of = (a) => a[Math.floor(r() * a.length)], T0 = W("hall") + W("tri"), FIXE = sum([...L.near, "hall", "tri", "sas"]);
   for (let k = 0; ; k++) {
-    const mou = Math.floor(k / 60), n = of(Fo.ailes) - (mou > 2 && Fo.ailes.length > 1 ? 1 : 0), G = Fo.f(Math.max(2, n), s), but = BASE + L.plus[0] + r() * (L.plus[1] - L.plus[0]) + 40 * Math.min(6, mou), N_ = G.rows.length;
-    // Trop de salles pour cette silhouette : une rangée de plus partout, tant que l'ensemble dépasse la largeur permise. Trop peu : une de moins à celles qui en ont beaucoup.
-    let h = 0; const large = 600 * (Fo.long || 1), larg = () => but / (G.rows.reduce((a, b) => a + b + h, 0) / N_) + GAL * (N_ - 1); while (larg() > large) h++; const rows = G.rows.map((q, i) => Math.max(i ? 2 : 3, q + h));
-    let c0 = Math.max(0, Math.round((but / rows.reduce((a, b) => a + b, 0) - T0) / 20 + 3 * (r() - .5))); if (c0 === 1) c0 = r() < .5 ? 0 : 2; const w0 = T0 + 20 * c0, m = (but - w0 * rows[0]) / rows.slice(1).reduce((a, b) => a + b, 0);
-    // Une petite maison dans une grande forme : on retire des rangées aux ailes les plus hautes plutôt que d'en faire des couloirs.
-    let q = [...rows], z = m; for (let i = 0; z < 80 && i < 12; i++) { const j = q.indexOf(Math.max(...q)); if (q[j] <= 3) break; q[j]--; z = (but - w0 * q[0]) / q.slice(1).reduce((a, b) => a + b, 0); } if (z < (mou ? 55 : 75)) continue;
-    const B = q.map((b, i) => ({ w: i ? Math.max(60, 20 * Math.round(z / 20 + 3 * (r() - .5))) : w0, rows: b, y: 0, x: 0 })); let x = 0; for (const [i, b] of B.entries()) { b.x = x; x += b.w + GAL; b.y = (G.y[i] < 0 && G.rows[i] + h !== b.rows ? Math.min(0, G.y[i] + 2 * (G.rows[i] + h - b.rows)) : G.y[i]) * STEP; }
-    if (x - GAL > (large + 90) * (1 + .08 * mou)) continue; const reste = B.reduce((a, b) => a + b.w * b.rows, 0) - BASE; if (reste < 0 || reste > L.plus[1] + 60 + 80 * mou) continue; const extra = combler(reste, melange(r, L.pool)), nb = L.near.length + L.rest.length + 3; if (!extra || nb + extra.length > Math.max(62, nb + 1 + mou)) continue;      // une soixantaine de salles, pas plus : le jeu doit rester fluide
+    // Une petite maison n'entre pas dans une grande silhouette : après quelques essais, moins de corps, puis des rangées un peu plus courtes.
+    const mou = Math.floor(k / 80), forme = of(L.formes), Fo = FORMES[forme], s = of([1, -1]), G = Fo.f(3, s), n = Math.max(2, G.rows.length - (mou > 0 && r() < .5 ? 1 : 0)), h = of([-2, -1, 0, 0, 1, 2, 3]), q = G.rows.slice(0, n).map((v, i) => Math.max(i ? 2 : 3, v + h)), w0 = T0 + 20 * of([0, 2, 3, 4]), y = [0];
+    // Le premier corps loge toutes les urgences : une rangée de plus tant qu'il est trop petit.
+    while (q[0] < 6 && w0 * q[0] < FIXE + 20 * q[0]) q[0]++;
+    // Deux corps voisins ont au moins deux rangées en vis-à-vis : leur galerie est toujours bordée.
+    for (let i = 1; i < n; i++) { const v = G.y[i] < 0 ? G.y[i] + 2 * (G.rows[i] - q[i]) : G.y[i]; y.push(Math.max(y[i - 1] - 2 * (q[i] - 2), Math.min(y[i - 1] + 2 * (q[i - 1] - 2), v))); }
+    // Les ailes de chambres : au bout du dernier corps, et derrière celui du milieu quand il y a de quoi. Une rangée les traverse.
+    let reste = melange(r, L.rest); const ailes = new Map(), cours = q.map((v, i) => (i && r() < .55 ? { apres: Math.floor(r() * (v - 1)), h: of([36, 48, 60]) } : null));
+    for (const i of n > 2 ? [n - 1, 1] : [1]) {
+      const poles = melange(r, [...new Set(reste.map((id) => POLE[id] || id))]), dispo = reste.filter((id) => TOURNE.includes(id)).sort((a, b) => poles.indexOf(POLE[a] || a) - poles.indexOf(POLE[b] || b)), c = Math.floor(r() * q[i]), C = cours[i], haut = 72 * c + D + (C && C.apres < c ? C.h : 0), bas = 72 * (q[i] - 1 - c) + (C && C.apres >= c ? C.h : 0);
+      const prend = (cap, l) => { for (let v = 20 * Math.floor((cap + 14) / 20); v >= cap - 26; v -= 20) { const z = combler(v, l); if (z) return z; } return null; }, sans = (l, m) => { l = [...l]; for (const id of m) l.splice(l.indexOf(id), 1); return l; };
+      const a = prend(haut, dispo), b = a && prend(bas, sans(dispo, a)); if (!b) continue; ailes.set(i, { c, a, b }); reste = sans(reste, [...a, ...b]);
+    }
+    cours.forEach((C, i) => { if (C && i === n - 1 && !ailes.has(i)) cours[i] = null; });      // une cour ouverte n'en est pas une
+    const BASE = FIXE + sum(reste), but = BASE + L.plus[0] + r() * (L.plus[1] - L.plus[0]), autres = q.slice(1).reduce((a, b) => a + b, 0), z = (but - w0 * q[0]) / autres; if (z < COURT - 15 * Math.min(3, mou) || z > 330) continue;
+    const B = q.map((v, i) => ({ w: i ? 20 * Math.round(z / 20 + 2 * (r() - .5)) : w0, rows: v, y: 0, x: 0 })); let x = 0; for (const [i, b] of B.entries()) { b.x = x; x += b.w + (ailes.has(i) ? D : 0) + GAL; b.y = y[i] * STEP + (i ? of([-12, 0, 12]) : 0); }
+    if (B.some((b) => b.w < COURT - 20 * Math.min(2, mou)) || x > 760 + 25 * mou) continue;
+    const trou = B.reduce((a, b) => a + b.w * b.rows, 0) - BASE; if (trou < 0 || trou > L.plus[1] + 60 + 40 * mou) continue; const extra = combler(trou, melange(r, L.pool)), nb = L.near.length + L.rest.length + 3; if (!extra || nb + extra.length > Math.max(62, nb + 1 + mou)) continue;      // une soixantaine de salles, pas plus : le jeu doit rester fluide
     for (let essai = 0; essai < 24; essai++) {
       const F = []; for (const [k, b] of B.entries()) for (let q = 0; q < b.rows; q++) F.push({ k, q, left: b.w, ids: [], poles: {}, loin: b.x + Math.abs(b.y + (q - .5) * PITCH) });
       const met = (f, id) => { f.ids.push(id); f.left -= W(id); const p = POLE[id]; if (p) f.poles[p] = (f.poles[p] || 0) + 1; }, va = (f, id) => f.left >= W(id) && f.left - W(id) !== 20; met(F[0], "sas"); met(F[1], "hall"); met(F[1], "tri"); let ok = true;
-      for (const id of melange(r, L.near).sort((a, b) => W(b) - W(a))) { const c = F.filter((f) => va(f, id)).sort((a, b) => a.loin - b.loin).slice(0, 2); if (!c.length) { ok = false; break; } met(of(c), id); }
+      // Les urgences tiennent dans le premier corps, tant qu'il y a la place.
+      for (const id of melange(r, L.near).sort((a, b) => W(b) - W(a))) { const l = F.filter((f) => va(f, id)).sort((a, b) => a.loin - b.loin), u = l.filter((f) => !f.k), c = (u.length ? u : l).slice(0, 2); if (!c.length) { ok = false; break; } met(of(c), id); }
       // Le reste, du plus large au plus étroit : l'imagerie au plus près, les autres avec leur pôle.
       const note = (f, id) => { const p = POLE[id]; return (p === "image" ? 1.4 * f.loin : p === "urg" ? f.loin : -.15 * f.loin) - 130 * Math.min(3, f.poles[p] || 0) + 260 * r() * (1 + essai / 8); };
-      for (const id of ok ? melange(r, [...L.rest, ...extra]).sort((a, b) => W(b) - W(a)) : []) { let b = null, v = 1e9; for (const f of F) if (va(f, id)) { const u = note(f, id); if (u < v) { v = u; b = f; } } if (!b) { ok = false; break; } met(b, id); }
-      if (!ok || F.some((f) => f.left)) continue;
-      const mods = []; for (const f of F) { const b = B[f.k], fixe = f.k ? 0 : f.q === 0 ? 1 : f.q === 1 ? 2 : 0, rang = new Map(melange(r, [...new Set(f.ids.map((id) => POLE[id] || id))]).map((p, i) => [p, p === "image" ? -1 : i])); let u = b.x; for (const id of [...f.ids.slice(0, fixe), ...melange(r, f.ids.slice(fixe)).sort((a, b) => rang.get(POLE[a] || a) - rang.get(POLE[b] || b))]) { mods.push({ id, k: f.k, row: f.q, x: u, y: b.y + f.q * PITCH }); u += W(id); } }
-      const loin = (m) => m.x + Math.abs(m.y - PITCH), M = mods.find((m) => m.id === "mortuaire"), z = M && mods.filter((m) => W(m.id) === W("mortuaire") && !L.near.includes(m.id)).sort((a, b) => loin(b) - loin(a))[0]; if (z && z !== M) { M.id = z.id; z.id = "mortuaire"; }
-      return { taille: mods.length < 27 ? "petit" : mods.length < 42 ? "moyen" : "grand", forme, blocs: B, mods };
+      for (const id of ok ? melange(r, [...reste, ...extra]).sort((a, b) => W(b) - W(a)) : []) { let b = null, v = 1e9; for (const f of F) if (va(f, id)) { const u = note(f, id); if (u < v) { v = u; b = f; } } if (!b) { ok = false; break; } met(b, id); }
+      if (!ok || F.some((f) => f.left || f.ids.length < 2)) continue;
+      for (const f of F) { const fixe = f.k ? 0 : f.q === 0 ? 1 : f.q === 1 ? 2 : 0, rang = new Map(melange(r, [...new Set(f.ids.map((id) => POLE[id] || id))]).map((p, i) => [p, p === "image" ? -1 : i])); f.ids = [...f.ids.slice(0, fixe), ...melange(r, f.ids.slice(fixe)).sort((a, b) => rang.get(POLE[a] || a) - rang.get(POLE[b] || b))]; }
+      // La chambre mortuaire ne se met pas près de l'accueil : elle échange sa place avec la salle de même largeur la plus éloignée de l'entrée.
+      { const l = F.flatMap((f) => f.ids.map((id, i) => ({ f, i, id }))), M = l.find((m) => m.id === "mortuaire"), z = M && l.filter((m) => W(m.id) === W("mortuaire") && !L.near.includes(m.id)).sort((a, b) => b.f.loin - a.f.loin)[0]; if (z && z !== M) { M.f.ids[M.i] = z.id; z.f.ids[z.i] = "mortuaire"; } }
+      return { ...poser(B, F, ailes, cours, r), taille: L === MOYEN ? "moyen" : nb + extra.length < 27 ? "petit" : nb + extra.length < 42 ? "moyen" : "grand", forme, profil: L.profil };
     }
   }
 };
-/** Le plan d'une graine. taille : l'hôpital que décrit profils.js (garde.lieu) ; sinon "moyen", celui de la première garde. */
-export const layout = (seed, taille = "moyen") => {
-  if (taille.near) return Object.assign(planLieu(seed, taille), { profil: taille.profil });
-  const T = TAILLES[taille], r = rng(seed * 7919 + 13), of = (a) => a[Math.floor(r() * a.length)], shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }, BASE = sum([...T.near, ...T.rest, "hall", "tri", "sas"]);
-  const T0 = Math.max(W("hall") + W("tri"), W("sas") + 40), tetes = [0, 20, 40, 60, 80].map((v) => T0 + v).filter((v) => v - W("hall") - W("tri") !== 20 && v - W("sas") !== 20), total = 2 * T.forme * Math.sqrt((BASE + (T.plus[0] + T.plus[1]) / 2) * PITCH);
-  // Trop de salles pour la largeur du terrain : des ailes plus hautes. Un tirage difficile finit par accepter un plan un peu plus étiré.
-  const haut = Math.max(0, Math.ceil((BASE + (T.plus[0] + T.plus[1]) / 2) / (T.max - 90) - 5.2));
-  for (let k = 0; ; k++) {
-    const lache = 1 + .05 * Math.floor(k / 400);
-    // La tête, puis les autres ailes : ce qu'il reste à loger, réparti à peu près également.
-    const n = of(T.ailes), B = Array.from({ length: n }, () => ({ w: of(tetes), rows: T.rows(r) + haut, y: 0 })), but = BASE + T.plus[0] + r() * (T.plus[1] - T.plus[0]), m = (but - B[0].w * B[0].rows) / B.slice(1).reduce((a, b) => a + b.rows, 0); if (m < 60) continue; for (const b of B.slice(1)) b.w = Math.max(60, 20 * Math.round(m / 20 + 5 * (r() - .5)));
-    const reste = B.reduce((a, b) => a + b.w * b.rows, 0) - BASE; if (reste < T.plus[0] || reste > T.plus[1]) continue; const extra = combler(reste, shuffle(POOL)); if (!extra) continue;
-    let x = 0; for (const [i, b] of B.entries()) { b.x = x; x += b.w + GAL; if (i) b.y = B[i - 1].y + (Math.abs(B[i - 1].y) > STEP / 2 && r() < .7 ? -Math.sign(B[i - 1].y) : of([-1, 1])) * STEP; }
-    const y0 = Math.min(...B.map((b) => b.y)), y1 = Math.max(...B.map((b) => b.y + b.rows * PITCH)); if (x - GAL + y1 - y0 > total * lache || x - GAL > T.max * Math.min(lache, 1.1)) continue;
-    for (let essai = 0; essai < 40; essai++) {
-      const F = []; for (const [k, b] of B.entries()) for (let q = 0; q < b.rows; q++) F.push({ k, q, left: b.w, ids: [], loin: b.x + Math.abs(b.y + (q - .5) * PITCH) });
-      const met = (f, id) => { f.ids.push(id); f.left -= W(id); }, va = (f, id) => f.left >= W(id) && f.left - W(id) !== 20; met(F[0], "sas"); met(F[1], "hall"); met(F[1], "tri");
-      let ok = true; for (const id of shuffle(T.near)) { const c = F.filter((f) => va(f, id)).sort((a, b) => a.loin - b.loin).slice(0, 3); if (!c.length) { ok = false; break; } met(of(c), id); }
-      for (const id of ok ? shuffle([...T.rest, ...extra]).sort((a, b) => W(b) - W(a)) : []) { const c = F.filter((f) => va(f, id)); if (!c.length) { ok = false; break; } met(of(c), id); }
-      if (!ok || F.some((f) => f.left)) continue;
-      const mods = []; for (const f of F) { const b = B[f.k], fixe = f.k ? 0 : f.q === 0 ? 1 : f.q === 1 ? 2 : 0; let u = b.x; for (const id of [...f.ids.slice(0, fixe), ...shuffle(f.ids.slice(fixe))]) { mods.push({ id, k: f.k, row: f.q, x: u, y: b.y + f.q * PITCH }); u += W(id); } }
-      // La chambre mortuaire ne se met pas près de l'accueil : elle échange sa place avec la salle de même largeur la plus éloignée de l'entrée.
-      { const loin = (m) => m.x + Math.abs(m.y - PITCH), M = mods.find((m) => m.id === "mortuaire"), z = M && mods.filter((m) => W(m.id) === W("mortuaire") && !T.near.includes(m.id)).sort((a, b) => loin(b) - loin(a))[0]; if (z && z !== M) { M.id = z.id; z.id = "mortuaire"; } }
-      return { taille, blocs: B, mods };
-    }
+/** Les places. Rend rangs [{ k, q, x, w, y, f }] (f : jusqu'où va le couloir), galeries [{ x, y0, y1, coin, aile }], et mods, dont les salles couchées (v). */
+const poser = (B, F, ailes, cours, r) => {
+  const rangs = [], mods = [], galeries = [];
+  for (const [k, b] of B.entries()) {
+    const A = ailes.get(k), bout = b.x + b.w, g = A || k < B.length - 1 ? { x: bout + (A ? D : 0), k, coin: !A && r() < .5, aile: A || null } : null; let y = b.y; if (g) galeries.push(g);
+    for (const f of F.filter((f) => f.k === k)) { rangs.push({ k, q: f.q, mods: f.ids, x: b.x, w: b.w, y, f: A && f.q === A.c ? g.x : bout }); let u = b.x; for (const id of f.ids) { mods.push({ id, k, row: f.q, x: u, y }); u += W(id); } y += PITCH + (cours[k]?.apres === f.q ? cours[k].h : 0); }
   }
+  for (const [i, g] of galeries.entries()) {
+    const t = rangs.filter((l) => l.f === g.x || l.x === g.x + GAL), h = t.map((l) => l.y + (g.coin ? 0 : D)), b = t.map((l) => l.y + PITCH);
+    if (g.aile) { const c = rangs.find((l) => l.f === g.x), S = []; let u = c.y + D, d = c.y + PITCH; for (const id of g.aile.a) S.unshift([id, (u -= W(id))]); for (const id of g.aile.b) { S.push([id, d]); d += W(id); } h.push(u); b.push(d); for (const [j, [id, y]] of S.entries()) mods.push({ id, v: 1, g: i, k: -1 - i, row: j, x: g.x - D, y }); }
+    g.y0 = Math.min(...h); g.y1 = Math.max(...b);
+  }
+  return { blocs: B, mods, rangs, galeries };
 };
 
 const BREF = { "Bloc opératoire": "Bloc op.", "Salle de réveil": "Réveil", "Salle de plâtre": "Plâtre", "Poste de soins": "Poste", "Salle de pause": "Pause" };
-/* ---------- D'une grille à un vrai bâtiment ----------
-   Sur les plans d'étage d'hôpitaux réels, rien ne s'aligne : des cours éclairent les ailes, les ailes n'ont pas la même longueur, un couloir
-   se décale d'une aile à l'autre ou finit en impasse, et l'hospitalisation part en travers, le long de son propre couloir. On part des
-   rangées tirées plus haut, et on les défait. L'entrée (l'aile ouest) garde ses rangées. Rend rangs [{ k, q, x, w, y, f }] (f : jusqu'où va le
-   couloir, au-delà des salles), galeries [{ x, y0, y1, coin, aile }], et des salles couchées (v) le long des galeries qui ont une aile. */
-/** Les salles que l'on sait poser en travers : le fond à l'ouest, les portes à l'est. Pour la caméra, c'est la même salle, vue dans un miroir. */
-export const TOURNE = ["med", "chir", "cardio", "geria", "rea", "psy", "mater", "mere", "pedia", "uhcd", "palliatif", "isolement", "brules", "cadres", "archives", "steri"];
-export const naturel = (seed, P) => {
-  const r = rng(seed * 104729 + 71), of = (a) => a[Math.floor(r() * a.length)], n = P.blocs.length, large = (l) => l.reduce((a, id) => a + W(id), 0), libre = (id) => !/^(sas|hall|tri|urg|dechoc|logis|patio)/.test(id), aere = .25 + .5 * r();
-  let L = P.blocs.flatMap((b, k) => Array.from({ length: b.rows }, (_, q) => ({ k, q, mods: P.mods.filter((m) => m.k === k && m.row === q).sort((a, c) => a.x - c.x).map((m) => m.id) }))); const de = (k) => L.filter((l) => l.k === k && l.mods.length);
-  // Les ailes en travers : après un bloc du milieu, ou tout au bout. Chacune prend trois à six salles aux rangées, le même pôle d'abord.
-  const ailes = new Map(), bouts = melange(r, Array.from({ length: n - 1 }, (_, i) => i + 1)); { const dispo = () => L.filter((l) => l.k).flatMap((l) => l.mods.filter((id) => TOURNE.includes(id)).map((id) => ({ l, id }))), part = .72 * large(dispo().map((q) => q.id)), nb = Math.min(bouts.length, part > 560 ? 3 : part > 280 ? 2 : 1); let pris = 0;
-    for (const k of bouts.slice(0, nb)) { const but = Math.min(part / nb, 340) * (.75 + .5 * r()), ids = []; let pole = null; for (let t = 0; t < 12 && large(ids) < but; t++) {
-      const c = melange(r, dispo()).filter(({ l }) => l.mods.length > 1 || de(l.k).length > 1), q = c.find((q) => POLE[q.id] === pole) || c[0]; if (!q || (pris + W(q.id) > part + 40 && ids.length > 1)) break; q.l.mods.splice(q.l.mods.indexOf(q.id), 1); ids.push(q.id); pris += W(q.id); pole = POLE[q.id]; }
-      if (ids.length > 1) ailes.set(k, ids); else for (const id of ids) de(k)[0].mods.push(id); } }
-  // Les impasses : une rangée du milieu perd sa dernière salle, qui va à la dernière aile ; celle-ci donne sur le jardin et s'arrête où elle veut.
-  const pose = (id, sauf) => { const c = de(n - 1).filter((l) => l !== sauf && large(l.mods) < P.blocs[n - 1].w + 70).sort((a, b) => large(a.mods) - large(b.mods)); if (!c.length) return false; c[Math.floor(r() * Math.min(2, c.length))].mods.push(id); return true; };
-  for (let k = 1; k < n - 1; k++) if (!ailes.has(k)) { let m = Math.floor(de(k).length / 2); for (const l of melange(r, de(k))) if (m > 0 && l.mods.length > 2 && libre(l.mods.at(-1)) && r() < .7) { const id = l.mods.pop(); if (pose(id)) m--; else l.mods.push(id); } }
-  if (!ailes.has(n - 1)) for (const l of melange(r, de(n - 1))) if (l.mods.length > 1 && large(l.mods) - W(l.mods.at(-1)) >= 60 && libre(l.mods.at(-1)) && r() < .6) { const id = l.mods.pop(); if (!pose(id, l)) l.mods.push(id); }
-  // Les places : les rangées d'un bloc se suivent, une cour entre deux de temps en temps.
-  L = L.filter((l) => l.mods.length); let x = 0; const galeries = [], mods = [];
-  for (const [k, b] of P.blocs.entries()) {
-    let y = b.y + (k ? of([-24, -12, 0, 12, 24]) : 0), cours = 0; const l = de(k), w = Math.max(...l.map((q) => large(q.mods))); if (k && l.length < b.rows - 1) y += PITCH * Math.floor((b.rows - l.length) / 2);
-    for (const [i, q] of l.entries()) { q.x = x; q.w = large(q.mods); q.y = y; q.f = x + q.w; y += PITCH; if (i < l.length - 1 && (k || i) && cours < 2 && r() < aere) { y += of([36, 48, 60]); cours++; } }
-    const A = ailes.get(k); x += w + (A ? D : 0); if (k === n - 1 && !A) break; galeries.push({ x, k, coin: !A && r() < .5, aile: A || null });
-    // Qui rejoint la galerie : avec une aile, une seule rangée la traverse ; sinon toutes les plus longues, et une partie des autres par une passerelle.
-    if (A) [...l].sort((p, q) => Math.abs(p.y - PITCH) - Math.abs(q.y - PITCH))[0].f = x; else for (const q of l) if (!k || (q.f < x && r() < .55)) q.f = x; x += GAL;
-  }
-  const Y0 = Math.min(...L.map((l) => l.y)), Y1 = Math.max(...L.map((l) => l.y + PITCH));
-  for (const [i, g] of galeries.entries()) {
-    const t = L.filter((l) => l.f === g.x || l.x === g.x + GAL), h = t.map((l) => l.y + (g.coin ? 0 : D)), b = t.map((l) => l.y + PITCH);
-    if (g.aile) { const c = L.find((l) => l.f === g.x); let u = c.y + D, d = c.y + PITCH, nh = 0; g.salles = []; for (const id of g.aile) { const w = W(id), haut = Math.max(0, Y0 - u + w) - Math.max(0, Y0 - u), bas = Math.max(0, d + w - Y1) - Math.max(0, d - Y1); if (haut < bas || (haut === bas && (nh ? r() < .5 : u - Y0 >= w))) { u -= w; nh++; g.salles.push({ id, y: u }); } else { g.salles.push({ id, y: d }); d += w; } } g.salles.sort((p, q) => p.y - q.y); h.push(u); b.push(d); for (const [j, s] of g.salles.entries()) mods.push({ id: s.id, v: 1, g: i, k: -1 - i, row: j, x: g.x - D, y: s.y }); }
-    g.y0 = Math.min(...h); g.y1 = Math.max(...b);
-  }
-  for (const l of L) { let u = l.x; for (const id of l.mods) { mods.push({ id, k: l.k, row: l.q, x: u, y: l.y }); u += W(id); } }
-  return { ...P, mods, rangs: L, galeries };
-};
 /** Les pans de mur d'une galerie, d'un côté : là où ne débouche aucun couloir et où ne s'ouvre aucune salle. est : le mur de droite. */
 export const pansGalerie = (H, g, est) => { const X = est ? g.x + GAL : g.x, l = [], T = H.plan.rangs.filter((q) => (est ? q.x === X : q.f === X)).map((q) => [q.y + D, q.y + PITCH]); if (!est) for (const m of H.mods) if (m.v && m.x + D === X) T.push([m.y, m.y + m.w]); T.sort((a, b) => a[0] - b[0]); let u = g.y0; for (const [a, b] of T) { if (a > u) l.push([u, a]); u = Math.max(u, b); } if (u < g.y1) l.push([u, g.y1]); return l; };
 
 /* ---------- L'hôpital prêt à vivre ---------- */
 /** Une salle de plus d'une même sorte prend un numéro : scan, scan2… (byId.scan reste la première ; m.id dit toujours laquelle). */
 export const build = (seed, plan = layout(seed)) => {
-  const profil = plan.profil; if (!plan.rangs) plan = naturel(seed, plan); const mods = [], byId = {}, nodes = {}, edges = [], places = [], doors = [], RG = plan.rangs; let passage = null;
+  const profil = plan.profil, mods = [], byId = {}, nodes = {}, edges = [], places = [], doors = [], RG = plan.rangs; let passage = null;
   const node = (id, x, y) => { nodes[id] = [x, y]; return id; }, link = (a, b) => edges.push([a, b]);
   const X1 = Math.max(...RG.map((l) => l.f), ...plan.galeries.map((g) => g.x + GAL)), Y0 = Math.min(...RG.map((l) => l.y), ...plan.galeries.map((g) => g.y0)), Y1 = Math.max(...RG.map((l) => l.y + PITCH), ...plan.galeries.map((g) => g.y1)), axes = plan.galeries.map(() => new Map());
   const rows = plan.blocs.map((b) => Array.from({ length: b.rows }, () => [])); for (const q of [0, 1]) rows[0][q].push([node("w" + q, 7, q * PITCH + AXIS), 7]);

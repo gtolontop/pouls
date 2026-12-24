@@ -21,12 +21,12 @@ import { personne, ligne, memoire, contexte, equipe, choisir as dialogue, seul, 
 import { MOTS } from "./evenements.js";
 import { annonceDe, texteDe, PAROLES, FAMILLES, un, mots, bas, motifDe, plainteDe } from "./textes.js";
 
-const V = "?v=62", RATE = .36, C30 = Math.cos(Math.PI / 6), clampv = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (u) => u * u * (3 - 2 * u), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const V = "?v=63", RATE = .36, C30 = Math.cos(Math.PI / 6), clampv = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (u) => u * u * (3 - 2 * u), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const mem = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("pouls-" + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem("pouls-" + k, JSON.stringify(v)); } catch {} } };
 // Votre hôpital (/votre-hopital/) : ses nombres arrivent après le #, qui ne quitte pas le navigateur.
 const chez = (g) => Object.values(g.lieu.mesure).join("-"), HOTE = (() => { const [visites, box, doc, ide, br] = location.hash.match(/^#chez=([\d-]+)$/)?.[1].split("-") || []; return valider({ visites, box, doc, ide, br }); })();
 // L'hôpital d'une garde : son plan dépend de la graine et du profil tiré avec elle. cle : son nom dans la mémoire du navigateur ; le 4 écarte les scores d'avant, quand les mêmes graines donnaient d'autres gardes.
-const hopital = (g) => (g.lieu?.mesure ? batir(g) : build(g.seed, layout(g.seed, g.lieu || g.taille))), cle = (g) => "4:" + g.seed + g.niveau + (g.lieu?.mesure ? chez(g) : "") + (g.evenement?.cle || ""), alea = (l) => l[Math.floor(Math.random() * l.length)];
+const hopital = (g) => (g.lieu?.mesure ? batir(g) : build(g.seed, layout(g.seed, g.lieu || g.taille))), cle = (g) => "5:" + g.seed + g.niveau + (g.lieu?.mesure ? chez(g) : "") + (g.evenement?.cle || ""), alea = (l) => l[Math.floor(Math.random() * l.length)];
 /** Ce que fait quelqu'un : le geste qui a son propre nom le garde. */
 const fait = (T, mot = label) => (T.nom ? bas(T.nom) + (T.p ? ", " + T.p.nom : "") : mot(T));
 const app = document.querySelector(".jeu"); if (app) start().catch((e) => { console.warn(e); window.sansJeu?.(); });

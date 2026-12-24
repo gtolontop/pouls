@@ -24,7 +24,7 @@ function charger(cv, base, ver) {
 }
 async function start() {
   const plan = app.querySelector(".plan"), cv = plan.querySelector("canvas.gl"), ov = plan.querySelector("canvas.ov"), g2 = ov.getContext("2d"), $ = (s) => app.querySelector(s);
-  const params = new URLSearchParams(location.search), gl = await charger(cv, "/assets/art/", "?v=62"); if (!gl) return still();
+  const params = new URLSearchParams(location.search), gl = await charger(cv, "/assets/art/", "?v=63"); if (!gl) return still();
   const VILLE = enSaison(villeDe(L.terrain)); gl.layout = [{ m: "service", x: 0, y: 0, z: 0, in: true }]; gl.ville = VILLE; setPivots(gl.lib);
   const toasts = [], S = createSim({ toast: (msg, kind) => { toasts.push({ msg, kind }); if (toasts.length > 3) toasts.splice(1, 1); }, sched: SCHED() });
   // Le service tourne déjà quand on arrive : deux heures jouées d'avance, à grands pas, puis le rythme normal.
