@@ -594,7 +594,7 @@ export const createVue = (gl) => {
 
   /* ---------- Les secours, la rue ---------- */
   // Le trajet des ambulances, les voitures et les passants sont dans ville.js.
-  const rescue = (ev) => { const b = VILLE.quais.find((q) => !vehs.some((v) => v.bay === q && !v.left)); if (!b) return; const g = ev.i.grav; vehs.push({ model: g === 4 ? "smur" : ev.burst || ev.i.seed % 2 < 1 ? "vsav" : "ambulance", bay: b, t0: ev.t, ev, siren: g > 2 || ev.burst, h: N, wd: 0, open: 0, C: null, scene: true, fini: false, po: 0, pe: 0, cab: 0, rail: 0, a0: max(dehors.arrive.get(ev) ?? 0, ev.t - 2.95) /* garée en avance : on attend dedans, portes fermées */ }); };
+  const rescue = (ev) => { const b = VILLE.quais.find((q) => !vehs.some((v) => v.bay === q && !v.left)); if (!b) { dehors.arrive.delete(ev); return; } const g = ev.i.grav; vehs.push({ model: g === 4 ? "smur" : ev.burst || ev.i.seed % 2 < 1 ? "vsav" : "ambulance", bay: b, t0: ev.t, ev, siren: g > 2 || ev.burst, h: N, wd: 0, open: 0, C: null, scene: true, fini: false, po: 0, pe: 0, cab: 0, rail: 0, a0: max(dehors.arrive.get(ev) ?? 0, ev.t - 2.95) /* garée en avance : on attend dedans, portes fermées */ }); };
   const crewOf = (C, c) => {
     const role = { vsav: "sp", smur: "smur" }[c.crew] || "amb", ux = cos(C.h), uy = sin(C.h), go = (C.go = C.v > .5 ? .35 : max(0, (C.go || 0) - dt)) > 0, busy = c.rider && !c.mv; C.crew ||= Array.from({ length: role === "smur" ? 3 : 2 }, (_, i) => actor("c" + c.id + i, lookOf(c.id * 7.3 + i * 31, { role, f: h1(c.id + i) < .5, age: 34, vie: true }), h1(c.id + i * .37), { own: true, nom: "", role }));
     // Le premier pousse, aux pieds. Les autres le suivent, dans ses pas : là où il est passé, ils passent. À l'arrêt, et tant qu'on tire le brancard

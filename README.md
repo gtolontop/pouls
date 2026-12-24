@@ -100,7 +100,7 @@ site/                  le site, en HTML, CSS et JS, sans build
 │   ├── vue.js  chemins.js     ce que l'on voit : gestes, brancards, ménage, visites, secours, rue
 │   ├── ville.js  conduite.js  la ville et ses rues ; comment on y conduit : trajectoires, volant, freins, ressorts
 │   ├── reperes.js  bilan.js   les bulles et les noms ; le bilan de fin de garde
-│   └── icones.js  son.js      les icônes ; les sons, synthétisés
+│   └── icones.js  son.js      les icônes ; les sons, et ce que l'on entend selon ce que l'on voit
 ├── assets/hero/           les urgences seules, et ce que le jeu en partage (gl, anim, cast, data)
 │   ├── main.js                la page, la caméra, le dessin, les panneaux
 │   ├── sim.js                 la simulation : un scénario par personne
@@ -211,6 +211,7 @@ node art/enchasses.mjs 6 2  # les objets posés l'un dans l'autre, en ville et d
 python art/confondues.py    # les faces de deux couleurs trop proches, que le téléphone confondrait
 node art/conduite.mjs     # regarde rouler la ville : chocs, glissades, virages trop serrés, à-coups, roues sur le trottoir
 node art/moteur.mjs       # le conseil de Pouls, et le temps qu'il lui faut
+python art/sons.py        # les sons, coupés et mis au même niveau depuis les originaux ; écrit art/sons.md, la liste des sources (tout est CC0)
 ```
 
 `art/atelier.html` montre toutes les poses, les tenues et les objets (servir la racine du dépôt, puis ouvrir

@@ -7,7 +7,7 @@ import { tirer, SCENARIOS, NIVEAUX } from "./garde.js";
 import { build, layout, FL, floorZ } from "./hopital.js";
 import { profilDe, traitsDe } from "./profils.js";
 import { villeDe } from "./ville.js";
-import { lumiereA } from "./meteo.js";
+import { heureVue, lumiereA } from "./meteo.js";
 import { createSim, appliquer, nomDe, gravVue } from "./moteur.js";
 import { ageDit, lignes, parleur } from "./contexte.js";
 import { pouls } from "./pouls.js";
@@ -15,13 +15,13 @@ import { garde as surMesure, batir, valider } from "./mesure.js";
 import { raconter, raisonDe } from "./pourquoi.js";
 import { METIER, GRAV, svg } from "./icones.js";
 import { fantome, tranches, page, resume, premiere, quoi, hm, min1 } from "./bilan.js";
-import { jouer, son, basculer, vibrer } from "./son.js";
+import { jouer, son, basculer, vibrer, ecouter } from "./son.js";
 import { triLevel } from "../hero/data.js";
 import { personne, ligne, memoire, contexte, equipe, choisir as dialogue, seul, dire as accorde, plateau, SOUVENIRS } from "./dialogues.js";
 import { MOTS } from "./evenements.js";
 import { annonceDe, texteDe, PAROLES, FAMILLES, un, mots, bas, motifDe, plainteDe } from "./textes.js";
 
-const V = "?v=63", RATE = .36, C30 = Math.cos(Math.PI / 6), clampv = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (u) => u * u * (3 - 2 * u), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const V = "?v=64", RATE = .36, C30 = Math.cos(Math.PI / 6), clampv = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (u) => u * u * (3 - 2 * u), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const mem = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("pouls-" + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem("pouls-" + k, JSON.stringify(v)); } catch {} } };
 // Votre hôpital (/votre-hopital/) : ses nombres arrivent après le #, qui ne quitte pas le navigateur.
 const chez = (g) => Object.values(g.lieu.mesure).join("-"), HOTE = (() => { const [visites, box, doc, ide, br] = location.hash.match(/^#chez=([\d-]+)$/)?.[1].split("-") || []; return valider({ visites, box, doc, ide, br }); })();
@@ -346,13 +346,15 @@ async function start() {
   /* ---------- Le temps ---------- */
   // Le portrait de chacun, pris sur place : une image de la scène, cadrée sur le visage.
   const photo = () => { if (!vue.built) return; const s = S.staff.find((q) => !portraits.has(q.id)); if (!s) return; const c = vue.portrait(s, 88); if (!c) return; portraits.set(s.id, c); const q = chips.find((z) => z.s === s); if (q) q.cv.getContext("2d").drawImage(c, 0, 0); };
+  // Ce que l'on entend suit ce que l'on voit : le centre de l'écran, le zoom, l'heure, le temps qu'il fait.
+  const entendre = () => { if (!son.actif) return; const p = cam.y + 6, d = cam.x / C30 / 2; ecouter({ S, H, vue, x: p + d, y: p - d, k: cam.k, W, Hh, ecran: toScreen, heure: heureVue(((garde.start + S.now) / 60 % 24 + 24) % 24), pluie: gl.pluie, neige: gl.snow, joue: jeuOn(), vif: jeuOn() && vitesse > 0 }); };
   const image = (now) => {
     requestAnimationFrame(image); if (!visible || document.hidden || !W) { last = 0; return; } const d0 = last ? (now - last) / 1000 : 1 / 60; last = now; pace(d0 * 1000); const dt = Math.min(.05, d0); let d = dt * (etat === "vitrine" ? (calm ? 0 : 1) : vitesse);
     if (etat === "bilan") d = 0; else if (etat === "intro") d = dt; if (etat !== "intro" && etat !== "bilan" && (etat !== "jeu" || vue.built)) { S.advance(Math.min(garde.duree + .01, S.now + d * (etat === "vitrine" ? .3 : RATE))); ordresDe(); }
     if (S.now >= garde.duree) { if (etat === "jeu") { finir(); d = 0; } else if (etat === "revoir") { revue = null; return montrer(); } else if (etat === "vitrine") return vitrine(); }
     if (cam.to) { const u = 1 - Math.exp(-dt * 5); cam.x += (cam.to.x - cam.x) * u; cam.y += (cam.to.y - cam.y) * u; cam.k *= (cam.to.k / cam.k) ** u; if (Math.hypot(cam.to.x - cam.x, cam.to.y - cam.y) < .3 && Math.abs(cam.to.k / cam.k - 1) < .004) cam.to = null; clamp(); } accompagner(dt); if (etat === "vitrine") cinema(dt); if (jeuOn()) photo(); if (etat === "jeu" && fant && vitesse && (!but || but.avancer(2))) fant.avancer(3); for (const s of S.staff) { const a = vue.actorOf(s); if (a) a.hide = !!s.dehors; }
     const n = jour(), [cx, cy] = mid(); plat.pas(d ? dt : 0); if (d && (fondT += dt) > 1) { fondT = 0; fond(); } let q = d, first = true; do { vue.frame(Math.min(.05, q), { vis, reel: first && d ? dt : 0, night: n[0] < .92 ? 1 - n[0] + .3 : 0, rate: etat === "vitrine" ? .3 : RATE }); q -= .05; first = false; } while (q > .001 && !first && q < 1); gl.render([W, Hh], { k: cam.k, ox: cx - cam.x * cam.k, oy: cy - cam.y * cam.k }, n);
-    rep.draw({ murs, W, H: Hh, d: ov.width / W, k: cam.k, S, vue, toScreen, sel: etat === "vitrine" ? sel || film?.s || null : sel, hov, jeu: etat === "jeu" ? true : etat === "intro" ? "nu" : false, pad, traits, duel, effets, calme: calm, court: court || W < 760, cible: guide?.T }); if ((hudT -= dt) < 0) { hudT = .1; hud(.1); murs = [E.ann.classList.contains("on") && [E.ann, .5], [E.suite, 0]].filter((q) => q && q[0].offsetWidth).map(([e, u]) => { const x = e.offsetLeft - u * e.offsetWidth, y = e.offsetTop; return [x, y, x + e.offsetWidth, y + e.offsetHeight]; }); if (vue.helico.annonce() && etat === "jeu") { annonce(mot("evt_helico"), "rouge"); jouer("amb"); } fiche(); suivreGuide(.1); veille(.1); } placer(); annoncer(dt);
+    rep.draw({ murs, W, H: Hh, d: ov.width / W, k: cam.k, S, vue, toScreen, sel: etat === "vitrine" ? sel || film?.s || null : sel, hov, jeu: etat === "jeu" ? true : etat === "intro" ? "nu" : false, pad, traits, duel, effets, calme: calm, court: court || W < 760, cible: guide?.T }); if ((hudT -= dt) < 0) { hudT = .1; hud(.1); entendre(); murs = [E.ann.classList.contains("on") && [E.ann, .5], [E.suite, 0]].filter((q) => q && q[0].offsetWidth).map(([e, u]) => { const x = e.offsetLeft - u * e.offsetWidth, y = e.offsetTop; return [x, y, x + e.offsetWidth, y + e.offsetHeight]; }); if (vue.helico.annonce() && etat === "jeu") { annonce(mot("evt_helico"), "rouge"); jouer("amb"); } fiche(); suivreGuide(.1); veille(.1); } placer(); annoncer(dt);
   };
   new IntersectionObserver((l) => (visible = l[0].isIntersecting)).observe(app);
   const g = new URLSearchParams(location.search).get("garde")?.match(/^(\d{1,5})-(guide|express|calme|normal|dur|crise)$/); vitrine(!g && !HOTE); defi = Math.max(0, Math.min(999, parseFloat(new URLSearchParams(location.search).get("defi")) || 0)); if (g) intro(+g[1], g[2]); else if (HOTE) intro(neuve(), "mesure"); requestAnimationFrame(image); setTimeout(() => app.classList.add("pret"), 60);
