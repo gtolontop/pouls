@@ -86,6 +86,7 @@ Les personnages, les objets, les véhicules et le décor sont modélisés dans B
 site/                  le site, en HTML, CSS et JS, sans build
 ├── assets/jeu/            le jeu
 │   ├── partie.js              les écrans, la caméra, les gestes, les panneaux
+│   ├── attente.js             pendant le chargement : le plan du même hôpital se dessine, puis la scène vient par-dessus
 │   ├── moteur.js              la garde : patients, tâches, trajets, événements ; aucun dessin
 │   ├── pouls.js               l'algorithme, et la règle « premier arrivé » qui lui sert de repère
 │   ├── mesure.js              un hôpital à la taille demandée, soixante gardes avec et sans Pouls ; mesure-worker.js le calcule à part

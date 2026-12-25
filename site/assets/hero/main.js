@@ -4,11 +4,17 @@ import { P, MOTIFS, SCHED, ROLES, hourOf, prepare } from "./engine.js";
 import { createSim, RATE } from "./sim.js";
 import { DETAIL, DAYS, triLevel } from "./data.js";
 import { createGL } from "./gl.js";
+import { attente, iso as proj } from "../jeu/attente.js";
 import { G, setPivots, animate, poser, lacher, writeBody, writeRigid, writeStick, turnBone } from "./anim.js";
 import { rgb, dress } from "./cast.js";
 import * as L from "./plan.js";
 import { villeDe, batirVille } from "../jeu/ville.js";
 import { enSaison } from "../jeu/flore.js";
+
+window.jeuLu = true; try { sessionStorage.removeItem("relance"); } catch {}
+// L'attente (attente.js) : les salles du service, au cadrage que prendra la caméra (resize, plus bas).
+const PLAN = { rects: [[0, 0, L.X1, L.Y1]], entree: [0, 128], couloirs: [[4, 61, L.X1 - 4, 61], [88, 122, L.X1 - 4, 122]], salles: [[0, 0, 56, 50], ...L.BOX_X.map((x) => [x, 0, x + 32, 50]), [248, 0, L.X1, 50], [0, 72, 52, 100], [52, 72, 84, 104], [100, 72, 164, 112], [164, 72, 196, 112], [196, 72, 228, 112], [244, 72, L.X1, 112], [0, 100, 52, 182], [58, 160, 84, 182], [84, 132, 122, 182], [122, 132, 174, 182], [174, 132, 206, 182], [206, 132, 238, 182], [238, 132, 270, 182], [270, 132, L.X1, 182]] };
+const cadrage = (W, H) => { const mob = W < 690, [a, b, c, d] = mob ? L.FRAME_SM : L.FRAME, x0 = proj(a, d)[0], x1 = proj(c, b)[0], y0 = (a + b) / 2, y1 = (c + d) / 2; return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, ox: W / 2, oy: mob ? H / 2 : H / 2 + 6, k: mob ? Math.max((W - 10) / (x1 - x0), H / (y1 - y0)) : Math.min((W - 20) / (x1 - x0), (H - 6) / (y1 - y0)) * (H > W ? 1.4 : 1) }; };
 
 const app = document.querySelector(".app");
 if (app) start().catch((e) => { console.warn(e); still(); });
@@ -24,10 +30,12 @@ function charger(cv, base, ver) {
 }
 async function start() {
   const plan = app.querySelector(".plan"), cv = plan.querySelector("canvas.gl"), ov = plan.querySelector("canvas.ov"), g2 = ov.getContext("2d"), $ = (s) => app.querySelector(s);
+  const A = attente(plan, cadrage); A.plan(PLAN);
   const params = new URLSearchParams(location.search), toasts = [], S = createSim({ toast: (msg, kind) => { toasts.push({ msg, kind }); if (toasts.length > 3) toasts.splice(1, 1); }, sched: SCHED() });
   // Le service tourne déjà quand on arrive : deux heures jouées d'avance, à grands pas, puis le rythme normal. Cela se fait par tranches, avec la ville, pendant que les modèles arrivent.
   const davance = (async () => { let f = 0; const souffle = async () => { if (performance.now() < f) return; await new Promise((r) => setTimeout(r)); f = performance.now() + 20; }; S.rate = .5; for (let i = 0, n = Math.min(4000, +(params.get("t") || 240)) * 15; i < n; i++) { if (i % 10 === 0) await souffle(); S.tick(1 / 15); } S.rate = RATE.fast; for (const g = batirVille(L.terrain); !g.next().done;) await souffle(); })();
-  const gl = await charger(cv, "/assets/art/", "?v=69"); if (!gl) return still(); await davance;
+  cv.addEventListener("webglcontextlost", still);      // la carte graphique a lâché : l'image, plutôt qu'un cadre vide
+  const gl = await charger(cv, "/assets/art/", "?v=70"); if (!gl) return still(); A.etape(.1); await davance; A.etape(.1);
   const VILLE = enSaison(villeDe(L.terrain)); gl.layout = [{ m: "service", x: 0, y: 0, z: 0, in: true }]; gl.ville = VILLE; setPivots(gl.lib);
 
   /* ---------- La caméra : cam.x, cam.y, le point du dessin au centre de la zone libre ; cam.k, les pixels par unité ---------- */
@@ -267,10 +275,10 @@ async function start() {
   const tick = (dt) => { if (S.tick(dt)) report(); };
   const advance = (dt) => { const s = dt * speed, n = Math.max(1, Math.ceil(s / .034)); if (s > 0) for (let i = 0; i < n; i++) tick(s / n); if (speed) pouls(); return s; };
   const follow = (dt) => { if (!cam.follow || !sel || sel.dead || drag) return; const [u, v] = iso(sel.x, sel.y, 8), k = 1 - Math.exp(-3 * dt); cam.x += (u - cam.x) * k; cam.y += (v - cam.y) * k; cam.user = true; clamp(); };
-  resize(); setSpeed(speed); draw(0); hud(true); card(); plan.classList.add("ready"); new ResizeObserver(resize).observe(plan);
+  resize(); setSpeed(speed); draw(0); hud(true); card(); requestAnimationFrame(() => { plan.classList.add("ready"); plan.removeAttribute("aria-busy"); A.finir(); }); new ResizeObserver(resize).observe(plan);
   new IntersectionObserver(([e]) => (seen = e.isIntersecting)).observe(plan);
   let last = performance.now(), hudT = 0; const manual = params.has("manual");
-  const frame = (now) => { requestAnimationFrame(frame); const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); const ms = now - last; last = now; if (!seen || manual) return; pace(ms); const s = advance(dt); thinkStep(); follow(dt); draw(s); toastTick(dt); if ((repT -= dt) < 0) repEl.classList.remove("on"); if ((hudT += dt) > .12) { hudT = 0; hud(); } };
+  const frame = (now) => { requestAnimationFrame(frame); const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); const ms = now - last; last = now; if (!seen || manual) return; pace(ms); const s = advance(dt); thinkStep(); follow(dt); draw(s); if (!A.finie) A.suivre(cam); toastTick(dt); if ((repT -= dt) < 0) repEl.classList.remove("on"); if ((hudT += dt) > .12) { hudT = 0; hud(); } };
   requestAnimationFrame(frame);
   // De quoi essayer depuis la console, ou depuis un test sans écran.
   window.__sim = { S, L, cam, draw, hud, thinkStep, get adv() { return adv; }, set speed(v) { setSpeed(v); }, run: (s, dt = 1 / 30) => { for (let i = 0; i < s / dt; i++) { tick(dt); if (i > s / dt - 40) draw(dt); } draw(0); hud(true); }, step: (dt) => { tick(dt); draw(dt); }, look: (x, y, k) => { [cam.x, cam.y] = iso(x, y, 4); cam.k = k; cam.user = true; clamp(); draw(0); }, select: (a) => { sel = a; pcard(); } };

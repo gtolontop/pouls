@@ -18,15 +18,16 @@
   <meta property="og:image:alt" content="L'hôpital simulé de Pouls, vu de haut : urgences, scanner, bloc et chambres.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#FFFFFF">
-  <link rel="icon" href="/assets/favicon.svg?v=69" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=69">
+  <link rel="icon" href="/assets/favicon.svg?v=70" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=70">
   <link rel="preload" href="/assets/fonts/space-grotesk-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/style.css?v=69">
-  <link rel="stylesheet" href="/assets/habiller.css?v=69">
-  <script type="module" src="/assets/page.js?v=69"></script>
-  <script type="module" src="/assets/habiller.js?v=69"></script>
-  <script type="module" src="/assets/hero/main.js?v=69"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=70">
+  <link rel="stylesheet" href="/assets/habiller.css?v=70">
+  <script type="module" src="/assets/page.js?v=70"></script>
+  <script type="module" src="/assets/habiller.js?v=70"></script>
+  <script>/* Un fichier du jeu reste coincé en route : on recharge une seule fois, le reste est déjà là. */(() => { let vu = 0, t = 0; const c = setInterval(() => { if (window.jeuLu) return clearInterval(c); if (document.hidden) return; const n = performance.getEntriesByType("resource").length; t = n > vu ? 0 : t + 5; vu = n; if (t < 25) return; clearInterval(c); try { if (sessionStorage.getItem("relance")) return; sessionStorage.setItem("relance", 1); location.reload(); } catch {} }, 5000); })();</script>
+  <script type="module" src="/assets/hero/main.js?v=70"></script>
 </head>
 <body>
   <a class="saut" href="#contenu">Aller au contenu</a>
@@ -52,7 +53,7 @@
     <section class="hero seul">
       <h1 class="in">Changez l'équipe des urgences, regardez l'attente.</h1>
       <div class="app in" style="--d:.3s" role="group" aria-label="Les urgences simulées : réglez l'équipe, Pouls vous conseille">
-        <div class="plan"><canvas class="gl"></canvas><canvas class="ov"></canvas></div>
+        <div class="plan" aria-busy="true"><div class="attente" aria-hidden="true"><svg class="trame"><defs><pattern id="iso" width="83.138" height="48" patternUnits="userSpaceOnUse"><path d="M0 0l83.138 48M0 48L83.138 0" stroke="#D3DFE8" fill="none"/></pattern></defs><svg x="50%" y="50%" overflow="visible"><rect x="-2494" y="-1440" width="4988" height="2880" fill="url(#iso)"/></svg></svg><i class="fil"></i><i class="fil"></i><i class="fil"></i></div><canvas class="gl"></canvas><canvas class="ov"></canvas></div>
         <div class="hud tl">
           <div class="clock"><small>mardi</small><b>16:00</b></div>
           <div class="spd"><button data-s="0" aria-label="Pause"><svg viewBox="0 0 10 10"><path d="M2.5 1.5v7M7.5 1.5v7"/></svg></button><button data-s="r" aria-label="Temps réel : une seconde pour une seconde">1:1</button><button data-s="1" class="on" aria-label="Douze fois plus vite">×12</button><button data-s="3" aria-label="Trente-six fois plus vite">×36</button><button data-s="8" aria-label="Quatre-vingt-seize fois plus vite">×96</button></div>

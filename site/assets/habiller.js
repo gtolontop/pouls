@@ -7,7 +7,7 @@
 //
 // Rare : trois scènes à l'écran, deux sur téléphone. Jamais sur un texte ni un bouton : les mots sont mesurés un par un. Une seule boucle, arrêtée
 // quand rien n'est à l'écran, quand l'onglet est caché ou que le jeu est en plein écran. ?figurines=12 fixe le hasard, pour les essais.
-const V = "?v=69", BASE = new URL("figurines/", import.meta.url).href, { min, max, floor, round, random, abs } = Math, R = document.documentElement;
+const V = "?v=70", BASE = new URL("figurines/", import.meta.url).href, { min, max, floor, round, random, abs } = Math, R = document.documentElement;
 const graine = new URLSearchParams(location.search).get("figurines"); let g = graine == null ? 0 : (parseInt(graine) || 0) * 7919 + 17;
 const h = graine == null ? random : () => { g = (g + 0x6D2B79F5) | 0; let t = Math.imul(g ^ (g >>> 15), 1 | g); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const entre = (a, b) => a + (b - a) * h(), melange = (l) => { l = [...l]; for (let i = l.length - 1; i > 0; i--) { const j = floor(h() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };

@@ -24,9 +24,21 @@ float arete(vec3 n){ return smoothstep(.91, .99, dot(n, vec3(.1586, .7019, .6944
 float reflet(vec3 w, vec3 n){ float d = (w.x - w.y) * .078 + (w.z - (w.x + w.y) * .5) * .052, f = fwidth(d) + .002, q = fract(d); return step(.985, max(n.x, max(n.y, n.z))) * (smoothstep(.10 - f, .10 + f, q) * smoothstep(.34 + f, .34 - f, q) + .7 * smoothstep(.40 - f, .40 + f, q) * smoothstep(.46 + f, .46 - f, q)) * smoothstep(.09, .025, f); }`;
 
 // Le décor (art/build.py). Les sols portent la lumière calculée par Cycles, vue de dessus ; le reste prend celle des personnages.
-const VS_SET = COMMON + `
+// Les réglages d'une salle, d'un seul envoi : onze appels par salle et par passe pesaient plus que le dessin.
+const SALLE = `uniform vec4 uQ[7];
+#define uOff uQ[0].xyz
+#define uFade uQ[0].w
+#define uB uQ[1]
+#define uA uQ[2]
+#define uGap uQ[3]
+#define uNight uQ[4].xyz
+#define uSnow uQ[4].w
+#define uDim uQ[5].xyz
+#define uHall uQ[6].xyz
+`;
+const VS_SET = COMMON + SALLE + `
 layout(location=0) in vec3 aP; layout(location=1) in vec2 aF; layout(location=2) in vec4 aN; layout(location=3) in vec4 aC; layout(location=4) in vec4 aD;
-uniform float uPx; uniform float uPied; uniform bool uInk; uniform vec3 uOff; out vec3 vL; out vec3 vW; out vec3 vN; out vec4 vC; out vec3 vD; flat out vec2 vF;
+uniform float uPx; uniform float uPied; uniform bool uInk; out vec3 vL; out vec3 vW; out vec3 vN; out vec4 vC; out vec3 vD; flat out vec2 vF;
 void main(){ vec3 g = aP / vec3(50., 50., 400.), n = normalize(aN.xyz); vL = g; g += uOff; vW = g; vN = n; vC = aC; vD = aD.rgb; vF = vec2(aF.x, aN.w < 0. ? aN.w * 127. + 256. : aN.w * 127.);
   int k = int(aF.y + .5);                           // 0 sans trait, 1 fin, 2 plein, 3 un sol, 4 un socle, qui a son trait : reculé de ce que descend le trait à ce zoom, sinon il mange le trait au pied des murs, par points
   if (uInk) { if (k == 0 || k == 3) { gl_Position = vec4(2., 2., 2., 1.); return; }
@@ -34,7 +46,7 @@ void main(){ vec3 g = aP / vec3(50., 50., 400.), n = normalize(aN.xyz); vL = g; 
   else gl_Position = clip(g, k > 2 ? -uPied : 0.); }`;
 const FS_SET = `#version 300 es
 precision highp float;
-in vec3 vL; in vec3 vW; in vec3 vN; in vec4 vC; in vec3 vD; flat in vec2 vF; uniform sampler2D uL; uniform vec4 uB; uniform vec4 uA; uniform vec4 uGap; uniform float uFade; uniform bool uInk; uniform vec3 uNight; uniform float uSnow; uniform vec3 uDim; uniform vec3 uHall; out vec4 o;
+${SALLE}in vec3 vL; in vec3 vW; in vec3 vN; in vec4 vC; in vec3 vD; flat in vec2 vF; uniform sampler2D uL; uniform bool uInk; out vec4 o;
 const vec3 L = vec3(-.314, .591, .743), H = vec3(.1586, .7019, .6944);` + MATIERE + `
 float gap(float x, vec2 g){ return smoothstep(g.x, g.x + 3., x) * (1. - smoothstep(g.y - 3., g.y, x)); }
 vec3 light(vec2 p){ if (uFade < 0.) p.x = min(p.x, uB.z - mix(2.2, 14., max(gap(p.y, uGap.xy), gap(p.y, uGap.zw)))); else if (uFade == 0.) p.y = min(p.y, uB.w - mix(2.2, 14., max(gap(p.x, uGap.xy), gap(p.x, uGap.zw)))); vec2 e = min(p - uB.xy, uB.zw - p); return mix(vec3(1.), texture(uL, mix(uA.xy, uA.zw, clamp((p - uB.xy) / (uB.zw - uB.xy), .003, .997))).rgb * 1.0851, uFade > 0. ? smoothstep(0., uFade, min(e.x, e.y)) : 1.); }
@@ -154,6 +166,13 @@ void main(){ vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1), p = mix(uO.xy, uO
 const FS_C = `#version 300 es
 precision highp float; in vec2 vU; uniform sampler2D uC; uniform highp sampler2D uZ; out vec4 o; void main(){ o = vec4(textureLod(uC, vU, 0.).rgb, 1.); gl_FragDepth = textureLod(uZ, vU, 0.).r; }`;
 
+// Les carreaux à refaire (la retouche, plus bas) : le décor y est remis depuis la toile, couleurs et profondeur. aR : un rectangle, en pixels.
+const VS_D = `#version 300 es
+precision highp float; layout(location=0) in vec4 aR; uniform vec2 uView;
+void main(){ vec2 p = mix(aR.xy, aR.zw, vec2(gl_VertexID & 1, gl_VertexID >> 1)); gl_Position = vec4(p.x / uView.x * 2. - 1., 1. - p.y / uView.y * 2., 0., 1.); }`;
+const FS_D = `#version 300 es
+precision highp float; uniform sampler2D uC; uniform highp sampler2D uZ; uniform vec4 uQ; out vec4 o; void main(){ vec2 u = gl_FragCoord.xy * uQ.xy + uQ.zw; o = vec4(textureLod(uC, u, 0.).rgb, 1.); gl_FragDepth = textureLod(uZ, u + .25 / vec2(textureSize(uZ, 0)), 0.).r; }`;      // le quart de point : deux fois plus fine, la toile a un coin de points sous chaque centre, et l'arrondi en choisirait un au hasard
+
 // La ville autour de l'hôpital (jeu/ville.js, art/ville.py) : un terrain d'un seul tenant et des modèles posés par exemplaires. Rien n'y bouge,
 // sauf le feuillage et l'eau, dans le nuanceur. iA : la place et la taille ; iB : le cap (cosinus, sinus), un hasard, la hauteur du sol où tombe
 // l'ombre ; iC, iD, iE : trois teintes (iC.a : l'étirement le long de x).
@@ -235,9 +254,20 @@ const FS_T = `#version 300 es
 precision mediump float; in vec2 vU; in float vA; uniform vec4 uD; uniform highp float uNeige; out vec4 o;
 void main(){ float a = uD.a * vA * (uNeige > .5 ? smoothstep(1., .55, length(vU)) : .55 - .45 * vU.y); o = vec4(uD.rgb * a, a); }`;
 
-// Le réseau d'un téléphone lâche parfois une requête : trois essais, téléchargement compris, avant de renoncer.
-const prendre = async (url) => { for (let n = 1; ; n++) try { const r = await window.fetch(url); if (!r.ok) throw new Error(url); return new Response(await r.blob()); } catch (e) { if (n > 2) throw e; await new Promise((q) => setTimeout(q, 500 * n)); } };
-const bitmap = async (url, raw) => { const r = await prendre(url); if (!r.ok) throw new Error(url); return createImageBitmap(await r.blob(), raw ? { colorSpaceConversion: "none", premultiplyAlpha: "none" } : {}); };
+// Une promesse qui ne répond pas à temps est rompue.
+const borner = (p, ms) => { let t; return Promise.race([p, new Promise((_, non) => { t = setTimeout(() => non(new Error("trop long")), ms); })]).finally(() => clearTimeout(t)); };
+// Le réseau d'un téléphone lâche parfois une requête : quatre essais, téléchargement compris, avant de renoncer.
+// Une réponse peut commencer puis ne plus jamais avancer (réseau saturé, téléphone qui change d'antenne). Quinze secondes sans un octet, tous fichiers confondus : on rompt, et on redemande sans repasser par le cache.
+let recus = 0; const prendre = async (url) => {
+  for (let n = 1; ; n++) {
+    const A = new AbortController(); let v = recus, muet = 0; const t = setInterval(() => { if (v !== recus) { v = recus; muet = 0; } else if (++muet > 14) A.abort(); }, 1000);
+    try {
+      const r = await window.fetch(url, { signal: A.signal, ...(n > 1 && { cache: "reload" }) }); recus++; if (!r.ok) throw new Error(url); if (!r.body) return new Response(await r.blob());
+      const L = r.body.getReader(), l = []; for (;;) { const { done, value } = await L.read(); recus++; if (done) return new Response(new Blob(l, { type: r.headers.get("content-type") || "" })); l.push(value); }
+    } catch (e) { if (n > 3) throw e; await new Promise((q) => setTimeout(q, 500 * n)); } finally { clearInterval(t); }
+  }
+};
+const bitmap = async (url, raw) => { const r = await prendre(url); if (!r.ok) throw new Error(url); const b = await r.blob(), lit = () => borner(createImageBitmap(b, raw ? { colorSpaceConversion: "none", premultiplyAlpha: "none" } : {}), 6e4); return lit().catch(lit); };
 
 export const ROWW = 60, MAXROWS = 1024;
 // En dessous de tant de points par unité, un détail moins fin (art/maillage.py) : ce qui s'en va fait moins d'un point.
@@ -281,11 +311,11 @@ export async function createGL(canvas, base, ver = "", kit = false) {
   };
   const pSet = prog(VS_SET, FS_SET), pScr = prog(VS_SCR, FS_SCR), pM = prog(VS_M, FS_M(false)), pF = prog(VS_M, FS_M(true)), pS = prog(VS_S, FS_S(false)), pP = prog(VS_P, FS_P(false));
   const pV = kit && prog(VS_V, FS_V), pVS = kit && prog(VS_VS, FS_VS), pT = kit && prog(VS_T, FS_T);
-  let pC = null, pSt = null, pPt = null; const tisseurs = () => { if (!pC) { pC = prog(VS_C, FS_C); pSt = prog(VS_S, FS_S(true)); pPt = prog(VS_P, FS_P(true)); } return [pC, pSt, pPt]; }, tissable = () => { const l = tisseurs(); if (pPt.u) return true; if (!l.every(pret)) return false; l.forEach(relire); return true; }; if (lent) tisseurs();
+  let pC = null, pSt = null, pPt = null, pD = null; const tisseurs = () => { if (!pC) { pC = prog(VS_C, FS_C); pSt = prog(VS_S, FS_S(true)); pPt = prog(VS_P, FS_P(true)); if (lent) pD = prog(VS_D, FS_D); } return [pC, pSt, pPt, pD].filter(Boolean); }, tissable = () => { const l = tisseurs(); if (pPt.u) return true; if (!l.every(pret)) return false; l.forEach(relire); return true; }; if (lent) tisseurs();
   // L'ouvrier : il déplie les maillages au départ, puis fait les rondeurs, un morceau à la fois. Muet vingt secondes, on se passe de lui.
   const attendus = new Map(); let ouvrier = null, nt = 0; const panne = () => { ouvrier = null; for (const { non } of attendus.values()) non(); attendus.clear(); };
   try { ouvrier = new Worker(new URL("./relief.js" + ver, import.meta.url), { type: "module" }); ouvrier.onerror = panne; ouvrier.onmessage = ({ data: d }) => { const q = attendus.get(d.id); attendus.delete(d.id); d.rate ? q?.non() : q?.oui(d.r); }; } catch {}
-  const confier = async (faire, d, ici) => { if (ouvrier) try { return await new Promise((oui, non) => { attendus.set(++nt, { oui, non }); ouvrier.postMessage({ id: nt, faire, ...d }); setTimeout(non, 20000); }); } catch {} await souffle(); return ici(d); };
+  const confier = async (faire, d, ici) => { if (ouvrier) try { return await new Promise((oui, non) => { attendus.set(++nt, { oui, non }); ouvrier.postMessage({ id: nt, faire, ...d }); setTimeout(non, 20000); }); } catch {} await souffle(); return borner(ici(d), 9e4); };
   const json = (n) => prendre(base + n + ver).then((r) => r.json()), brut = (n) => prendre(base + n + ver).then((r) => r.blob()), mailles = async (nom, m, w, lot, ech) => { const [meta, blob] = await Promise.all([m, brut(nom)]); return confier("lire", { blob, nv: meta.verts, ni: meta.indices, w, lot, ech }, lire); };
   const jm = json(kit ? "kit.json" : "set.json"), jl = json("models.json"), jv = kit && json("ville.json");
   const [meta, sbuf, lib, buf, limg, vmeta, vb0] = await Promise.all([jm, mailles(kit ? "kit.bin.gz" : "set.bin.gz", jm, 4, "k", [.02, .02, .0025]), jl, mailles("models.bin.gz", jl, 2), bitmap(base + (kit ? "kit.webp" : "light.webp") + ver), jv, kit && Promise.all([jv, brut("ville.bin.gz")]).then(([meta, blob]) => confier("ville", { blob, meta, lot: "v", ech: [.02, .02, .02] }, lireVille))]);
@@ -303,8 +333,10 @@ export async function createGL(canvas, base, ver = "", kit = false) {
   for (const k of Object.values(meta.mods)) k.parts.forEach(boite);
   await souffle(); const lt = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, lt); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); let li = limg; const mx = gl.getParameter(gl.MAX_TEXTURE_SIZE); { const k = mx / Math.max(li.width, li.height); if (k < 1) li = await createImageBitmap(limg, { resizeWidth: Math.floor(limg.width * k), resizeHeight: Math.floor(limg.height * k), resizeQuality: "high" }); }      // beaucoup de téléphones s'arrêtent à 8192, dans les deux sens : au-delà la texture est refusée et tous les sols sont noirs
   // Par bandes, puis on attend que la carte ait tout reçu : d'un bloc, la page resterait figée jusqu'au dernier octet.
-  gl.texStorage2D(gl.TEXTURE_2D, kit ? 3 : Math.floor(Math.log2(Math.max(li.width, li.height))) + 1, gl.RGBA8, li.width, li.height); for (let y = 0; y < li.height; y += 256) { const b = await createImageBitmap(li, 0, y, li.width, Math.min(256, li.height - y)); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, gl.RGBA, gl.UNSIGNED_BYTE, b); b.close(); await souffle(); } li.close();
-  { const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); for (const t = performance.now(); !gl.isContextLost() && gl.getSyncParameter(f, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() - t < 5e3;) await souffle(8); gl.deleteSync(f); }
+  gl.texStorage2D(gl.TEXTURE_2D, kit ? 3 : Math.floor(Math.log2(Math.max(li.width, li.height))) + 1, gl.RGBA8, li.width, li.height); { while (gl.getError() && !gl.isContextLost()); const T = [0, 0]; for (let y = 0, n = 0; y < li.height; y += 256, n++) {      // deux façons de couper une bande, la même image au bout : Safari préfère la seconde, les autres la première ; on essaie chacune, puis on garde la plus rapide. Firefox refuse la première ailleurs qu'en haut de la texture, et repasse par un chemin lent : on l'essaie donc sur la deuxième bande
+    const h = Math.min(256, li.height - y), k = n < 2 ? 1 - n : +(T[1] < T[0]), t = performance.now(), b = k ? null : await borner(createImageBitmap(li, 0, y, li.width, h), 8000).catch(() => { T[0] = 1e9; }); if (!b) { gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, li.width, h, gl.RGBA, gl.UNSIGNED_BYTE, li); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); } else { gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, gl.RGBA, gl.UNSIGNED_BYTE, b); b.close(); } if (T[k] < 1e9) T[k] = performance.now() - t; if (n === 1 && gl.getError()) { T[0] = 1e9; y -= 256; } await souffle();
+  } } li.close();
+  { const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); for (const t = performance.now(); !gl.isContextLost() && gl.clientWaitSync(f, gl.SYNC_FLUSH_COMMANDS_BIT, 0) === gl.TIMEOUT_EXPIRED && performance.now() - t < 5e3;) await souffle(8); gl.deleteSync(f); }
   if (kit) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 2); gl.generateMipmap(gl.TEXTURE_2D); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
   const ev = gl.createVertexArray();
 
@@ -316,16 +348,21 @@ export async function createGL(canvas, base, ver = "", kit = false) {
 
   // Les modèles : un tampon par bibliothèque, un VAO par modèle.
   const rb = gl.createBuffer(), inst = new Float32Array(16384), models = {}; gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, rb); gl.bufferData(gl.ARRAY_BUFFER, inst.byteLength, gl.DYNAMIC_DRAW);
-  const ajouter = (lib, buf) => {
-    const vb = gl.createBuffer(), ib = gl.createBuffer(), nb = lib.verts * lib.stride, S = new Uint8Array(buf, 0, nb), I = new Uint16Array(buf, nb, lib.indices), P = new Int16Array(buf, 0, nb / 2), B = new Int8Array(buf, 0, nb), lot = { ib, w: 2, fin: lib.indices, faire: (M) => [[10, [11, 12, 13, 15, 16, 17, 18, 19]], [12, [11, 12, 13, 15]], [10, [12, 13]]].map(([j, cle]) => fondre(S, P, B, I, M[j], M[j + 1], M[0], 100, cle, cle.length < 5)) }, place = lib.indices + Object.values(lib.models).reduce((a, M) => a + 2 * M[11] + M[13], 0); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, S, gl.STATIC_DRAW); let k = 0;
-    for (const [name, [v0, , ...q]] of Object.entries(lib.models)) {
+  /** Les os dont un modèle se sert, et la boîte de ce que chacun porte : [os, centre, demi-taille]. */
+  const osDe = (m) => {
+    if (m.os) return m.os; const { S, P } = m.lotS, B = new Map(); for (let i = m.M0, n = i + m.nv; i < n; i++) for (const j of S[i * 20 + 14] ? [12, 13] : [12]) { const o = S[i * 20 + j]; let b = B.get(o); if (!b) B.set(o, (b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9])); for (let c = 0; c < 3; c++) { const v = P[i * 10 + c] * .01; if (v < b[c]) b[c] = v; if (v > b[c + 3]) b[c + 3] = v; } }
+    return (m.os = [...B].map(([o, b]) => [o * 12, (b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2, (b[3] - b[0]) / 2, (b[4] - b[1]) / 2, (b[5] - b[2]) / 2]));
+  };
+  let nm = 0; const ajouter = (lib, buf) => {
+    const vb = gl.createBuffer(), ib = gl.createBuffer(), nb = lib.verts * lib.stride, S = new Uint8Array(buf, 0, nb), I = new Uint16Array(buf, nb, lib.indices), P = new Int16Array(buf, 0, nb / 2), B = new Int8Array(buf, 0, nb), lot = { ib, w: 2, fin: lib.indices, faire: (M) => [[10, [11, 12, 13, 15, 16, 17, 18, 19]], [12, [11, 12, 13, 15]], [10, [12, 13]]].map(([j, cle]) => fondre(S, P, B, I, M[j], M[j + 1], M[0], 100, cle, cle.length < 5)), S, P }, place = lib.indices + Object.values(lib.models).reduce((a, M) => a + 2 * M[11] + M[13], 0); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, S, gl.STATIC_DRAW); let k = 0;
+    for (const [name, [v0, nv, ...q]] of Object.entries(lib.models)) {
       const vao = gl.createVertexArray(), o = v0 * lib.stride; gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); if (!k++) { gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, place * 2, gl.STATIC_DRAW); gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, I); }
       gl.bindBuffer(gl.ARRAY_BUFFER, vb);
       for (let i = 0; i < 6; i++) gl.enableVertexAttribArray(i);
       gl.vertexAttribPointer(0, 3, gl.SHORT, false, 20, o); gl.vertexAttribPointer(1, 3, gl.BYTE, true, 20, o + 8); gl.vertexAttribPointer(2, 1, gl.UNSIGNED_BYTE, false, 20, o + 11);
       gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, false, 20, o + 12); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, 20, o + 16); gl.vertexAttribDivisor(5, 1);
-      models[name] = { vao, l: [q.slice(0, 4), q.slice(4, 8), q.slice(8, 12), q.slice(8, 12), q.slice(8, 10)], lot, M: lib.models[name], rows: [], at: [0, 0], sh: [0, 0], cnt: [0, 0] };
+      models[name] = { id: ++nm, nom: name, nv, vao, l: [q.slice(0, 4), q.slice(4, 8), q.slice(8, 12), q.slice(8, 12), q.slice(8, 10)], lot, M: lib.models[name], M0: v0, lotS: lot, rows: [], at: [0, 0], sh: [0, 0], cnt: [0, 0] };
     }
     gl.bindVertexArray(null);
   };
@@ -395,9 +432,9 @@ export async function createGL(canvas, base, ver = "", kit = false) {
   /** Les salles du cadre : les vitres ou le reste, le plein ou le trait. sauf : celles que la toile porte déjà. */
   const salles = (C, glass, trait, sauf = null) => {
     const { G, lod, pres, inn, night: out } = C, u = pSet.u, sn = G.snow; let lie = null;
-    for (const [q, M, l] of C.seen) {
-      if (sauf?.has(q)) continue; let on = false; for (const g of l) if ((g.n === "glass") === glass && g.l[lod][1 + trait]) {
-        if (!on) { on = true; const dim = (C.dims ? C.dims.get(q) : q.dim) || 0, k = 1 - dim, n = q.in ? inn : out, kh = q.in ? G.hall : 0; gl.uniform3f(u.uOff, q.x, q.y, q.z || 0); gl.uniform4f(u.uB, ...M.light); gl.uniform4f(u.uA, ...M.uv); gl.uniform4f(u.uGap, ...(q.gap || [0, 0, 0, 0])); gl.uniform1f(u.uFade, q.m === "tout" || q.m === "site" ? 14 : M.lot ? 1e6 : q.v ? -1 : 0); gl.uniform1f(u.uSnow, q.m === "site" ? sn : 0); gl.uniform3f(u.uNight, n[0], n[1], n[2]); gl.uniform3f(u.uDim, k, k, 1 - dim * .8); gl.uniform3f(u.uHall, 1 - kh, 1 - kh, 1 - kh * .8); }
+    for (const s of C.seen) {
+      const [q, M, l] = s; if (sauf?.has(q)) continue; let on = false; for (const g of l) if ((g.n === "glass") === glass && g.l[lod][1 + trait]) {
+        if (!on) { on = true; if (!s[3]) { const dim = (C.dims ? C.dims.get(q) : q.dim) || 0, k = 1 - dim, n = q.in ? inn : out, kh = q.in ? G.hall : 0; s[3] = new Float32Array([q.x, q.y, q.z || 0, q.m === "tout" || q.m === "site" ? 14 : M.lot ? 1e6 : q.v ? -1 : 0, ...M.light, ...M.uv, ...(q.gap || [0, 0, 0, 0]), n[0], n[1], n[2], q.m === "site" ? sn : 0, k, k, 1 - dim * .8, 0, 1 - kh, 1 - kh, 1 - kh * .8, 0]); } gl.uniform4fv(u["uQ[0]"], s[3]); }
         const rond = pres && !M.lot && fin("k", g.l[0][0], g.l[0][1], g.l[0][0] + g.l[0][1], g.l[0][2]), vao = rond ? rond.vao : M.lot ? murs.vao : sv; if (vao !== lie) gl.bindVertexArray(lie = vao); const [i, f, t] = rond ? [0, rond.f, rond.t] : g.l[lod]; gl.drawElements(gl.TRIANGLES, trait ? t : f, gl.UNSIGNED_INT, (trait ? i + f : i) * 4);
       }
     }
@@ -451,7 +488,7 @@ export async function createGL(canvas, base, ver = "", kit = false) {
     const U = (x) => (x - p.x) * p.r / L.w, V = (y) => 1 - (y - p.y) * p.r / L.h; gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, L.c); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, L.z); gl.uniform4f(pC.u.uO, x0, y0, x1, y1); gl.uniform4f(pC.u.uS, U(x0), V(y0), U(x1), V(y1)); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
   /** Le décor de cette image, depuis la toile ; ce qu'il faut peindre pour la suite l'est un peu à chaque fois. */
-  const deLaToile = (G, cam, vw, vh, d, night, nu, fond) => {
+  const deLaToile = (G, cam, vw, vh, d, night, nu, fond, cible = null) => {
     const now = performance.now(), dt = now - tDer; tDer = now;
     const cle = [G.snow, G.pluie, G.sec, Math.round(G.hall * 40), ...night.map((v) => Math.round(v * 100)), ...G.layout.map((q) => (q.hide || q.z ? "-" : Math.round((q.dim || 0) * 25)))].join(), bon = (L) => L && L.lay === G.layout && L.ville === ville; if (!bon(devant)) { rendre(ancien); rendre(devant); devant = ancien = null; } if (!bon(chantier)) { rendre(chantier); chantier = null; } if (!bon(carte)) { rendre(carte); carte = null; }
     // La caméra glisse : on peint d'avance du côté où elle va.
@@ -470,11 +507,78 @@ export async function createGL(canvas, base, ver = "", kit = false) {
       if (dt < 1000) rythme = Math.max(.34, Math.min(8, rythme * (dt > 55 ? .85 : dt < 36 ? 1.08 : 1))); dette += presse || manque ? Math.max(3, rythme) : rythme; const n = Math.floor(dette); dette -= n;
       if (n && peindre(G, chantier, n)) { if (chantier.carte) { rendre(carte); carte = chantier; } else { rendre(ancien); ancien = devant; ancien.t = now; devant = chantier; } chantier = null; }
     }
-    gl.viewport(0, 0, canvas.width, canvas.height); gl.useProgram(pC.p); gl.uniform2f(pC.u.uView, vw, vh); gl.uniform1i(pC.u.uC, 4); gl.uniform1i(pC.u.uZ, 5); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.ALWAYS); gl.depthMask(true); gl.bindVertexArray(ev);
-    if (!couvre(devant, cam, vw, vh)) coller(carte, cam, vw, vh); const a = ancien ? (now - ancien.t) / FONDU : 1; if (ancien && (a >= 1 || Math.abs(ancien.k / cam.k - 1) > .001 || !couvre(ancien, cam, vw, vh))) { rendre(ancien); ancien = null; }
-    if (ancien) { coller(ancien, cam, vw, vh); gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, a); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); } coller(devant, cam, vw, vh); gl.disable(gl.BLEND); gl.depthFunc(gl.LEQUAL);
-    const p = place(devant, cam), kx = p.r / devant.w / d, ky = p.r / devant.h / d, masque = [kx, ky, -p.x * p.r / devant.w, 1 - (vh - p.y) * p.r / devant.h]; return (P) => { gl.uniform1i(P.u.uC, 4); gl.uniform4f(P.u.uQ, ...masque); };
+    gl.bindFramebuffer(gl.FRAMEBUFFER, cible); gl.viewport(0, 0, canvas.width, canvas.height); gl.useProgram(pC.p); gl.uniform2f(pC.u.uView, vw, vh); gl.uniform1i(pC.u.uC, 4); gl.uniform1i(pC.u.uZ, 5); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.ALWAYS); gl.depthMask(true); gl.bindVertexArray(ev);
+    const plein = couvre(devant, cam, vw, vh), a = ancien ? (now - ancien.t) / FONDU : 1; if (ancien && (a >= 1 || Math.abs(ancien.k / cam.k - 1) > .001 || !couvre(ancien, cam, vw, vh))) { rendre(ancien); ancien = null; }
+    const net = plein && !ancien, poser_ = () => { if (!plein) coller(carte, cam, vw, vh); if (ancien) { coller(ancien, cam, vw, vh); gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, a); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); } coller(devant, cam, vw, vh); gl.disable(gl.BLEND); }; if (!cible) poser_(); gl.depthFunc(gl.LEQUAL);
+    const p = place(devant, cam), kx = p.r / devant.w / d, ky = p.r / devant.h / d, masque = [kx, ky, -p.x * p.r / devant.w, 1 - (vh - p.y) * p.r / devant.h]; return Object.assign((P) => { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, devant.c); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, devant.z); gl.uniform1i(P.u.uC, 4); gl.uniform4f(P.u.uQ, ...masque); }, { net, toile: devant, poser: () => { gl.depthFunc(gl.ALWAYS); poser_(); gl.depthFunc(gl.LEQUAL); } });
   };
+
+  /* ---------- D'un instant à l'autre ----------
+     Une prise : les lignes et les modèles d'un instant. Les lignes n'ont pas de nom ; apparier retrouve, pour chacune, celle qu'elle était à la prise d'avant : même
+     modèle, au plus près, de mêmes couleurs. cle : son modèle ; nb : ses os ; tl : sa taille ; de : sa ligne d'avant, -1 si elle vient d'arriver. */
+  const photographier = (q) => {
+    const N = nrow; q ??= { rows: new Float32Array(rows.length), cle: new Int32Array(MAXROWS), nb: new Uint8Array(MAXROWS), tl: new Float32Array(MAXROWS), de: new Int32Array(MAXROWS) }; q.n = N; q.rows.set(rows.subarray(0, N * ROWW * 4)); q.cle.fill(0, 0, N); q.nb.fill(0, 0, N); q.tl.fill(1, 0, N);
+    for (const M of used) { let nb = 0, tl = 1; for (const l of osDe(M)) { nb = Math.max(nb, l[0] / 12 + 1); tl = Math.max(tl, l[4] + Math.abs(l[1]), l[5] + Math.abs(l[2]), l[6]); } for (const r0 of M.rows) { const r = r0 < 0 ? -1 - r0 : r0; if (!q.cle[r] || M.nom === "head") q.cle[r] = M.id; if (nb > q.nb[r]) q.nb[r] = nb; if (tl > q.tl[r]) q.tl[r] = tl; } } return q;
+  };
+  const apparier = (A, B) => {
+    const par = new Map(), S = ROWW * 4, a = A.rows, b = B.rows; for (let i = 0; i < A.n; i++) { const l = par.get(A.cle[i]); if (l) l.push(i); else par.set(A.cle[i], [i]); }
+    for (let i = 0; i < B.n; i++) { B.de[i] = -1; const l = par.get(B.cle[i]), o = i * S; if (!l || !B.cle[i]) continue; let m = B.tl[i] > 12 ? 30 : 12; for (const j of l) { const p = j * S; let d = Math.abs(a[p + 3] - b[o + 3]); if (d >= m) continue; d += Math.abs(a[p + 7] - b[o + 7]) + Math.abs(a[p + 11] - b[o + 11]); if (d >= m) continue; for (let c = 192; c < 208; c++) d += Math.abs(a[p + c] - b[o + c]); if (d < m) { m = d; B.de[i] = j; } } }
+  };
+
+  /* ---------- La retouche ----------
+     Sans carte graphique, ce sont les gens qui coûtent : des centaines de milliers de triangles par image, alors que presque personne ne bouge. L'image d'avant reste donc
+     dans un tampon à nous (vive), couleurs et profondeur. Qui a bougé de moins d'un tiers de pixel est redonné tel qu'il a été peint (figer). L'écran est découpé en carreaux ; chacun a une empreinte, faite de tout ce qui y passe.
+     Même empreinte : on n'y touche pas. Sinon le décor y est remis, et ceux qui le croisent redessinés, sans déborder (le pochoir : 128, ce qui ne change pas). La caméra
+     glisse d'un nombre entier de pixels : le tampon glisse avec elle. Un zoom, une toile neuve : tout est refait. */
+  const CASE = 16; let vive = null, autre = null, etat = null, peints = null, bufD = null, vaoD = null, boites = new Int16Array(65536), hl = new Int32Array(MAXROWS), hv = new Int32Array(MAXROWS), tour = 0;
+  const tampon = (w, h) => { const L = { w, h, fb: gl.createFramebuffer(), c: gl.createRenderbuffer(), z: gl.createRenderbuffer() }; gl.bindFramebuffer(gl.FRAMEBUFFER, L.fb); for (const [r, f, ou] of [[L.c, gl.RGBA8, gl.COLOR_ATTACHMENT0], [L.z, gl.DEPTH24_STENCIL8, gl.DEPTH_STENCIL_ATTACHMENT]]) { gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorage(gl.RENDERBUFFER, f, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, ou, gl.RENDERBUFFER, r); } gl.bindFramebuffer(gl.FRAMEBUFFER, null); return L; };
+  const defaire = (L) => { if (L) { gl.deleteFramebuffer(L.fb); gl.deleteRenderbuffer(L.c); gl.deleteRenderbuffer(L.z); } };
+  const copier = (de, vers, dx, dy, quoi) => { const { w, h } = de, x0 = Math.max(0, dx), x1 = Math.min(w, w + dx), y0 = Math.max(0, -dy), y1 = Math.min(h, h - dy); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, de.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, vers ? vers.fb : null); gl.blitFramebuffer(x0 - dx, y0 + dy, x1 - dx, y1 + dy, x0, y0, x1, y1, quoi, gl.NEAREST); };      // dy vers le bas de l'écran
+  /** L'empreinte de chaque carreau pour cette image, et la liste de ceux à refaire. Rend null s'il n'y en a aucun. */
+  const relever = (C, garnir, tout) => {
+    const { cam, d } = C, e = cam.k * d, X0 = Math.round(cam.ox * d), Y0 = Math.round(cam.oy * d), w = canvas.width, h = canvas.height, i0 = Math.floor(-X0 / CASE), j0 = Math.floor(-Y0 / CASE), nx = Math.floor((w - 1 - X0) / CASE) - i0 + 1, ny = Math.floor((h - 1 - Y0) / CASE) - j0 + 1, T = new Int32Array(nx * ny), m = Math.ceil(C.ink * d) + 2; tour++;
+    let b = 0; const dans = (u0, v0, u1, v1) => { if (b + 4 > boites.length) { const q = new Int16Array(2 * boites.length); q.set(boites); boites = q; } boites[b] = Math.max(0, Math.floor((u0 * e - m) / CASE) - i0); boites[b + 1] = Math.max(0, Math.floor((v0 * e - m) / CASE) - j0); boites[b + 2] = Math.min(nx - 1, Math.floor((u1 * e + m) / CASE) - i0); boites[b + 3] = Math.min(ny - 1, Math.floor((v1 * e + m) / CASE) - j0); b += 4; };
+    const poinconner = (a, k) => { k ^= k >>> 15; k = Math.imul(k, 0x2c1b3c6d); k ^= k >>> 12; k = Math.imul(k, 0x297a2d39); k ^= k >>> 15; for (; a < b; a += 4) for (let y = boites[a + 1]; y <= boites[a + 3]; y++) for (let x = boites[a]; x <= boites[a + 2]; x++) T[y * nx + x] += k; };
+    for (const M of used) { const os = osDe(M); for (const r0 of M.rows) {
+      const r = r0 < 0 ? -1 - r0 : r0, o = r * ROWW * 4, deb = b; if (hv[r] !== tour) { hv[r] = tour; let k = 7; for (let i = o + 192; i < o + 226; i++) k = Math.imul(k ^ Math.round(rows[i] * 96), 16777619); for (let i = o + 227; i < o + 236; i++) k = Math.imul(k ^ Math.round(rows[i] * 32), 16777619); hl[r] = k; }
+      let k = Math.imul(hl[r] ^ M.id * 2 + (r0 < 0), 16777619); const fz = rows[o + 226];
+      for (const [q, cx, cy, cz, ex, ey, ez] of os) {
+        const p = o + q, a0 = rows[p], a1 = rows[p + 1], a2 = rows[p + 2], a3 = rows[p + 3], b0 = rows[p + 4], b1 = rows[p + 5], b2 = rows[p + 6], b3 = rows[p + 7], c0 = rows[p + 8], c1 = rows[p + 9], c2 = rows[p + 10], c3 = rows[p + 11];
+        const x = a0 * cx + a1 * cy + a2 * cz + a3, y = b0 * cx + b1 * cy + b2 * cz + b3, z = c0 * cx + c1 * cy + c2 * cz + c3, u = (x - y) * .8660254, v = (x + y) / 2 - z, hu = (Math.abs(a0 - b0) * ex + Math.abs(a1 - b1) * ey + Math.abs(a2 - b2) * ez) * .8660254, hh = Math.abs((a0 + b0) / 2 - c0) * ex + Math.abs((a1 + b1) / 2 - c1) * ey + Math.abs((a2 + b2) / 2 - c2) * ez;
+        dans(u - hu, v - hh, u + hu, v + hh); if (r0 >= 0) { const hz = Math.abs(c0) * ex + Math.abs(c1) * ey + Math.abs(c2) * ez, s0 = Math.max(0, z - fz - hz), s1 = Math.max(0, z - fz + hz); dans(u - hu + 1.055 * s0 - .5 * hz, v - hh + .814 * s0 - hz, u + hu + 1.055 * s1, v + hh + .814 * s1); }      // le morceau, puis son ombre au sol
+        for (let i = p; i < p + 12; i++) k = Math.imul(k ^ Math.round(rows[i] * 512), 16777619);
+      }
+      poinconner(deb, k);
+    } }
+    const mettre = (u0, v0, u1, v1, k) => { const a = b; dans(u0, v0, u1, v1); poinconner(a, k); b = a; };
+    const mele = (l, f) => { let k = 11; for (const v of l) k = Math.imul(k ^ Math.round(v * f), 16777619); return k; };
+    for (const [i, [x, y, z, a, h, t, D]] of scr.entries()) { const r = Math.abs(a) / 2, u = (x - y) * .8660254, v = (x + y) / 2 - z; mettre(u - r, v - h - r, u + r, v + r, mele([x, y, t, a, D[1] || 0, D[2] || 0, D[3] || 0, Math.floor((D[0] || 0) * 10 + i * .37) / 8], 8)); }      // un écran vit à dix images par seconde, chacun à son tour
+    for (const [x, y, z, a, h, c, s, rgb, f, air = 0] of pools) { const r = Math.max(a, h) * 1.42, u = (x - y) * .8660254, v = (x + y) / 2 - z; mettre(u - r, v - r, u + r, v + r, mele([x * 4, y * 4, z, a, h, c * 8, s * 8, ...rgb.map((q) => q * 12), f, air], 8)); }
+    const E = etat, dx = E ? X0 - E.X0 : 0, dy = E ? Y0 - E.Y0 : 0, bouge = dx || dy, sale = new Uint8Array(nx * ny), R = []; let n = 0;
+    for (let y = 0; y < ny; y++) for (let x = 0, de = -1; x <= nx; x++) {
+      let s = false; if (x < nx) { s = tout; if (!s) { const a = x + i0 - E.i0, c = y + j0 - E.j0; s = a < 0 || c < 0 || a >= E.nx || c >= E.ny || E.T[c * E.nx + a] !== T[y * nx + x]; if (!s && bouge) { const x0 = Math.max(0, (x + i0) * CASE + X0) - dx, x1 = Math.min(w, (x + i0 + 1) * CASE + X0) - dx, y0 = Math.max(0, (y + j0) * CASE + Y0) - dy, y1 = Math.min(h, (y + j0 + 1) * CASE + Y0) - dy; s = x0 < 0 || y0 < 0 || x1 > w || y1 > h; } } if (s) { sale[y * nx + x] = 1; n++; } }
+      if (s && de < 0) de = x; else if (!s && de >= 0) { R.push(Math.max(0, (de + i0) * CASE + X0), Math.max(0, (y + j0) * CASE + Y0), Math.min(w, (x + i0) * CASE + X0), Math.min(h, (y + j0 + 1) * CASE + Y0)); de = -1; }
+    }
+    etat = { X0, Y0, i0, j0, nx, ny, T, k: cam.k, toile: garnir.toile, net: garnir.net, night: C.night, hall: C.G.hall };
+    b = 0; for (const M of used) M.vus = M.rows.filter((r) => { const f = b + 4 * M.os.length * (r < 0 ? 1 : 2); let a = b; b = f; for (; a < f; a += 4) for (let y = boites[a + 1]; y <= boites[a + 3]; y++) for (let x = boites[a]; x <= boites[a + 2]; x++) if (sale[y * nx + x]) return true; return false; });
+    return { R, n, dx, dy, part: n / (nx * ny) };
+  };
+  /** Ce qui n'a pas bougé d'un tiers de pixel depuis qu'on l'a peint reprend ses nombres d'alors ; on retient ce qui sera peint. */
+  const figer = (e) => {
+    const q = photographier(peints?.[1]), A = peints?.[0]; if (A) { apparier(A, q); for (let i = 0; i < q.n; i++) { const j = q.de[i]; if (j < 0) continue; const o = i * ROWW * 4, p = j * ROWW * 4, B = A.rows; let ok = true; for (let c = 0; ok && c < q.nb[i] * 12; c++) if (Math.abs(rows[o + c] - B[p + c]) * ((c & 3) === 3 ? 1 : q.tl[i]) * e > .33) ok = false; if (ok) { rows.set(B.subarray(p, p + q.nb[i] * 12), o); q.rows.set(B.subarray(p, p + q.nb[i] * 12), o); } } }
+    peints = [q, A];
+  };
+  const pochoir = () => { gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.EQUAL, 0, 128); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP); };
+  /** Prépare le tampon : ce qui reste, ce qui est à refaire. Rend faux si l'image est la même qu'avant. */
+  const retoucher = (C, garnir, tout, fond) => {
+    tout ||= !etat || etat.k !== C.cam.k || etat.toile !== garnir.toile || !etat.net || !garnir.net || Math.abs(etat.hall - C.G.hall) > .004 || etat.night.some((v, i) => Math.abs(v - C.night[i]) > .004); if (!tout && Math.abs(Math.round(C.cam.ox * C.d) - etat.X0) > canvas.width * .7) tout = true;
+    figer(C.cam.k * C.d); const q = relever(C, garnir, tout); if (!tout && (q.dx || q.dy)) { copier(vive, autre, q.dx, q.dy, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); [vive, autre] = [autre, vive]; } else if (!q.n) return false; gl.bindFramebuffer(gl.FRAMEBUFFER, vive.fb);
+    gl.clearStencil(tout ? 0 : 128); gl.clear(tout ? gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT : gl.STENCIL_BUFFER_BIT); if (!garnir.net) { gl.disable(gl.STENCIL_TEST); garnir.poser(); return q; } if (!q.n) return q;
+    if (!bufD) { bufD = gl.createBuffer(); vaoD = gl.createVertexArray(); gl.bindVertexArray(vaoD); gl.bindBuffer(gl.ARRAY_BUFFER, bufD); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(0, 1); }
+    gl.bindVertexArray(vaoD); gl.bindBuffer(gl.ARRAY_BUFFER, bufD); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(q.R), gl.STREAM_DRAW); gl.useProgram(pD.p); garnir(pD); gl.uniform1i(pD.u.uZ, 5); gl.uniform2f(pD.u.uView, canvas.width, canvas.height); gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.ALWAYS, 0, 255); gl.stencilOp(gl.REPLACE, gl.REPLACE, gl.REPLACE); gl.depthFunc(gl.ALWAYS); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, q.R.length / 4); gl.depthFunc(gl.LEQUAL); return q;
+  };
+  // Deux prises de la scène, l'avant-dernière et la dernière : meler dessine entre les deux. os3 : un os de l'une à l'autre ; s'il a tourné de plus d'un sixième de tour, il saute.
+  let prise0 = null, prise1 = null; const os3 = (a, p, b, q, o, u) => { let s = 0, n = 0; for (const c of [0, 1, 2, 4, 5, 6, 8, 9, 10]) { s += a[p + c] * b[q + c]; n += b[q + c] * b[q + c]; } if (s < .7 * n) { const [A, i] = u < .5 ? [a, p] : [b, q]; for (let c = 0; c < 12; c++) rows[o + c] = A[i + c]; } else for (let c = 0; c < 12; c++) rows[o + c] = a[p + c] + (b[q + c] - a[p + c]) * u; };
   let W = 0, H = 0, dpr = 1, reprise = false, nrow = 0, used = [], scr = [], pools = [];
   return {
     lib, rows, lent /* pas de carte graphique */, toile: lent /* le décor gardé d'une image à l'autre ; partie.js l'allume aussi quand l'appareil peine */, pr: 2, riche: true /* les détails de près ; partie.js les coupe si l'appareil peine */, snow: 0, pluie: 0 /* 1 : il pleut, le sol est mouillé */, sec: 0 /* la canicule : l'herbe jaunie */, temps: 0 /* le vent, l'eau */,
@@ -501,6 +605,15 @@ export async function createGL(canvas, base, ver = "", kit = false) {
     },
     /** Dessine un modèle avec la ligne qui commence en o ; shadow : il porte une ombre. */
     draw(name, o, shadow = true) { const m = models[name]; if (!m) throw new Error("modèle inconnu : " + name); if (!m.rows.length) used.push(m); m.rows.push(shadow ? o / (ROWW * 4) : -1 - o / (ROWW * 4)); },
+    /** Un appareil trop lent (partie.js) : la scène ne se calcule plus qu'une dizaine de fois par seconde ; garder en retient une prise, meler(u) en refait une image, de l'avant-dernière (0) à la dernière (1). */
+    garder() { const q = photographier(prise0); prise0 = prise1; prise1 = q; q.mod = used.map((m) => [m, m.rows.slice()]); q.scr = scr; q.pools = pools; q.temps = this.temps; if (prise0) apparier(prise0, q); else q.de.fill(-1, 0, q.n); },
+    oublier() { prise0 = prise1 = null; },
+    meler(u) {
+      const A = prise0, B = prise1, S = ROWW * 4, L = (a, b) => a + (b - a) * u; this.begin(); nrow = B.n; rows.set(B.rows.subarray(0, nrow * S)); for (const [m, l] of B.mod) { used.push(m); for (const r of l) m.rows.push(r); } scr = B.scr; pools = B.pools; if (!A) return;
+      for (let i = 0; i < nrow; i++) { const j = B.de[i]; if (j < 0) continue; const o = i * S, p = j * S; for (let k = 0; k < B.nb[i]; k++) os3(A.rows, p + k * 12, B.rows, o + k * 12, o + k * 12, u); rows[o + 224] = L(A.rows[p + 224], B.rows[o + 224]); rows[o + 226] = L(A.rows[p + 226], B.rows[o + 226]); }
+      this.temps = L(A.temps, B.temps); scr = scr.map((q, i) => { const a = A.scr[i]; return a && a[0] === q[0] && a[1] === q[1] ? [...q.slice(0, 6), [L(a[6][0] || 0, q[6][0] || 0), ...q[6].slice(1)]] : q; });
+      if (A.pools.length === pools.length) pools = pools.map((q, i) => { const a = A.pools[i]; return Math.abs(a[0] - q[0]) + Math.abs(a[1] - q[1]) < 12 && a[3] === q[3] ? [L(a[0], q[0]), L(a[1], q[1]), ...q.slice(2)] : q; });
+    },
     /* vide : une couleur de fond, sans ville autour. Pour les images détourées (art/), rendues deux fois, sur blanc puis sur noir. */
     render(view, cam, night) {
       if (gl.isContextLost()) return;
@@ -508,26 +621,27 @@ export async function createGL(canvas, base, ver = "", kit = false) {
       if (vig) reprise = true; else if (reprise) { reprise = false; if (view[0] === W && view[1] === H) return; }      // après un portrait, l'image entière arrive tout de suite
       if (!vig && (view[0] !== W || view[1] !== H || d !== dpr)) { W = view[0]; H = view[1]; dpr = d; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
       const [vw, vh] = vig ? view : [W, H]; if (vig) gl.viewport(0, canvas.height - vh * d, vw * d, vh * d); else gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.stencilMask(255); gl.depthMask(true); if (this.pluie && this.layout.length) night = night.map((v, i) => v * [.90, .93, .97][i]); const sn = this.snow, nn = Math.max(0, Math.min(1, (night[0] - .66) / .34)), nu = nn * nn * (3 - 2 * nn), avec = ville && this.layout.length > 0 && !this.vide, fond = [.894, .925, .949].map((v, i) => v * night[i] * (.62 + .38 * nu)), cl = this.vide || (avec ? fond : [.725, .89, .627].map((v, i) => (v + ([.95, .975, 1][i] * ([.80, .86, .86][i] * (1 - nu) + nu) - v) * sn * .9) * night[i])); gl.clearColor(...cl, 1); gl.clearDepth(1); gl.clearStencil(0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+      gl.stencilMask(255); gl.depthMask(true); if (this.pluie && this.layout.length) night = night.map((v, i) => v * [.90, .93, .97][i]); const sn = this.snow, nn = Math.max(0, Math.min(1, (night[0] - .66) / .34)), nu = nn * nn * (3 - 2 * nn), avec = ville && this.layout.length > 0 && !this.vide, fond = [.894, .925, .949].map((v, i) => v * night[i] * (.62 + .38 * nu)), cl = this.vide || (avec ? fond : [.725, .89, .627].map((v, i) => (v + ([.95, .975, 1][i] * ([.80, .86, .86][i] * (1 - nu) + nu) - v) * sn * .9) * night[i])); const toile = this.toile && avec && !vig && tissable(), vif = toile && lent; gl.clearColor(...cl, 1); gl.clearDepth(1); gl.clearStencil(0); if (!vif) { if (etat) etat.sale = true; gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT); } else if (vive?.w !== canvas.width || vive.h !== canvas.height) { defaire(vive); defaire(autre); vive = tampon(canvas.width, canvas.height); autre = tampon(canvas.width, canvas.height); etat = null; }
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST);
-      const toile = this.toile && avec && !vig && tissable(); if (toile) cam = { k: cam.k, ox: Math.round(cam.ox * d) / d, oy: Math.round(cam.oy * d) / d };      // au point près : la toile glisse sans se flouter
-      const C = cadrer(this, cam, vw, vh, d, night), { a0, a1, b0, b1, px, lod, lp, ink } = C, garnir = toile && deLaToile(this, cam, vw, vh, d, night, nu, fond), pp = toile ? pPt : pP, ps = toile ? pSt : pS;
-      if (!toile) decor(C, avec, fond); else if (C.seen.some(([q]) => !devant.dedans.has(q))) decor(C, false, fond, devant.dedans);      // une salle qui se pose à peine : à part
-      if (scr.length) { use(pScr, C); gl.bindVertexArray(ev); for (const [x, y, z, w, h, t, d] of scr) { gl.uniform4f(pScr.u.uO, x, y, z, 0); gl.uniform4f(pScr.u.uS, Math.abs(w), h, t, w < 0 ? 1 : 0); gl.uniform4f(pScr.u.uD, d[0] || 0, d[1] || 0, d[2] || 0, d[3] || 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } }
-      if (pools.length) { use(pp, C); if (toile) { garnir(pp); gl.uniform1f(pp.u.uA, noirVille(this, nu)); } gl.bindVertexArray(ev); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); for (const [x, y, z, a, b, c, s, k, f, air = 0] of pools) { gl.uniform4f(pp.u.uO, x, y, z, air); gl.uniform4f(pp.u.uS, a, b, c, s); gl.uniform4f(pp.u.uD, k[0], k[1], k[2], f); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } gl.depthMask(true); gl.disable(gl.BLEND); }
-      if (!nrow) return;
+      if (toile) cam = { k: cam.k, ox: Math.round(cam.ox * d) / d, oy: Math.round(cam.oy * d) / d };      // au point près : la toile glisse sans se flouter
+      const C = cadrer(this, cam, vw, vh, d, night), { a0, a1, b0, b1, px, lod, lp, ink } = C, garnir = toile && deLaToile(this, cam, vw, vh, d, night, nu, fond, vif ? vive.fb : null), pp = toile ? pPt : pP, ps = toile ? pSt : pS;
+      const neuves = toile && C.seen.some(([q]) => !devant.dedans.has(q)), pluie = avec && (this.pluie || sn), sale = etat?.sale; let ret = null; if (vif) { ret = retoucher(C, garnir, neuves || this.tout, fond); this.refait = ret ? ret.part : 0; if (neuves) etat.net = false; if (!ret && !sale && !pluie) return gl.bindFramebuffer(gl.FRAMEBUFFER, null); if (ret && !ret.n) ret = false; }
+      const peint = !vif || ret; if (!toile) decor(C, avec, fond); else if (neuves) decor(C, false, fond, devant.dedans);      // une salle qui se pose à peine : à part
+      if (vif) pochoir(); if (peint && scr.length) { use(pScr, C); gl.bindVertexArray(ev); for (const [x, y, z, w, h, t, d] of scr) { gl.uniform4f(pScr.u.uO, x, y, z, 0); gl.uniform4f(pScr.u.uS, Math.abs(w), h, t, w < 0 ? 1 : 0); gl.uniform4f(pScr.u.uD, d[0] || 0, d[1] || 0, d[2] || 0, d[3] || 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } }
+      if (peint && pools.length) { use(pp, C); if (toile) { garnir(pp); gl.uniform1f(pp.u.uA, noirVille(this, nu)); } gl.bindVertexArray(ev); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); for (const [x, y, z, a, b, c, s, k, f, air = 0] of pools) { gl.uniform4f(pp.u.uO, x, y, z, air); gl.uniform4f(pp.u.uS, a, b, c, s); gl.uniform4f(pp.u.uD, k[0], k[1], k[2], f); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } gl.depthMask(true); gl.disable(gl.BLEND); }
+      if (peint && nrow) {
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, rt); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ROWW, nrow, gl.RGBA, gl.FLOAT, rows);
       // Les exemplaires de chaque modèle, d'abord ceux qui font de l'ombre.
       let n = 0;
       for (const m of used) for (const f of [0, 1]) {      // les opaques, puis ceux qui se fondent
-        m.at[f] = n; const net = (r) => (rows[(r < 0 ? -1 - r : r) * ROWW * 4 + 224] < .995) == f;
-        for (const r of m.rows) if (r >= 0 && net(r)) inst[n++] = r; m.sh[f] = n - m.at[f]; for (const r of m.rows) if (r < 0 && net(r)) inst[n++] = -1 - r; m.cnt[f] = n - m.at[f];
+        m.at[f] = n; const l = vif ? m.vus : m.rows, net = (r) => (rows[(r < 0 ? -1 - r : r) * ROWW * 4 + 224] < .995) == f;
+        for (const r of l) if (r >= 0 && net(r)) inst[n++] = r; m.sh[f] = n - m.at[f]; for (const r of l) if (r < 0 && net(r)) inst[n++] = -1 - r; m.cnt[f] = n - m.at[f];
       }
       gl.bindBuffer(gl.ARRAY_BUFFER, rb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, inst, 0, n);
-      const all = (count, f, j, k) => { for (const m of used) { const c = m[count][f]; if (!c) continue; if (j > 2 && m.M) alleger(m); gl.bindVertexArray(m.vao); gl.vertexAttribPointer(5, 1, gl.FLOAT, false, 4, m.at[f] * 4); if (m.l[j][k + 1]) gl.drawElementsInstanced(gl.TRIANGLES, m.l[j][k + 1], gl.UNSIGNED_SHORT, m.l[j][k] * 2, c); } };
+      const all = (count, f, j, k) => { for (const m of used) { const c = m[count][f]; if (!c) continue; if (j > 2 && m.M) alleger(m); if (!m.l[j][k + 1]) continue; gl.bindVertexArray(m.vao); if (m.ou !== m.at[f]) gl.vertexAttribPointer(5, 1, gl.FLOAT, false, 4, (m.ou = m.at[f]) * 4); gl.drawElementsInstanced(gl.TRIANGLES, m.l[j][k + 1], gl.UNSIGNED_SHORT, m.l[j][k] * 2, c); } };
       ombrer(); if (avec && !toile) ombresVille(C, nu);
       use(ps, C); gl.uniform1i(ps.u.uR, 2); gl.uniform1f(ps.u.uA, .24); if (toile) garnir(ps); for (const f of [0, 1]) all("sh", f, px < OMBRE ? 4 : px < 14 ? Math.min(2, lod + 1) : 0, 0);
-      gl.disable(gl.STENCIL_TEST); gl.disable(gl.BLEND); gl.depthMask(true);
+      if (vif) pochoir(); else gl.disable(gl.STENCIL_TEST); gl.disable(gl.BLEND); gl.depthMask(true);
       gl.enable(gl.CULL_FACE); gl.frontFace(gl.CW);
       for (const f of [0, 1]) {
         if (f && !used.some((m) => m.cnt[1])) break;
@@ -538,12 +652,15 @@ export async function createGL(canvas, base, ver = "", kit = false) {
       gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
       // Les vitres, par-dessus.
       gl.cullFace(gl.BACK); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); use(pSet, C); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(pSet.u.uL, 0); gl.uniform1f(pSet.u.uPied, 2 * ink / cam.k + .25); gl.uniform1i(pSet.u.uInk, 0); salles(C, true, 0); gl.depthMask(true); gl.disable(gl.BLEND);
+      } else if (vif ? false : !nrow) return;
+      if (vif) { gl.disable(gl.STENCIL_TEST); if (pluie) { copier(vive, autre, 0, 0, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.bindFramebuffer(gl.FRAMEBUFFER, autre.fb); } }
       // La pluie ou la neige : par-dessus tout, le même nombre de gouttes à l'écran à tous les zooms.
-      if (avec && (this.pluie || sn)) {
+      if (pluie) {
         const x = (a0 + a1) / 2 / 1.7320508, y = (b0 + b1) / 2, L = 1.25 ** Math.ceil(Math.log((a1 - a0) * .5774 + (b1 - b0) + 90) / Math.log(1.25)), n = (this.riche ? 1 : .55) * (sn ? 1700 : 1500) * Math.min(1, .35 + vw * vh / 1.3e6);
         gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); use(pT, C); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, abri); gl.uniform1i(pT.u.uM, 3); gl.uniform4f(pT.u.uBase, ...ville.V.bornes); gl.uniform4f(pT.u.uC, x + y, y - x, L, 0); gl.uniform1f(pT.u.uT, this.temps % 3600); gl.uniform1f(pT.u.uNeige, sn ? 1 : 0); const q = .55 + .45 * nu; sn ? gl.uniform4f(pT.u.uD, .97 * q + .03, .98 * q + .02, 1, .92) : gl.uniform4f(pT.u.uD, .80, .88, 1, .42 + .12 * nu);
         gl.bindVertexArray(ev); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.round(n)); gl.depthMask(true); gl.disable(gl.BLEND);
       }
+      if (vif) { copier(pluie ? autre : vive, null, 0, 0, gl.COLOR_BUFFER_BIT); gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
       gl.bindVertexArray(null);
     },
   };

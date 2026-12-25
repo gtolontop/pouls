@@ -74,7 +74,7 @@ export const createHelico = (K) => {
   const chemin = (C_, m) => { const Z = chemin_(C_, m); return Z && centre(Z); };
   const chemin_ = (C_, m) => {
     const L = K.H.west.amb, z = K.H.byId.sas, F = [P.gx, P.gy + CABINE], y = P.gy + 36, sas = (l) => l.n === z.node; if (m.from === L && sas(m.to)) { const [x] = endOf(m.to); return manoeuvre({ route: () => ({ pts: [F, [P.gx, y], [x, y], ...m.to.in], n0: 1, n1: m.to.in.length, hall: [] }) }, { from: { in: [F] }, to: m.to }, 0, [F, F]); }
-    const l = { n: z.node, h: N, m: null, in: [[P.gx, P.gy + 30], F] }; if (m.to === L) { C_.sort = true; if (sas(m.from)) { const [x] = endOf(m.from); return manoeuvre({ route: () => ({ pts: [...[...m.from.in].reverse(), [x, y], [P.gx, y], F], n0: m.from.in.length, n1: 1, hall: [] }) }, { from: m.from, to: { in: [F] } }, 0); } return manoeuvre(K.H, { from: m.from, to: l }, 4.2); } return m.from === L ? manoeuvre(K.H, { from: l, to: m.to }, 4.2, [F, F]) : null;
+    const l = { n: (K.H.west.corr.find((q) => abs(endOf(q)[0] - P.gx) < 3) || z).n || z.node, h: N, m: null, roll: true, in: [[P.gx, P.gy + 30], F] }; if (m.to === L) { C_.sort = true; if (sas(m.from)) { const [x] = endOf(m.from); return manoeuvre({ route: () => ({ pts: [...[...m.from.in].reverse(), [x, y], [P.gx, y], F], n0: m.from.in.length, n1: 1, hall: [] }) }, { from: m.from, to: { in: [F] } }, 0); } return manoeuvre(K.H, { from: m.from, to: l }, 4.2); } return m.from === L ? manoeuvre(K.H, { from: l, to: m.to }, 4.2, [F, F]) : null;
   };
   const repos = () => [P.gx, P.gy + CABINE, N];
 

@@ -18,20 +18,38 @@
   <meta property="og:image:alt" content="L'hôpital simulé de Pouls, vu de haut : urgences, scanner, bloc et chambres.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#FFFFFF">
-  <link rel="icon" href="/assets/favicon.svg?v=69" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=69">
+  <link rel="icon" href="/assets/favicon.svg?v=70" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=70">
   <link rel="preload" href="/assets/fonts/space-grotesk-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/style.css?v=69">
-  <link rel="stylesheet" href="/assets/jeu.css?v=69">
-  <link rel="stylesheet" href="/assets/habiller.css?v=69">
-  <script type="module" src="/assets/page.js?v=69"></script>
-  <script type="module" src="/assets/habiller.js?v=69"></script>
-  <script>/* Le jeu ne s'est pas chargé : une image de l'hôpital, et un bouton qui mène ailleurs. */function sansJeu() { const j = document.querySelector(".jeu"), b = document.querySelector("[data-jouer]"); if (!j || !b) return; j.classList.add("still"); b.href = "/urgences/"; b.firstChild.data = "Voir les urgences "; }</script>
-  <script type="module" src="/assets/jeu/partie.js?v=69" onerror="sansJeu(); addEventListener('DOMContentLoaded', sansJeu)"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=70">
+  <link rel="stylesheet" href="/assets/jeu.css?v=70">
+  <link rel="stylesheet" href="/assets/habiller.css?v=70">
+  <script type="module" src="/assets/page.js?v=70"></script>
+  <script type="module" src="/assets/habiller.js?v=70"></script>
+  <script>
+  /* « Jouer » avant que le jeu soit là : l'attente passe en plein écran, la garde s'ouvrira d'elle-même. Échap ou la croix y renoncent. */
+  var veutJouer = false, jeuPret = false;
+  function attendreJeu(on) {
+    const j = document.querySelector(".jeu"), doigt = matchMedia("(pointer: coarse)").matches; j.classList.toggle("plein", on); document.documentElement.classList.toggle("jeu-plein", on);
+    const t = on && doigt && innerHeight > innerWidth && innerWidth < 760; j.classList.toggle("tourne", t); j.style.width = t ? innerHeight + "px" : ""; j.style.height = t ? innerWidth + "px" : "";
+  }
+  function renoncer() { if (jeuPret || !document.documentElement.classList.contains("jeu-plein")) return; if (!veutJouer) return location.replace(location.pathname); veutJouer = false; attendreJeu(false); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+  addEventListener("click", (e) => {
+    const j = document.querySelector(".jeu"); if (jeuPret || !j || j.classList.contains("still") || e.ctrlKey || e.metaKey || e.shiftKey) return; if (e.target.closest("[data-renoncer]")) return renoncer(); if (!e.target.closest("[data-jouer]")) return;
+    e.preventDefault(); veutJouer = true; attendreJeu(true); if (matchMedia("(pointer: coarse)").matches) document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).then(() => screen.orientation.lock("landscape")).catch(() => {});
+  });
+  addEventListener("keydown", (e) => { if (e.key === "Escape") renoncer(); });
+  addEventListener("resize", () => { if (!jeuPret && document.documentElement.classList.contains("jeu-plein")) attendreJeu(true); });
+  /* Le jeu ne s'est pas chargé : une image de l'hôpital, et un bouton qui mène ailleurs. */
+  function sansJeu() { const j = document.querySelector(".jeu"), b = document.querySelector("[data-jouer]"); if (!j || !b) return; if (!jeuPret) { attendreJeu(false); veutJouer = false; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } j.removeAttribute("aria-busy"); j.classList.add("still"); b.href = "/urgences/"; b.firstChild.data = "Voir les urgences "; }
+  </script>
+  <script>/* Un fichier du jeu reste coincé en route : on recharge une seule fois, le reste est déjà là. */(() => { let vu = 0, t = 0; const c = setInterval(() => { if (window.jeuLu) return clearInterval(c); if (document.hidden) return; const n = performance.getEntriesByType("resource").length; t = n > vu ? 0 : t + 5; vu = n; if (t < 25) return; clearInterval(c); try { if (sessionStorage.getItem("relance")) return; sessionStorage.setItem("relance", 1); location.reload(); } catch {} }, 5000); })();</script>
+  <script type="module" src="/assets/jeu/partie.js?v=70" onerror="sansJeu(); addEventListener('DOMContentLoaded', sansJeu)"></script>
   <!-- Tout ce que le jeu demandera, demandé dès maintenant : sans cela, chaque fichier attend que le précédent soit lu. -->
   <link rel="modulepreload" href="/assets/hero/gl.js">
   <link rel="modulepreload" href="/assets/hero/maille.js">
+  <link rel="modulepreload" href="/assets/jeu/attente.js">
   <link rel="modulepreload" href="/assets/jeu/vue.js">
   <link rel="modulepreload" href="/assets/hero/anim.js">
   <link rel="modulepreload" href="/assets/hero/cast.js">
@@ -65,14 +83,14 @@
   <link rel="modulepreload" href="/assets/jeu/rejeu.js">
   <link rel="modulepreload" href="/assets/jeu/son.js">
   <link rel="modulepreload" href="/assets/jeu/dialogues.js">
-  <link rel="preload" href="/assets/art/kit.json?v=69" as="fetch" crossorigin fetchpriority="low">
-  <link rel="preload" href="/assets/art/kit.bin.gz?v=69" as="fetch" crossorigin fetchpriority="low">
-  <link rel="preload" href="/assets/art/models.json?v=69" as="fetch" crossorigin fetchpriority="low">
-  <link rel="preload" href="/assets/art/models.bin.gz?v=69" as="fetch" crossorigin fetchpriority="low">
-  <link rel="preload" href="/assets/art/kit.webp?v=69" as="fetch" crossorigin fetchpriority="low">
-  <link rel="preload" href="/assets/art/ville.json?v=69" as="fetch" crossorigin fetchpriority="low">
-  <link rel="preload" href="/assets/art/ville.bin.gz?v=69" as="fetch" crossorigin fetchpriority="low">
-  <noscript><style>.jeu{background:#E4ECF2 url(/assets/art/scene.webp) center/cover}</style></noscript>
+  <link rel="preload" href="/assets/art/kit.json?v=70" as="fetch" crossorigin fetchpriority="low">
+  <link rel="preload" href="/assets/art/kit.bin.gz?v=70" as="fetch" crossorigin fetchpriority="low">
+  <link rel="preload" href="/assets/art/models.json?v=70" as="fetch" crossorigin fetchpriority="low">
+  <link rel="preload" href="/assets/art/models.bin.gz?v=70" as="fetch" crossorigin fetchpriority="low">
+  <link rel="preload" href="/assets/art/kit.webp?v=70" as="fetch" crossorigin fetchpriority="low">
+  <link rel="preload" href="/assets/art/ville.json?v=70" as="fetch" crossorigin fetchpriority="low">
+  <link rel="preload" href="/assets/art/ville.bin.gz?v=70" as="fetch" crossorigin fetchpriority="low">
+  <noscript><style>.attente,.patience{display:none!important}.jeu{background:#E4ECF2 url(/assets/art/scene.webp) center/cover}</style></noscript>
 </head>
 <body>
   <a class="saut" href="#contenu">Aller au contenu</a>
@@ -104,8 +122,10 @@
         </div>
       </div>
 
-      <div class="jeu in" data-perche style="--d:.3s" aria-label="L'hôpital simulé : Pouls le dirige, prenez sa place">
-        <div class="scene"><canvas class="gl"></canvas><canvas class="ov"></canvas></div>
+      <div class="jeu" data-perche aria-busy="true" aria-label="L'hôpital simulé : Pouls le dirige, prenez sa place">
+        <div class="scene"><div class="attente" aria-hidden="true"><svg class="trame"><defs><pattern id="iso" width="83.138" height="48" patternUnits="userSpaceOnUse"><path d="M0 0l83.138 48M0 48L83.138 0" stroke="#D3DFE8" fill="none"/></pattern></defs><svg x="50%" y="50%" overflow="visible"><rect x="-2494" y="-1440" width="4988" height="2880" fill="url(#iso)"/></svg></svg><i class="fil"></i><i class="fil"></i><i class="fil"></i></div><canvas class="gl"></canvas><canvas class="ov"></canvas></div>
+        <p class="patience" role="status"><b>Pouls</b><span>prépare l'hôpital.</span></p><button class="patience" type="button" data-renoncer aria-label="Annuler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        <script>if (/[?&]garde=\d{1,5}-(guide|express|calme|normal|dur|crise)(&|$)/.test(location.search) || /^#chez=(\d+-){4}\d+$/.test(location.hash)) attendreJeu(true);</script>
       </div>
     </section>
 

@@ -137,10 +137,25 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var
 
 .plan{position:relative;flex:1;min-height:0;overflow:hidden;background:#E4ECF2}
 .plan canvas,.plan img{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
-.plan canvas{opacity:0;transition:opacity .6s}
+.plan canvas{opacity:0;transition:opacity .9s ease}
 .plan.ready canvas{opacity:1}
+/* L'attente : une trame, puis le plan de l'hôpital qui vient. Rien que transform et opacity : tout reste fluide pendant que la page travaille. */
+.attente{position:absolute;inset:0;overflow:hidden;background:var(--fond);pointer-events:none}
+.attente.attente svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:none;stroke-width:1}
+.attente .batir{position:absolute;inset:0}
+.emprise{animation:pose .7s var(--ease) both}
+.piece{position:absolute;opacity:0;transform:translateY(-9px);transition:opacity .45s ease-out,transform .7s var(--ease)}.piece.la{opacity:1;transform:none}
+@keyframes pose{from{opacity:0}}
+.fil{position:absolute;left:0;top:0;width:96px;height:2px;margin:-1px 0 0 -48px;background:linear-gradient(90deg,transparent,var(--cyan) 50%,transparent);will-change:transform,opacity}
+.attente>.fil{left:50%;top:50%;opacity:0;animation:file 4.2s linear infinite}.attente>.fil:nth-of-type(2){top:calc(50% - 96px);animation-name:croise;animation-delay:1.4s}.attente>.fil:nth-of-type(3){top:calc(50% + 96px);animation-delay:2.8s}
+@keyframes file{0%{opacity:0;transform:translate(-346px,-200px) rotate(30deg)}30%,70%{opacity:1}100%{opacity:0;transform:translate(346px,200px) rotate(30deg)}}
+@keyframes croise{0%{opacity:0;transform:translate(346px,-200px) rotate(-30deg)}30%,70%{opacity:1}100%{opacity:0;transform:translate(-346px,200px) rotate(-30deg)}}
+.trace>.fil{display:none}
+@media (prefers-reduced-motion:reduce){.attente .fil{display:none}.emprise{animation:none}.piece{transform:none;transition:none}}
 .plan img{object-fit:cover}
 .app.still .hud{display:none}
+/* Les panneaux n'arrivent qu'avec leurs vrais nombres. */
+.app .hud{transition:opacity .5s}.app:has(.plan[aria-busy]) .hud{opacity:0;pointer-events:none}
 
 /* Le plan se fait glisser et zoomer ; une personne touchée porte un anneau, la caméra la suit. */
 .plan{touch-action:none;cursor:grab}
