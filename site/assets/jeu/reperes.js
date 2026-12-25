@@ -64,7 +64,7 @@ export const createReperes = (g2) => {
       const d = Math.hypot(dx, dy) || 1; if (d >= m) continue; n++; const c = a.out ? 0 : b.out ? 1 : a.rang > b.rang ? 0 : a.rang < b.rang ? 1 : .5, s = m - d; a.x -= dx / d * s * c; a.y -= dy / d * s * c; b.x += dx / d * s * (1 - c); b.y += dy / d * s * (1 - c);
     } if (!n) break; }
     const tetes = new Set(lot.map((q) => q.T.p)), range = new Set(lot.flatMap((q) => q.L.filter((T) => T.p && !tetes.has(T.p)).map((T) => T.p)));      // range : ceux que leur bulle a quittés pour un groupe ; ils gardent leur point de gravité
-    const dits = [], list = vue.all.filter((a) => !a.off && a.al > .3).sort((a, b) => a.x + a.y - b.x - b.y);
+    const dits = [], list = vue.all.filter((a) => (a.p || a.bubble) && !a.off && a.al > .3).sort((a, b) => a.x + a.y - b.x - b.y);
     for (const a of list) {
       const b = a.body; if (b.hx == null) continue; const [x, y] = toScreen(b.hx, b.hy, b.hz), p = a.p;
       if (p && p.on_ && p.grav && (!busy.has(p) || range.has(p)) && !p.done) { const r = Math.max(2.6, Math.min(5.5, 1.1 * k)), f = p.act ? .55 : 1; g2.globalAlpha = a.al * f; g2.fillStyle = GRAV[gravVue(p)] || GRIS; g2.strokeStyle = "#fff"; g2.lineWidth = 1.6; g2.beginPath(); g2.arc(x, y - r - 4, r, 0, 7); g2.stroke(); g2.fill(); g2.globalAlpha = 1; }

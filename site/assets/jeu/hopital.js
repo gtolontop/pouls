@@ -183,10 +183,14 @@ export const build = (seed, plan = layout(seed)) => {
     // Quand le sas est plein, les brancards se rangent dehors l'un à côté de l'autre, les pieds vers le trottoir, en s'éloignant de la porte. À l'écart de l'entrée des piétons (y 131) et du passage des ambulances (x < -45).
     rang: [80, 93, 106, 119, 146, 159, 172, 185].map((y) => ({ ...at("amb", E, [-8, y], [-28, y]), roll: true, dehors: true })) };
   /** La salle où tombe un point (couloir compris) ; un point est-il dans un couloir ? */
-  const modAt = (x, y) => mods.find((m) => x >= m.x && x < m.x + m.X && y >= m.y && y < m.y + m.Y) || null, hall = (x, y) => { if (x < 0) return true; const m = modAt(x, y); return !m || m.loc(x, y)[1] > 47; };
+  let cases = null; const modAt = (x, y) => {      // les salles rangées par cases de 48 : on ne cherche que parmi celles de la case
+    if (!cases) { cases = new Map(); for (const m of mods) for (let i = Math.floor(m.x / 48); i <= Math.floor((m.x + m.X) / 48); i++) for (let j = Math.floor(m.y / 48); j <= Math.floor((m.y + m.Y) / 48); j++) { const k = i * 4096 + j, l = cases.get(k); if (l) l.push(m); else cases.set(k, [m]); } }
+    const l = cases.get(Math.floor(x / 48) * 4096 + Math.floor(y / 48)); if (l) for (const m of l) if (x >= m.x && x < m.x + m.X && y >= m.y && y < m.y + m.Y) return m; return null;
+  }, hall = (x, y) => { if (x < 0) return true; const m = modAt(x, y); return !m || (m.v ? x - m.x : y - m.y) > 47; };
   const h = { seed, profil, plan, taille: plan.taille || "moyen", mods, byId, nodes, places, doors, rects, galeries, X1, Y0, Y1, modAt, hall, length, route, west, at, of: (k) => places.filter((p) => p.kind === k) };
   // Les murs se calculent quand on les demande : le moteur, qui rejoue la garde en coulisse, n'en a pas besoin.
-  courses(h); let tout = null; Object.defineProperty(h, "decor", { get: () => (tout ??= [...decor, ...maille(h)]) });
+  // murer() les fait par tranches ; decor les veut tout de suite et finit ce qui reste.
+  courses(h); let tout = null, suite = null; const murer = () => (suite ??= (function* () { tout = [...decor, ...yield* maille(h)]; })()); Object.defineProperties(h, { murer: { value: murer }, decor: { get: () => { if (!tout) while (!murer().next().done); return tout; } } });
   h.labels = mods.filter((m) => m.name).map((m) => ({ x: m.glo(m.w / 2, 0)[0], y: m.glo(m.w / 2, 0)[1], text: m.name, col: m.m.col, mod: m }));
   h.plants = [...plants, ...mods.flatMap((m) => (m.m.plants || []).map(([x, y]) => m.glo(x, y)))].map(([x, y]) => ({ x, y })); h.frame = [-10, Y0 - 6, X1 + 6, Y1 + 4]; h.trees = jardin(h); return h;
 };

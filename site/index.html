@@ -18,17 +18,60 @@
   <meta property="og:image:alt" content="L'hôpital simulé de Pouls, vu de haut : urgences, scanner, bloc et chambres.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#FFFFFF">
-  <link rel="icon" href="/assets/favicon.svg?v=68" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=68">
+  <link rel="icon" href="/assets/favicon.svg?v=69" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=69">
   <link rel="preload" href="/assets/fonts/space-grotesk-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/style.css?v=68">
-  <link rel="stylesheet" href="/assets/jeu.css?v=68">
-  <link rel="stylesheet" href="/assets/habiller.css?v=68">
-  <script type="module" src="/assets/page.js?v=68"></script>
-  <script type="module" src="/assets/habiller.js?v=68"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=69">
+  <link rel="stylesheet" href="/assets/jeu.css?v=69">
+  <link rel="stylesheet" href="/assets/habiller.css?v=69">
+  <script type="module" src="/assets/page.js?v=69"></script>
+  <script type="module" src="/assets/habiller.js?v=69"></script>
   <script>/* Le jeu ne s'est pas chargé : une image de l'hôpital, et un bouton qui mène ailleurs. */function sansJeu() { const j = document.querySelector(".jeu"), b = document.querySelector("[data-jouer]"); if (!j || !b) return; j.classList.add("still"); b.href = "/urgences/"; b.firstChild.data = "Voir les urgences "; }</script>
-  <script type="module" src="/assets/jeu/partie.js?v=68" onerror="sansJeu(); addEventListener('DOMContentLoaded', sansJeu)"></script>
+  <script type="module" src="/assets/jeu/partie.js?v=69" onerror="sansJeu(); addEventListener('DOMContentLoaded', sansJeu)"></script>
+  <!-- Tout ce que le jeu demandera, demandé dès maintenant : sans cela, chaque fichier attend que le précédent soit lu. -->
+  <link rel="modulepreload" href="/assets/hero/gl.js">
+  <link rel="modulepreload" href="/assets/hero/maille.js">
+  <link rel="modulepreload" href="/assets/jeu/vue.js">
+  <link rel="modulepreload" href="/assets/hero/anim.js">
+  <link rel="modulepreload" href="/assets/hero/cast.js">
+  <link rel="modulepreload" href="/assets/jeu/textes.js">
+  <link rel="modulepreload" href="/assets/hero/data.js">
+  <link rel="modulepreload" href="/assets/jeu/hopital.js">
+  <link rel="modulepreload" href="/assets/jeu/modules.js">
+  <link rel="modulepreload" href="/assets/jeu/murs.js">
+  <link rel="modulepreload" href="/assets/jeu/couloirs.js">
+  <link rel="modulepreload" href="/assets/jeu/chemins.js">
+  <link rel="modulepreload" href="/assets/jeu/ville.js">
+  <link rel="modulepreload" href="/assets/jeu/flore.js">
+  <link rel="modulepreload" href="/assets/jeu/conduite.js">
+  <link rel="modulepreload" href="/assets/jeu/meteo.js">
+  <link rel="modulepreload" href="/assets/jeu/moteur.js">
+  <link rel="modulepreload" href="/assets/jeu/foule.js">
+  <link rel="modulepreload" href="/assets/jeu/garde.js">
+  <link rel="modulepreload" href="/assets/hero/engine.js">
+  <link rel="modulepreload" href="/assets/jeu/profils.js">
+  <link rel="modulepreload" href="/assets/jeu/contexte.js">
+  <link rel="modulepreload" href="/assets/jeu/evenements.js">
+  <link rel="modulepreload" href="/assets/jeu/rares.js">
+  <link rel="modulepreload" href="/assets/jeu/helico.js">
+  <link rel="modulepreload" href="/assets/jeu/reperes.js">
+  <link rel="modulepreload" href="/assets/jeu/icones.js">
+  <link rel="modulepreload" href="/assets/jeu/pouls.js">
+  <link rel="modulepreload" href="/assets/jeu/prevoir.js">
+  <link rel="modulepreload" href="/assets/jeu/mesure.js">
+  <link rel="modulepreload" href="/assets/jeu/pourquoi.js">
+  <link rel="modulepreload" href="/assets/jeu/bilan.js">
+  <link rel="modulepreload" href="/assets/jeu/rejeu.js">
+  <link rel="modulepreload" href="/assets/jeu/son.js">
+  <link rel="modulepreload" href="/assets/jeu/dialogues.js">
+  <link rel="preload" href="/assets/art/kit.json?v=69" as="fetch" crossorigin fetchpriority="low">
+  <link rel="preload" href="/assets/art/kit.bin.gz?v=69" as="fetch" crossorigin fetchpriority="low">
+  <link rel="preload" href="/assets/art/models.json?v=69" as="fetch" crossorigin fetchpriority="low">
+  <link rel="preload" href="/assets/art/models.bin.gz?v=69" as="fetch" crossorigin fetchpriority="low">
+  <link rel="preload" href="/assets/art/kit.webp?v=69" as="fetch" crossorigin fetchpriority="low">
+  <link rel="preload" href="/assets/art/ville.json?v=69" as="fetch" crossorigin fetchpriority="low">
+  <link rel="preload" href="/assets/art/ville.bin.gz?v=69" as="fetch" crossorigin fetchpriority="low">
   <noscript><style>.jeu{background:#E4ECF2 url(/assets/art/scene.webp) center/cover}</style></noscript>
 </head>
 <body>

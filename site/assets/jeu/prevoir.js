@@ -24,7 +24,7 @@ const etat = () => ({ pc: i32(NP), pend: i32(NP), opn: i32(NP), act: i32(NP), ne
 // qui n'est bon que si tout tombe juste ne vaut rien. Ces tirages sont les nôtres, fixes, sans rapport avec ceux de la garde.
 const ALEA = (() => { const l = new Float64Array(4096), r = rng(20260); for (let i = 0; i < 4096; i++) l[i] = Math.exp(.32 * Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r()) - .05); return l; })();
 // Les postes de tri : quand chacun sera libre (de travail, puis au départ). APPEL : le suivant s'assoit.
-const poste = f64(8), poste0 = f64(8), APPEL = 1; let nPostes = 2, nl0 = NL;
+const pW = f64(256), poste = f64(8), poste0 = f64(8), APPEL = 1; let nPostes = 2, nl0 = NL;
 const L = new Float32Array(NL * NL), lieux = []; let stamp = 0;
 const copier = (np, no, ns) => {
   for (let i = 0; i < np; i++) { b.pc[i] = a.pc[i]; b.pend[i] = a.pend[i]; b.opn[i] = a.opn[i]; b.act[i] = a.act[i]; b.need[i] = a.need[i]; b.qT[i] = a.qT[i]; b.cur[i] = a.cur[i]; b.lab[i] = a.lab[i]; b.lu[i] = a.lu[i]; b.vu[i] = a.vu[i]; b.box[i] = a.box[i]; }
@@ -71,9 +71,11 @@ export const prevoir = (S, k, roles) => {
     else if (ev < 3072) { const p = ev - 2048; if (e.act[p] > 0 && e.pend[p] === 0) { e.act[p] = 0; maj(p); } avance(p); }
     else if (ev < 3584) libere(ev - 3072); else { const r = ev - 3584; e.dispo[r]++; servir(r); }
   };
-  const repartir = (r) => {
+  const bref = k.spt >= 2; const repartir = (r) => {
     const l = e.ol[r]; for (;;) {
-      if (!e.on[r]) return; let bv = 0, bo = -1, bs = -1; for (let s = 0; s < ns; s++) if (sRole[s] === r && e.libre[s]) { const u = e.ou[s]; for (let i = 0; i < e.on[r]; i++) { const o = l[i], m = oMate[o]; let w = oW[o]; const p = oP[o]; if (p >= 0 && e.act[p] > 0) w *= k.deja; if (m >= 0) { if (e.arr[m]) w *= k.mate; else if (e.st[m] === 1 && !oVite[o]) { let ok = false; for (let z = 0; z < ns; z++) if (sRole[z] === oRole[m] && e.libre[z]) { ok = true; break; } if (!ok) continue; } } if (oBx[o]) w += k.box * e.x.fb * oBx[o]; if (oP[o] < 0 && oFin[o]) w *= .5 + (oFin[o] - 1 === LIT ? e.x.fl : e.x.fb); w *= 1 + k.age * (t - e.oT[o]); const d = L[u * NL + oA[o]], dt = (d < 0 ? D(u, oA[o]) : d) / (oVite[o] ? RUN : V[r]), v = w / (k.c0 + (oPret[o] - t > dt ? oPret[o] - t : dt) + k.dur * oDur[o]) ** k.spt; if (v > bv) { bv = v; bo = o; bs = s; } } }
+      const n = e.on[r]; if (!n) return; let bv = 0, bo = -1, bs = -1, pese = false; for (let s = 0; s < ns; s++) if (sRole[s] === r && e.libre[s]) { const u = e.ou[s]; if (!pese) { pese = true; for (let i = 0; i < n; i++) { const o = l[i], m = oMate[o]; pW[i] = 0; let w = oW[o]; const p = oP[o]; if (p >= 0 && e.act[p] > 0) w *= k.deja; if (m >= 0) { if (e.arr[m]) w *= k.mate; else if (e.st[m] === 1 && !oVite[o]) { let ok = false; for (let z = 0; z < ns; z++) if (sRole[z] === oRole[m] && e.libre[z]) { ok = true; break; } if (!ok) continue; } } if (oBx[o]) w += k.box * e.x.fb * oBx[o]; if (oP[o] < 0 && oFin[o]) w *= .5 + (oFin[o] - 1 === LIT ? e.x.fl : e.x.fb); pW[i] = w * (1 + k.age * (t - e.oT[o])); } }
+        // Le poids d'une tâche ne dépend pas de qui la prend : pesée une fois. x² ne dépasse pas x puissance spt (au moins 2, x au moins 1) : qui perd déjà avec lui s'épargne la puissance.
+        for (let i = 0; i < n; i++) { const w = pW[i]; if (!w) continue; const o = l[i], d = L[u * NL + oA[o]], dt = (d < 0 ? D(u, oA[o]) : d) / (oVite[o] ? RUN : V[r]), x = k.c0 + (oPret[o] - t > dt ? oPret[o] - t : dt) + k.dur * oDur[o]; if (bref && x >= 1 && w < bv * x * x * .999999) continue; const v = w / x ** k.spt; if (v > bv) { bv = v; bo = o; bs = s; } } }
       if (bo < 0) return; envoie(bs, bo);
     }
   };

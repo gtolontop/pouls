@@ -3,6 +3,8 @@
 // normales de ses deux bouts (les triangles PN de Vlachos). Une arête droite, une face plate ne bougent pas : rien à télécharger, rien de changé de loin.
 //
 // La décision ne regarde que l'arête, jamais le triangle : deux voisins coupent la même au même endroit, aucun jour entre eux.
+import { lire, lireVille } from "./maille.js";
+
 const PAS = 20;
 /** som : les sommets (20 octets : x y z en int16, normale en int8 à partir du 8e octet). idx : des triangles. ech : les unités par pas de x, y et z.
     tol : la flèche tolérée, en unités. Rend { som, idx } : les sommets nouveaux seulement (numérotés à partir de nv) et les triangles. */
@@ -42,15 +44,17 @@ export const arrondir = (som, nv, idx, a, n, ech, tol = .03, base = 0, passes = 
 };
 
 /* ---------- À part ----------
-   Le même fichier sert d'ouvrier : il garde les maillages de départ et arrondit un morceau à la fois, quand on s'en approche. La page, elle, ne
+   Le même fichier sert d'ouvrier : il déplie les maillages au départ (maille.js), les garde et arrondit un morceau à la fois, quand on s'en approche. La page, elle, ne
    calcule rien et n'attend rien : tant que le morceau n'est pas revenu, le maillage de départ reste à l'écran. */
 if (typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScope) {
-  const lots = {};
-  self.onmessage = ({ data: d }) => {
-    if (d.buf) { lots[d.lot] = { som: new Uint8Array(d.buf, 0, d.nv * PAS), idx: d.idx ? new Uint32Array(d.idx) : new Uint32Array(d.buf, d.nv * PAS, d.ni), nv: d.nv, ech: d.ech }; return; }
+  const lots = {}, rendre = (id, r, l) => self.postMessage({ id, r }, l);
+  self.onmessage = ({ data: d }) => faire(d).catch(() => self.postMessage({ id: d.id, rate: true }));
+  const faire = async (d) => {
+    if (d.faire === "lire") { const b = await lire(d); if (d.lot) { const c = b.slice(); lots[d.lot] = { som: new Uint8Array(c, 0, d.nv * PAS), idx: new Uint32Array(c, d.nv * PAS, d.ni), nv: d.nv, ech: d.ech }; } return rendre(d.id, b, [b]); }
+    if (d.faire === "ville") { const { q, ...r } = await lireVille(d), D = d.meta.decor; lots[d.lot] = { som: new Uint8Array(q, 0, D.verts * PAS), idx: new Uint32Array(q, D.verts * PAS, D.indices), nv: D.verts, ech: d.ech }; return rendre(d.id, r, [r.vie, r.S.buffer, r.T.buffer]); }
     const L = lots[d.lot], P = [[d.a, d.f], [d.b, d.t]].map(([a, n]) => arrondir(L.som, L.nv, L.idx, a, n, L.ech, d.tol)), num = [new Map(), new Map()], n0 = P[0].idx.length, idx = new Uint32Array(n0 + P[1].idx.length); let k = 0, j = 0; const de = [];
     for (const [q, { idx: T }] of P.entries()) for (const i of T) { const m = num[i < L.nv ? 0 : q], c = i; let v = m.get(c); if (v === undefined) { m.set(c, (v = k++)); de.push(q, i); } idx[j++] = v; }
     const som = new Uint8Array(k * PAS); for (let i = 0; i < k; i++) { const q = de[2 * i], s = de[2 * i + 1]; som.set(s < L.nv ? L.som.subarray(s * PAS, s * PAS + PAS) : P[q].som.subarray((s - L.nv) * PAS, (s - L.nv) * PAS + PAS), i * PAS); }
-    self.postMessage({ cle: d.cle, som, idx, f: n0, t: idx.length - n0 }, [som.buffer, idx.buffer]);
+    rendre(d.id, { cle: d.cle, som, idx, f: n0, t: idx.length - n0 }, [som.buffer, idx.buffer]);
   };
 }

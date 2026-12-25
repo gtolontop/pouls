@@ -7,7 +7,7 @@ import { createGL } from "./gl.js";
 import { G, setPivots, animate, poser, lacher, writeBody, writeRigid, writeStick, turnBone } from "./anim.js";
 import { rgb, dress } from "./cast.js";
 import * as L from "./plan.js";
-import { villeDe } from "../jeu/ville.js";
+import { villeDe, batirVille } from "../jeu/ville.js";
 import { enSaison } from "../jeu/flore.js";
 
 const app = document.querySelector(".app");
@@ -24,11 +24,11 @@ function charger(cv, base, ver) {
 }
 async function start() {
   const plan = app.querySelector(".plan"), cv = plan.querySelector("canvas.gl"), ov = plan.querySelector("canvas.ov"), g2 = ov.getContext("2d"), $ = (s) => app.querySelector(s);
-  const params = new URLSearchParams(location.search), gl = await charger(cv, "/assets/art/", "?v=68"); if (!gl) return still();
+  const params = new URLSearchParams(location.search), toasts = [], S = createSim({ toast: (msg, kind) => { toasts.push({ msg, kind }); if (toasts.length > 3) toasts.splice(1, 1); }, sched: SCHED() });
+  // Le service tourne déjà quand on arrive : deux heures jouées d'avance, à grands pas, puis le rythme normal. Cela se fait par tranches, avec la ville, pendant que les modèles arrivent.
+  const davance = (async () => { let f = 0; const souffle = async () => { if (performance.now() < f) return; await new Promise((r) => setTimeout(r)); f = performance.now() + 20; }; S.rate = .5; for (let i = 0, n = Math.min(4000, +(params.get("t") || 240)) * 15; i < n; i++) { if (i % 10 === 0) await souffle(); S.tick(1 / 15); } S.rate = RATE.fast; for (const g = batirVille(L.terrain); !g.next().done;) await souffle(); })();
+  const gl = await charger(cv, "/assets/art/", "?v=69"); if (!gl) return still(); await davance;
   const VILLE = enSaison(villeDe(L.terrain)); gl.layout = [{ m: "service", x: 0, y: 0, z: 0, in: true }]; gl.ville = VILLE; setPivots(gl.lib);
-  const toasts = [], S = createSim({ toast: (msg, kind) => { toasts.push({ msg, kind }); if (toasts.length > 3) toasts.splice(1, 1); }, sched: SCHED() });
-  // Le service tourne déjà quand on arrive : deux heures jouées d'avance, à grands pas, puis le rythme normal.
-  S.rate = .5; for (let i = 0, n = Math.min(4000, +(params.get("t") || 240)) * 15; i < n; i++) S.tick(1 / 15); S.rate = RATE.fast;
 
   /* ---------- La caméra : cam.x, cam.y, le point du dessin au centre de la zone libre ; cam.k, les pixels par unité ---------- */
   const C30 = Math.cos(Math.PI / 6), iso = (x, y, z = 0) => [(x - y) * C30, (x + y) / 2 - z];
@@ -175,7 +175,8 @@ async function start() {
   const hh = (h) => { h = ((h % 24) + 24) % 24; return h ? `${h} h` : "minuit"; };
   const think = () => { thinking = prepare({ now: S.clock, sched: S.sched, init: S.snapshot(), events: S.known() }); card(); };
   const thinkStep = () => {
-    if (!thinking || !thinking.step(6)) return; const r = thinking.result(); thinking = null;
+    // Six essais par image, moins si l'image est déjà longue.
+    if (!thinking) return; const f = performance.now() + 8; let fini = false; for (let k = 0; k < 6 && !fini && (!k || performance.now() < f); k++) fini = thinking.step(1); if (!fini) return; const r = thinking.result(); thinking = null;
     adv = r.best ? { ...r.best, st: "show", a: r.best.start * 60, b: (r.best.start + r.best.len) * 60, at: S.clock } : { st: "ok", base: r.base, psa: r.psa, until: S.clock + 90 }; card(); team();
   };
   const pouls = () => {

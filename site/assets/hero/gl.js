@@ -5,6 +5,8 @@
 // soit 2·uy + 3z : à un pixel donné uy est le même pour tous, il ne reste donc que 3z. Un sol a partout la même profondeur, à l'unité près de la puce :
 // deux sols posés l'un sur l'autre ne se disputent plus aucun pixel, et toute la précision sert à la hauteur (PMIN à PMAX, en 3z).
 // Chaque chose qui bouge a une ligne dans une texture de nombres : ses os (3 × 4), sa palette, ses réglages.
+import { lire, lireVille } from "./maille.js";
+
 const PMIN = -160, PMAX = 900;
 const COMMON = `#version 300 es
 precision highp float; precision highp int;
@@ -134,16 +136,23 @@ void main(){ vec3 N_ = mix(uNight, vec3(1., .975, .93), max(vI, 0.) * .86 * step
 // L'ombre portée : le même maillage, couché sur le sol le long de la lumière.
 const VS_S = COMMON + SKIN + `
 void main(){ vec3 g = skin() * vec4(aP * .01, 1.); vec4 p = T(56); float h = max(0., g.z - p.z); gl_Position = clip(vec3(g.x + .4226 * h, g.y - .7954 * h, p.z), .4); }`;
-const FS_S = `#version 300 es
-precision mediump float; uniform float uA; out vec4 o; void main(){ o = vec4(.10, .12, .30, 1.) * uA; }`;
+const OMBRE_T = `uniform sampler2D uC; uniform highp vec4 uQ; float deja(){ return step(textureLod(uC, gl_FragCoord.xy * uQ.xy + uQ.zw, 0.).a, .5); }`;      // la toile : là où une ombre de la ville est déjà peinte
+const FS_S = (toile) => `#version 300 es
+precision mediump float; uniform float uA; out vec4 o; ${toile ? OMBRE_T : ""} void main(){ ${toile ? "if (deja() > .5) discard;" : ""} o = vec4(.10, .12, .30, 1.) * uA; }`;
 
 // Une lumière au sol : une tache douce, qui s'ajoute à ce qu'elle éclaire ; ou un halo, dressé face à nous (uO.w). Lampadaires, phares, gyrophares.
 const VS_P = COMMON + `
 uniform vec4 uO; uniform vec4 uS; out vec2 vU; const vec2 Q[4] = vec2[4](vec2(-1.), vec2(1., -1.), vec2(-1., 1.), vec2(1.));
 void main(){ vec2 q = Q[gl_VertexID], r = q * uS.xy; vU = q; vec3 e = uO.w > .5 ? vec3(r.x * .57735, -r.x * .57735, r.y) : vec3(r.x * uS.z - r.y * uS.w, r.x * uS.w + r.y * uS.z, 0.); gl_Position = clip(uO.xyz + e, uO.w > .5 ? 8. : .3); }`;
-const FS_P = `#version 300 es
-precision mediump float; in vec2 vU; uniform vec4 uD; out vec4 o;
-void main(){ vec2 q = vU; if (uD.w > .5) { float u = q.x * .5 + .5; q = vec2(q.x, q.y / (.25 + .75 * u)); } float r = max(0., 1. - dot(q, q)); o = vec4(uD.rgb * r * r * (uD.w > .5 ? 1.5 - .5 * (q.x + 1.) : 1.), 0.); }`;
+const FS_P = (toile) => `#version 300 es
+precision mediump float; in vec2 vU; uniform vec4 uD; out vec4 o; ${toile ? OMBRE_T + " uniform float uA;" : ""}
+void main(){ vec2 q = vU; if (uD.w > .5) { float u = q.x * .5 + .5; q = vec2(q.x, q.y / (.25 + .75 * u)); } float r = max(0., 1. - dot(q, q)); o = vec4(uD.rgb * r * r * (uD.w > .5 ? 1.5 - .5 * (q.x + 1.) : 1.), 0.)${toile ? " * (1. - uA * deja())" : ""}; }`;
+// La toile posée à l'écran : ses couleurs et sa profondeur, en un rectangle (uO : en points de l'écran ; uS : le même dans la toile).
+const VS_C = `#version 300 es
+precision highp float; uniform vec2 uView; uniform vec4 uO; uniform vec4 uS; out vec2 vU;
+void main(){ vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1), p = mix(uO.xy, uO.zw, q); vU = mix(uS.xy, uS.zw, q); gl_Position = vec4(p.x / uView.x * 2. - 1., 1. - p.y / uView.y * 2., 0., 1.); }`;
+const FS_C = `#version 300 es
+precision highp float; in vec2 vU; uniform sampler2D uC; uniform highp sampler2D uZ; out vec4 o; void main(){ o = vec4(textureLod(uC, vU, 0.).rgb, 1.); gl_FragDepth = textureLod(uZ, vU, 0.).r; }`;
 
 // La ville autour de l'hôpital (jeu/ville.js, art/ville.py) : un terrain d'un seul tenant et des modèles posés par exemplaires. Rien n'y bouge,
 // sauf le feuillage et l'eau, dans le nuanceur. iA : la place et la taille ; iB : le cap (cosinus, sinus), un hasard, la hauteur du sol où tombe
@@ -229,41 +238,6 @@ void main(){ float a = uD.a * vA * (uNeige > .5 ? smoothstep(1., .55, length(vU)
 // Le réseau d'un téléphone lâche parfois une requête : trois essais, téléchargement compris, avant de renoncer.
 const prendre = async (url) => { for (let n = 1; ; n++) try { const r = await window.fetch(url); if (!r.ok) throw new Error(url); return new Response(await r.blob()); } catch (e) { if (n > 2) throw e; await new Promise((q) => setTimeout(q, 500 * n)); } };
 const bitmap = async (url, raw) => { const r = await prendre(url); if (!r.ok) throw new Error(url); return createImageBitmap(await r.blob(), raw ? { colorSpaceConversion: "none", premultiplyAlpha: "none" } : {}); };
-const inflate = async (url) => { const r = await prendre(url); if (!r.ok) throw new Error(url); return new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(); };
-/** Les maillages arrivent rangés par colonnes : les positions en écarts, puis chaque octet du sommet, puis les écarts entre indices.
-    La même chose sommet par sommet pèse dix fois plus une fois compressée. Rend les sommets (20 octets) puis les indices (w octets). */
-const deplie = (buf, nv, ni, w) => {
-  const s = new Uint8Array(buf), out = new ArrayBuffer(nv * 20 + ni * w), b = new Uint8Array(out), p = new Uint16Array(out, 0, nv * 10), I = w === 4 ? new Uint32Array(out, nv * 20, ni) : new Uint16Array(out, nv * 20, ni);
-  for (let c = 0; c < 3; c++) for (let i = 0, a = 2 * c * nv, h = a + nv, v = 0; i < nv; i++) { const d = s[a + i] | s[h + i] << 8; v += (d >> 1) ^ -(d & 1); p[i * 10 + c] = v; }
-  for (let c = 6; c < 20; c++) for (let i = 0, a = c * nv, k = c; i < nv; i++, k += 20) b[k] = s[a + i];
-  for (let i = 0, a = 20 * nv, v = 0; i < ni; i++, a++) { const d = s[a] | s[a + ni] << 8 | s[a + 2 * ni] << 16 | s[a + 3 * ni] << 24; v += (d >>> 1) ^ -(d & 1); I[i] = v; }
-  return out;
-};
-
-/** Les plantes (art/flore.py). Le fichier porte chaque forme une fois, un moule, et la liste de ses poses : une matrice, une place, une teinte. On les coule
-    ici, à la suite des sommets et des indices de la ville, pour les deux niveaux que l'on voit de près ; le troisième y est déjà. som, idx : ceux de la
-    ville, déjà dépliés. Rend les deux tableaux allongés, et pose dans models les plages d'indices de chaque plante. */
-const eclore = (oct, F, som, idx, models) => {
-  let p = 0; const col = (n, ecart) => { const a = new Int32Array(n); for (let i = 0, v = 0; i < n; i++) { const d = oct[p + i] | oct[p + n + i] << 8 | oct[p + 2 * n + i] << 16, x = (d >>> 1) ^ -(d & 1); a[i] = ecart ? (v += x) : x; } p += 3 * n; return a; };
-  let nv = 0, ni = 0; for (const m of F.moules) { m.push(nv, ni); nv += m[0]; ni += m[1]; } const X = col(nv, true), Y = col(nv, true), Z = col(nv, true), I = col(ni, true), N = new Float32Array(nv * 3), A = Array.from({ length: 17 }, (_, i) => col(F.poses, i < 5)), mq = p;
-  for (const [n, k, e, v, i0] of F.moules) for (let i = i0; i < i0 + k; i += 3) { const a = v + I[i], b = v + I[i + 1], c = v + I[i + 2], ux = X[b] - X[a], uy = Y[b] - Y[a], uz = Z[b] - Z[a], wx = X[c] - X[a], wy = Y[c] - Y[a], wz = Z[c] - Z[a], x = uy * wz - uz * wy, y = uz * wx - ux * wz, z = ux * wy - uy * wx; for (const q of [a, b, c]) { N[q * 3] += x; N[q * 3 + 1] += y; N[q * 3 + 2] += z; } }
-  let sv = som.length / 20, si = idx.length, bv = sv, bi = si; for (const l of Object.values(F.modeles)) bi += 2 * ((l[7] || 0) + (l[9] || 0) + (l[11] || 0)); for (const m of A[0]) { bv += F.moules[m][0]; bi += F.moules[m][1]; }
-  const S = new Uint8Array(bv * 20), T = new Uint32Array(bi), P = new Int16Array(S.buffer), B = new Int8Array(S.buffer); S.set(som); T.set(idx);
-  const coule = (j) => {
-    const [n, k, e, v0, i0] = F.moules[A[0][j]], t = F.teintes[A[1][j]], M = [5, 6, 7, 8, 9, 10, 11, 12, 13].map((i) => A[i][j] / 2000), [a, b, c, d, f, g, h, i, l] = M, C = [f * l - g * i, g * h - d * l, d * i - f * h, c * i - b * l, a * l - c * h, b * h - a * i, b * g - c * f, c * d - a * g, a * f - b * d], w = A[4][j] - 1, dep = sv;
-    for (let q = 0; q < n; q++, sv++) {
-      const v = v0 + q, x = X[v] * e, y = Y[v] * e, z = Z[v] * e, o = sv * 20, u = N[v * 3], r = N[v * 3 + 1], s = N[v * 3 + 2], nx = C[0] * u + C[1] * r + C[2] * s, ny = C[3] * u + C[4] * r + C[5] * s, nz = C[6] * u + C[7] * r + C[8] * s, m = 127 / (Math.hypot(nx, ny, nz) || 1);
-      P[sv * 10] = Math.round((a * x + b * y + c * z + A[14][j] / 500) * 50); P[sv * 10 + 1] = Math.round((d * x + f * y + g * z + A[15][j] / 500) * 50); P[sv * 10 + 2] = Math.round((h * x + i * y + l * z + A[16][j] / 500) * 50);
-      S[o + 6] = A[2][j] >> 2; S[o + 7] = A[2][j] & 3; B[o + 8] = Math.round(nx * m); B[o + 9] = Math.round(ny * m); B[o + 10] = Math.round(nz * m); S[o + 11] = A[3][j]; S[o + 12] = t[0]; S[o + 13] = t[1]; S[o + 14] = t[2]; S[o + 15] = t[3];
-    }
-    for (let q = 0; q < k; q += 3) if (w < 0 || oct[mq + w + (q / 3 >> 3)] >> (q / 3 & 7) & 1) { T[si++] = dep + I[i0 + q]; T[si++] = dep + I[i0 + q + 1]; T[si++] = dep + I[i0 + q + 2]; }      // ce qu'une voisine recouvre n'est pas dessiné
-  }, copie = (v, a, n = 0) => { for (let i = 0; i < n; i++) T[si++] = v + T[a + i]; };
-  for (const [nom, l] of Object.entries(F.modeles)) for (const j of [0, 1]) {      // d'abord ce qui n'a pas de trait ; avec chaque niveau, le bois et la terre que ville.py a faits
-    const [p0, n, s] = l.slice(3 * j), M = models[nom], a = si; copie(M[0], l[6], l[7]); for (let i = p0; i < p0 + s; i++) coule(i); const b = si; copie(M[0], l[8], l[9]); const c = si; for (let i = p0 + s; i < p0 + n; i++) coule(i); const d = si; M[2 + 4 * j] = a; M[3 + 4 * j] = d - a;
-    if (l[10] === l[8]) { M[4 + 4 * j] = b; M[5 + 4 * j] = d - b; } else { copie(M[0], l[10], l[11]); copie(0, c, d - c); M[4 + 4 * j] = d; M[5 + 4 * j] = si - d; } M[15] = 1;      // déjà rond : relief.js n'a rien à y refaire
-  }
-  return [S.subarray(0, sv * 20), T.subarray(0, si)];
-};
 
 export const ROWW = 60, MAXROWS = 1024;
 // En dessous de tant de points par unité, un détail moins fin (art/maillage.py) : ce qui s'en va fait moins d'un point.
@@ -289,24 +263,34 @@ const PRES = 12, FLECHE = .035, PLEIN = 64e6;
 const LISSE = ["float", "vec2", "vec3"].map((T) => `${T} lisse(float a, float b, ${T} x){ ${T} t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }`).join("\n");
 const lisser = (src) => { if (!src.includes("smoothstep(")) return src; const i = src.indexOf("precision highp float;") + 1 || src.indexOf("precision mediump float;") + 1, j = src.indexOf("\n", i) + 1; return src.slice(0, j) + LISSE + "\n" + src.slice(j).replace(/smoothstep\(/g, "lisse("); };
 
+// Sans carte graphique, c'est le processeur qui dessine, mille fois plus lentement. On le sait à son nom, avant d'ouvrir le vrai tableau : lui ne lisse pas les bords.
+const sansCarte = () => { try { const g = new OffscreenCanvas(1, 1).getContext("webgl2", { antialias: false, depth: false }), e = g.getExtension("WEBGL_debug_renderer_info"), n = g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER); g.getExtension("WEBGL_lose_context")?.loseContext(); return /swiftshader|basic render|llvmpipe|softpipe|software|warp/i.test(n); } catch { return false; } };
+
+const LENT = Math.max(1, Math.min(1.25, globalThis.devicePixelRatio || 1));      // la finesse, sans carte graphique
+
 /** kit : null pour le plan des urgences, d'un seul tenant ; sinon les salles du jeu, que l'on pose avec layout. */
 export async function createGL(canvas, base, ver = "", kit = false) {
-  const gl = canvas.getContext("webgl2", { antialias: true, alpha: false, depth: true, stencil: true, powerPreference: "high-performance" });
+  const lent = sansCarte(), gl = canvas.getContext("webgl2", { antialias: !lent, alpha: false, depth: true, stencil: true, powerPreference: "high-performance" });
   if (!gl) return null;
-  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, lisser(src)); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
-  const prog = (vs, fs, attrs = []) => {
-    const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
-    attrs.forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
-    const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const nm = gl.getActiveUniform(p, i).name; u[nm] = gl.getUniformLocation(p, nm); }
-    return { p, u };
+  // Les nuanceurs partent tous ensemble à la compilation ; on ne demande leur état qu'une fois prêts, sinon la page attendrait chacun à son tour.
+  const souffle = (ms = 0) => new Promise((r) => setTimeout(r, ms)), khr = gl.getExtension("KHR_parallel_shader_compile"), pret = (P) => !khr || gl.isContextLost() || gl.getProgramParameter(P.p, khr.COMPLETION_STATUS_KHR);
+  const prog = (vs, fs) => { const p = gl.createProgram(), s = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([type, src]) => { const s = gl.createShader(type); gl.shaderSource(s, lisser(src)); gl.compileShader(s); gl.attachShader(p, s); return s; }); gl.linkProgram(p); return { p, s, u: null }; };
+  const relire = (P) => {
+    const { p, s } = P; if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(s.map((q) => gl.getShaderInfoLog(q)).join("") + gl.getProgramInfoLog(p));
+    P.u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) || 0; i < n; i++) { const nm = gl.getActiveUniform(p, i).name; P.u[nm] = gl.getUniformLocation(p, nm); }
   };
-  const pSet = prog(VS_SET, FS_SET), pScr = prog(VS_SCR, FS_SCR), pM = prog(VS_M, FS_M(false)), pF = prog(VS_M, FS_M(true)), pS = prog(VS_S, FS_S), pP = prog(VS_P, FS_P);
+  const pSet = prog(VS_SET, FS_SET), pScr = prog(VS_SCR, FS_SCR), pM = prog(VS_M, FS_M(false)), pF = prog(VS_M, FS_M(true)), pS = prog(VS_S, FS_S(false)), pP = prog(VS_P, FS_P(false));
   const pV = kit && prog(VS_V, FS_V), pVS = kit && prog(VS_VS, FS_VS), pT = kit && prog(VS_T, FS_T);
-  const [meta, sraw, lib, mraw, limg, vmeta, vraw] = await Promise.all([
-    prendre(base + (kit ? "kit.json" : "set.json") + ver).then((r) => r.json()), inflate(base + (kit ? "kit.bin.gz" : "set.bin.gz") + ver), prendre(base + "models.json" + ver).then((r) => r.json()), inflate(base + "models.bin.gz" + ver), bitmap(base + (kit ? "kit.webp" : "light.webp") + ver),
-    ...(kit ? [prendre(base + "ville.json" + ver).then((r) => r.json()), inflate(base + "ville.bin.gz" + ver)] : [])]);
-  const sbuf = deplie(sraw, meta.verts, meta.indices, 4), buf = deplie(mraw, lib.verts, lib.indices, 2);
+  let pC = null, pSt = null, pPt = null; const tisseurs = () => { if (!pC) { pC = prog(VS_C, FS_C); pSt = prog(VS_S, FS_S(true)); pPt = prog(VS_P, FS_P(true)); } return [pC, pSt, pPt]; }, tissable = () => { const l = tisseurs(); if (pPt.u) return true; if (!l.every(pret)) return false; l.forEach(relire); return true; }; if (lent) tisseurs();
+  // L'ouvrier : il déplie les maillages au départ, puis fait les rondeurs, un morceau à la fois. Muet vingt secondes, on se passe de lui.
+  const attendus = new Map(); let ouvrier = null, nt = 0; const panne = () => { ouvrier = null; for (const { non } of attendus.values()) non(); attendus.clear(); };
+  try { ouvrier = new Worker(new URL("./relief.js" + ver, import.meta.url), { type: "module" }); ouvrier.onerror = panne; ouvrier.onmessage = ({ data: d }) => { const q = attendus.get(d.id); attendus.delete(d.id); d.rate ? q?.non() : q?.oui(d.r); }; } catch {}
+  const confier = async (faire, d, ici) => { if (ouvrier) try { return await new Promise((oui, non) => { attendus.set(++nt, { oui, non }); ouvrier.postMessage({ id: nt, faire, ...d }); setTimeout(non, 20000); }); } catch {} await souffle(); return ici(d); };
+  const json = (n) => prendre(base + n + ver).then((r) => r.json()), brut = (n) => prendre(base + n + ver).then((r) => r.blob()), mailles = async (nom, m, w, lot, ech) => { const [meta, blob] = await Promise.all([m, brut(nom)]); return confier("lire", { blob, nv: meta.verts, ni: meta.indices, w, lot, ech }, lire); };
+  const jm = json(kit ? "kit.json" : "set.json"), jl = json("models.json"), jv = kit && json("ville.json");
+  const [meta, sbuf, lib, buf, limg, vmeta, vb0] = await Promise.all([jm, mailles(kit ? "kit.bin.gz" : "set.bin.gz", jm, 4, "k", [.02, .02, .0025]), jl, mailles("models.bin.gz", jl, 2), bitmap(base + (kit ? "kit.webp" : "light.webp") + ver), jv, kit && Promise.all([jv, brut("ville.bin.gz")]).then(([meta, blob]) => confier("ville", { blob, meta, lot: "v", ech: [.02, .02, .02] }, lireVille))]);
+  if (kit) vmeta.decor.models = vb0.models;
+  const P0 = [pSet, pScr, pM, pF, pS, pP, pV, pVS, pT, ...(lent ? tisseurs() : [])].filter(Boolean); for (const t = performance.now(); !P0.every(pret) && performance.now() - t < 2e4;) await souffle(8); for (const P of P0) { relire(P); await souffle(); }
   if (!kit) meta.mods = { tout: { parts: meta.parts, light: meta.light, uv: [0, 0, 1, 1] } };
 
   // Le décor : un tampon, des morceaux qu'on saute quand ils sont hors de l'écran ; la lumière des sols.
@@ -317,17 +301,18 @@ export async function createGL(canvas, base, ver = "", kit = false) {
   // Les murs du jeu (jeu/murs.js) : calculés pour ce plan-là, envoyés d'un coup la première fois qu'on les dessine ; ceux du plan d'avant s'en vont.
   let murs = null; const modele = (m) => { if (typeof m === "string") return meta.mods[m]; if (murs?.lot !== m.lot) { if (murs) { gl.deleteVertexArray(murs.vao); gl.deleteBuffer(murs.vb); gl.deleteBuffer(murs.ib); } murs = { lot: m.lot, ...fixe(new Uint8Array(m.lot.buf), m.lot.idx) }; } for (const q of m.parts) if (!q.u) boite(q); return m; };
   for (const k of Object.values(meta.mods)) k.parts.forEach(boite);
-  const lt = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, lt); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); let li = limg; const mx = gl.getParameter(gl.MAX_TEXTURE_SIZE); { const k = mx / Math.max(li.width, li.height); if (k < 1) li = await createImageBitmap(limg, { resizeWidth: Math.floor(limg.width * k), resizeHeight: Math.floor(limg.height * k), resizeQuality: "high" }); }      // beaucoup de téléphones s'arrêtent à 8192, dans les deux sens : au-delà la texture est refusée et tous les sols sont noirs
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, li); if (kit) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 2); gl.generateMipmap(gl.TEXTURE_2D); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  await souffle(); const lt = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, lt); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); let li = limg; const mx = gl.getParameter(gl.MAX_TEXTURE_SIZE); { const k = mx / Math.max(li.width, li.height); if (k < 1) li = await createImageBitmap(limg, { resizeWidth: Math.floor(limg.width * k), resizeHeight: Math.floor(limg.height * k), resizeQuality: "high" }); }      // beaucoup de téléphones s'arrêtent à 8192, dans les deux sens : au-delà la texture est refusée et tous les sols sont noirs
+  // Par bandes, puis on attend que la carte ait tout reçu : d'un bloc, la page resterait figée jusqu'au dernier octet.
+  gl.texStorage2D(gl.TEXTURE_2D, kit ? 3 : Math.floor(Math.log2(Math.max(li.width, li.height))) + 1, gl.RGBA8, li.width, li.height); for (let y = 0; y < li.height; y += 256) { const b = await createImageBitmap(li, 0, y, li.width, Math.min(256, li.height - y)); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, gl.RGBA, gl.UNSIGNED_BYTE, b); b.close(); await souffle(); } li.close();
+  { const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); for (const t = performance.now(); !gl.isContextLost() && gl.getSyncParameter(f, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() - t < 5e3;) await souffle(8); gl.deleteSync(f); }
+  if (kit) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 2); gl.generateMipmap(gl.TEXTURE_2D); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
   const ev = gl.createVertexArray();
 
-  // L'ouvrier des rondeurs : il reçoit les maillages une fois envoyés à la carte, et rend un morceau à la fois.
-  const fins = new Map(), attend = new Set(); let ouvrier = null, plein = 0; try { ouvrier = new Worker(new URL("./relief.js" + ver, import.meta.url), { type: "module" }); ouvrier.onerror = () => { ouvrier = null; }; } catch {}
-  const confier = (lot, buf, nv, ni, ech, idx) => ouvrier?.postMessage({ lot, buf, nv, ni, ech, idx }, idx ? [buf, idx] : [buf]);
-  if (ouvrier) ouvrier.onmessage = ({ data: d }) => { attend.delete(d.cle); plein += d.som.length + d.idx.byteLength; fins.set(d.cle, { ...fixe(d.som, d.idx), f: d.f, t: d.t }); };
+  // Les rondeurs, demandées à l'ouvrier.
+  const fins = new Map(), attend = new Set(); let plein = 0; const rond = (d) => { attend.delete(d.cle); plein += d.som.length + d.idx.byteLength; fins.set(d.cle, { ...fixe(d.som, d.idx), f: d.f, t: d.t }); };
+  await souffle();
   /** Le morceau arrondi, s'il est prêt ; sinon le demande, deux à la fois, et rend null. */
-  const fin = (lot, a, f, b, t) => { const cle = lot + a, q = fins.get(cle); if (q) return q; if (ouvrier && f && plein < PLEIN && attend.size < 2 && !attend.has(cle)) { attend.add(cle); ouvrier.postMessage({ lot, cle, a, f, b, t, tol: FLECHE }); } return null; };
-  confier("k", sbuf, meta.verts, meta.indices, [.02, .02, .0025]);
+  const fin = (lot, a, f, b, t) => { const cle = lot + a, q = fins.get(cle); if (q) return q; if (ouvrier && f && plein < PLEIN && attend.size < 2 && !attend.has(cle)) { attend.add(cle); new Promise((oui, non) => { attendus.set(++nt, { oui, non }); ouvrier.postMessage({ id: nt, faire: "rond", lot, cle, a, f, b, t, tol: FLECHE }); }).then(rond, () => {}); } return null; };
 
   // Les modèles : un tampon par bibliothèque, un VAO par modèle.
   const rb = gl.createBuffer(), inst = new Float32Array(16384), models = {}; gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, rb); gl.bufferData(gl.ARRAY_BUFFER, inst.byteLength, gl.DYNAMIC_DRAW);
@@ -346,15 +331,12 @@ export async function createGL(canvas, base, ver = "", kit = false) {
   };
   /** Le niveau le plus lointain d'un modèle : on le range à la suite des autres, puis on s'en sert. q : { lot, M, l }. */
   let repos = 0; const alleger = (q) => { const { lot, M } = q; if (!M.loin) { if (repos > 0) return; repos = 3; let a = lot.fin; const t = lot.faire(M); gl.bindVertexArray(null); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, lot.ib); M.loin = t.map((i) => { gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, a * lot.w, lot.w === 4 ? new Uint32Array(i) : new Uint16Array(i)); const d = [a, i.length]; a += i.length; return d; }); lot.fin = a; } q.l[3] = [...M.loin[0], ...M.loin[1]]; q.l[4] = M.loin[2]; q.M = null; };
-  ajouter(lib, buf);
+  ajouter(lib, buf); await souffle();
   /* ---------- La ville ---------- */
   let ville = null, vbV, ibV, lotV; if (kit) {
-    const D = vmeta.decor, A = vmeta.vivants, na = D.verts * 20 + D.indices * 4; ajouter(A, deplie(vraw.slice(na), A.verts, A.indices, 2)); Object.assign(lib.rigs, A.rigs);
-    const q = deplie(vraw.slice(0, na), D.verts, D.indices, 4); vbV = gl.createBuffer(); ibV = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbV); 
-    const I = new Uint32Array(q, D.verts * 20, D.indices); for (const [v0, , ...l] of Object.values(D.models)) for (const [a, n] of [...new Set([0, 2, 4, 6, 8, 10].map((j) => l[j] + ":" + l[j + 1]))].map((s) => s.split(":").map(Number))) for (let i = a; i < a + n; i++) if (!(I[i] & 0x80000000)) I[i] = (I[i] + v0) | 0x80000000; for (let i = 0; i < I.length; i++) I[i] &= 0x7fffffff;      // les morceaux se partagent des plages d'indices : chacune ne se décale qu'une fois
-    const [S, T] = vmeta.flore ? eclore(new Uint8Array(vraw, na + A.verts * 20 + A.indices * 4), vmeta.flore, new Uint8Array(q, 0, D.verts * 20), I, D.models) : [new Uint8Array(q, 0, D.verts * 20), I]; gl.bufferData(gl.ARRAY_BUFFER, S, gl.STATIC_DRAW);
+    const D = vmeta.decor, A = vmeta.vivants, { vie, S, T } = vb0; ajouter(A, vie); Object.assign(lib.rigs, A.rigs); await souffle(); vbV = gl.createBuffer(); ibV = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbV); gl.bufferData(gl.ARRAY_BUFFER, S, gl.STATIC_DRAW);
     const P = new Int16Array(S.buffer, S.byteOffset, S.length >> 1), B = new Int8Array(S.buffer, S.byteOffset, S.length), L = Object.values(D.models); lotV = { ib: ibV, w: 4, fin: T.length, faire: (M) => [[10, [6, 7, 12, 13, 14, 15]], [12, [6, 7, 15]], [10, []]].map(([j, cle]) => fondre(S, P, B, T, M[j], M[j + 1], 0, 50, cle, cle.length < 5)) };
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibV); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, (T.length + L.reduce((a, M) => a + 2 * M[11] + M[13], 0)) * 4, gl.STATIC_DRAW); gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, T); confier("v", q, D.verts, D.indices, [.02, .02, .02]);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibV); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, (T.length + L.reduce((a, M) => a + 2 * M[11] + M[13], 0)) * 4, gl.STATIC_DRAW); gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, T); await souffle();
   }
   const som20 = (b) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); for (const [i, n, t, norm, o] of [[0, 3, gl.SHORT, false, 0], [1, 2, gl.UNSIGNED_BYTE, false, 6], [2, 4, gl.BYTE, true, 8], [3, 4, gl.UNSIGNED_BYTE, true, 12], [4, 4, gl.UNSIGNED_BYTE, true, 16]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, t, norm, 20, o); } }, PAS = 11;
   const exemplaire = (ivb, i0) => { gl.bindBuffer(gl.ARRAY_BUFFER, ivb); for (const [i, k, t, norm, o] of [[5, 4, gl.FLOAT, false, 0], [6, 4, gl.FLOAT, false, 16], [7, 4, gl.UNSIGNED_BYTE, true, 32], [8, 4, gl.UNSIGNED_BYTE, true, 36], [9, 4, gl.UNSIGNED_BYTE, true, 40]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, k, t, norm, PAS * 4, i0 * PAS * 4 + o); gl.vertexAttribDivisor(i, 1); } };
@@ -400,9 +382,102 @@ export async function createGL(canvas, base, ver = "", kit = false) {
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, rt); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, ROWW, MAXROWS);
   for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
 
-  let W = 0, H = 0, dpr = 1, nrow = 0, used = [], scr = [], pools = [];
+  /* ---------- Le décor : les salles et la ville ---------- */
+  /** Le cadre d'une image : ce qu'elle montre, à quelle finesse. m : une marge, en points, pour ce dont le trait dépasse. */
+  const cadrer = (G, cam, vw, vh, d, night, m = 0, dims = null) => {
+    const a0 = (-m - cam.ox) / cam.k, a1 = (vw + m - cam.ox) / cam.k, b0 = (-m - cam.oy) / cam.k, b1 = (vh + m - cam.oy) / cam.k, seen = [], px = cam.k * d, lod = px < LOIN[1] ? 2 : px < LOIN[0] ? 1 : 0;
+    for (const q of G.layout) if (!q.hide) { const M = modele(q.m), du = (q.x - q.y) * .8660254, dv = (q.x + q.y) / 2 - (q.z || 0); let l = null; for (const g of M.parts) { const u = g.u; if (u[2] + du > a0 && u[0] + du < a1 && u[3] + dv > b0 && u[1] + dv < b1) (l ??= []).push(g); } if (l) seen.push([q, M, l]); }
+    // Les murs d'une salle s'éteignent avec elle.
+    for (const [q, M] of seen) if (!M.hote) { if (q.in && !q.mod) q.dim = G.hall; } else q.dim = G.layout.find((z) => z.mod === M.hote)?.dim || 0;
+    return { G, cam, vw, vh, d, night, dims, a0, a1, b0, b1, seen, px, lod, lp: px < TRES ? 3 : lod, lv: px < TRES ? 3 : px < 2.6 ? 2 : lod && 1, pres: G.riche && px >= PRES, ink: Math.max(.6, 1.25 / d, Math.min(1.7, .3 * cam.k)) + Math.max(0, Math.min(.6, (cam.k - 6) * .09)), inn: night[2] > .995 ? night : [1, .975, .93].map((v, i) => night[i] + (v - night[i]) * .86) };
+  };
+  const use = (P, { cam, vw, vh, night }) => { gl.useProgram(P.p); gl.uniform4f(P.u.uCam, cam.k, cam.ox, cam.oy, 0); gl.uniform2f(P.u.uView, vw, vh); if (P.u.uNight) gl.uniform3fv(P.u.uNight, night); };
+  /** Les salles du cadre : les vitres ou le reste, le plein ou le trait. sauf : celles que la toile porte déjà. */
+  const salles = (C, glass, trait, sauf = null) => {
+    const { G, lod, pres, inn, night: out } = C, u = pSet.u, sn = G.snow; let lie = null;
+    for (const [q, M, l] of C.seen) {
+      if (sauf?.has(q)) continue; let on = false; for (const g of l) if ((g.n === "glass") === glass && g.l[lod][1 + trait]) {
+        if (!on) { on = true; const dim = (C.dims ? C.dims.get(q) : q.dim) || 0, k = 1 - dim, n = q.in ? inn : out, kh = q.in ? G.hall : 0; gl.uniform3f(u.uOff, q.x, q.y, q.z || 0); gl.uniform4f(u.uB, ...M.light); gl.uniform4f(u.uA, ...M.uv); gl.uniform4f(u.uGap, ...(q.gap || [0, 0, 0, 0])); gl.uniform1f(u.uFade, q.m === "tout" || q.m === "site" ? 14 : M.lot ? 1e6 : q.v ? -1 : 0); gl.uniform1f(u.uSnow, q.m === "site" ? sn : 0); gl.uniform3f(u.uNight, n[0], n[1], n[2]); gl.uniform3f(u.uDim, k, k, 1 - dim * .8); gl.uniform3f(u.uHall, 1 - kh, 1 - kh, 1 - kh * .8); }
+        const rond = pres && !M.lot && fin("k", g.l[0][0], g.l[0][1], g.l[0][0] + g.l[0][1], g.l[0][2]), vao = rond ? rond.vao : M.lot ? murs.vao : sv; if (vao !== lie) gl.bindVertexArray(lie = vao); const [i, f, t] = rond ? [0, rond.f, rond.t] : g.l[lod]; gl.drawElements(gl.TRIANGLES, trait ? t : f, gl.UNSIGNED_INT, (trait ? i + f : i) * 4);
+      }
+    }
+  };
+  /** Tout ce qui ne bouge pas, dans l'ordre : les salles, la ville et son trait, le trait des salles. */
+  const decor = (C, avec, fond, sauf = null) => {
+    const { G, ink, cam } = C, pied = 2 * ink / cam.k + .25, sn = G.snow;
+    gl.enable(gl.CULL_FACE); gl.frontFace(gl.CW); gl.cullFace(gl.BACK); use(pSet, C); gl.uniform1i(pSet.u.uL, 0); gl.uniform1f(pSet.u.uPied, pied); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, lt); gl.uniform1i(pSet.u.uInk, 0); salles(C, false, 0, sauf);
+    if (avec) { const u = pV.u; trierVille(C.a0, C.a1, C.b0, C.b1); use(pV, C); gl.uniform1f(u.uT, C.temps ?? G.temps); gl.uniform1f(u.uPied, pied); gl.uniform1f(u.uSnow, sn); gl.uniform1f(u.uSec, Math.max(G.sec, ville.V.saison === "automne" ? .18 : 0)); gl.uniform1f(u.uHiver, ville.V.saison === "hiver" ? .55 : 0); gl.uniform1f(u.uPluie, G.pluie); gl.uniform4f(u.uBase, ...ville.V.bornes); gl.uniform3fv(u.uFond, fond); gl.uniform1i(u.uInk, 0); dessinerVille(C.lv, 0, 0, C.pres); gl.uniform1i(u.uInk, 1); gl.uniform1f(u.uPx, ink); gl.cullFace(gl.FRONT); dessinerVille(C.lv, 1, 0, C.pres); gl.cullFace(gl.BACK); use(pSet, C); gl.uniform1f(pSet.u.uPied, pied); }
+    gl.uniform1i(pSet.u.uInk, 1); gl.uniform1f(pSet.u.uPx, ink); gl.cullFace(gl.FRONT); salles(C, false, 1, sauf); gl.disable(gl.CULL_FACE);
+  };
+  // Les ombres : une seule couche, même là où deux ombres se croisent.
+  const ombrer = () => { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR); gl.depthMask(false); };
+  const noirVille = (G, nu) => (G.snow || G.pluie ? .15 : .24) * (.5 + .5 * nu);      // sous les nuages ou la lune, une ombre plus pâle
+  const ombresVille = (C, nu) => { use(pVS, C); gl.uniform1f(pVS.u.uA, noirVille(C.G, nu)); gl.uniform4f(pVS.u.uBase, ...ville.V.bornes); gl.uniform1f(pVS.u.uT, C.temps ?? C.G.temps); dessinerVille(C.px < OMBRE ? 4 : Math.min(2, C.lv + 1), 0, C.px); };
+
+  /* ---------- La toile ----------
+     Quand l'appareil peine, le décor n'est plus redessiné à chaque image : il est peint une fois, un peu plus large que l'écran, couleurs et profondeur, et les gens
+     viennent devant ou derrière comme avant. Vue droite : glisser la caméra ne fait que décaler la toile, zoomer l'étire le temps d'en peindre une autre. Peindre se
+     fait carreau par carreau, quelques-uns par image, sur une toile de réserve ; elle prend la place de l'autre une fois finie. D'abord au point près,
+     vite ; puis, dès que rien ne presse, deux fois plus fine ; l'une se fond dans l'autre. Le vent et l'eau s'y arrêtent : repeints par à-coups, les arbres sauteraient. La carte, la ville entière en petit, bouche les bords d'un grand geste. */
+  const CARREAU = 256, FINE = 2, MARGE = .14, POIDS = 12e6, FONDU = 300; let devant = null, chantier = null, carte = null, libres = [], rythme = 2, dette = 0, tDer = 0, vu = null, vent = null, ancien = null;
+  const jeter = (L) => { gl.deleteFramebuffer(L.fb); gl.deleteTexture(L.c); gl.deleteTexture(L.z); };
+  const rendre = (L) => { if (!L) return; libres.push(L); if (libres.length > 1) jeter(libres.shift()); };
+  const tisser = (w, h, f) => {      // w, h : en points de l'écran ; f : la finesse
+    const wp = Math.round(w * f), hp = Math.round(h * f), i = libres.findIndex((q) => q.wp === wp && q.hp === hp); if (i >= 0) return libres.splice(i, 1)[0];
+    const L = { wp, hp, fb: gl.createFramebuffer(), c: gl.createTexture(), z: gl.createTexture() }; gl.activeTexture(gl.TEXTURE4); gl.bindFramebuffer(gl.FRAMEBUFFER, L.fb);
+    for (const [t, form, lin, ou] of [[L.c, gl.RGBA8, gl.LINEAR, gl.COLOR_ATTACHMENT0], [L.z, gl.DEPTH24_STENCIL8, gl.NEAREST, gl.DEPTH_STENCIL_ATTACHMENT]]) { gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, form, wp, hp); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, lin], [gl.TEXTURE_MAG_FILTER, lin], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.framebufferTexture2D(gl.FRAMEBUFFER, ou, gl.TEXTURE_2D, t, 0); }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); return L;
+  };
+  /** Une toile à peindre. (x, y) : son coin, en points de l'écran au zoom k, compté depuis l'origine du monde. */
+  const tendre = (G, k, x, y, w, h, f, night, cle, nu, fond) => {
+    const L = tisser(w, h, f), pas = CARREAU / f, n = []; for (let j = 0; j < h; j += pas) for (let i = 0; i < w; i += pas) n.push([i, j, Math.min(pas, w - i), Math.min(pas, h - j)]);
+    return Object.assign(L, { k, x, y, w: L.wp / f, h: L.hp / f, f, night: [...night], cle, nu, fond, reste: n, n: n.length, t: 0, lay: G.layout, ville, dims: new Map(G.layout.map((q) => [q, q.dim])), dedans: new Set(G.layout.filter((q) => !q.hide && !q.z)) });
+  };
+  const peindre = (G, L, n) => {
+    if (!L.reste.length) return true; gl.bindFramebuffer(gl.FRAMEBUFFER, L.fb); gl.enable(gl.SCISSOR_TEST);
+    while (n-- > 0 && L.reste.length) {
+      const [x, y, w, h] = L.reste.pop(), X = Math.round(x * L.f), Y = Math.round((L.h - y - h) * L.f), w2 = Math.round(w * L.f), h2 = Math.round(h * L.f); gl.viewport(X, Y, w2, h2); gl.scissor(X, Y, w2, h2);
+      gl.depthMask(true); gl.stencilMask(255); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.clearColor(...L.fond, 1); gl.clearDepth(1); gl.clearStencil(0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+      const C = cadrer(G, { k: L.k, ox: -L.x - x, oy: -L.y - y }, w, h, L.f, L.night, 4, L.dims); C.temps = vent ??= G.temps; C.seen = C.seen.filter(([q]) => L.dedans.has(q)); decor(C, true, L.fond);
+      ombrer(); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ZERO); ombresVille(C, L.nu); gl.disable(gl.STENCIL_TEST); gl.disable(gl.BLEND); gl.depthMask(true);      // l'alpha retient où l'ombre est tombée
+    }
+    gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, null); if (L.reste.length) return false; return true;
+  };
+  /** Où tombe la toile à l'écran : son coin, et combien de ses points font un point d'écran. */
+  const place = (L, cam) => { const r = L.k / cam.k; return { r, x: L.x / r + cam.ox, y: L.y / r + cam.oy }; };
+  const couvre = (L, cam, vw, vh) => { const p = place(L, cam); return p.x <= .01 && p.y <= .01 && p.x + L.w / p.r >= vw - .01 && p.y + L.h / p.r >= vh - .01; };
+  const coller = (L, cam, vw, vh) => {
+    const p = place(L, cam), x0 = Math.max(0, p.x), y0 = Math.max(0, p.y), x1 = Math.min(vw, p.x + L.w / p.r), y1 = Math.min(vh, p.y + L.h / p.r); if (x1 <= x0 || y1 <= y0) return;
+    const U = (x) => (x - p.x) * p.r / L.w, V = (y) => 1 - (y - p.y) * p.r / L.h; gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, L.c); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, L.z); gl.uniform4f(pC.u.uO, x0, y0, x1, y1); gl.uniform4f(pC.u.uS, U(x0), V(y0), U(x1), V(y1)); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  };
+  /** Le décor de cette image, depuis la toile ; ce qu'il faut peindre pour la suite l'est un peu à chaque fois. */
+  const deLaToile = (G, cam, vw, vh, d, night, nu, fond) => {
+    const now = performance.now(), dt = now - tDer; tDer = now;
+    const cle = [G.snow, G.pluie, G.sec, Math.round(G.hall * 40), ...night.map((v) => Math.round(v * 100)), ...G.layout.map((q) => (q.hide || q.z ? "-" : Math.round((q.dim || 0) * 25)))].join(), bon = (L) => L && L.lay === G.layout && L.ville === ville; if (!bon(devant)) { rendre(ancien); rendre(devant); devant = ancien = null; } if (!bon(chantier)) { rendre(chantier); chantier = null; } if (!bon(carte)) { rendre(carte); carte = null; }
+    // La caméra glisse : on peint d'avance du côté où elle va.
+    const v = vu && vu.k === cam.k && dt < 1000 ? [vu.ox - cam.ox, vu.oy - cam.oy] : [0, 0], vite = Math.hypot(...v), mx = Math.ceil(vw * MARGE / 8) * 8, my = Math.ceil(vh * MARGE / 8) * 8, borne = Math.sqrt(POIDS / (vw + 2 * mx) / (vh + 2 * my)), F = Math.min(Math.max(d, FINE), borne), V = Math.min(d, borne); vu = cam;      // borne : pas plus de douze millions de points par toile
+    const temps = (f) => 1.2 * (vw + 2 * mx) * (vh + 2 * my) * f * f / CARREAU / CARREAU / rythme;      // en images
+    const neuve = (f, x = mx, y = my) => { const av = (v, m) => 4 * Math.round(Math.max(-m * .8, Math.min(m * .8, v * temps(f))) / 4); return tendre(G, cam.k, -cam.ox - x + av(v[0], x), -cam.oy - y + av(v[1], y), vw + 2 * x, vh + 2 * y, f, night, cle, nu, fond); };
+    const petite = () => { const [x0, y0, x1, y1] = ville.V.bornes, m = 40, u0 = (x0 - y1) * .8660254 - m, u1 = (x1 - y0) * .8660254 + m, v0 = (x0 + y0) / 2 - 130, v1 = (x1 + y1) / 2 + m, k = Math.min(1400 / (u1 - u0), 900 / (v1 - v0)); return Object.assign(tendre(G, k, Math.floor(u0 * k), Math.floor(v0 * k), Math.ceil((u1 - u0) * k), Math.ceil((v1 - v0) * k), 1, night, cle, nu, fond), { carte: true }); };
+    if (!carte) peindre(G, (carte = petite()), 1e9); if (!devant) { rendre(chantier); chantier = null; devant = neuve(V, 0, 0); peindre(G, devant, 1e9); }
+    const r = devant.k / cam.k, ici = couvre(devant, cam, vw, vh), presse = !ici || devant.f * r < .95 * V, manque = G.layout.every((q) => !q.hide && !q.z) && carte.dedans.size < G.layout.length;      // manque : la carte date d'avant la pose des salles
+    if (chantier && presse && !(chantier.carte && manque)) { const q = chantier.k / cam.k; if (chantier.carte || chantier.f > V || q < .75 || q > 1.33 || !couvre(chantier, cam, vw, vh) && chantier.reste.length > chantier.n / 2) { rendre(chantier); chantier = null; } }
+    if (!chantier) {
+      const f = vite * temps(F) < Math.min(mx, my) * .7 ? F : V, p = place(devant, cam), l = [v[0] * temps(f), v[1] * temps(f)], loin = Math.min(l[0] - p.x, l[1] - p.y, p.x + devant.w / r - vw - l[0], p.y + devant.h / r - vh - l[1]) < .15 * my;
+      if (manque) chantier = petite(); else if (presse) chantier = neuve(V); else if (loin || devant.cle !== cle || Math.abs(r - 1) > 1e-6 || devant.f < f) chantier = neuve(f); else if (carte.cle !== cle) chantier = petite();
+    }
+    if (chantier) {      // plus de carreaux quand l'appareil a de la marge, ou quand il manque un bout d'image
+      if (dt < 1000) rythme = Math.max(.34, Math.min(8, rythme * (dt > 55 ? .85 : dt < 36 ? 1.08 : 1))); dette += presse || manque ? Math.max(3, rythme) : rythme; const n = Math.floor(dette); dette -= n;
+      if (n && peindre(G, chantier, n)) { if (chantier.carte) { rendre(carte); carte = chantier; } else { rendre(ancien); ancien = devant; ancien.t = now; devant = chantier; } chantier = null; }
+    }
+    gl.viewport(0, 0, canvas.width, canvas.height); gl.useProgram(pC.p); gl.uniform2f(pC.u.uView, vw, vh); gl.uniform1i(pC.u.uC, 4); gl.uniform1i(pC.u.uZ, 5); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.ALWAYS); gl.depthMask(true); gl.bindVertexArray(ev);
+    if (!couvre(devant, cam, vw, vh)) coller(carte, cam, vw, vh); const a = ancien ? (now - ancien.t) / FONDU : 1; if (ancien && (a >= 1 || Math.abs(ancien.k / cam.k - 1) > .001 || !couvre(ancien, cam, vw, vh))) { rendre(ancien); ancien = null; }
+    if (ancien) { coller(ancien, cam, vw, vh); gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, a); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); } coller(devant, cam, vw, vh); gl.disable(gl.BLEND); gl.depthFunc(gl.LEQUAL);
+    const p = place(devant, cam), kx = p.r / devant.w / d, ky = p.r / devant.h / d, masque = [kx, ky, -p.x * p.r / devant.w, 1 - (vh - p.y) * p.r / devant.h]; return (P) => { gl.uniform1i(P.u.uC, 4); gl.uniform4f(P.u.uQ, ...masque); };
+  };
+  let W = 0, H = 0, dpr = 1, reprise = false, nrow = 0, used = [], scr = [], pools = [];
   return {
-    lib, rows, pr: 2, riche: true /* les détails de près ; partie.js les coupe si l'appareil peine */, snow: 0, pluie: 0 /* 1 : il pleut, le sol est mouillé */, sec: 0 /* la canicule : l'herbe jaunie */, temps: 0 /* le vent, l'eau */,
+    lib, rows, lent /* pas de carte graphique */, toile: lent /* le décor gardé d'une image à l'autre ; partie.js l'allume aussi quand l'appareil peine */, pr: 2, riche: true /* les détails de près ; partie.js les coupe si l'appareil peine */, snow: 0, pluie: 0 /* 1 : il pleut, le sol est mouillé */, sec: 0 /* la canicule : l'herbe jaunie */, temps: 0 /* le vent, l'eau */,
     /** La ville (jeu/ville.js) : son terrain et ses objets ; null pour s'en passer. */
     get ville() { return ville?.V || null; }, set ville(V) { poser(V); }, hall: 0 /* les couloirs, de 0 (allumés) à 1 (noirs) */, canvas, get size() { return [W, H]; },
     /** Les salles posées : { m: son modèle, x, y, z, in: à l'intérieur (éclairée la nuit), dim: de 0 (allumée) à 1 (noire) }. */
@@ -428,25 +503,18 @@ export async function createGL(canvas, base, ver = "", kit = false) {
     draw(name, o, shadow = true) { const m = models[name]; if (!m) throw new Error("modèle inconnu : " + name); if (!m.rows.length) used.push(m); m.rows.push(shadow ? o / (ROWW * 4) : -1 - o / (ROWW * 4)); },
     /* vide : une couleur de fond, sans ville autour. Pour les images détourées (art/), rendues deux fois, sur blanc puis sur noir. */
     render(view, cam, night) {
-      const d = this.pr; repos--;
-      const vig = Math.max(view[0], view[1]) <= 256 && canvas.width >= view[0] * d && canvas.height >= view[1] * d;      // un portrait : dans le coin de l'image, sans la retailler
+      if (gl.isContextLost()) return;
+      const vig = Math.max(view[0], view[1]) <= 256 && canvas.width >= view[0] * this.pr && canvas.height >= view[1] * this.pr, d = lent && !vig ? Math.min(this.pr, LENT) : this.pr; repos--;      // vig : un portrait, dans le coin de l'image, sans la retailler
+      if (vig) reprise = true; else if (reprise) { reprise = false; if (view[0] === W && view[1] === H) return; }      // après un portrait, l'image entière arrive tout de suite
       if (!vig && (view[0] !== W || view[1] !== H || d !== dpr)) { W = view[0]; H = view[1]; dpr = d; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
       const [vw, vh] = vig ? view : [W, H]; if (vig) gl.viewport(0, canvas.height - vh * d, vw * d, vh * d); else gl.viewport(0, 0, canvas.width, canvas.height);
       gl.stencilMask(255); gl.depthMask(true); if (this.pluie && this.layout.length) night = night.map((v, i) => v * [.90, .93, .97][i]); const sn = this.snow, nn = Math.max(0, Math.min(1, (night[0] - .66) / .34)), nu = nn * nn * (3 - 2 * nn), avec = ville && this.layout.length > 0 && !this.vide, fond = [.894, .925, .949].map((v, i) => v * night[i] * (.62 + .38 * nu)), cl = this.vide || (avec ? fond : [.725, .89, .627].map((v, i) => (v + ([.95, .975, 1][i] * ([.80, .86, .86][i] * (1 - nu) + nu) - v) * sn * .9) * night[i])); gl.clearColor(...cl, 1); gl.clearDepth(1); gl.clearStencil(0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST);
-      const use = (P) => { gl.useProgram(P.p); gl.uniform4f(P.u.uCam, cam.k, cam.ox, cam.oy, 0); gl.uniform2f(P.u.uView, vw, vh); if (P.u.uNight) gl.uniform3fv(P.u.uNight, night); };
-      // Le décor, seulement ce qui est à l'écran.
-      const a0 = -cam.ox / cam.k, a1 = (vw - cam.ox) / cam.k, b0 = -cam.oy / cam.k, b1 = (vh - cam.oy) / cam.k, ink = Math.max(.6, 1.25 / d, Math.min(1.7, .3 * cam.k)) + Math.max(0, Math.min(.6, (cam.k - 6) * .09)), seen = [];
-      for (const q of this.layout) if (!q.hide) { const M = modele(q.m), du = (q.x - q.y) * .8660254, dv = (q.x + q.y) / 2 - (q.z || 0), l = M.parts.filter(({ u }) => u[2] + du > a0 && u[0] + du < a1 && u[3] + dv > b0 && u[1] + dv < b1); if (l.length) seen.push([q, M, l]); }
-      // Les murs d'une salle s'éteignent avec elle.
-      for (const [q, M] of seen) if (!M.hote) { if (q.in && !q.mod) q.dim = this.hall; } else q.dim = this.layout.find((z) => z.mod === M.hote)?.dim || 0;
-      const out = night, inn = night[2] > .995 ? night : [1, .975, .93].map((v, i) => night[i] + (v - night[i]) * .86);
-      const px = cam.k * d, lod = px < LOIN[1] ? 2 : px < LOIN[0] ? 1 : 0, lp = px < TRES ? 3 : lod, lv = px < TRES ? 3 : px < 2.6 ? 2 : lod && 1, pres = this.riche && px >= PRES, set = (glass, trait) => { let lie = null; for (const [q, M, l] of seen) { let on = false; for (const g of l) if ((g.n === "glass") === glass && g.l[lod][1 + trait]) { if (!on) { on = true; const k = 1 - (q.dim || 0), night = q.in ? inn : out; gl.uniform3f(pSet.u.uOff, q.x, q.y, q.z || 0); gl.uniform4f(pSet.u.uB, ...M.light); gl.uniform4f(pSet.u.uA, ...M.uv); gl.uniform4f(pSet.u.uGap, ...(q.gap || [0, 0, 0, 0])); gl.uniform1f(pSet.u.uFade, q.m === "tout" || q.m === "site" ? 14 : M.lot ? 1e6 : q.v ? -1 : 0); gl.uniform1f(pSet.u.uSnow, q.m === "site" ? sn : 0); gl.uniform3f(pSet.u.uNight, night[0], night[1], night[2]); gl.uniform3f(pSet.u.uDim, k, k, 1 - (q.dim || 0) * .8); const kh = q.in ? this.hall : 0; gl.uniform3f(pSet.u.uHall, 1 - kh, 1 - kh, 1 - kh * .8); } const rond = pres && !M.lot && fin("k", g.l[0][0], g.l[0][1], g.l[0][0] + g.l[0][1], g.l[0][2]), vao = rond ? rond.vao : M.lot ? murs.vao : sv; if (vao !== lie) gl.bindVertexArray(lie = vao); const [i, f, t] = rond ? [0, rond.f, rond.t] : g.l[lod]; gl.drawElements(gl.TRIANGLES, trait ? t : f, gl.UNSIGNED_INT, (trait ? i + f : i) * 4); } } };
-      gl.enable(gl.CULL_FACE); gl.frontFace(gl.CW); gl.cullFace(gl.BACK); use(pSet); gl.uniform1i(pSet.u.uL, 0); gl.uniform1f(pSet.u.uPied, 2 * ink / cam.k + .25); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, lt); gl.uniform1i(pSet.u.uInk, 0); set(false, 0);
-      if (avec) { trierVille(a0, a1, b0, b1); use(pV); gl.uniform1f(pV.u.uT, this.temps); gl.uniform1f(pV.u.uPied, 2 * ink / cam.k + .25); gl.uniform1f(pV.u.uSnow, sn); gl.uniform1f(pV.u.uSec, Math.max(this.sec, ville.V.saison === "automne" ? .18 : 0)); gl.uniform1f(pV.u.uHiver, ville.V.saison === "hiver" ? .55 : 0); gl.uniform1f(pV.u.uPluie, this.pluie); gl.uniform4f(pV.u.uBase, ...ville.V.bornes); gl.uniform3fv(pV.u.uFond, fond); gl.uniform1i(pV.u.uInk, 0); dessinerVille(lv, 0, 0, pres); gl.uniform1i(pV.u.uInk, 1); gl.uniform1f(pV.u.uPx, ink); gl.cullFace(gl.FRONT); dessinerVille(lv, 1, 0, pres); gl.cullFace(gl.BACK); use(pSet); gl.uniform1f(pSet.u.uPied, 2 * ink / cam.k + .25); }
-      gl.uniform1i(pSet.u.uInk, 1); gl.uniform1f(pSet.u.uPx, ink); gl.cullFace(gl.FRONT); set(false, 1); gl.disable(gl.CULL_FACE);
-      if (scr.length) { use(pScr); gl.bindVertexArray(ev); for (const [x, y, z, w, h, t, d] of scr) { gl.uniform4f(pScr.u.uO, x, y, z, 0); gl.uniform4f(pScr.u.uS, Math.abs(w), h, t, w < 0 ? 1 : 0); gl.uniform4f(pScr.u.uD, d[0] || 0, d[1] || 0, d[2] || 0, d[3] || 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } }
-      if (pools.length) { use(pP); gl.bindVertexArray(ev); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); for (const [x, y, z, a, b, c, s, k, f, air = 0] of pools) { gl.uniform4f(pP.u.uO, x, y, z, air); gl.uniform4f(pP.u.uS, a, b, c, s); gl.uniform4f(pP.u.uD, k[0], k[1], k[2], f); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } gl.depthMask(true); gl.disable(gl.BLEND); }
+      const toile = this.toile && avec && !vig && tissable(); if (toile) cam = { k: cam.k, ox: Math.round(cam.ox * d) / d, oy: Math.round(cam.oy * d) / d };      // au point près : la toile glisse sans se flouter
+      const C = cadrer(this, cam, vw, vh, d, night), { a0, a1, b0, b1, px, lod, lp, ink } = C, garnir = toile && deLaToile(this, cam, vw, vh, d, night, nu, fond), pp = toile ? pPt : pP, ps = toile ? pSt : pS;
+      if (!toile) decor(C, avec, fond); else if (C.seen.some(([q]) => !devant.dedans.has(q))) decor(C, false, fond, devant.dedans);      // une salle qui se pose à peine : à part
+      if (scr.length) { use(pScr, C); gl.bindVertexArray(ev); for (const [x, y, z, w, h, t, d] of scr) { gl.uniform4f(pScr.u.uO, x, y, z, 0); gl.uniform4f(pScr.u.uS, Math.abs(w), h, t, w < 0 ? 1 : 0); gl.uniform4f(pScr.u.uD, d[0] || 0, d[1] || 0, d[2] || 0, d[3] || 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } }
+      if (pools.length) { use(pp, C); if (toile) { garnir(pp); gl.uniform1f(pp.u.uA, noirVille(this, nu)); } gl.bindVertexArray(ev); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); for (const [x, y, z, a, b, c, s, k, f, air = 0] of pools) { gl.uniform4f(pp.u.uO, x, y, z, air); gl.uniform4f(pp.u.uS, a, b, c, s); gl.uniform4f(pp.u.uD, k[0], k[1], k[2], f); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } gl.depthMask(true); gl.disable(gl.BLEND); }
       if (!nrow) return;
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, rt); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ROWW, nrow, gl.RGBA, gl.FLOAT, rows);
       // Les exemplaires de chaque modèle, d'abord ceux qui font de l'ombre.
@@ -457,26 +525,23 @@ export async function createGL(canvas, base, ver = "", kit = false) {
       }
       gl.bindBuffer(gl.ARRAY_BUFFER, rb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, inst, 0, n);
       const all = (count, f, j, k) => { for (const m of used) { const c = m[count][f]; if (!c) continue; if (j > 2 && m.M) alleger(m); gl.bindVertexArray(m.vao); gl.vertexAttribPointer(5, 1, gl.FLOAT, false, 4, m.at[f] * 4); if (m.l[j][k + 1]) gl.drawElementsInstanced(gl.TRIANGLES, m.l[j][k + 1], gl.UNSIGNED_SHORT, m.l[j][k] * 2, c); } };
-      // Les ombres : une seule couche, même là où deux ombres se croisent.
-      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR); gl.depthMask(false);
-      if (avec) { use(pVS); gl.uniform1f(pVS.u.uA, (sn || this.pluie ? .15 : .24) * (.5 + .5 * nu));      // sous les nuages ou la lune, une ombre plus pâle
-        gl.uniform4f(pVS.u.uBase, ...ville.V.bornes); gl.uniform1f(pVS.u.uT, this.temps); dessinerVille(px < OMBRE ? 4 : Math.min(2, lv + 1), 0, px); }
-      use(pS); gl.uniform1i(pS.u.uR, 2); gl.uniform1f(pS.u.uA, .24); for (const f of [0, 1]) all("sh", f, px < OMBRE ? 4 : px < 14 ? Math.min(2, lod + 1) : 0, 0);
+      ombrer(); if (avec && !toile) ombresVille(C, nu);
+      use(ps, C); gl.uniform1i(ps.u.uR, 2); gl.uniform1f(ps.u.uA, .24); if (toile) garnir(ps); for (const f of [0, 1]) all("sh", f, px < OMBRE ? 4 : px < 14 ? Math.min(2, lod + 1) : 0, 0);
       gl.disable(gl.STENCIL_TEST); gl.disable(gl.BLEND); gl.depthMask(true);
       gl.enable(gl.CULL_FACE); gl.frontFace(gl.CW);
       for (const f of [0, 1]) {
         if (f && !used.some((m) => m.cnt[1])) break;
-        const P = f ? pF : pM; use(P); gl.uniform1i(P.u.uR, 2); gl.uniform1f(P.u.uSnow, sn); gl.uniform1i(P.u.uInk, 0); gl.cullFace(gl.BACK); if (f) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); all("cnt", f, lp, 0);
+        const P = f ? pF : pM; use(P, C); gl.uniform1i(P.u.uR, 2); gl.uniform1f(P.u.uSnow, sn); gl.uniform1i(P.u.uInk, 0); gl.cullFace(gl.BACK); if (f) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); all("cnt", f, lp, 0);
         // Le trait d'encre : la coque un peu gonflée, vue de dos.
         gl.uniform1i(P.u.uInk, 1); gl.uniform1f(P.u.uPx, ink); gl.cullFace(gl.FRONT); all("cnt", f, lp, 2);
       }
       gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
       // Les vitres, par-dessus.
-      gl.cullFace(gl.BACK); gl.enable(gl.BLEND); gl.depthMask(false); use(pSet); gl.uniform1i(pSet.u.uInk, 0); set(true, 0); gl.depthMask(true); gl.disable(gl.BLEND);
+      gl.cullFace(gl.BACK); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); use(pSet, C); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(pSet.u.uL, 0); gl.uniform1f(pSet.u.uPied, 2 * ink / cam.k + .25); gl.uniform1i(pSet.u.uInk, 0); salles(C, true, 0); gl.depthMask(true); gl.disable(gl.BLEND);
       // La pluie ou la neige : par-dessus tout, le même nombre de gouttes à l'écran à tous les zooms.
       if (avec && (this.pluie || sn)) {
         const x = (a0 + a1) / 2 / 1.7320508, y = (b0 + b1) / 2, L = 1.25 ** Math.ceil(Math.log((a1 - a0) * .5774 + (b1 - b0) + 90) / Math.log(1.25)), n = (this.riche ? 1 : .55) * (sn ? 1700 : 1500) * Math.min(1, .35 + vw * vh / 1.3e6);
-        gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); use(pT); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, abri); gl.uniform1i(pT.u.uM, 3); gl.uniform4f(pT.u.uBase, ...ville.V.bornes); gl.uniform4f(pT.u.uC, x + y, y - x, L, 0); gl.uniform1f(pT.u.uT, this.temps % 3600); gl.uniform1f(pT.u.uNeige, sn ? 1 : 0); const q = .55 + .45 * nu; sn ? gl.uniform4f(pT.u.uD, .97 * q + .03, .98 * q + .02, 1, .92) : gl.uniform4f(pT.u.uD, .80, .88, 1, .42 + .12 * nu);
+        gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); use(pT, C); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, abri); gl.uniform1i(pT.u.uM, 3); gl.uniform4f(pT.u.uBase, ...ville.V.bornes); gl.uniform4f(pT.u.uC, x + y, y - x, L, 0); gl.uniform1f(pT.u.uT, this.temps % 3600); gl.uniform1f(pT.u.uNeige, sn ? 1 : 0); const q = .55 + .45 * nu; sn ? gl.uniform4f(pT.u.uD, .97 * q + .03, .98 * q + .02, 1, .92) : gl.uniform4f(pT.u.uD, .80, .88, 1, .42 + .12 * nu);
         gl.bindVertexArray(ev); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.round(n)); gl.depthMask(true); gl.disable(gl.BLEND);
       }
       gl.bindVertexArray(null);

@@ -100,6 +100,7 @@ site/                  le site, en HTML, CSS et JS, sans build
 │   ├── vue.js  chemins.js     ce que l'on voit : gestes, brancards, ménage, visites, secours, rue
 │   ├── ville.js  conduite.js  la ville et ses rues ; comment on y conduit : trajectoires, volant, freins, ressorts
 │   ├── reperes.js  bilan.js   les bulles et les noms ; le bilan de fin de garde
+│   ├── rejeu.js               la garde rejouée par la règle et par Pouls, le coût de vos ordres ; rejeu-worker.js le calcule à part, pendant que vous jouez
 │   └── icones.js  son.js      les icônes ; les sons, et ce que l'on entend selon ce que l'on voit
 ├── assets/hero/           les urgences seules, et ce que le jeu en partage (gl, anim, cast, data)
 │   ├── main.js                la page, la caméra, le dessin, les panneaux
@@ -109,6 +110,7 @@ site/                  le site, en HTML, CSS et JS, sans build
 │   ├── plan.js                leur plan : murs, meubles, lieux, chemins
 │   ├── anim.js  cast.js       les poses, la marche, les pieds tenus au sol ; les tenues et les soins visibles
 │   ├── gl.js                  le rendu WebGL 2
+│   ├── maille.js              les fichiers de maillage, dépliés dans l'ouvrier de relief.js
 │   └── relief.js              de près, les rondeurs recalculées à part, sans rien télécharger
 ├── assets/art/            ce que Blender produit : décor et modèles en maillages, lumière du sol
 ├── assets/img/            les images des pages, prises dans le vrai moteur ; l'image de partage

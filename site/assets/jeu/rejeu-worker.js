@@ -1,0 +1,6 @@
+// Le travailleur de rejeu.js : il reçoit une garde, la joue avec la règle puis avec Pouls ; il reçoit ensuite les ordres du joueur, et les chiffre. Une garde nouvelle fait oublier l'ancienne.
+import { fantome, hopital, releve, tranches } from "./rejeu.js";
+let en = 0, garde = null, ombres = null; const souffle = () => new Promise((r) => setTimeout(r)), rate = (e) => { console.warn(e); postMessage({ panne: true }); };
+const jouer = async (id) => { for (const cle of ["but", "fant"]) { const F = fantome(garde, hopital(garde), cle === "but"); let vu = 1, fini = false; while (!fini) { fini = F.avancer(40); postMessage({ id, cle, c: F.c.slice(vu), fin: fini && releve(F.S) }); vu = F.c.length; await souffle(); if (id !== en) return; } } };
+const chiffrer = async (id, cmds) => { await ombres; if (id !== en) return; const g = tranches(garde, hopital(garde), cmds, garde.seul); let r = g.next(); while (!r.done) { postMessage({ id, part: r.value }); await souffle(); if (id !== en) return; r = g.next(); } postMessage({ id, compte: r.value }); };
+onmessage = ({ data: d }) => { if (d.garde) { en = d.id; garde = d.garde; ombres = jouer(d.id); ombres.catch(rate); } else chiffrer(d.id, d.cmds).catch(rate); };

@@ -4,35 +4,46 @@ import { createGL } from "../hero/gl.js";
 import { createVue, label, bref, DIT, DIT_E, GEMIT } from "./vue.js";
 import { createReperes, anchor } from "./reperes.js";
 import { tirer, SCENARIOS, NIVEAUX } from "./garde.js";
-import { build, layout, FL, floorZ } from "./hopital.js";
+import { FL, floorZ } from "./hopital.js";
 import { profilDe, traitsDe } from "./profils.js";
-import { villeDe } from "./ville.js";
+import { villeDe, batirVille } from "./ville.js";
 import { heureVue, lumiereA } from "./meteo.js";
 import { createSim, appliquer, nomDe, gravVue } from "./moteur.js";
 import { ageDit, lignes, parleur } from "./contexte.js";
 import { pouls } from "./pouls.js";
-import { garde as surMesure, batir, valider } from "./mesure.js";
+import { garde as surMesure, valider } from "./mesure.js";
 import { raconter, raisonDe } from "./pourquoi.js";
 import { METIER, GRAV, svg } from "./icones.js";
-import { fantome, tranches, page, resume, premiere, quoi, hm, min1 } from "./bilan.js";
+import { page, resume, premiere, hm, min1 } from "./bilan.js";
+import { rejeux, hopital, quoi } from "./rejeu.js";
 import { jouer, son, basculer, vibrer, ecouter } from "./son.js";
 import { triLevel } from "../hero/data.js";
 import { personne, ligne, memoire, contexte, equipe, choisir as dialogue, seul, dire as accorde, plateau, SOUVENIRS } from "./dialogues.js";
 import { MOTS } from "./evenements.js";
 import { annonceDe, texteDe, PAROLES, FAMILLES, un, mots, bas, motifDe, plainteDe } from "./textes.js";
 
-const V = "?v=68", RATE = .36, C30 = Math.cos(Math.PI / 6), clampv = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (u) => u * u * (3 - 2 * u), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const V = "?v=69", RATE = .36, C30 = Math.cos(Math.PI / 6), clampv = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (u) => u * u * (3 - 2 * u), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const mem = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("pouls-" + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem("pouls-" + k, JSON.stringify(v)); } catch {} } };
 // Votre hôpital (/votre-hopital/) : ses nombres arrivent après le #, qui ne quitte pas le navigateur.
 const chez = (g) => Object.values(g.lieu.mesure).join("-"), HOTE = (() => { const [visites, box, doc, ide, br] = location.hash.match(/^#chez=([\d-]+)$/)?.[1].split("-") || []; return valider({ visites, box, doc, ide, br }); })();
-// L'hôpital d'une garde : son plan dépend de la graine et du profil tiré avec elle. cle : son nom dans la mémoire du navigateur ; le 4 écarte les scores d'avant, quand les mêmes graines donnaient d'autres gardes.
-const hopital = (g) => (g.lieu?.mesure ? batir(g) : build(g.seed, layout(g.seed, g.lieu || g.taille))), cle = (g) => "5:" + g.seed + g.niveau + (g.lieu?.mesure ? chez(g) : "") + (g.evenement?.cle || ""), alea = (l) => l[Math.floor(Math.random() * l.length)];
+// cle : le nom d'une garde dans la mémoire du navigateur ; le 4 écarte les scores d'avant, quand les mêmes graines donnaient d'autres gardes.
+const cle = (g) => "5:" + g.seed + g.niveau + (g.lieu?.mesure ? chez(g) : "") + (g.evenement?.cle || ""), alea = (l) => l[Math.floor(Math.random() * l.length)];
 /** Ce que fait quelqu'un : le geste qui a son propre nom le garde. */
 const fait = (T, mot = label) => (T.nom ? bas(T.nom) + (T.p && mot !== bref ? ", " + T.p.nom : "") : mot(T));
+// Le plus gros d'une garde à préparer : le tirage, l'hôpital, sa ville, ses murs. Un générateur : d'un coup, ou par tranches entre deux images.
+function* batir(seed, niveau, evt) { const garde = niveau === "mesure" ? surMesure(seed, HOTE, 60) : tirer(seed, niveau, null, null, evt); yield; const H = hopital(garde); yield; yield* batirVille(H); yield* H.murer(); return { garde, H }; }
+/** Un travail par étapes : pas() en fait une, et rend le résultat dès qu'il est là. */
+const etapes = (g) => { const C = { fini: null, rate: null, pas: () => { if (C.rate) throw C.rate; if (!C.fini) try { const r = g.next(); if (r.done) C.fini = r.value; } catch (e) { throw (C.rate = e); } return C.fini; } }; return C; };
+const attendre = () => new Promise((r) => setTimeout(r)), parTranches = async (C, ms) => { do { await attendre(); const f = performance.now() + (document.hidden ? 1e9 : ms()); while (!C.pas() && performance.now() < f); } while (!C.fini); };
 const app = document.querySelector(".jeu"); if (app) start().catch((e) => { console.warn(e); window.sansJeu?.(); });
 
 async function start() {
+  // La première garde se bâtit pendant que les modèles arrivent : celle de l'adresse (?garde=12-express), ou la vitrine.
+  const lu = new URLSearchParams(location.search), g0 = lu.get("garde")?.match(/^(\d{1,5})-(guide|express|calme|normal|dur|crise)$/), EVT0 = lu.get("evenement"), graine = Math.floor(Math.random() * 9000) + 1, apres = (s) => (s * 7 + 13) % 9973;
+  const base = etapes(g0 ? batir(+g0[1], g0[2], EVT0) : HOTE ? (function* () { return true; })() : batir(apres(graine), "normal", false)); parTranches(base, () => 20).catch(() => {});
   const $ = (s) => app.querySelector(s), scene = $(".scene"), cv = $("canvas.gl"), ov = $("canvas.ov"), gl = await createGL(cv, "/assets/art/", V, true); if (!gl) return window.sansJeu?.();
+  // La carte graphique a lâché (un téléphone à court de mémoire) : tout est à refaire, on recharge la page. Une fois par minute au plus ; au-delà, l'image de repli.
+  cv.addEventListener("webglcontextlost", () => { const repartir = () => { if (document.hidden) return; document.removeEventListener("visibilitychange", repartir); const t = Date.now(); if (t - mem.get("lache", 0) < 6e4) return window.sansJeu?.(); mem.set("lache", t); location.reload(); }; document.addEventListener("visibilitychange", repartir); repartir(); });
   const vue = createVue(gl), rep = createReperes(ov.getContext("2d")), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   app.insertAdjacentHTML("beforeend", `
   <div class="tl pan"><div class="heure"><b>08:00</b><i><u></u></i></div><div class="vit"><button data-v="0" aria-label="Pause (espace)">${svg("pause")}</button><button data-v="1" class="on">×1</button><button data-v="2">×2</button><button data-v="4">×4</button></div></div>
@@ -43,7 +54,7 @@ async function start() {
   <div class="choc"></div><div class="voile"><div class="carte"></div></div>`);
   const E = { heure: $(".heure b"), fil: $(".heure u"), moi: $(".moi b"), lui: $(".lui b"), luin: $(".lui small"), sor: $(".tr .n b"), pire: $(".pire b"), liste: $(".liste ol"), nb: $(".liste h3 b"), eq: $(".equipe"), choix: $(".choix"), fiche: $(".fiche"), ann: $(".annonce"), suite: $(".suite"), mom: $(".moment"), choc: $(".choc"), voile: $(".voile"), carte: $(".carte") };
 
-  let S = null, H = null, garde = null, etat = "vitrine", vitesse = 1, sel = null, hov = null, fant = null, but = null, W = 0, Hh = 0, courbe = [], ordres = 0, chips = [], last = 0, visible = true, portraits = new Map(), revue = null, seedV = Math.floor(Math.random() * 9000) + 1;
+  let S = null, H = null, garde = null, etat = "vitrine", vitesse = 1, sel = null, hov = null, fant = null, but = null, W = 0, Hh = 0, courbe = [], ordres = 0, chips = [], last = 0, visible = true, portraits = new Map(), revue = null, seedV = graine;
 
   /* ---------- La caméra ---------- */
   let murs = []; const cam = { x: 0, y: 0, k: 2, user: false, to: null }, iso = (x, y, z = 0) => [(x - y) * C30, (x + y) / 2 - z];
@@ -52,7 +63,7 @@ async function start() {
   let ALL = [0, 0, 1, 1], LIM = [0, 0, 1, 1], TOUT = ALL; const cadre = () => { const [a, b, c, d] = villeDe(H).bornes; ALL = boxOf(H.frame); LIM = [a + 30, b + 30, c - 30, d - 30]; TOUT = boxOf([a, b, c, d]); TOUT[1] -= 70; };
   // Un téléphone se joue couché, comme un écran de PC : tenu debout, c'est la page qui se tourne (tourne). court : peu de hauteur.
   let pad = [8, 8, 8, 8], kMin = 1, tourne = false, court = false; const tactile = matchMedia("(pointer: coarse)").matches; const jeuOn = () => etat === "jeu" || etat === "revoir";
-  const mid = () => [pad[3] + (W - pad[3] - pad[1]) / 2, pad[0] + (Hh - pad[0] - pad[2]) / 2], toScreen = (x, y, z = 0) => { const [u, v] = iso(x, y, z), [cx, cy] = mid(); return [cx + (u - cam.x) * cam.k, cy + (v - cam.y) * cam.k]; };
+  const mid = () => [pad[3] + (W - pad[3] - pad[1]) / 2, pad[0] + (Hh - pad[0] - pad[2]) / 2], toScreen = (x, y, z = 0) => { const k = cam.k; return [pad[3] + (W - pad[3] - pad[1]) / 2 + ((x - y) * C30 - cam.x) * k, pad[0] + (Hh - pad[0] - pad[2]) / 2 + ((x + y) / 2 - z - cam.y) * k]; };
   const fitK = () => Math.min((W - pad[1] - pad[3]) / (ALL[2] - ALL[0]), (Hh - pad[0] - pad[2]) / (ALL[3] - ALL[1])), clamp = () => { cam.k = clampv(cam.k, kMin, 14); const p = cam.y + 6, d = cam.x / C30 / 2, [x, y] = [clampv(p + d, LIM[0], LIM[2]), clampv(p - d, LIM[1], LIM[3])]; if (x !== p + d || y !== p - d) [cam.x, cam.y] = iso(x, y, 6);
     // De loin, la maquette reste au milieu de l'écran, au lieu de filer dans un coin.
     for (const [n, i, v] of [["x", 0, W - pad[1] - pad[3]], ["y", 1, Hh - pad[0] - pad[2]]]) { const m = .45 * v / cam.k, a = TOUT[i] + m, b = TOUT[i + 2] - m; cam[n] = a < b ? clampv(cam[n], a, b) : (a + b) / 2; } };
@@ -73,16 +84,18 @@ async function start() {
   // Trop lent : la finesse baisse d'un cran, mais seulement entre deux gardes ; en pleine partie, le changement se verrait.
   // La finesse : si l'appareil ne suit pas deux fois de suite, l'image s'adoucit d'un cran ; elle ne remonte qu'à la garde suivante, pour ne pas osciller. Les deux secondes
   // qui suivent un chargement ne comptent pas : elles saccadent partout. On juge à la médiane : un accroc n'est pas une lenteur.
-  const FIN = [Math.max(2, Math.min(2.5, devicePixelRatio || 1)), 2, 1.5, 1.15]; let fin = 0, lots = [], treve = 120, lourd = 0; const pace = (ms) => {
-    if (ms > 250 || !vue.built) return; if (treve > 0) { treve--; return; } lots.push(ms); if (lots.length < 90) return; const m = lots.sort((a, b) => a - b)[45]; lots = [];
-    if (m <= 22) { lourd = 0; return; } if (++lourd < 2 || fin > 2) return; lourd = 0; treve = 30; gl.pr = FIN[++fin]; if (fin > 1) gl.riche = false; }; gl.pr = FIN[0];
+  // Un appareil vraiment à la peine garde d'abord sa finesse : le décor n'est plus redessiné à chaque image (gl.toile). Une image de plus d'un quart de seconde compte pour un quart de seconde.
+  const FIN = gl.lent ? [2, 1] : [Math.max(2, Math.min(2.5, devicePixelRatio || 1)), 2, 1.5, 1.15]; let fin = 0, lots = [], total = 0, treve = 120, lourd = 0, calcul = 0; const pace = (ms) => {
+    if (!vue.built) return; const t0 = performance.now(); queueMicrotask(() => { calcul += (performance.now() - t0 - calcul) * .1; }); ms = Math.min(ms, 250);      // calcul : ce que l'image prend au processeur ; s'il est seul en cause, baisser la finesse n'y ferait presque rien : on attend longtemps
+    if (treve > 0) { treve -= Math.max(1, ms / 16.7); return; } lots.push(ms); total += ms; if (lots.length < 90 && (total < 3000 || lots.length < 8)) return; const m = lots.sort((a, b) => a - b)[lots.length >> 1]; lots = []; total = 0;
+    if (m <= 22) { lourd = 0; return; } if (++lourd < (calcul > m * .75 ? 10 : 2)) return; const bas = fin > FIN.length - 2; if (gl.toile && bas) return; lourd = 0; treve = 30; if (!gl.toile && (m > 45 && calcul < m * .5 || bas)) { gl.toile = true; return; } gl.pr = FIN[++fin]; if (fin > 1) gl.riche = false; }; gl.pr = FIN[0];
   const mesurer = () => {
     const grand = app.classList.contains("plein"), tour = grand && tactile && innerHeight > innerWidth && innerWidth < 760; if (tour !== tourne) { tourne = tour; app.classList.toggle("tourne", tour); } app.style.width = tour ? innerHeight + "px" : ""; app.style.height = tour ? innerWidth + "px" : "";
     const cs = getComputedStyle(E.choc), en = ["Top", "Right", "Bottom", "Left"].map((k) => parseFloat(cs["padding" + k]) || 0), w0 = scene.clientWidth, h0 = scene.clientHeight; if (w0 < 60 || h0 < 60) return; W = w0; Hh = h0; court = grand && Hh < 520; const mob = W < 760 && !court, on = jeuOn(); pad = on ? (court ? [48, 6, 54, 6] : mob ? [64, 6, 104, 6] : [66, W > 1080 && etat === "jeu" ? 306 : 10, 96, 10]) : etat === "vitrine" ? (mob ? [8, 6, 50, 6] : [8, 8, 54, 8]) : etat === "intro" ? [14, 14, 14, 14] : [66, 10, 20, 10];
-    if (grand) pad = pad.map((v, i) => v + en[i]); kMin = Math.min(fitK() * .85, (W - pad[1] - pad[3]) / (TOUT[2] - TOUT[0]), (Hh - pad[0] - pad[2]) / (TOUT[3] - TOUT[1])); const d = Math.min(2, devicePixelRatio || 1); ov.width = W * d; ov.height = Hh * d; if (!cam.user && etat !== "vitrine") cadrer(); clamp();
+    if (grand) pad = pad.map((v, i) => v + en[i]); kMin = Math.min(fitK() * .85, (W - pad[1] - pad[3]) / (TOUT[2] - TOUT[0]), (Hh - pad[0] - pad[2]) / (TOUT[3] - TOUT[1])); const d = Math.min(2, devicePixelRatio || 1); ov.width = W * d; ov.height = Hh * d; if (!cam.user && etat !== "vitrine" && H) cadrer(); clamp();
   };
   new ResizeObserver(mesurer).observe(scene); addEventListener("resize", mesurer);
-  const vis = (x, y, m = 30) => { const [a, b] = toScreen(x, y, 6), p = m * cam.k; return a > -p && a < W + p && b > -p && b < Hh + p * 1.4; };
+  const vis = (x, y, m = 30) => { const p = m * cam.k, a = pad[3] + (W - pad[3] - pad[1]) / 2 + ((x - y) * C30 - cam.x) * cam.k; if (!(a > -p && a < W + p)) return false; const b = pad[0] + (Hh - pad[0] - pad[2]) / 2 + ((x + y) / 2 - 6 - cam.y) * cam.k; return b > -p && b < Hh + p * 1.4; };      // toScreen, sans tableaux : une image en demande des milliers
   const jour = () => lumiereA((((garde.start + S.now) / 60) % 24 + 24) % 24);
   // En vitrine, la caméra suit Pouls : une décision, celui qu'il envoie, le geste auprès du patient, puis la suivante. De temps
   // en temps, l'hôpital entier. Un ressort amorti la porte : ni à-coup, ni coupe. La souris reprend la main ; au repos, le film repart.
@@ -118,7 +131,7 @@ async function start() {
     const d = l - c, n = d > .6 ? 1 : d < -.6 ? -1 : 0; if (!n || n === devant || S.now - devantT < garde.duree * .14) return; const prem = !devant; devant = n; devantT = S.now; E.moi.parentNode.classList.toggle("mene", n > 0); if (prem && n < 0) return;
     annonce(n > 0 ? "<b>Vous êtes sous le temps à battre</b>" : "<b>Le temps à battre repasse devant</b>", n > 0 ? "vert" : ""); jouer(n > 0 ? "devant" : "derriere"); rejoue((n > 0 ? E.moi : E.lui).parentNode, "bond");
   };
-  const evt = (k, o) => {
+  const evt_ = (k, o) => {
     vue.on(k, o); if (k === "transfert") vue.on("amb", { p: { pt: true, id: o.p.id, info: o.i }, C: o.C }); M.sur(k, o, S); parler(k, o); if (!jeuOn() || !S || duel) return; const p = o?.pt ? o : o?.p;
     if (k === "incident") return incident(o); if (k === "task" && o.dit) dire_(p, o.dit, 3);
     if (k === "task") jouer("pop"); if (k === "done" && o.by && !garde.seul.includes(o.role)) { if ((o.kind === "arret" || o.kind === "rea") && p && !p.late) { if (!p.sauve) { p.sauve = true; reussi(p, "Pris à temps", "sauve"); } } else { effet(anchor(vue, o), o.role === "ash" ? "#B88700" : METIER[o.role].c); jouer("ok"); } }
@@ -183,11 +196,25 @@ async function start() {
     annonce(mot(k === "transfert" && /^(scan|bloc|rea|psy|mater|pedia|lit)$/.test(o.pour) ? "transfert_" + o.pour : k, p), ["colere", "fugue", "chute"].includes(k) ? "orange" : "", p); if (PAROLES[k]) dire_(p, PAROLES[k], 3, k === "colere" ? "bad" : "");
   };
   // Un événement imposé par l'adresse (evenements.js) : il vaut pour toutes les gardes de la page, sauf la vitrine.
-  const EVT0 = new URLSearchParams(location.search).get("evenement"); let EVT = null;
-  const poser = (seed, niveau, { fresh = true, force = null } = {}) => { treve = 120; lots = []; lourd = 0; if (fin) gl.pr = FIN[--fin], gl.riche = fin < 2; garde = niveau === "mesure" ? surMesure(seed, HOTE, 60) : tirer(seed, niveau, force, null, EVT); H = hopital(garde); cadre(); S = null; suivi = null; M = memoire(); gens = new Map(); entendu = new Set(); plat = scene_(); fondT = dernierFond = 0; duel = null; const s = raconter(createSim(garde, H, { on: evt })); S = s; vue.load(s, { fresh: fresh && !calm }); sel = hov = null; portraits = new Map(); chips = []; for (const r of rows.values()) r.remove(); rows.clear(); hate = 1; creux = 0; app.classList.remove("file"); courbe = [0]; file.length = 0; annT = 0; traits = []; effets = []; guide = null; app.classList.remove("guide"); E.mom.dataset.m = ""; devant = 0; devantT = 0; bientot = exploit = false; but = null; E.luin.textContent = "À battre"; E.lui.style.color = "var(--ink)"; E.lui.parentNode.style.display = niveau === "guide" ? "none" : ""; E.moi.parentNode.classList.remove("mene"); ncmd = 0; duel = null; E.mom.classList.remove("on"); return s; };
+  let EVT = null;
+  // Préparer une garde : la bâtir, puis ce qui s'y est déjà passé (mener).
+  function* preparation(seed, niveau, evt, mener, base = etapes(batir(seed, niveau, evt))) {
+    while (!base.pas()) yield; const { garde, H } = base.fini, M = memoire(); let s = null;
+    // Tant que la garde n'est pas à l'écran, ses événements ne vont que dans sa mémoire.
+    s = raconter(createSim(garde, H, { on: (k, o) => { if (s && S === s) return evt_(k, o); if (k === "done" && o.p) (o.p.fl ??= {})[o.kind] = 1; M.sur(k, o, s); } })); yield; if (mener) yield* mener(s); return { garde, H, M, s };
+  }
+  const chantier = (seed, niveau, evt = EVT, mener = null, base) => Object.assign(etapes(preparation(seed, niveau, evt, mener, base)), { seed, niveau, evt });
+  // D'avance, pendant que l'image tourne : la garde que « Jouer » ouvrira, et la vitrine suivante. Prêtes ou non, elles s'ouvrent au clic : ce qui manque se finit alors d'un coup. Chaque tranche prend un cinquième de la durée d'une image.
+  let prete = null, suivante = null, prepare = false, duree = 16; const sort_ = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+  const davance = async () => {
+    if (prepare || !vue.built || vue.tr < 2 || (prete && suivante)) return; prepare = true; const g = !mem.get("guide", 0);
+    try { await parTranches(prete ? (suivante = autreVitrine(sort_)) : (prete = chantier(g ? GUIDE : neuve(sort_), g ? "guide" : "express", EVT0)), () => clampv(duree / 5, 4, 20)); } finally { prepare = false; }
+  };
+  const poser = (seed, niveau, { fresh = true, C = null } = {}) => { if (!C && prete?.seed === seed && prete.niveau === niveau && prete.evt === EVT) { C = prete; prete = null; } C ||= chantier(seed, niveau); while (!C.pas()); treve = 120; lots = []; total = lourd = 0; if (fin) gl.pr = FIN[--fin], gl.riche = fin < 2; else gl.toile = gl.lent; garde = C.fini.garde; H = C.fini.H; cadre(); suivi = null; M = C.fini.M; gens = new Map(); entendu = new Set(); plat = scene_(); fondT = dernierFond = 0; duel = null; const s = (S = C.fini.s); vue.load(s, { fresh: fresh && !calm }); sel = hov = null; portraits = new Map(); chips = []; for (const r of rows.values()) r.remove(); rows.clear(); hate = 1; creux = 0; app.classList.remove("file"); courbe = [0]; file.length = 0; annT = 0; traits = []; effets = []; guide = null; app.classList.remove("guide"); E.mom.dataset.m = ""; devant = 0; devantT = 0; bientot = exploit = false; but = null; E.luin.textContent = "À battre"; E.lui.style.color = "var(--ink)"; E.lui.parentNode.style.display = niveau === "guide" ? "none" : ""; E.moi.parentNode.classList.remove("mene"); ncmd = 0; duel = null; E.mom.classList.remove("on"); return s; };
   // Ce que Pouls décide, au moment où il le décide : un trait, de celui qui part à celui qui l'attend.
   let traits = [], ncmd = 0, duel = null; const ordresDe = () => { const t = performance.now() / 1000; for (; ncmd < S.cmds.length; ncmd++) { const c = S.cmds[ncmd]; if (c.by === "pouls" && c.k === "a" && etat === "revoir") traits.push({ s: c.S, T: c.T, t }); } traits = traits.filter((q) => t - q.t < 1.7); effets = effets.filter((q) => t - q.t < (q.mot ? 2.1 : .8)); };
-  const vitrine = (fresh = true) => { EVT = false; etat = "vitrine"; app.dataset.etat = etat; seedV = (seedV * 7 + 13) % 9973; poser(seedV, "normal", { fresh: false }); EVT = EVT0; vue.lively = false; S.policy = pouls(); S.advance(14 + 30 * Math.random()); ncmd = S.cmds.length; vue.load(S, { fresh }); vue.lively = true; vitesse = 1; cam.user = false; cam.to = null; film = null; prises = 0; vus = []; ress.x = ress.y = ress.k = 0; mesurer(); cam.k = Math.max(fitK() * .97, 1.5); cam.x = (ALL[0] + ALL[2]) / 2; cam.y = (ALL[1] + ALL[3]) / 2; fermer(); };
+  const autreVitrine = (hasard = Math.random, base) => chantier((seedV = apres(seedV)), "normal", false, function* (s) { s.policy = pouls(); const fin = 14 + 30 * hasard(); while (s.now < fin) { s.advance(Math.min(fin, s.now + .25)); yield; } }, base);
+  const vitrine = (fresh = true, C = suivante || autreVitrine()) => { if (C === suivante) suivante = null; EVT = EVT0; etat = "vitrine"; app.dataset.etat = etat; poser(C.seed, C.niveau, { fresh, C }); ncmd = S.cmds.length; vitesse = 1; cam.user = false; cam.to = null; film = null; prises = 0; vus = []; ress.x = ress.y = ress.k = 0; mesurer(); cam.k = Math.max(fitK() * .97, 1.5); cam.x = (ALL[0] + ALL[2]) / 2; cam.y = (ALL[1] + ALL[3]) / 2; fermer(); };
 
   /* ---------- Les écrans ---------- */
   const carte = (html, cls = "") => { E.carte.className = "carte " + cls; E.carte.innerHTML = html; app.classList.add("voilee"); E.carte.scrollTop = 0; E.carte.querySelector(".b1")?.focus({ preventScroll: true }); }, fermer = () => { app.classList.remove("voilee"); choix(null); };
@@ -204,9 +231,9 @@ async function start() {
   // Le nom de l'hôpital et ce qui le distingue : « Hôpital de montagne : 4 radios, pas d'IRM, 2 médecins ».
   const nomGarde = (g) => (g.lieu ? `${g.lieu.nom} : ${traitsDe(g.lieu, g.staff)}` : "Première garde");
   // Une garde au hasard, dans une sorte d'hôpital que l'on n'a pas vue depuis longtemps.
-  const neuve = () => { const vus = mem.get("profils", []); let s = 1; for (let k = 0; k < 40; k++) { s = Math.floor(Math.random() * 8999) + 1; if (!vus.includes(profilDe(s))) break; } return s; }, vu = (g) => { if (g.profil) mem.set("profils", [...mem.get("profils", []).filter((k) => k !== g.profil), g.profil].slice(-9)); };
+  const neuve = (hasard = Math.random) => { const vus = mem.get("profils", []); let s = 1; for (let k = 0; k < 40; k++) { s = Math.floor(hasard() * 8999) + 1; if (!vus.includes(profilDe(s))) break; } return s; }, vu = (g) => { if (g.profil) mem.set("profils", [...mem.get("profils", []).filter((k) => k !== g.profil), g.profil].slice(-9)); };
   // Jouer : la garde s'ouvre tout de suite, sans écran entre les deux. La toute première fois, on vous accompagne.
-  const lancer = (seed = neuve(), niveau = "express") => { plein(true); const g = !mem.get("guide", 0); poser(g ? GUIDE : seed, g ? "guide" : niveau); fant = null; partir(); if (g) guide = { i: 0, T: null, qui: null, t: 0 }; else { annonce(`<b>${nomGarde(garde)}.</b> ${texteDe(SCENARIOS[garde.scenario], garde.seed, garde.start / 60)}`); annonce("<b>À battre :</b> premier arrivé, premier servi"); }; app.classList.toggle("guide", g); };
+  const lancer = (seed = prete?.niveau === "express" ? prete.seed : neuve(), niveau = "express") => { plein(true); const g = !mem.get("guide", 0); poser(g ? GUIDE : seed, g ? "guide" : niveau); fant = null; partir(); if (g) guide = { i: 0, T: null, qui: null, t: 0 }; else { annonce(`<b>${nomGarde(garde)}.</b> ${texteDe(SCENARIOS[garde.scenario], garde.seed, garde.start / 60)}`); annonce("<b>À battre :</b> premier arrivé, premier servi"); }; app.classList.toggle("guide", g); };
   /* La première garde : un geste par métier, puis une urgence vitale. L'horloge s'arrête à chaque question ; une phrase à la fois, et jamais d'autre écran. */
   let guide = null; const GUIDE = 101, LECON = [
     { k: "syn", mot: "{n} attend ses résultats : c'est au médecin." }, { k: "move", mot: "{n} doit passer une radio : c'est au brancardier." },
@@ -223,23 +250,24 @@ async function start() {
     if (G.T.by) { G.qui = G.T.by; G.t = 0; return; } if (!S.open.includes(G.T)) { G.T = null; G.i++; return; } v(0); const n = `<b>${esc(G.T.p.nom)}</b>`;
     if (sel === G.T) { const s = S.staff.filter((q) => q.role === G.T.role && !q.off).sort((a, b) => eta(G.T, a) - eta(G.T, b))[0]; dire(`<b>${esc(s.nom.split(" ")[0])}</b> est ${s.f ? "la" : "le"} plus proche : <b>touchez son nom.</b>`); } else dire(`${mots(L.mot, G.T.p.info.f, { n })} <b>Touchez sa bulle.</b>`);
   };
+  let R = null; const suivreRegle = () => { R = rejeux(garde); but = R.but; fant = R.fant; };
   const adresse = () => (garde.lieu?.mesure ? `/#chez=${chez(garde)}` : `?garde=${garde.seed}-${garde.niveau}${EVT ? "&evenement=" + EVT : ""}`), partir = () => {
     if (!document.fullscreenElement) ecran(true);
-    fermer(); etat = "jeu"; app.dataset.etat = etat; if (garde.seul.length) S.policy = pouls(garde.seul); vitesse = 1; ordres = 0; courbe = [0]; faireEquipe(); vit(1); mesurer(); cadrer(); jouer("debut"); const g = garde; setTimeout(() => { if (garde === g && etat === "jeu") { if (g.niveau !== "guide") but = fantome(g, hopital(g), true); fant = fantome(g, hopital(g)); } }, 900); vu(garde);
+    fermer(); etat = "jeu"; app.dataset.etat = etat; if (garde.seul.length) S.policy = pouls(garde.seul); vitesse = 1; ordres = 0; courbe = [0]; faireEquipe(); vit(1); mesurer(); cadrer(); jouer("debut"); const g = garde; setTimeout(() => { if (garde === g && etat === "jeu") { if (g.niveau !== "guide") suivreRegle(); } }, 900); vu(garde);
     history.replaceState(null, "", adresse());
   };
   const quitter = () => { retenir(); E.mom.classList.remove("on"); ecran(false); plein(false); history.replaceState(null, "", location.pathname); vitrine(); };
-  let resultat = null; const attendre = () => new Promise((r) => setTimeout(r));
+  let resultat = null;
   const finir = async () => {
     etat = "bilan"; app.dataset.etat = etat; choix(null); effets = []; retenir(); jouer("fin"); const moi = S, vous = moi.score(); mem.set("guide", 1); if (garde.niveau === "guide") { finGuide(); detail = false; resultat = { garde, S: moi, vous, premiere: true }; return montrer(); } carte(`<header><small>Fin de garde</small><h2>Pouls rejoue votre garde</h2><p>Mêmes patients, mêmes minutes.</p></header><div class="jauge"><i></i></div>`, "calcul"); const j = E.carte.querySelector(".jauge i"); await attendre();
-    but ||= fantome(garde, hopital(garde), true); while (!but.avancer(14)) await attendre(); fant ||= fantome(garde, hopital(garde)); while (!fant.avancer(14)) await attendre(); const cmds = moi.cmds.filter((c) => c.by !== "pouls"), g = tranches(garde, hopital(garde), cmds, garde.seul); let r = g.next(); while (!r.done) { j.style.width = r.value * 100 + "%"; await attendre(); r = g.next(); }
+    if (!but) suivreRegle(); while (!but.avancer(14)) await attendre(); while (!fant.avancer(14)) await attendre(); const cmds = moi.cmds.filter((c) => c.by !== "pouls"), g = R.tranches(cmds); let r = g.next(); while (!r.done) { j.style.width = r.value * 100 + "%"; await attendre(); r = g.next(); }
     const lui = fant.S.score(), regle = but.S.score(), old = passe(garde), hist = mem.get("gardes", []).filter((q) => q.k !== cle(garde)); hist.push({ k: cle(garde), d: Math.round((vous.wait - lui.wait) * 10) / 10, w: Math.min(old?.w || 1e9, Math.round(vous.wait * 10) / 10), l: Math.round(lui.wait * 10) / 10, b: Math.round(regle.wait * 10) / 10 }); mem.set("gardes", hist.slice(-60)); await new Promise((q) => setTimeout(q, 500)); if (etat !== "bilan") return;
     detail = false; resultat = { garde, S: moi, F: fant, vous, lui, but: regle, fins: r.value.fins, cmds, defi, stats: { n: hist.length, m: hist.reduce((a, q) => a + q.d, 0) / hist.length }, courbes: [courbe, fant.c] }; montrer();
   };
   let detail = false; const montrer = () => { etat = "bilan"; app.dataset.etat = etat; mesurer(); if (resultat.premiere) carte(premiere(resultat), "fin"); else if (detail) carte(page(resultat), "bilan"); else carte(resume(resultat, resultat.garde.lieu?.nom || "Première garde"), "fin"); };
   // Un moment du bilan : la scène telle que vous l'aviez laissée, votre choix, celui de Pouls. Puis on le laisse faire.
   const moment = (i) => {
-    const R = resultat, q = R.fins[i]; fermer(); poser(R.garde.seed, R.garde.niveau, { fresh: false }); revue = R; vue.lively = false; if (garde.seul.length) S.policy = pouls(garde.seul); appliquer(S, R.cmds, q.t); ncmd = S.cmds.length; vue.load(S, { fresh: false }); vue.lively = true; etat = "revoir"; app.dataset.etat = etat; E.luin.textContent = "Pouls"; E.lui.style.color = ""; faireEquipe(); vit(0); mesurer();
+    const R = resultat, q = R.fins[i]; fermer(); poser(R.garde.seed, R.garde.niveau, { fresh: false, C: chantier(R.garde.seed, R.garde.niveau, EVT, function* (s) { if (R.garde.seul.length) s.policy = pouls(R.garde.seul); appliquer(s, R.cmds, q.t); }) }); revue = R; ncmd = S.cmds.length; etat = "revoir"; app.dataset.etat = etat; E.luin.textContent = "Pouls"; E.lui.style.color = ""; faireEquipe(); vit(0); mesurer();
     E.mom.innerHTML = `<p><b>${hm(garde.start + q.t)}</b> ${esc(q.texte)}</p><button class="b1" data-a="suivre">${svg("play")}Voir la suite</button><button data-a="quitter">Retour au bilan</button>`; E.mom.classList.add("on");
     const T = S.task(q.key), s = S.staff[q.s], v = q.by != null && q.by !== q.s ? S.staff[q.by] : null; duel = { T, s, v }; vue.frame(.01, { vis: () => true, night: 0, rate: RATE }); const a = vue.actorOf(s), b = T && anchor(vue, T); if (a && b) { const z = v && vue.actorOf(v), pt = [iso(a.x, a.y, 6), iso(b[0], b[1], 6), ...(z?.tx != null ? [iso(z.x, z.y, 6)] : [])], u0 = Math.min(...pt.map((q) => q[0])), u1 = Math.max(...pt.map((q) => q[0])), v0 = Math.min(...pt.map((q) => q[1])), v1 = Math.max(...pt.map((q) => q[1])); libre(); const h = E.mom.offsetHeight + 10, k = clampv(Math.min(W * .62 / (u1 - u0 + 20), (Hh - pad[0] - pad[2] - h) * .8 / (v1 - v0 + 14)), kMin, 7); cam.to = { x: (u0 + u1) / 2, y: (v0 + v1) / 2 - 6 + h / 2 / k, k }; }
   };
@@ -262,7 +290,7 @@ async function start() {
   const lieuBref = (n) => n.replace("Médecine", "Méd.").replace("Chirurgie", "Chir.").replace("Cardiologie", "Cardio").replace("Réanimation", "Réa").replace("Gériatrie", "Gér.").replace("Psychiatrie", "Psy").replace("Déchocage", "Déch.").replace("Consultation", "Consult.").replace("Oncologie, fauteuil", "Onco").replace(/^Oncologie (\d+), fauteuil/, "Onco $1,").replace(/^(Dialyse \d+), fauteuil/, "$1,").replace(/^Psychiatrie (\d+), lit 1/, "Psy $1").replace("Bloc op.", "Bloc").replace("Dialyse, fauteuil", "Dialyse").replace("Sas des ambulances", "Sas");
   // Plus rien à lancer : le temps passe plus vite, tout seul, jusqu'à la prochaine tâche ; le moteur, lui, compte les mêmes minutes. Un patient choisi, un soin
   // grave que personne ne peut prendre, ou la première leçon : l'allure ne change pas.
-  const allure = () => vitesse && Math.max(vitesse, hate), filer = (l, dt) => { const vide = vitesse && !guide && !sel && !duel && !l.some((T) => (T.p && gravVue(T.p) >= 3) || S.staff.some((s) => s.role === T.role && !s.off && !s.part && !complet(T, s))); creux = vide ? creux + dt : 0; hate = creux < .8 ? 1 : Math.min(3, hate + dt * 2.5); app.classList.toggle("file", hate > 1 && vitesse < 3); };
+  const allure = () => vitesse && Math.max(vitesse, hate), filer = (l, dt) => { const vide = vitesse && !guide && !sel && !duel && !l.some((T) => (T.p && gravVue(T.p) >= 3) || S.staff.some((s) => s.role === T.role && !s.off && !s.part && !complet(T, s))); creux = vide ? creux + dt : 0; hate = creux < .5 ? 1 : Math.min(creux < 2.5 ? 3 : 5, hate + dt * 2.5); app.classList.toggle("file", hate > vitesse); };
   const hud = (dt) => {
     const c = S.score(), put = (e, v) => { if (e.textContent !== v) e.textContent = v; }; put(E.heure, hm(garde.start + S.now)); E.fil.style.transform = `scaleX(${Math.min(1, S.now / garde.duree)})`; const mn = (e, v) => { const s = min1(v); if (e.dataset.v !== s) { e.dataset.v = s; e.innerHTML = `${s}<span>\u00a0min</span>`; } };
     const F = etat === "revoir" ? null : but; mn(E.moi, etat === "revoir" ? revue.courbes[0][Math.min(garde.duree, Math.floor(S.now))] ?? c.wait : c.wait); const m = Math.min(garde.duree, Math.floor(S.now)), lu = F && F.c[Math.min(m, F.c.length - 1)]; mn(E.lui, etat === "revoir" ? c.wait : lu || 0); if (etat === "jeu" && F) { if (F.c.length > m) duelDe(c.wait, lu, fant?.c.length > m ? fant.c[m] : null); if (!bientot && S.now > garde.duree - 10) { bientot = true; annonce("Fin de garde dans <b>10 minutes</b>"); } } put(E.sor, String(c.out)); put(E.pire, String(c.worse + c.late)); E.pire.parentNode.classList.toggle("mal", c.worse + c.late > 0);
@@ -355,14 +383,15 @@ async function start() {
   // Ce que l'on entend suit ce que l'on voit : le centre de l'écran, le zoom, l'heure, le temps qu'il fait.
   const entendre = () => { if (!son.actif) return; const p = cam.y + 6, d = cam.x / C30 / 2; ecouter({ S, H, vue, x: p + d, y: p - d, k: cam.k, W, Hh, ecran: toScreen, heure: heureVue(((garde.start + S.now) / 60 % 24 + 24) % 24), pluie: gl.pluie, neige: gl.snow, joue: jeuOn(), vif: jeuOn() && vitesse > 0 }); };
   const image = (now) => {
-    requestAnimationFrame(image); if (!visible || document.hidden || !W) { last = 0; return; } const d0 = last ? (now - last) / 1000 : 1 / 60; last = now; pace(d0 * 1000); const dt = Math.min(.05, d0); let d = dt * (etat === "vitrine" ? (calm ? 0 : 1) : etat === "jeu" ? allure() : vitesse);
+    requestAnimationFrame(image); if (!visible || document.hidden || !W) { last = 0; return; } const d0 = last ? (now - last) / 1000 : 1 / 60; last = now; duree = d0 * 1000; pace(duree); const dt = Math.min(.05, d0); let d = dt * (etat === "vitrine" ? (calm ? 0 : 1) : etat === "jeu" ? allure() : vitesse);
     if (etat === "bilan") d = 0; else if (etat === "intro") d = dt; if (etat !== "intro" && etat !== "bilan" && (etat !== "jeu" || vue.built)) { S.advance(Math.min(garde.duree + .01, S.now + d * (etat === "vitrine" ? .3 : RATE))); ordresDe(); }
     if (S.now >= garde.duree) { if (etat === "jeu") { finir(); d = 0; } else if (etat === "revoir") { revue = null; return montrer(); } else if (etat === "vitrine") return vitrine(); }
     if (cam.to) { const u = 1 - Math.exp(-dt * 5); cam.x += (cam.to.x - cam.x) * u; cam.y += (cam.to.y - cam.y) * u; cam.k *= (cam.to.k / cam.k) ** u; if (Math.hypot(cam.to.x - cam.x, cam.to.y - cam.y) < .3 && Math.abs(cam.to.k / cam.k - 1) < .004) cam.to = null; clamp(); } accompagner(dt); if (etat === "vitrine") cinema(dt); if (jeuOn()) photo(); if (etat === "jeu" && fant && vitesse && (!but || but.avancer(2))) fant.avancer(3); for (const s of S.staff) { const a = vue.actorOf(s); if (a) a.hide = !!s.dehors; }
-    const n = jour(), [cx, cy] = mid(); plat.pas(d ? dt : 0); if (d && (fondT += dt) > 1) { fondT = 0; fond(); } let q = d, first = true; do { vue.frame(Math.min(.05, q), { vis, reel: first && d ? dt : 0, night: n[0] < .92 ? 1 - n[0] + .3 : 0, rate: etat === "vitrine" ? .3 : RATE }); q -= .05; first = false; } while (q > .001 && !first && q < 1); gl.render([W, Hh], { k: cam.k, ox: cx - cam.x * cam.k, oy: cy - cam.y * cam.k }, n);
-    rep.draw({ murs, W, H: Hh, d: ov.width / W, k: cam.k, S, vue, toScreen, sel: etat === "vitrine" ? sel || film?.s || null : sel, hov, jeu: etat === "jeu" ? true : etat === "intro" ? "nu" : false, pad, traits, duel, effets, calme: calm, court: court || W < 760, cible: guide?.T }); if ((hudT -= dt) < 0) { hudT = .1; hud(.1); entendre(); murs = [E.ann.classList.contains("on") && [E.ann, .5], [E.suite, 0], E.fiche.classList.contains("on") && [E.fiche, 0]].filter((q) => q && q[0].offsetWidth).map(([e, u]) => { const x = e.offsetLeft - u * e.offsetWidth, y = e.offsetTop; return [x, y, x + e.offsetWidth, y + e.offsetHeight]; }); if (vue.helico.annonce() && etat === "jeu") { annonce(mot("evt_helico"), "rouge"); jouer("amb"); } fiche(); suivreGuide(.1); veille(.1); } placer(); annoncer(dt);
+    const n = jour(), [cx, cy] = mid(); plat.pas(d ? dt : 0); if (d && (fondT += dt) > 1) { fondT = 0; fond(); } let q = d, first = true; do { vue.frame(Math.min(.05, q), { suite: q > .051 && q < 1.05, vis, reel: first && d ? dt : 0, night: n[0] < .92 ? 1 - n[0] + .3 : 0, rate: etat === "vitrine" ? .3 : RATE }); q -= .05; first = false; } while (q > .001 && !first && q < 1); gl.render([W, Hh], { k: cam.k, ox: cx - cam.x * cam.k, oy: cy - cam.y * cam.k }, n);
+    rep.draw({ murs, W, H: Hh, d: ov.width / W, k: cam.k, S, vue, toScreen, sel: etat === "vitrine" ? sel || film?.s || null : sel, hov, jeu: etat === "jeu" ? true : etat === "intro" ? "nu" : false, pad, traits, duel, effets, calme: calm, court: court || W < 760, cible: guide?.T }); if ((hudT -= dt) < 0) { hudT = .1; hud(.1); if (etat === "vitrine" || etat === "bilan") davance(); entendre(); murs = [E.ann.classList.contains("on") && [E.ann, .5], [E.suite, 0], E.fiche.classList.contains("on") && [E.fiche, 0]].filter((q) => q && q[0].offsetWidth).map(([e, u]) => { const x = e.offsetLeft - u * e.offsetWidth, y = e.offsetTop; return [x, y, x + e.offsetWidth, y + e.offsetHeight]; }); if (vue.helico.annonce() && etat === "jeu") { annonce(mot("evt_helico"), "rouge"); jouer("amb"); } fiche(); suivreGuide(.1); veille(.1); } placer(); annoncer(dt);
   };
   new IntersectionObserver((l) => (visible = l[0].isIntersecting)).observe(app);
-  const g = new URLSearchParams(location.search).get("garde")?.match(/^(\d{1,5})-(guide|express|calme|normal|dur|crise)$/); vitrine(false); defi = Math.max(0, Math.min(999, parseFloat(new URLSearchParams(location.search).get("defi")) || 0)); if (g) intro(+g[1], g[2]); else if (HOTE) intro(neuve(), "mesure"); requestAnimationFrame(image); setTimeout(() => app.classList.add("pret"), 60);
-  if (new URLSearchParams(location.search).has("test")) window.__jeu = { get S() { return S; }, get etat() { return etat; }, cam, vue, rep, vit, envoyer, choisir, get suivi() { return suivi; }, pos: (a) => toScreen(a.x, a.y, 8), eta, aller, gl, avance: (m) => { S.advance(Math.min(garde.duree, S.now + m)); }, get resultat() { return resultat; }, get garde() { return garde; }, get guide() { return guide; } };
+  // L'ouverture : tout se prépare par tranches, la page répond pendant ce temps ; un clic sur « Jouer » n'attend pas.
+  const C0 = g0 ? (prete = chantier(+g0[1], g0[2], (EVT = EVT0), null, base)) : HOTE ? (prete = chantier(neuve(), "mesure", (EVT = EVT0))) : (suivante = autreVitrine(Math.random, base)); await parTranches(C0, () => 40); defi = Math.max(0, Math.min(999, parseFloat(lu.get("defi")) || 0)); if (!S) { if (g0 || HOTE) intro(C0.seed, C0.niveau); else vitrine(false); } requestAnimationFrame(image); setTimeout(() => app.classList.add("pret"), 60);
+  if (lu.has("test")) window.__jeu = { get S() { return S; }, get etat() { return etat; }, cam, vue, rep, vit, envoyer, choisir, get suivi() { return suivi; }, pos: (a) => toScreen(a.x, a.y, 8), eta, aller, gl, avance: (m) => { S.advance(Math.min(garde.duree, S.now + m)); }, get resultat() { return resultat; }, get garde() { return garde; }, get guide() { return guide; } };
 }

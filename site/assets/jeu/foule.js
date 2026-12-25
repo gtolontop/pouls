@@ -8,10 +8,10 @@
 import { lookOf, passantDe, rgb } from "../hero/cast.js";
 import { D, CORR, AXIS } from "./modules.js";
 import { endOf } from "./hopital.js";
-import { buildPath, locate, capMarche } from "./chemins.js";
+import { hyp, buildPath, locate, capMarche } from "./chemins.js";
 import { FIGURES, PORTES, ACCUEIL_TRI, SALLE, PASSANT } from "./textes.js";
 
-const N = -Math.PI / 2, S_ = Math.PI / 2, E = 0, O = Math.PI, hyp = Math.hypot, min = Math.min, max = Math.max, abs = Math.abs, cos = Math.cos, sin = Math.sin;
+const N = -Math.PI / 2, S_ = Math.PI / 2, E = 0, O = Math.PI, min = Math.min, max = Math.max, abs = Math.abs, cos = Math.cos, sin = Math.sin;
 const h1 = (n) => { const v = sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); }, clamp = (v, a, b) => max(a, min(b, v));
 const lire = (s) => max(1.5, min(3, .95 + .046 * s.length));
 /** Ce que l'on fait à un poste : la pose demandée par la salle, et ce qui la varie. */
@@ -191,7 +191,7 @@ export const createFoule = (K) => {
   }
   const couloir = () => {
     ranges = []; const l = []; for (const q of K.H.couloirs.attente) {
-      const a = cree("cpat", passantLook({ age: 24 + Math.floor(62 * q.seed) })), C = { x: q.x, y: q.y, h: q.h, al: 1, L: 7, R: 3.4, v: 0, wd: 0, jx: 0, jy: 0, rider: a, drip: q.seed > .45, c: { id: "couloir" + q.no, at: null } }; a.fond = .25; ranges.push(C); fais(a, "couche", couche(a, C, q)); l.push([q, a]);
+      const a = cree("cpat", passantLook({ age: 24 + Math.floor(62 * q.seed) })), C = K.chariot({ x: q.x, y: q.y, h: q.h, al: 1, L: 7, R: 3.4, v: 0, wd: 0, jx: 0, jy: 0, rider: a, drip: q.seed > .45, c: { id: "couloir" + q.no, at: null } }); a.fond = .25; ranges.push(C); fais(a, "couche", couche(a, C, q)); l.push([q, a]);
       if (q.chaise) { const b = cree("cpro", passantLook()); b.fond = .25; b.proche = a; a.proche = b; fais(b, "proche", proche(b, a, q)); }
     }
     for (const s of K.H.couloirs.sieges) if (s.u < .5 * densite() + .08) { const a = cree("acl", passantLook()), q = { loc: { n: null, h: s.h, m: null, in: [s.pos] }, pos: s.pos, h: s.h, sz: 4.5, z: { sorte: "couloir" }, pose: un(["sit", "sitPhone", "sitRead", "sitCoudes"]), qui: "famille" }; a.doing = "attend un proche"; fais(a, "assisC", assise(a, q)); }

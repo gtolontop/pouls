@@ -6,6 +6,8 @@
 export const G = { RP: 0, RZ: 1, HX: 2, HY: 3, HZ: 4, HP: 5, HR: 6, HW: 7, CP: 8, CR: 9, CW: 10, NP: 11, NR: 12, NW: 13, LX: 14, LY: 15, LZ: 16, LP: 17, RX: 18, RY: 19, RZ_: 20, RPP: 21, AX: 22, AY: 23, AZ: 24, BX: 25, BY: 26, BZ: 27, EO: 28, MO: 29, BR: 30, EB: 31, ST: 32 };
 export const NP = 33;
 const HIPZ = 5.0, sin = Math.sin, cos = Math.cos, PI = Math.PI, TAU = PI * 2, max = Math.max, min = Math.min, abs = Math.abs;
+/** Math.hypot, au bit près, sans son appel. */
+const hyp = (x, y) => { let a = abs(x), b = abs(y); if (a < b) { const c = a; a = b; b = c; } if (a === 0) return 0; b /= a; return Math.sqrt(1 + b * b) * a; }, hyp3 = (x, y, z) => { x = abs(x); y = abs(y); z = abs(z); const m = max(x, y, z); if (m === 0) return 0; x /= m; y /= m; z /= m; x *= x; const p = x + y * y; return Math.sqrt(p + (z * z - (p - x - y * y))) * m; };
 const clamp = (v, a, b) => max(a, min(b, v)), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const D = PI / 180;
 
@@ -17,7 +19,7 @@ const noise = (t, s) => sin(t * .73 + s * 7.1) * .6 + sin(t * 1.31 + s * 3.7) * 
 const glance = (p, t, s, k = 1) => { const n = noise(t * .5, s); p[G.NW] += k * .75 * (n > .35 ? ss(.35, .55, n) : n < -.35 ? -ss(.35, .55, -n) : 0); };
 const shift = (p, t, s) => { const w = clamp(noise(t * .35, s + 4) * 2, -1, 1); p[G.HX] += .22 * w; p[G.HR] += .05 * w; p[G.CR] -= .05 * w; };
 /** Les deux pieds en (y devant, z au-dessus du sol), sans jamais étirer la jambe : trop loin, elle reste tendue vers ce point. */
-const feetAt = (p, y, z) => { const h = 4.05 + p[G.HZ], d = Math.hypot(y, h - z), k = d > 4.3 ? 4.3 / d : 1; p[G.LY] = p[G.RY] = y * k; p[G.LZ] = p[G.RZ_] = h - (h - z) * k; };
+const feetAt = (p, y, z) => { const h = 4.05 + p[G.HZ], d = hyp(y, h - z), k = d > 4.3 ? 4.3 / d : 1; p[G.LY] = p[G.RY] = y * k; p[G.LZ] = p[G.RZ_] = h - (h - z) * k; };
 /** Assis : le bassin à hauteur d'assise (z, dans les unités du personnage), les pieds devant. Si l'assise est trop haute, ils pendent. */
 const seated = (p, a, feet = 2.6) => {
   const z = (a.seatZ ?? 4.5) / a.scale; p[G.HZ] = z + .95 - HIPZ; p[G.LX] = .15; p[G.RX] = -.15; const h = 4.05 + p[G.HZ]; hands(p, [-.35, 1.75, -2.0]);
@@ -358,7 +360,8 @@ const REAC = {
 };
 
 /* ---------- Un corps ---------- */
-export const newBody = () => ({ cur: new Float32Array(NP), from: new Float32Array(NP), tgt: new Float32Array(NP), name: "", bt: 1, bd: .3, t: 0, blink: 1 + Math.random() * 4, ph: Math.random(), sp: 0 });
+// Toutes ses propriétés dès la naissance, même vides : des corps de même forme se lisent bien plus vite.
+export const newBody = () => ({ cur: new Float32Array(NP), from: new Float32Array(NP), tgt: new Float32Array(NP), name: "", bt: 1, bd: .3, t: 0, blink: 1 + Math.random() * 4, ph: Math.random(), sp: 0, sq: 0, gw: 0, mk: 0, rk: 0, toux: 0, moue: 0, hx: undefined, hy: undefined, hz: undefined, mx: undefined, my: undefined, mz: undefined, held: undefined, mal: undefined, grip: undefined, pl: undefined, fw: undefined, pied: undefined, mains: undefined, creux: undefined, mp: undefined, ml: undefined, t0: undefined, reac: undefined, rp: undefined });
 const LOCO = { walk: 1, court: 1, avion: 1, propulse: 1, canneBlanche: 1, porter: 1, limp: 1, crutch: 1, push: 1, cloche: 1, traine: 1, petit: 1, raide: 1, canne: 1, roule: 1 }, PAS = { cloche: .72, traine: .72, petit: .58, raide: .82, canne: .8, roule: .66, propulse: 1.9, canneBlanche: .8, porter: .9 };      // PAS : la foulée, par rapport à une marche libre
 
 /** Assis en long, couché : la même posture, écrite de deux façons. On passe de l'une à l'autre sans que rien ne bouge. */
@@ -412,14 +415,14 @@ export const poser = (b, a, x, y, h, dt, marche, d, recule) => {
   const p = b.cur, s = a.scale, c = cos(h - PI / 2) * s, n = sin(h - PI / 2) * s, F = (b.pl ??= [{ u: 1 }, { u: 1 }]); b.fw ??= [0, 0];
   for (const i of b.pied ? [1, 0] : [0, 1]) {
     const f = F[i], k = i ? G.RX : G.LX, side = PV[i ? 10 : 7][0], g = p[k + 1], lx = side + p[k] + (marche ? g * d[0] : 0), ly = marche ? g * d[1] : g, wx = x + c * lx - n * ly, wy = y + n * lx + c * ly;
-    if (f.x == null || Math.hypot(f.x - wx, f.y - wy) > 7 * s) { f.x = wx; f.y = wy; f.w = h; f.u = 1; f.sol = false; f.ox = f.oy = f.ow = 0; }
+    if (f.x == null || hyp(f.x - wx, f.y - wy) > 7 * s) { f.x = wx; f.y = wy; f.w = h; f.u = 1; f.sol = false; f.ox = f.oy = f.ow = 0; }
     let X = f.x, Y = f.y, w = f.w;
     if (marche) {
       const q = (b.ph + i * .5) % 1; f.u = 1;
-      if (q < a.Du) { f.sol = true; const e = Math.hypot(wx - X, wy - Y), m = 1.7 * s; if (e > m) { X += (wx - X) * (1 - m / e); Y += (wy - Y) * (1 - m / e); } const t = wr(h - w); if (abs(t) > .9) w = h - Math.sign(t) * .9; }
+      if (q < a.Du) { f.sol = true; const e = hyp(wx - X, wy - Y), m = 1.7 * s; if (e > m) { X += (wx - X) * (1 - m / e); Y += (wy - Y) * (1 - m / e); } const t = wr(h - w); if (abs(t) > .9) w = h - Math.sign(t) * .9; }
       else { if (f.sol !== false) { f.sol = false; f.ox = X - wx; f.oy = Y - wy; f.ow = wr(w - h); } let u = (q - a.Du) / (1 - a.Du); if (recule) u = 1 - u; const e = 1 - ss(0, .85, u); X = wx + f.ox * e; Y = wy + f.oy * e; w = h + f.ow * e; }
     } else {
-      f.sol = null; const e = Math.hypot(wx - X, wy - Y), t = wr(h - w);
+      f.sol = null; const e = hyp(wx - X, wy - Y), t = wr(h - w);
       if (f.u >= 1 && F[1 - i].u >= 1 && (e > .5 * s || abs(t) > .38)) { f.u = 0; f.ax = X; f.ay = Y; f.aw = w; b.pied = 1 - i; }
       if (f.u < 1) { f.u = min(1, f.u + dt / .23); const v = ss(0, 1, f.u); X = f.ax + (wx - f.ax) * v; Y = f.ay + (wy - f.ay) * v; w = f.aw + wr(h - f.aw) * v; p[k + 2] += .85 * sin(PI * f.u); p[k + 3] += .3 * sin(PI * f.u); }
       else if (e > 1.9 * s) { X += (wx - X) * (1 - 1.9 * s / e); Y += (wy - Y) * (1 - 1.9 * s / e); }
@@ -446,18 +449,18 @@ const mats = () => Array.from({ length: 16 }, () => new Float64Array(12));
 const W = mats(), T = new Float64Array(12), T2 = new Float64Array(12), ROOT = new Float64Array(12);
 /** Un membre à deux os, de A vers B, le pli tiré vers la direction k. Remplit o0 et o1 (repères au pli et à l'attache). */
 const limb = (o0, o1, ax, ay, az, bx, by, bz, l0, l1, kx, ky, kz, sg, r0 = l0, r1 = l1) => {
-  let dx = bx - ax, dy = by - ay, dz = bz - az, d = Math.hypot(dx, dy, dz) || 1e-6; const full = (l0 + l1) * .999; let st = 1;
+  let dx = bx - ax, dy = by - ay, dz = bz - az, d = hyp3(dx, dy, dz) || 1e-6; const full = (l0 + l1) * .999; let st = 1;
   if (d > full) { st = min(1.22, d / full); if (d > full * st) { const q = full * st / d; dx *= q; dy *= q; dz *= q; d = full * st; } }
   const a = l0 * st, b = l1 * st; d = max(d, abs(a - b) + .02); const ux = dx / d, uy = dy / d, uz = dz / d;
-  let kd = kx * ux + ky * uy + kz * uz, px = kx - ux * kd, py = ky - uy * kd, pz = kz - uz * kd, pl = Math.hypot(px, py, pz) || 1; px /= pl; py /= pl; pz /= pl;
+  let kd = kx * ux + ky * uy + kz * uz, px = kx - ux * kd, py = ky - uy * kd, pz = kz - uz * kd, pl = hyp3(px, py, pz) || 1; px /= pl; py /= pl; pz /= pl;
   const m = (a * a - b * b + d * d) / (2 * d), h = Math.sqrt(max(0, a * a - m * m)), jx = ax + ux * m + px * h, jy = ay + uy * m + py * h, jz = az + uz * m + pz * h;
   // Chaque os : -z le long de l'os, +y vers l'avant du pli (sg : +1 un genou, -1 un coude).
   const set = (o, x0, y0, z0, x1, y1, z1, len, st) => {
-    const vx = (x1 - x0) / len, vy = (y1 - y0) / len, vz = (z1 - z0) / len; let q = px * vx + py * vy + pz * vz, fx = (px - vx * q) * sg, fy = (py - vy * q) * sg, fz = (pz - vz * q) * sg; const fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
+    const vx = (x1 - x0) / len, vy = (y1 - y0) / len, vz = (z1 - z0) / len; let q = px * vx + py * vy + pz * vz, fx = (px - vx * q) * sg, fy = (py - vy * q) * sg, fz = (pz - vz * q) * sg; const fl = hyp3(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
     const zx = -vx, zy = -vy, zz = -vz, xx = fy * zz - fz * zy, xy = fz * zx - fx * zz, xz = fx * zy - fy * zx;
     o[0] = xx; o[1] = fx; o[2] = zx * st; o[3] = x0; o[4] = xy; o[5] = fy; o[6] = zy * st; o[7] = y0; o[8] = xz; o[9] = fz; o[10] = zz * st; o[11] = z0;
   };
-  set(o0, ax, ay, az, jx, jy, jz, a, a / r0); set(o1, jx, jy, jz, ax + dx, ay + dy, az + dz, Math.hypot(ax + dx - jx, ay + dy - jy, az + dz - jz) || 1e-6, b / r1);
+  set(o0, ax, ay, az, jx, jy, jz, a, a / r0); set(o1, jx, jy, jz, ax + dx, ay + dy, az + dz, hyp3(ax + dx - jx, ay + dy - jy, az + dz - jz) || 1e-6, b / r1);
 };
 let PV = null;
 export const setPivots = (lib) => { PV = lib.bones.map((n) => lib.pivots[n]); };
@@ -522,7 +525,7 @@ export const turnBone = (rows, o, i, pv, p, r = 0, w = 0, k = 1) => {
 };
 /** Un manche qui va du point du sol f au point t : l'os 0 est le manche, l'os 1 la semelle, à plat, tournée vers w. */
 export const writeStick = (rows, o, f, t, w) => {
-  let dx = t[0] - f[0], dy = t[1] - f[1], dz = t[2] - f[2]; const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
-  let ax = 1 - dx * dx, ay = -dx * dy, az = -dx * dz; const al = Math.hypot(ax, ay, az) || 1; ax /= al; ay /= al; az /= al; const bx = dy * az - dz * ay, by = dz * ax - dx * az, bz = dx * ay - dy * ax, c = cos(w), n = sin(w);
+  let dx = t[0] - f[0], dy = t[1] - f[1], dz = t[2] - f[2]; const l = hyp3(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
+  let ax = 1 - dx * dx, ay = -dx * dy, az = -dx * dz; const al = hyp3(ax, ay, az) || 1; ax /= al; ay /= al; az /= al; const bx = dy * az - dz * ay, by = dz * ax - dx * az, bz = dx * ay - dy * ax, c = cos(w), n = sin(w);
   rows.set([ax, bx, dx, f[0], ay, by, dy, f[1], az, bz, dz, f[2]], o); rows.set([c, -n, 0, f[0], n, c, 0, f[1], 0, 0, 1, f[2]], o + 12);
 };

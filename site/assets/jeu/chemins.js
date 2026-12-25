@@ -2,7 +2,9 @@
 // arrondie aux angles. Et la manœuvre d'un brancard, poussé côté pieds : on le tire hors de sa place, on le tourne dans le
 // couloir, on le pousse la tête la première, on le tourne devant la porte, et on l'y pousse droit.
 import { endOf } from "./hopital.js";
-const hyp = Math.hypot, min = Math.min, clamp = (v, a, b) => Math.max(a, min(b, v));
+/** Math.hypot, au bit près, sans son appel : une image en demande des dizaines de milliers. */
+export const hyp = (x, y) => { let a = Math.abs(x), b = Math.abs(y); if (a < b) { const c = a; a = b; b = c; } if (a === 0) return 0; b /= a; return Math.sqrt(1 + b * b) * a; };
+const min = Math.min, clamp = (v, a, b) => Math.max(a, min(b, v));
 
 const measure = (P) => { P.c = [0]; for (let i = 1; i < P.p.length; i++) P.c.push(P.c[i - 1] + hyp(P.p[i][0] - P.p[i - 1][0], P.p[i][1] - P.p[i - 1][1])); P.len = P.c[P.c.length - 1]; return P; };
 

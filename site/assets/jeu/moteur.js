@@ -38,6 +38,12 @@ export const sansScan = (H) => !possede(H, "scan") && !possede(H, "irm");
 export const ailleurs = (H, p, i = p.info) => (i.scan && p.grav > 2 && sansScan(H) ? "scan" : !(i.hosp || p.grav === 4) ? null : i.surg && !possede(H, "bloc") ? "bloc" : !possede(H, "lit", p.grav === 4 && !i.hosp ? (i.age < 15 ? "pedia" : "rea") : i.ward) ? (p.grav === 4 && !i.hosp ? (i.age < 15 ? "pedia" : "rea") : i.ward) : null);
 const ECRIT = new Set(["tri", "bilan", "exam", "syn", "consult"]);
 
+/* Un patient, une tâche, un brancard, un soignant : tous leurs champs dès la naissance, même vides. Des objets de même forme se lisent bien plus vite. */
+class Patient { pt = true; id; info; grav; nom; c0; tm; wait = 0; ww = 0; open = 0; act = 0; need = null; moving = false; on_ = true; lie = false; sit = null; st = "in"; known; old; inn; place; doing; at; slow; bed; vit; cart; traite; seen; fl; vu; reste; nt; mv; pied; busy; bell; acts; scanT; scanM; ecgT; triT; tq; seat; amb; su; luT; pret; duo; montre; gT; seenAt; cardiac; late; lab; labT; cpr; syn; choc; dx; done; end; how; sursis; gone; stable; worse; avisT; trT; pour; on; crise; gone_; }
+class Tache { id; key; kind; role; p; dur; est; t0; state = "open"; sig; here; start; place; by; go; cote; vire; sees; nom; dit; t1; phase; what; after; hurry; pret; pretT; mate; tard; dest; wheel; vt; coupe; spill; loc; img; pool; final; fugue; famille; v0; }
+class Brancard { pro; wheel; id; at; h; rider; crew; mv; pusher; gone; bay; helico; }
+class Soignant { role; nom; f; seed; id; staff = true; queue; cur = null; log; mv = null; pushing = null; home; off = null; part = null; hi; at; i_; job; las; dehors; }
+
 export const createSim = (garde, H, { vue = false, on = () => {} } = {}) => {
   // Une copie : la garde sert aussi au rejeu de Pouls, on ne la touche pas. evs ne reçoit en plus que ce que la vue doit montrer (un transfert).
   garde = { ...garde, evs: [...garde.evs] };
@@ -51,19 +57,20 @@ export const createSim = (garde, H, { vue = false, on = () => {} } = {}) => {
   const run = (g) => { const k = { dead: false }, step = () => { if (k.dead) return; const r = g.next(); if (r.done) return; const v = r.value; if (typeof v === "number") at(now + v, step); else if (v.on) at(now, step); else v.q.push(step); }; step(); return k; };
 
   /* ---------- Se déplacer ---------- */
-  const go = (a, loc, v) => { const len = H.length(a.at, loc), d = len / v; a.mv = { from: a.at, to: loc, t0: now, t1: now + d }; a.at = loc; return d; };
+  const go = (a, loc, v) => { const len = H.length(a.at, loc), d = len / v; a.mv = { from: a.at, to: loc, t0: now, t1: now + d, path: undefined, tour: undefined }; a.at = loc; return d; };
   function* walk(a, loc, v) { yield go(a, loc, v); a.mv = null; }
   // S'arrêter en chemin : le lieu où l'on se trouve, accroché au couloir ou à la salle.
   const cut = (a) => {
     const m = a.mv; if (!m) return; a.mv = null; if (now >= m.t1) return; const r = H.route(m.from, m.to); let d = r.len * (now - m.t0) / (m.t1 - m.t0), i = 1; for (; i < r.pts.length; i++) { const s = Math.hypot(r.pts[i][0] - r.pts[i - 1][0], r.pts[i][1] - r.pts[i - 1][1]); if (d <= s || i === r.pts.length - 1) { const u = s ? Math.min(1, d / s) : 1, q = [r.pts[i - 1][0] + (r.pts[i][0] - r.pts[i - 1][0]) * u, r.pts[i - 1][1] + (r.pts[i][1] - r.pts[i - 1][1]) * u]; a.at = where(m, r, i, q); return; } d -= s; }
   };
-  const where = (m, r, i, q) => { if (r.dedans) return { n: m.to.n, m: m.to.m, h: m.to.h, in: [m.to.in[0], q] }; if (m.from.n === m.to.n) return { n: m.to.n, h: m.to.h, in: [m.to.in[0], q] }; const n0 = r.n0, k = r.pts.length - r.n1; if (i < n0) return { n: m.from.n, h: 0, in: [...r.pts.slice(i, n0).reverse(), q] }; if (i < k) { const p = r.pts[i]; let id = null; for (const z in H.nodes) if (H.nodes[z] === p) { id = z; break; } return { n: id, h: 0, in: [q] }; } return { n: m.to.n, h: 0, in: [...r.pts.slice(k, i), q] }; };
+  const noeuds = new Map(Object.entries(H.nodes).map(([k, p]) => [p, k]));      // d'un point du réseau à son nom
+  const where = (m, r, i, q) => { if (r.dedans) return { n: m.to.n, m: m.to.m, h: m.to.h, in: [m.to.in[0], q] }; if (m.from.n === m.to.n) return { n: m.to.n, h: m.to.h, in: [m.to.in[0], q] }; const n0 = r.n0, k = r.pts.length - r.n1; if (i < n0) return { n: m.from.n, h: 0, in: [...r.pts.slice(i, n0).reverse(), q] }; if (i < k) { return { n: noeuds.get(r.pts[i]) ?? null, h: 0, in: [q] }; } return { n: m.to.n, h: 0, in: [...r.pts.slice(k, i), q] }; };
 
   /* ---------- L'attente ---------- */
   const mark = (p) => { const d = now - p.tm; p.tm = now; if (d > 0 && waiting(p)) { p.wait += d; p.ww += d * POIDS[p.grav]; } };
   const waiting = (p) => p.on_ && !p.act && !p.moving && (p.open > 0 || !!p.need);
   /* ---------- Les tâches ---------- */
-  const task = (kind, role, p, dur, o = {}) => { const T = { id: ++seq, key: `${kind}${p ? p.id + "." + (p.nt = (p.nt || 0) + 1) : ":" + (++aid)}`, kind, role, p, dur, est: Math.round(dur), t0: now, state: "open", sig: signal(), here: signal(), start: signal(), ...o }; if (p) { mark(p); p.open++; } open.push(T); dirty = true; on("task", T); return T; };
+  const task = (kind, role, p, dur, o = {}) => { const T = Object.assign(new Tache(), { id: ++seq, key: `${kind}${p ? p.id + "." + (p.nt = (p.nt || 0) + 1) : ":" + (++aid)}`, kind, role, p, dur, est: Math.round(dur), t0: now, state: "open", sig: signal(), here: signal(), start: signal(), ...o }); if (p) { mark(p); p.open++; } open.push(T); dirty = true; on("task", T); return T; };
   const begin = (T, s) => { if (T.state === "doing") return; T.state = "doing"; T.t1 = now; if (las(s) && !T.mate) T.dur *= 1.05; if (down.info > now && ECRIT.has(T.kind)) { T.dur *= 1.33; T.est = Math.round(T.est * 1.33); } if (T.p) { mark(T.p); T.p.open--; T.p.act = (T.p.act || 0) + 1; T.p.acts = T; if (T.sees && !T.p.seen) { T.p.seen = true; T.p.seenAt = now; } } T.start.fire(); seg(s, "act", T); on("begin", T); };
   // Quarante minutes d'activité dans l'heure sans souffler : les gestes s'allongent un peu, quel que soit celui qui dirige.
   const las = (s) => { if (now < 40) return (s.las = false); let d = 0; for (let i = s.log.length - 1; i >= 0; i--) { const g = s.log[i], b = g.t1 ?? now; if (b < now - 60) break; if (g.k === "act" || g.k === "walk") d += b - Math.max(g.t0, now - 60); } return (s.las = d > 40); };
@@ -88,7 +95,7 @@ export const createSim = (garde, H, { vue = false, on = () => {} } = {}) => {
   const waitCart = []; const cartIn = () => { const f = waitCart.shift(); f?.fire(); };
 
   /* ---------- Les gens ---------- */
-  const patient = (i, o = {}) => { const p = { pt: true, id: ++aid, info: i, grav: o.known ? i.grav : i.app ?? i.grav, nom: i.nom, c0: now, tm: now, wait: 0, ww: 0, open: 0, act: 0, need: null, moving: false, on_: true, lie: false, sit: null, st: "in", ...o }; pts.push(p); return p; };
+  const patient = (i, o = {}) => { const p = Object.assign(new Patient(), { id: ++aid, info: i, grav: o.known ? i.grav : i.app ?? i.grav, nom: i.nom, c0: now, tm: now }, o); pts.push(p); return p; };
   const quit = (p, how) => { mark(p); p.on_ = false; p.end = now; p.how = how; if (how === "home") { ds.out++; on("home", p); } if (how === "psa") ds.psa++; if (how === "reo") ds.reo++; };
   function* leave(p) { p.sit = null; p.lie = false; p.doing = "rentre chez " + (p.info.f ? "elle" : "lui"); yield* walk(p, H.west.exit, V.pt); p.gone = true; }
   function* step(p, loc, v = V.pt) { mark(p); p.moving = true; p.sit = null; p.lie = false; yield* walk(p, loc, v * (p.slow || 1)); mark(p); p.moving = false; }
@@ -140,7 +147,7 @@ export const createSim = (garde, H, { vue = false, on = () => {} } = {}) => {
   // La montre d'une urgence vitale part quand on peut la connaître : au tri si elle est venue à pied (walkin), quand le brancard s'arrête si le SAMU l'a annoncée.
   let sasT = 0, retour = 0;      // deux équipages ne partent pas au même instant, l'un dans l'autre
   function* ambulance(ev) {
-    const p = patient(ev.i, { known: true, amb: true, st: "amb", at: H.west.amb }), C = { pro: true, id: ++aid, at: H.west.amb, h: 0, rider: null, crew: ev.i.grav === 4 ? "smur" : ev.burst || ev.i.seed % 2 < 1 ? "vsav" : "ambulance" }; ds.arr++; carts.push(C); lieOn(p, C); p.slow = 1; p.doing = "arrive en ambulance"; on("amb", { p, C }); watch(p);
+    const p = patient(ev.i, { known: true, amb: true, st: "amb", at: H.west.amb }), C = Object.assign(new Brancard(), { pro: true, id: ++aid, at: H.west.amb, h: 0, rider: null, crew: ev.i.grav === 4 ? "smur" : ev.burst || ev.i.seed % 2 < 1 ? "vsav" : "ambulance" }); ds.arr++; carts.push(C); lieOn(p, C); p.slow = 1; p.doing = "arrive en ambulance"; on("amb", { p, C }); watch(p);
     const n = { p, kind: "box", t: now, id: ++seq, sig: signal() }; needs.push(n); allot(); let spot = null; const drive = function* (loc, v) { const d0 = Math.max(0, sasT - now); sasT = now + d0 + 1; if (d0) yield d0; mark(p); p.moving = true; const d = go(C, loc, v); p.at = loc; if (p.grav === 4 && !p.montre) { p.montre = true; p.gT = now + d; retard(p, d); } yield d; C.mv = null; mark(p); p.moving = false; };
     if (!n.q) { const L = [...H.west.corr, ...H.west.rang]; spot = L.find((c) => !occ.get(c)) || L[L.length - 1]; occ.set(spot, p); p.need = "box"; p.doing = "attend une place, sur le brancard des secours" + (spot.dehors ? ", devant l'entrée" : ""); yield* drive(spot, V.crew);
       // Une détresse vitale n'attend pas une place : on la réanime dans le sas, sur le brancard des secours. Si une place se libère avant que quelqu'un soit là, elle y va.
@@ -181,7 +188,7 @@ export const createSim = (garde, H, { vue = false, on = () => {} } = {}) => {
   // Pas de lit pour lui ici : une ambulance vient le chercher à son brancard et l'emmène dans un autre hôpital.
   // pour : ce qui manque ici (une salle de modules.js), ou rien. Un cas vital part avec le SMUR.
   function* transfert(p, pour = null) {
-    const q = p.bed && p.bed.kind !== "tri" && !p.cart ? p.bed : p.place, vital = p.grav === 4 || pour === "rea", i = { ...p.info, grav: vital ? 4 : 2, seed: 1 }, C = { pro: true, id: ++aid, at: H.west.amb, h: 0, rider: null, crew: vital ? "smur" : "ambulance" }; p.trT = now; p.pour = pour; p.doing = "attend l'ambulance qui le transfère".replace(" le ", p.info.f ? " la " : " le "); on("incident", { k: "transfert", p, pour }); yield p.info.transf || 12; garde.evs.push({ t: now + 3, k: "amb", i, transfert: true }); yield 3; carts.push(C); on("transfert", { p, C, i });
+    const q = p.bed && p.bed.kind !== "tri" && !p.cart ? p.bed : p.place, vital = p.grav === 4 || pour === "rea", i = { ...p.info, grav: vital ? 4 : 2, seed: 1 }, C = Object.assign(new Brancard(), { pro: true, id: ++aid, at: H.west.amb, h: 0, rider: null, crew: vital ? "smur" : "ambulance" }); p.trT = now; p.pour = pour; p.doing = "attend l'ambulance qui le transfère".replace(" le ", p.info.f ? " la " : " le "); on("incident", { k: "transfert", p, pour }); yield p.info.transf || 12; garde.evs.push({ t: now + 3, k: "amb", i, transfert: true }); yield 3; carts.push(C); on("transfert", { p, C, i });
     const d = Math.max(0, sasT - now); sasT = now + d + 1; if (d) yield d; yield go(C, q.side || q.pat, V.crew); C.mv = null; yield .8; mark(p); p.moving = true; p.inn = false; if (p.cart) p.cart.rider = null; lieOn(p, C); p.done = true; p.doing = "part vers un autre hôpital"; ds.transf++; quit(p, "transf"); free(q); on("incident", { k: "parti", p }); yield .3; const e = go(C, H.west.amb, V.crew); p.at = H.west.amb; yield e; C.mv = null; C.rider = null; C.gone = p.gone = true; on("ambOut", C);
   }
   function* settle(p, l) { p.st = "lit"; p.doing = "s'installe dans sa chambre"; const T = task("lit", "ide", p, 4, { place: l }); yield T.sig; p.done = true; p.inn = true; p.doing = "se repose"; quit(p, "lit"); }
@@ -282,7 +289,7 @@ export const createSim = (garde, H, { vue = false, on = () => {} } = {}) => {
   function* push(s, c, loc) { s.pushing = c; c.pusher = s; const d = go(c, loc, V.cart); yield d; c.mv = null; s.pushing = null; c.pusher = null; s.at = plc(loc); s.mv = null; }
   function* porter(s, T) {
     const p = T.p, q = T.dest; let c;
-    if (T.wheel) { yield* walk(s, T.place.pat, V.br); begin(T, s); yield 1; mark(p); p.moving = true; const W = { wheel: true, id: ++aid, at: T.place.chair || T.place.pat, h: Math.PI / 2, rider: p }; carts.push(W); p.lie = false; p.sit = null; p.bed = null; p.cart = W; s.pushing = W; W.pusher = s; const to = q.chair || q.pat; yield go(W, to, V.cart); W.mv = null; s.pushing = null; s.at = to; p.at = q.pat; yield .5; carts.splice(carts.indexOf(W), 1); p.cart = null; if (q.fixed) bedIn(p, q); else p.sit = { pos: q.sit, z: q.z }; mark(p); p.moving = false; return end(s, T); }
+    if (T.wheel) { yield* walk(s, T.place.pat, V.br); begin(T, s); yield 1; mark(p); p.moving = true; const W = Object.assign(new Brancard(), { wheel: true, id: ++aid, at: T.place.chair || T.place.pat, h: Math.PI / 2, rider: p }); carts.push(W); p.lie = false; p.sit = null; p.bed = null; p.cart = W; s.pushing = W; W.pusher = s; const to = q.chair || q.pat; yield go(W, to, V.cart); W.mv = null; s.pushing = null; s.at = to; p.at = q.pat; yield .5; carts.splice(carts.indexOf(W), 1); p.cart = null; if (q.fixed) bedIn(p, q); else p.sit = { pos: q.sit, z: q.z }; mark(p); p.moving = false; return end(s, T); }
     if (T.pool) { let d; while (!(d = dockCart(T.place.pat))) { const f = signal(); waitCart.push(f); yield f; } c = d.cartOf; d.cartOf = null; yield* walk(s, plc(d.cart), V.br); yield* push(s, c, T.place.side); begin(T, s); yield .5; lieOn(p, c); p.bed = null; s.at = plc(T.place.side); }
     else { c = p.cart; yield* walk(s, plc(T.kind === "back" ? T.place.side : T.place.cart), V.br); begin(T, s); yield .4; if (T.kind === "back") lieOn(p, c); }
     const from = p.place; if (T.final && !T.pool) { from.cartOf = null; }
@@ -307,12 +314,12 @@ export const createSim = (garde, H, { vue = false, on = () => {} } = {}) => {
   /** Minutes avant que s soit libre, et d'où il partirait. */
   const avail = (s) => { if (s.off || s.part) return { t: 99, loc: s.at }; let t = 0, loc = s.at; const rest = (T, first) => { const L = target(T); if (first) { if (T.state === "doing") { t = Math.max(.3, T.t1 + (T.est || T.dur) - now); if (T.role === "br") { t = Math.max(.5, (s.pushing?.mv?.t1 ?? now + 1) - now) + 1; loc = T.dest.side || T.dest.pat; return; } } else t = Math.max(0, (s.mv?.t1 ?? now) - now) + T.est; } else t += H.length(loc, L) / V[s.role] + T.est; loc = T.role === "br" ? T.dest.side || T.dest.pat : L; }; if (s.cur) rest(s.cur, true); for (const T of s.queue) rest(T, false); return { t, loc }; };
   /** Où est quelqu'un, là, tout de suite : un lieu d'où partir. */
-  const pos = (a) => { if (!a.mv) return a.at; const o = { at: a.at, mv: a.mv }; cut(o); return o.at; };
+  const pos = (a) => { const m = a.mv; if (!m) return a.at; if (m._t === now && m._a === a.at) return m._l; const o = { at: a.at, mv: m }; cut(o); m._t = now; m._a = a.at; return (m._l = o.at); };
   const travel = (loc, T) => { const L = target(T); return H.length(loc, L) / (T.hurry ? V.run : V[T.role]) + (T.pool ? 3 : 0); };
 
   /* ---------- Le départ ---------- */
-  for (const q of H.places) { q.who = null; q.dirty = false; q.cartOf = null; q.busy = null; q.soon = false; if (q.kind === "box" || q.kind === "sauv" || q.kind === "dock") { const c = { id: ++aid, at: q.cart, h: q.h, rider: null }; carts.push(c); q.cartOf = c; } }
-  let engager; { const cnt = {}; engager = (o, at_ = null) => { const s = { ...o, id: staff.length, staff: true, queue: [], cur: null, log: [], mv: null, pushing: null, home: !at_, off: null, part: null }, g = homes[s.role]; s.hi = cnt[g] = (cnt[g] ?? -1) + 1; s.at = at_ || homeOf(s); staff.push(s); seg(s, "idle"); return s; }; for (const o of garde.staff) engager(o); }
+  for (const q of H.places) { q.who = null; q.dirty = false; q.cartOf = null; q.busy = null; q.soon = false; if (q.kind === "box" || q.kind === "sauv" || q.kind === "dock") { const c = Object.assign(new Brancard(), { id: ++aid, at: q.cart, h: q.h, rider: null }); carts.push(c); q.cartOf = c; } }
+  let engager; { const cnt = {}; engager = (o, at_ = null) => { const s = Object.assign(new Soignant(), o, { id: staff.length, queue: [], log: [], home: !at_ }), g = homes[s.role]; s.hi = cnt[g] = (cnt[g] ?? -1) + 1; s.at = at_ || homeOf(s); staff.push(s); seg(s, "idle"); return s; }; for (const o of garde.staff) engager(o); }
   // Déjà dans les étages : deux lits sur trois. Un hôpital à profil a aussi les siens : des enfants, de jeunes mères, des anciens, des patients de psychiatrie.
   const couche = (q, i, o = {}) => { const p = patient(i, { known: true, old: true, inn: true, on_: false, st: "lit", place: q, doing: "se repose", at: q.pat, ...o }); q.who = p; bedIn(p, q); vieux.push(p); };
   if (garde.lieu) { const n = {}; let j = 0; for (const q of H.places) if (q.ward) { const l = garde.inn[q.ward], z = l ? l[(n[q.ward] = (n[q.ward] ?? -1) + 1) % l.length] : garde.inn[j++]; if (z && z.u < (q.ward === "mater" ? .4 : q.ward === "pedia" ? .5 : .66)) couche(q, z.i, q.ward === "pedia" ? {} : { slow: .8 }); } }
