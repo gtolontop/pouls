@@ -215,11 +215,14 @@ node art/plans.mjs        # le tirage des plans : tout y est, rien ne se chevauc
 node art/enchasses.mjs 6 2  # les objets posés l'un dans l'autre, en ville et dans les salles
 python art/confondues.py    # les faces de deux couleurs trop proches, que le téléphone confondrait
 node art/conduite.mjs     # regarde rouler la ville : chocs, glissades, virages trop serrés, à-coups, roues sur le trottoir
+node art/contacts.mjs 1-8 express  # regarde vivre le service, sans navigateur : brancards et gens qui se touchent, arrêts brusques, attentes
 node art/moteur.mjs       # le conseil de Pouls, et le temps qu'il lui faut
 python art/sons.py        # les sons, coupés et mis au même niveau depuis les originaux ; écrit art/sons.md, la liste des sources (tout est CC0)
 python art/vignettes.py   # les illustrations détourées des cartes (Blender et le moteur du jeu)
 python art/figurines.py   # les petits personnages que habiller.js place au hasard dans la page ; ?figurines=12 fixe le tirage
 ```
+
+`triche.mjs`, `ville.mjs`, `plans.mjs`, `conduite.mjs` et `contacts.mjs` se partagent entre quatre fils (`art/ouvriers.mjs`) ; la sortie est celle d'un seul. `OUVRIERS=1` ou `OUVRIERS=8` pour changer.
 
 `art/atelier.html` montre toutes les poses, les tenues et les objets (servir la racine du dépôt, puis ouvrir
 `/art/atelier.html?what=poses`, `cast`, `care`, `mal`, `malassis`, `sorties`, `neuf` ou `props`). Si le plan change les trajets, reporter les durées mesurées par
