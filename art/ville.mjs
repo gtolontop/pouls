@@ -2,14 +2,17 @@
 // bâtiment ne déborde ni ne cache l'hôpital, chaque porte donne sur la rue. Puis on laisse vivre quelques villes : personne ne se heurte.
 //   node art/ville.mjs [villes par profil = 15] [villes animées par profil = 2]
 import { readFileSync } from "node:fs";
+import { isMainThread } from "node:worker_threads";
 import { build, layout } from "../site/assets/jeu/hopital.js";
 import { CLES, lieuDe } from "../site/assets/jeu/profils.js";
 import { AMBIANCES, createDehors, surCourbe, tracer, villeDe } from "../site/assets/jeu/ville.js";
 import { GABARIT, poser } from "../site/assets/jeu/conduite.js";
 import { ARBRES, ARBUSTES, enSaison } from "../site/assets/jeu/flore.js";
 import { tirer } from "../site/assets/jeu/garde.js";
+import { ouvriers } from "./ouvriers.mjs";
 const N = +(process.argv[2] || 15), VIE = +(process.argv[3] ?? 2), { abs, cos, sin, max, floor } = Math, M = JSON.parse(readFileSync(new URL("../site/assets/art/ville.json", import.meta.url))).decor.models;
-const ROULE = /^(route|cour|place)$/, MARCHE = /^(trottoir|parvis|dalle|allee|sentier)$/, GARE = /^(auto|citadine|fourgon|camion|quai|barriere|guerite|recharge)$/, fautes = {}, vues = {}, pleins = [], visites = [0, 0], note = (k, m) => { fautes[k] = (fautes[k] || 0) + 1; if ((vues[k] = (vues[k] || 0) + 1) < 5) console.log("  ", k, m); };
+const ROULE = /^(route|cour|place)$/, MARCHE = /^(trottoir|parvis|dalle|allee|sentier)$/, GARE = /^(auto|citadine|fourgon|camion|quai|barriere|guerite|recharge)$/, fautes = {}, vues = {}, pleins = [], visites = [0, 0], dire = (k, m) => { fautes[k] = (fautes[k] || 0) + 1; if ((vues[k] = (vues[k] || 0) + 1) < 5) console.log("  ", k, m); };
+let dits = null; const note = (k, m) => (dits ? dits.push([k, m]) : dire(k, m)), qui = (...l) => dits.push([null, l]);      // une ville garde ses défauts pour elle ; ils se disent dans l'ordre des villes
 const coupe = (a, b, e = 0) => a[0] < b[2] - e && a[2] > b[0] + e && a[1] < b[3] - e && a[3] > b[1] + e;
 
 /** Ce que l'on atteint depuis (x, y) sans quitter les sols permis. */
@@ -45,7 +48,7 @@ const especes = {}, rue = [0, 0, 0], flore = (H, V, n) => {
   for (const o of V.objets) if (o.esp && o.m !== "roseaux" && !/^haie/.test(o.m) && /^(allee|sentier)$/.test(V.type(o.x, o.y)) && !o.pied) note("plante sur un chemin", `${n} ${o.esp} ${V.type(o.x, o.y)}`);
   for (const o of A) { especes[o.esp] = (especes[o.esp] || 0) + 1; const e = ARBRES[o.esp], g = (o.jeune ? 4.4 : e.r) * o.s; for (const b of [...V.batiments, ...H.rects.map(([x0, y0, x1, y1]) => ({ x0, y0, x1, y1, nom: "hôpital" }))]) { const dx = max(b.x0 - o.x, 0, o.x - b.x1), dy = max(b.y0 - o.y, 0, o.y - b.y1); if (Math.hypot(dx, dy) < g * .6) { note("arbre dans un mur", `${n} ${o.esp} ${b.nom}`); break; } } }
 };
-for (const [k, e] of [...Object.entries(ARBRES), ...Object.entries(ARBUSTES)]) { const m = M[e.m || k]; if (!m) note("modèle inconnu", k); else if (abs(m[14][4] - e.h) > 1.2 || m[14][4] > e.h + .5) note("hauteur", `${k} ${m[14][4]} et non ${e.h}`); }
+if (isMainThread) for (const [k, e] of [...Object.entries(ARBRES), ...Object.entries(ARBUSTES)]) { const m = M[e.m || k]; if (!m) note("modèle inconnu", k); else if (abs(m[14][4] - e.h) > 1.2 || m[14][4] > e.h + .5) note("hauteur", `${k} ${m[14][4]} et non ${e.h}`); }
 const tracee = (H, V0, q) => {
   const V = enSaison({ ...V0, cour: [] }, "canicule"), [x0, y0, x1, y1] = V.bornes, dans = (x, y) => x > x0 && x < x1 && y > y0 && y < y1, W = V.rues.find((r) => r.id === "W");
   // Les rues : chacune coupe toutes celles qui la croisent et va d'un bord à l'autre.
@@ -77,17 +80,29 @@ const vivre = (g, H, V, secondes) => {
   const place = (a, x, y, h) => Object.assign(a, { x, y, h }), D = createDehors(V, g.evs, { gl: {}, R: [], rig: {}, actor: (key, look, seed, o) => ({ key, look, seed, x: 0, y: 0, h: 0, al: 0, ...o }), place, lookOf: () => ({ pal: [] }), thing() {}, assis: place, vis: () => true, decor: "" });
   let now = 0, vehs = [], choc = 0, n = 0; const vu = new Set(), venus = new Set(), repartis = new Set(); for (let i = 0; i < secondes * 20; i++) {
     now += .018; for (const ev of g.evs) if (ev.k === "amb" && D.arrive.get(ev) - now < D.AVANT && ev.t > now - .1 && !vu.has(ev)) { vu.add(ev); const b = V.quais.find((q) => !vehs.some((v) => v.bay === q && !v.left)); if (b) vehs.push({ bay: b, t0: ev.t, ev, h: 0, wd: 0, open: 0, C: null }); } for (const v of vehs) { if (now > v.t0 && !v.C) v.C = {}; if (v.C && now > v.t0 + 6) v.C.gone = true; }
-    D.step(.05, now, vehs, 0); vehs = vehs.filter((v) => !v.dead); for (const c of D.tout) if (c.etape != null) { venus.add(c); if (c.etape === 2 && c.y > V.campus[3] + 20) repartis.add(c); } if (i % 4) continue; n++; const l = [...D.tout, ...vehs].filter((c) => c.al > .3), B = l.map((c) => boite(c)); let k = false; for (let a = 0; a < B.length; a++) { for (let b = a + 1; b < B.length; b++) k ||= mord(B[a], B[b]); for (const p of D.passants) k ||= p.al > .3 && mord(B[a], { x: p.x, y: p.y, L: .6, w: .6, u: [1, 0] }); } if (k) { choc++; if (process.env.QUI) for (let a = 0; a < B.length; a++) { for (let b = a + 1; b < B.length; b++) if (mord(B[a], B[b])) console.log("   ", l[a].model, l[a].voie?.nom, l[a].etape, "/", l[b].model, l[b].voie?.nom, l[b].etape, l[b].x | 0, l[b].y | 0); for (const p of D.passants) if (p.al > .3 && mord(B[a], { x: p.x, y: p.y, L: .6, w: .6, u: [1, 0] })) console.log("   ", l[a].model, l[a].voie?.nom, l[a].etape, "/ passant", p.x | 0, p.y | 0, V.campus.map(Math.round).join()); } }
+    D.step(.05, now, vehs, 0); vehs = vehs.filter((v) => !v.dead); for (const c of D.tout) if (c.etape != null) { venus.add(c); if (c.etape === 2 && c.y > V.campus[3] + 20) repartis.add(c); } if (i % 4) continue; n++; const l = [...D.tout, ...vehs].filter((c) => c.al > .3), B = l.map((c) => boite(c)); let k = false; for (let a = 0; a < B.length; a++) { for (let b = a + 1; b < B.length; b++) k ||= mord(B[a], B[b]); for (const p of D.passants) k ||= p.al > .3 && mord(B[a], { x: p.x, y: p.y, L: .6, w: .6, u: [1, 0] }); } if (k) { choc++; if (process.env.QUI) for (let a = 0; a < B.length; a++) { for (let b = a + 1; b < B.length; b++) if (mord(B[a], B[b])) qui("   ", l[a].model, l[a].voie?.nom, l[a].etape, "/", l[b].model, l[b].voie?.nom, l[b].etape, l[b].x | 0, l[b].y | 0); for (const p of D.passants) if (p.al > .3 && mord(B[a], { x: p.x, y: p.y, L: .6, w: .6, u: [1, 0] })) qui("   ", l[a].model, l[a].voie?.nom, l[a].etape, "/ passant", p.x | 0, p.y | 0, V.campus.map(Math.round).join()); } }
   } visites[0] += venus.size; visites[1] += repartis.size; if (!repartis.size) note("visiteur jamais reparti", `${H.seed} ${venus.size} venus`); return [choc, n];
 };
 
-const t0 = performance.now(), quartiers = {}; let nb = 0, pire = 0, images = 0, chocs = 0;
 const de = (s, ta) => layout(s, ta === "moyen" ? ta : lieuDe(s, ta));
-for (const ta of ["moyen", ...CLES]) for (let s = 1; s <= N; s++) {
-  const H = build(s, de(s, ta)), a = performance.now(), V = tracer(H); if (s > 3) pire = max(pire, performance.now() - a); nb++; (quartiers[ta] ??= {})[V.cle] = (quartiers[ta][V.cle] || 0) + 1; tracee(H, V, `${ta} ${s}`);
+/** Une ville, seule : ses défauts, dans l'ordre où on les trouve, et ses comptes. */
+const ville = ({ ta, s }) => {
+  dits = []; pleins.length = 0; visites.fill(0); rue.fill(0); for (const k in especes) delete especes[k];
+  const H = build(s, de(s, ta)), a = performance.now(), V = tracer(H), ms = performance.now() - a; let images = 0, chocs = 0; tracee(H, V, `${ta} ${s}`);
   if (s % 25 === 1) { const Z = tracer(build(s, de(s, ta))); if (JSON.stringify(Z.objets) !== JSON.stringify(V.objets) || Buffer.compare(Buffer.from(Z.terrain.buf), Buffer.from(V.terrain.buf))) note("tirage instable", `${ta} ${s}`); }
-  if (s <= VIE) { const [c, n] = vivre(tirer(s, s % 2 ? "normal" : "dur", s % 3 ? null : "car", ta === "moyen" ? null : ta), H, villeDe(H), 240); chocs += c; images += n; if (c > n * .02) note("circulation", `${ta} ${s} ${c} images sur ${n}`); }
+  if (s <= VIE) { const [c, n] = vivre(tirer(s, s % 2 ? "normal" : "dur", s % 3 ? null : "car", ta === "moyen" ? null : ta), H, villeDe(H), 240); chocs = c; images = n; if (c > n * .02) note("circulation", `${ta} ${s} ${c} images sur ${n}`); }
+  const r = { dits, ms, cle: V.cle, images, chocs, pleins: [...pleins], visites: [...visites], rue: [...rue], especes: { ...especes } }; dits = null; return r;
+};
+const { seul, repartir } = ouvriers(import.meta.url, ville);
+if (!seul) {
+const t0 = performance.now(), quartiers = {}, T = { especes: {}, pleins: [], visites: [0, 0], rue: [0, 0, 0] }; let nb = 0, pire = 0, images = 0, chocs = 0;
+const cas = ["moyen", ...CLES].flatMap((ta) => Array.from({ length: N }, (_, i) => ({ ta, s: i + 1 })));
+for await (const r of repartir(cas)) {
+  const { ta, s } = cas[nb++]; for (const [k, m] of r.dits) k ? dire(k, m) : console.log(...m); if (s > 3) pire = max(pire, r.ms); (quartiers[ta] ??= {})[r.cle] = (quartiers[ta][r.cle] || 0) + 1; images += r.images; chocs += r.chocs;
+  T.pleins.push(...r.pleins); for (const k of ["visites", "rue"]) r[k].forEach((v, i) => (T[k][i] += v)); for (const k in r.especes) T.especes[k] = (T.especes[k] || 0) + r.especes[k];
 }
+pleins.length = 0; pleins.push(...T.pleins); Object.assign(visites, T.visites); Object.assign(rue, T.rue); for (const k in especes) delete especes[k]; Object.assign(especes, T.especes);
 const total = Object.values(fautes).reduce((a, b) => a + b, 0); console.log(`${nb} villes en ${((performance.now() - t0) / 1000).toFixed(1)} s, tracé le plus long ${pire.toFixed(0)} ms ; quartiers ${JSON.stringify(quartiers)}`); console.log(`${pleins.length} parkings, remplis à ${(100 * pleins.reduce((a, b) => a + b, 0) / pleins.length).toFixed(0)} % en moyenne ; ${visites[0]} visiteurs venus, ${visites[1]} repartis`); console.log(`${images} instants de rue, ${chocs} où deux silhouettes se frôlent`);
 console.log(`arbres : ${Object.entries(especes).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(", ")} ; ${(rue[0] / rue[2]).toFixed(1)} sur les trottoirs par ville, un tous les ${(rue[1] / rue[0] / 10).toFixed(0)} m de rue`);
-if (Object.keys(AMBIANCES).length < 4) note("ambiances", "moins de quatre"); console.log(total ? `${total} défauts ${JSON.stringify(fautes)}` : "aucun défaut"); process.exit(total ? 1 : 0);
+if (Object.keys(AMBIANCES).length < 4) note("ambiances", "moins de quatre"); console.log(total ? `${total} défauts ${JSON.stringify(fautes)}` : "aucun défaut"); process.exitCode = total ? 1 : 0;
+}

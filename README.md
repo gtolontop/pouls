@@ -221,6 +221,8 @@ python art/vignettes.py   # les illustrations détourées des cartes (Blender et
 python art/figurines.py   # les petits personnages que habiller.js place au hasard dans la page ; ?figurines=12 fixe le tirage
 ```
 
+`triche.mjs`, `ville.mjs` et `plans.mjs` se partagent entre quatre fils (`art/ouvriers.mjs`) ; la sortie est celle d'un seul. `OUVRIERS=1` ou `OUVRIERS=8` pour changer.
+
 `art/atelier.html` montre toutes les poses, les tenues et les objets (servir la racine du dépôt, puis ouvrir
 `/art/atelier.html?what=poses`, `cast`, `care`, `mal`, `malassis`, `sorties`, `neuf` ou `props`). Si le plan change les trajets, reporter les durées mesurées par
 `essai.mjs` dans `P`, en tête de `engine.js`.
